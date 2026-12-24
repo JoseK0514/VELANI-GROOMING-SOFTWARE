@@ -25,6 +25,14 @@ shot() {
   xcrun simctl launch "$SIMULATOR" "$BUNDLE" -AppleLanguages "($2)" -AppleLocale "$3" "$4" "$5" >/dev/null
   sleep 4
   xcrun simctl io "$SIMULATOR" screenshot "$OUT/$1.png"
+  # A busy machine can take longer to draw the first screen, and the picture
+  # comes out as an empty page. An empty page is a small file, so wait and
+  # take it again.
+  if [ "$(wc -c < "$OUT/$1.png")" -lt 100000 ]; then
+    sleep 6
+    xcrun simctl io "$SIMULATOR" screenshot "$OUT/$1.png"
+    echo "$1: taken twice, $(wc -c < "$OUT/$1.png") bytes"
+  fi
 }
 
 # look <light|dark> <text size>
