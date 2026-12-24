@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "ios/**"
+      - "contract/**"
       - ".github/workflows/ios.yml"
   pull_request:
     paths:
       - "ios/**"
+      - "contract/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 
@@ -40,7 +42,7 @@ jobs:
       - name: Generate the Xcode project
         run: |
           brew install xcodegen
-          xcodegen generate
+          scripts/prepare.sh
 
       - name: Pick a simulator
         run: echo "SIMULATOR=$(python3 scripts/pick_simulator.py)" >> "$GITHUB_ENV"
@@ -53,11 +55,16 @@ jobs:
             -scheme VelaniGroom \
             -destination "id=$SIMULATOR" \
             -derivedDataPath build \
+            -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO \
             | tee build.log | grep -E "error|warning:|Test Suite|Test run|✔|✘|passed|failed|BUILD|TEST" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" build.log
 
+      - name: Show the package versions
+        run: cat VelaniGroom.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved || true
+
       - name: Take pictures of the gallery
+        timeout-minutes: 10
         run: scripts/screenshots.sh "$SIMULATOR" build/Build/Products/Debug-iphonesimulator/VelaniGroom.app screenshots
 
       - name: Keep the pictures

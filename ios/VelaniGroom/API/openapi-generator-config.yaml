@@ -1,0 +1,7 @@
+# Settings for Apple's Swift OpenAPI Generator. It reads openapi.yaml in this
+# folder, which scripts/prepare.sh copies from contract/openapi.yaml.
+generate:
+  - types
+  - client
+accessModifier: internal
+namingStrategy: idiomatic
