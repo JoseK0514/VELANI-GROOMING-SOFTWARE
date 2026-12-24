@@ -50,7 +50,7 @@ struct StatusNote: View {
                 button
             }
         }
-        .frame(maxWidth: .infinity, alignment: kind == .working || kind == .done ? .center : .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var message: some View {
@@ -66,7 +66,7 @@ struct StatusNote: View {
     @ViewBuilder private var mark: some View {
         switch kind {
         case .working:
-            PawProgress(size: 20)
+            PawProgress(size: 22)
                 .foregroundStyle(Palette.secondaryText.color)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
         case .done:

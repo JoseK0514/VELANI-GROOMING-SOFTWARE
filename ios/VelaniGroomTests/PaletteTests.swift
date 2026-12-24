@@ -37,6 +37,12 @@ struct PaletteTests {
         #expect(destructive >= 4.5, "the destructive button label is \(destructive) to 1")
     }
 
+    @Test(arguments: Appearance.allCases)
+    func aButtonThatCannotBeUsedStillShowsItsLabel(_ appearance: Appearance) {
+        let ratio = contrast(value(Palette.secondaryText, appearance), value(Palette.fill, appearance))
+        #expect(ratio >= 3, "the label of an unavailable button is \(ratio) to 1")
+    }
+
     private func value(_ tone: Tone, _ appearance: Appearance) -> UInt32 {
         appearance == .light ? tone.light : tone.dark
     }

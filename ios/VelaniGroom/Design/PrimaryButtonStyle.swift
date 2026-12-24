@@ -33,7 +33,7 @@ private struct PrimaryButtonBody: View {
             .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight)
             .background(fill, in: shape)
             .contentShape(shape)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 
@@ -41,15 +41,19 @@ private struct PrimaryButtonBody: View {
         RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous)
     }
 
+    /// A button that cannot be used turns neutral, so its label stays readable
+    /// in both appearances and it stops looking like the thing to tap.
     private var fill: Color {
-        switch kind {
+        guard isEnabled else { return Palette.fill.color }
+        return switch kind {
         case .brand: Palette.brand.color
         case .destructive: Palette.dangerFill.color
         }
     }
 
     private var label: Color {
-        switch kind {
+        guard isEnabled else { return Palette.secondaryText.color }
+        return switch kind {
         case .brand: Palette.onBrand.color
         case .destructive: Palette.onDangerFill.color
         }

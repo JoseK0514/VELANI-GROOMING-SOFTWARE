@@ -39,6 +39,8 @@ enum Palette {
     static let screen = Tone(light: 0xF2F2F7, dark: 0x000000)
     static let card = Tone(light: 0xFFFFFF, dark: 0x1C1C1E)
     static let separator = Tone(light: 0xE3E3E8, dark: 0x38383A)
+    /// The fill of a control that cannot be used right now.
+    static let fill = Tone(light: 0xE4E4EA, dark: 0x2C2C2E)
 }
 
 extension UIColor {

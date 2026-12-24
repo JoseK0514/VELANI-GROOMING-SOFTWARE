@@ -6,8 +6,10 @@ import SwiftUI
 /// It is decoration. The words beside it say what is happening, so screen
 /// readers skip the paw and read the words.
 struct PawProgress: View {
+    /// The side of the paw at the standard text size. It grows with the person's text size.
     var size: CGFloat = 22
 
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -24,7 +26,7 @@ struct PawProgress: View {
                 }
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size * textScale, height: size * textScale)
         .accessibilityHidden(true)
     }
 }
