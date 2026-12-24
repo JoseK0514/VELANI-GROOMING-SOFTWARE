@@ -60,6 +60,20 @@ jobs:
             | tee build.log | grep -E "error|warning:|Test Suite|Test run|✔|✘|passed|failed|BUILD|TEST" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" build.log
 
+      - name: Collect the generated API client
+        if: always()
+        run: |
+          mkdir -p generated
+          find build -path "*GeneratedSources*" -name "*.swift" -exec cp {} generated/ \; || true
+
+      - name: Keep the generated API client
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-api-client
+          path: ios/generated
+          if-no-files-found: warn
+
       - name: Show the package versions
         run: cat VelaniGroom.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved || true
 
@@ -73,20 +87,6 @@ jobs:
         with:
           name: gallery-screenshots
           path: ios/screenshots
-          if-no-files-found: warn
-
-      - name: Collect the generated API client
-        if: always()
-        run: |
-          mkdir -p generated
-          find build -path "*OpenAPIGenerator*" -name "*.swift" -exec cp {} generated/ \; || true
-
-      - name: Keep the generated API client
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-api-client
-          path: ios/generated
           if-no-files-found: warn
 
       - name: Keep the build log
