@@ -24,8 +24,8 @@ cp .env.example .env
 npm test
 ```
 
-`npm test` applies the migrations and creates the `velani_app` login role the
-tests connect with. To start the server afterwards:
+`npm test` applies the migrations and creates the two login roles the tests
+connect with: `velani_app` for salon data and `velani_auth` for sign-in. To start the server afterwards:
 
 ```bash
 npm run dev

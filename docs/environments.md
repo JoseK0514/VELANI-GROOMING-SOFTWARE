@@ -18,35 +18,54 @@ security.
 
 ## Variables
 
-Both are set in the hosting project, never in the repository.
+All are set in the hosting project, never in the repository.
 
-| Variable | Used by | Connects as |
+| Variable | Used by | What it is |
 | --- | --- | --- |
-| `DATABASE_URL` | The running app | The restricted login role, through the connection pooler |
+| `DATABASE_URL` | The running app | The restricted login role for salon data, through the connection pooler |
+| `AUTH_DATABASE_URL` | The running app, for sign-in only | The sign-in login role, through the connection pooler |
+| `AUTH_SECRET` | The running app, for sign-in only | At least 32 random characters that sign session tokens. Each environment has its own. |
+| `RESEND_API_KEY` | The running app, to send sign-in codes | A Resend key that can only send |
+| `SIGN_IN_EMAIL_FROM` | The running app, to send sign-in codes | The sender, such as `VELANI <codes@example.com>`, on a domain verified in Resend |
 | `MIGRATION_DATABASE_URL` | The build step only | The database owner, directly |
 
-## Creating the login role for a new environment
+Without the two email variables the app runs, and asking for a sign-in code
+answers 503.
 
-Done once per database, by hand, because it carries a password. Create the
-role with SQL, not from the Neon console: a role created in the console joins
+## Creating the login roles for a new environment
+
+Done once per database, by hand, because they carry passwords. Create the
+roles with SQL, not from the Neon console: a role created in the console joins
 `neon_superuser`, which bypasses row-level security.
 
 ```sql
 CREATE ROLE velani_api LOGIN PASSWORD '<generated>'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS IN ROLE app_api;
+
+CREATE ROLE velani_auth LOGIN PASSWORD '<generated>'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS IN ROLE app_auth;
+ALTER ROLE velani_auth SET search_path = auth;
 ```
 
-Then check it:
+`velani_api` reads and writes salon data and cannot reach the `auth` schema.
+`velani_auth` reaches the `auth` schema and nothing else. Its search path is
+set on the role, not in the connection string, because a pooled connection
+ignores connection options.
+
+Then check them:
 
 ```sql
-SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'velani_api';
+SELECT rolname, rolsuper, rolbypassrls FROM pg_roles
+WHERE rolname IN ('velani_api', 'velani_auth');
 ```
 
-Both must be `false`.
+Both flags must be `false` for both roles.
 
 ## Not set up yet
 
 - Preview deployments have no database. Each pull request should get its own
   database branch; until then a preview builds but its health check answers 503.
+- Sign-in codes cannot be emailed until a sending domain is verified in Resend
+  and the two email variables are set.
 - Staging sits behind Vercel sign-in. The iPhone app needs a domain before it
   can call it.
