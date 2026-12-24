@@ -38,7 +38,7 @@ async function signInAs(email: string, language?: string): Promise<{ token: stri
   return signedInSchema.parse(await response.json());
 }
 
-const wrongCodeFor = (code: string) => (code === "000000" ? "111111" : "000000");
+const wrongCodeFor = (code: string) => (code === "00000000" ? "11111111" : "00000000");
 const address = () => `${randomUUID()}@sign-in.example`;
 
 beforeAll(async () => {
@@ -56,12 +56,12 @@ afterAll(async () => {
 });
 
 describe("requestSignInCode", () => {
-  it("emails a six-digit code in the language asked for", async () => {
+  it("emails an eight-digit code in the language asked for", async () => {
     const email = address();
     const response = await askForCode(email, { language: "es" });
     expect(response.status).toBe(202);
     expect(await response.text()).toBe("");
-    expect(sent).toEqual([{ to: email, code: expect.stringMatching(/^\d{6}$/), language: "es" }]);
+    expect(sent).toEqual([{ to: email, code: expect.stringMatching(/^\d{8}$/), language: "es" }]);
   });
 
   it("answers the same for an email with an account and one without", async () => {
@@ -151,14 +151,16 @@ describe("signIn", () => {
     await refusal(await trySignIn(email, sent[0]!.code), 401, "invalid_code");
   });
 
-  it("refuses a code that is not six digits before looking it up", async () => {
-    const body = await refusal(await trySignIn(address(), "12345"), 422, "validation_failed");
-    expect(body.fields).toEqual([{ path: "code", code: "invalid" }]);
+  it("refuses a code that is not eight digits before looking it up", async () => {
+    for (const code of ["123456", "123456789", "1234 5678"]) {
+      const body = await refusal(await trySignIn(address(), code), 422, "validation_failed");
+      expect(body.fields).toEqual([{ path: "code", code: "invalid" }]);
+    }
   });
 
   it("limits attempts from one address", async () => {
     const tryFrom = (from: string) =>
-      call(signIn, "POST", "/auth/sessions", { body: { email: address(), code: "000000" }, address: from });
+      call(signIn, "POST", "/auth/sessions", { body: { email: address(), code: "00000000" }, address: from });
     for (let i = 0; i < limits.triesPerAddress; i++) expect((await tryFrom("203.0.113.9")).status).toBe(401);
     await refusal(await tryFrom("203.0.113.9"), 429, "rate_limited");
   });

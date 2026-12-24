@@ -52,7 +52,7 @@ export const requestSignInCodeBodySchema = z
 export const signInBodySchema = z
   .object({
     email: emailSchema,
-    code: z.string().regex(/^\d{6}$/).openapi({ description: "The six digits from the email." }),
+    code: z.string().regex(/^\d{8}$/).openapi({ description: "The eight digits from the email." }),
   })
   .openapi("SignInBody");
 

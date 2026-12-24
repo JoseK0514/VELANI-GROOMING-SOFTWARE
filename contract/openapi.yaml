@@ -15,8 +15,8 @@ info:
     `/api/v1/businesses/{businessId}`. A caller who is not an active member of
     that salon gets 403 `forbidden`.
 
-    - **Sign-in.** Staff sign in with their email and a six-digit code sent to
-    it; there are no passwords. Signing in returns one token, which the app
+    - **Sign-in.** Staff sign in with their email and an eight-digit code sent
+    to it; there are no passwords. Signing in returns one token, which the app
     keeps in the Keychain and sends as `Authorization: Bearer` on every
     operation except `/health` and the two that sign a person in. The token
     stays valid for 30 days after its last use and stops at sign-out. It says
@@ -435,8 +435,8 @@ components:
           format: email
         code:
           type: string
-          pattern: ^\d{6}$
-          description: The six digits from the email.
+          pattern: ^\d{8}$
+          description: The eight digits from the email.
       required:
         - email
         - code
@@ -4478,7 +4478,7 @@ paths:
   /api/v1/auth/codes:
     post:
       operationId: requestSignInCode
-      summary: Emails a six-digit sign-in code.
+      summary: Emails an eight-digit sign-in code.
       description: The answer is the same whether or not the email belongs to anyone,
         so it never reveals who has an account. A code lasts 5 minutes and stops
         working after three wrong tries. Asking again replaces the earlier code.

@@ -25,7 +25,7 @@ function build(pool: Pool, secret: string) {
     advanced: { database: { generateId: "uuid" } },
     plugins: [
       emailOTP({
-        otpLength: 6,
+        otpLength: 8,
         expiresIn: 5 * 60,
         allowedAttempts: 3,
         storeOTP: "hashed",

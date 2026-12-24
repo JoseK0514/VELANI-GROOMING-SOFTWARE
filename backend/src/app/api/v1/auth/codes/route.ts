@@ -6,7 +6,7 @@ import { callerAddress, readBody, route } from "@/server/http/route";
 
 export const dynamic = "force-dynamic";
 
-/** requestSignInCode: emails a six-digit code. */
+/** requestSignInCode: emails an eight-digit code. */
 export const POST = route(async (request) => {
   const body = await readBody(request, requestSignInCodeBodySchema);
   const email = body.email.toLowerCase();

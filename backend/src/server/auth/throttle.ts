@@ -7,8 +7,9 @@ import { authPool } from "./auth";
 export const limits = {
   /**
    * Codes sent to one email. With three tries a code that is 15 guesses an
-   * hour: someone attacking one email without pause has about a 12% chance in
-   * a year, while its owner receives 120 emails a day.
+   * hour against a hundred million codes: someone attacking one email without
+   * pause has about a 0.1% chance in a year, while its owner receives 120
+   * emails a day.
    */
   codesPerEmail: 5,
   /** Codes requested from one address, whatever the emails. */

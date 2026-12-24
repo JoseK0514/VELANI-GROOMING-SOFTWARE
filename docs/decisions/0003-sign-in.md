@@ -2,7 +2,7 @@
 
 ## Decision
 
-Staff sign in with their email and a six-digit code. There are no passwords.
+Staff sign in with their email and an eight-digit code. There are no passwords.
 Signing in returns one token. The app keeps it in the Keychain and sends it as
 `Authorization: Bearer` on every request. It stays valid for 30 days after its
 last use and stops at sign-out.
@@ -48,9 +48,9 @@ indexed read, and the app has no renewal to get wrong.
   wrong tries, which keeps the person from signing in on a new device for that
   hour. Devices already signed in are not affected. Without the limit, codes
   could be guessed.
-- Guessing stays possible in principle: 15 tries an hour against a million
-  codes is about a 12% chance in a year for one email attacked without pause,
-  during which its owner receives 120 emails a day. A longer code lowers this
-  a hundredfold for each two digits and locks nobody out.
+- Guessing stays possible in principle: 15 tries an hour against a hundred
+  million codes is about a 0.1% chance in a year for one email attacked
+  without pause, during which its owner receives 120 emails a day. The code
+  was six digits at first, which made that chance about 12%.
 - An invitation is accepted without the invited person agreeing to it. Before
   invitations are built, decide whether a person must confirm a new salon.

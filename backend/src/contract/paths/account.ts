@@ -17,7 +17,7 @@ export function registerAccountPaths({ op }: Api): void {
     access: "open",
     operationId: "requestSignInCode",
     tag: "account",
-    summary: "Emails a six-digit sign-in code.",
+    summary: "Emails an eight-digit sign-in code.",
     description:
       "The answer is the same whether or not the email belongs to anyone, so it never reveals who has an account. A code lasts 5 minutes and stops working after three wrong tries. Asking again replaces the earlier code. Requests are limited for each email and each device.",
     roles: [],
