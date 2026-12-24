@@ -140,8 +140,17 @@ export const messageEvent = pgEnum("message_event", [
   "reschedule",
   "ready",
   "receipt",
+  /** Tells the customer a pet announced as ready needs more time. */
+  "ready_withdrawn",
 ]);
-export const messageStatus = pgEnum("message_status", ["queued", "sent", "delivered", "failed"]);
+export const messageStatus = pgEnum("message_status", [
+  "queued",
+  "sent",
+  "delivered",
+  "failed",
+  /** Withdrawn before it was sent, because the status it announced was corrected. */
+  "cancelled",
+]);
 export const changeOutcome = pgEnum("change_outcome", ["applied", "flagged", "resolved"]);
 
 // ── People who sign in ────────────────────────────────────────────────────
@@ -777,7 +786,11 @@ export const appointmentServices = pgTable(
 
 // ── Day workflow. Every table here is added to, never changed. ────────────
 
-/** One status change: who made it and when. */
+/**
+ * One status change: who made it and when. The database refuses a status
+ * change that has no entry here, and an entry that names anyone but the
+ * signed-in employee (drizzle/0003_status_corrections.sql).
+ */
 export const appointmentEvents = pgTable(
   "appointment_events",
   {
@@ -792,11 +805,24 @@ export const appointmentEvents = pgTable(
     recordedAt: instant("recorded_at").notNull().defaultNow(),
     /** The Owner's reason for starting without a required price or document. */
     exceptionReason: text("exception_reason"),
+    /**
+     * Why a status was moved back. Required for the two corrections the salon
+     * may make: undoing a check-in, and returning a ready pet to grooming.
+     */
+    correctionReason: text("correction_reason"),
   },
   (t) => [
     primaryKey({ columns: [t.businessId, t.id] }),
     link("appointment_events_appointment", [t.businessId, t.appointmentId], appointments),
     link("appointment_events_actor", [t.businessId, t.actorId], memberships),
+    check(
+      "appointment_events_correction",
+      sql`coalesce((${t.fromStatus} = 'checked_in' and ${t.toStatus} = 'scheduled') or (${t.fromStatus} = 'ready' and ${t.toStatus} = 'in_progress'), false) = (${t.correctionReason} is not null)`,
+    ),
+    check(
+      "appointment_events_correction_reason",
+      sql`${t.correctionReason} is null or btrim(${t.correctionReason}) <> ''`,
+    ),
     index("appointment_events_appointment_idx").on(t.businessId, t.appointmentId, t.occurredAt),
   ],
 );
@@ -1042,6 +1068,8 @@ export const messageLog = pgTable(
     customerId: uuid("customer_id").notNull(),
     contactId: uuid("contact_id"),
     appointmentId: uuid("appointment_id"),
+    /** The status change this message announces, for ready and its withdrawal. */
+    appointmentEventId: uuid("appointment_event_id"),
     event: messageEvent("event").notNull(),
     channel: contactChannel("channel").notNull(),
     language: language("language").notNull(),
@@ -1056,8 +1084,21 @@ export const messageLog = pgTable(
     link("message_log_customer", [t.businessId, t.customerId], customers),
     link("message_log_contact", [t.businessId, t.contactId], customerContacts),
     link("message_log_appointment", [t.businessId, t.appointmentId], appointments),
-    // Each event sends at most one message per appointment.
-    unique("message_log_once_key").on(t.businessId, t.appointmentId, t.event),
+    link("message_log_event", [t.businessId, t.appointmentEventId], appointmentEvents),
+    // A ready message always names the status change it announces.
+    check(
+      "message_log_ready_names_its_event",
+      sql`${t.event} <> 'ready' or ${t.appointmentEventId} is not null`,
+    ),
+    // One message per status change. A pet made ready a second time, after a
+    // correction, can be announced again, and only once.
+    uniqueIndex("message_log_once_per_status_change_key")
+      .on(t.businessId, t.appointmentEventId)
+      .where(sql`${t.appointmentEventId} is not null`),
+    // Every other event sends at most one message per appointment.
+    uniqueIndex("message_log_once_key")
+      .on(t.businessId, t.appointmentId, t.event)
+      .where(sql`${t.appointmentEventId} is null`),
     index("message_log_failed_idx")
       .on(t.businessId, t.createdAt)
       .where(sql`${t.status} = 'failed'`),

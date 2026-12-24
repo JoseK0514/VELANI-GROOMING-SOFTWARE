@@ -260,32 +260,7 @@ describe("rules the database enforces", () => {
     ).rejects.toMatchObject({ cause: { message: expect.stringMatching(/appointments_pet_no_overlap/) } });
   });
 
-  it("moves a checked-in appointment only forward, and never reopens a completed one", async () => {
-    const setStatus = (values: Partial<typeof s.appointments.$inferInsert>) =>
-      asA((tx) => tx.update(s.appointments).set(values).where(eq(s.appointments.id, a.appointment)));
-
-    await setStatus({ status: "checked_in" });
-    await expect(setStatus({ status: "cancelled" })).rejects.toMatchObject({
-      cause: { message: expect.stringMatching(/can only end completed/) },
-    });
-    // Completing needs the outcome and who took the pet.
-    await expect(setStatus({ status: "completed" })).rejects.toMatchObject({
-      cause: { message: expect.stringMatching(/appointments_completed_has_release/) },
-    });
-    await setStatus({ status: "in_progress" });
-    await setStatus({ status: "ready" });
-    await setStatus({
-      status: "completed",
-      outcome: "complete",
-      releasedToContactId: a.contact,
-      releasedToName: "Marisol Vega",
-      releasedAt: new Date("2027-03-01T16:50:00Z"),
-      commissionBps: 5000,
-    });
-    await expect(setStatus({ status: "ready" })).rejects.toMatchObject({
-      cause: { message: expect.stringMatching(/cannot change status/) },
-    });
-  });
+  // The status steps, their history and the two corrections are in lifecycle.test.ts.
 
   it("refuses an accepted price whose total does not add up", async () => {
     await expect(
