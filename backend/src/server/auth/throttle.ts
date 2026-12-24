@@ -1,0 +1,51 @@
+import { createHash } from "node:crypto";
+import type { Language } from "@/contract/schemas";
+import { Refusal } from "@/server/http/problem";
+import { authPool } from "./auth";
+
+/** How many times an hour each thing may happen. */
+export const limits = {
+  /** Codes sent to one email. With three tries a code, guessing one takes years. */
+  codesPerEmail: 5,
+  /** Codes requested from one address, whatever the emails. */
+  codesPerAddress: 20,
+  /** Sign-in attempts from one address. */
+  triesPerAddress: 40,
+} as const;
+
+const keyOf = (kind: string, value: string) =>
+  `${kind}:${createHash("sha256").update(value.toLowerCase()).digest("hex")}`;
+
+/**
+ * Counts one more use of `kind` by `value` in the current hour and refuses
+ * with `rate_limited` past `max`. The value is stored only as a hash.
+ */
+export async function count(kind: string, value: string, max: number, language?: Language): Promise<void> {
+  const { rows } = await authPool().query<{ count: number; retry_after: number }>(
+    `INSERT INTO throttle AS t (key, count, language) VALUES ($1, 1, $2)
+     ON CONFLICT (key) DO UPDATE SET
+       count = CASE WHEN t.window_started_at <= now() - interval '1 hour' THEN 1 ELSE t.count + 1 END,
+       window_started_at = CASE WHEN t.window_started_at <= now() - interval '1 hour' THEN now() ELSE t.window_started_at END,
+       language = COALESCE(EXCLUDED.language, t.language)
+     RETURNING count, ceil(extract(epoch FROM (window_started_at + interval '1 hour' - now())))::int AS retry_after`,
+    [keyOf(kind, value), language ?? null],
+  );
+  const row = rows[0]!;
+  if (row.count > max) {
+    throw new Refusal(429, "rate_limited", { headers: { "retry-after": String(Math.max(1, row.retry_after)) } });
+  }
+}
+
+/** The language the last code for this email was requested in. */
+export async function requestedLanguage(email: string): Promise<Language> {
+  const { rows } = await authPool().query<{ language: Language | null }>(
+    "SELECT language FROM throttle WHERE key = $1",
+    [keyOf("code:email", email)],
+  );
+  return rows[0]?.language ?? "en";
+}
+
+/** Drops counters whose hour ended long ago. */
+export async function prune(): Promise<void> {
+  await authPool().query("DELETE FROM throttle WHERE window_started_at < now() - interval '1 day'");
+}

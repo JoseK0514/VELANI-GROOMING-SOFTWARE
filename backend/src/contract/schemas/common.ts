@@ -73,6 +73,7 @@ export const pageQuery = {
 // ── Fixed lists. They come from the database schema so the two cannot drift. ──
 
 export const languageSchema = z.enum(db.language.enumValues).openapi("Language");
+export type Language = z.infer<typeof languageSchema>;
 export const businessStatusSchema = z.enum(db.businessStatus.enumValues).openapi("BusinessStatus");
 export const membershipStatusSchema = z
   .enum(db.membershipStatus.enumValues)

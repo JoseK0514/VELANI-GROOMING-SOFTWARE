@@ -10,6 +10,9 @@ export default defineConfig({
     env: {
       DATABASE_URL:
         process.env.DATABASE_URL ?? "postgres://velani_app:velani_app@localhost:5432/velani_test",
+      AUTH_DATABASE_URL:
+        process.env.AUTH_DATABASE_URL ?? "postgres://velani_auth:velani_auth@localhost:5432/velani_test",
+      AUTH_SECRET: process.env.AUTH_SECRET ?? "test-only-secret-test-only-secret-0000",
       MIGRATION_DATABASE_URL:
         process.env.MIGRATION_DATABASE_URL ??
         "postgres://postgres:postgres@localhost:5432/velani_test",

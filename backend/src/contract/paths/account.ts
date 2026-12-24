@@ -63,7 +63,7 @@ export function registerAccountPaths({ op }: Api): void {
     tag: "account",
     summary: "Creates a salon with its first location and makes the caller its owner.",
     description:
-      "Open to any signed-in person. The salon, the location and the owner's membership are created together, or nothing is. Every other setting starts at its default and is changed with `updateBusiness`.",
+      "Open to any signed-in person. The salon, the location and the owner's membership are created together, or nothing is. Every other setting starts at its default and is changed with `updateBusiness`. The caller must have set their name with `updateMe` first, because it becomes their name in the salon; without one the request is refused with `validation_failed` and the field `me.name`. An `id` that is already a salon is refused the same way, with the field code `taken`.",
     roles: everyone,
     body: createBusinessBodySchema,
     ok: { status: 201, description: "The new salon.", schema: businessSchema },

@@ -35,6 +35,7 @@ export const businessSchema = z
     version: versionSchema,
   })
   .openapi("Business");
+export type Business = z.infer<typeof businessSchema>;
 
 export const updateBusinessBodySchema = z
   .object({

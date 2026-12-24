@@ -35,6 +35,7 @@ export const meSchema = z
     }),
   })
   .openapi("Me");
+export type Me = z.infer<typeof meSchema>;
 
 // ── Sign-in ───────────────────────────────────────────────────────────────
 
@@ -64,6 +65,7 @@ export const signedInSchema = z
     me: meSchema,
   })
   .openapi("SignedIn");
+export type SignedIn = z.infer<typeof signedInSchema>;
 
 // ── A new salon ───────────────────────────────────────────────────────────
 
@@ -78,6 +80,7 @@ export const createBusinessBodySchema = z
     location: createLocationBodySchema,
   })
   .openapi("CreateBusinessBody");
+export type CreateBusinessBody = z.infer<typeof createBusinessBodySchema>;
 
 export const updateMeBodySchema = z
   .object({

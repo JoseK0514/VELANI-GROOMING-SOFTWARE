@@ -307,6 +307,10 @@ export const memberships = pgTable(
       .on(t.businessId, t.userId)
       .where(sql`${t.userId} is not null and ${t.status} <> 'removed'`),
     index("memberships_user_idx").on(t.userId),
+    /** Finds the invitations waiting for an email when its owner signs in. */
+    index("memberships_invited_email_idx")
+      .on(sql`lower(${t.email})`)
+      .where(sql`${t.userId} is null and ${t.status} = 'invited'`),
   ],
 );
 
