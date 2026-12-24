@@ -16,28 +16,25 @@ type About =
   | { event: "ready" | "ready_withdrawn"; appointmentEventId: string };
 
 /**
- * Queues one message about an appointment. It goes to the household's
- * primary contact, when that contact has a channel and has agreed to
- * appointment messages. Otherwise nothing is queued. Says which happened.
+ * Who a message to a household goes to right now: its primary contact, when
+ * that contact has a channel and has agreed to appointment messages. Nobody
+ * otherwise. Asked when a message is queued and again when one is retried,
+ * and whatever sends messages asks once more before each one goes out,
+ * because a customer can opt out while a message waits.
  */
-export async function queueMessage(
-  tx: Transaction,
-  businessId: string,
-  appointment: { id: string; customerId: string },
-  about: About,
-): Promise<boolean> {
+export async function recipient(tx: Transaction, businessId: string, customerId: string) {
   const [contact] = await tx
     .select()
     .from(s.customerContacts)
     .where(
       and(
         eq(s.customerContacts.businessId, businessId),
-        eq(s.customerContacts.customerId, appointment.customerId),
+        eq(s.customerContacts.customerId, customerId),
         eq(s.customerContacts.isPrimary, true),
         sql`${s.customerContacts.archivedAt} is null`,
       ),
     );
-  if (!contact?.channel) return false;
+  if (!contact?.channel) return undefined;
   const [answer] = await tx
     .select({ granted: s.consents.granted })
     .from(s.consents)
@@ -50,14 +47,28 @@ export async function queueMessage(
     )
     .orderBy(desc(s.consents.recordedAt), desc(s.consents.id))
     .limit(1);
-  if (!answer?.granted) return false;
+  return answer?.granted ? { id: contact.id, channel: contact.channel, language: contact.language } : undefined;
+}
+
+/**
+ * Queues one message about an appointment, to whoever the household's
+ * messages go to. Otherwise nothing is queued. Says which happened.
+ */
+export async function queueMessage(
+  tx: Transaction,
+  businessId: string,
+  appointment: { id: string; customerId: string },
+  about: About,
+): Promise<boolean> {
+  const to = await recipient(tx, businessId, appointment.customerId);
+  if (!to) return false;
   await tx.insert(s.messageLog).values({
     businessId,
     customerId: appointment.customerId,
-    contactId: contact.id,
+    contactId: to.id,
     appointmentId: appointment.id,
-    channel: contact.channel,
-    language: contact.language,
+    channel: to.channel,
+    language: to.language,
     ...about,
   });
   return true;
@@ -133,8 +144,15 @@ export const retryMessage = salonRoute("retryMessage", { ids: ["messageId"] }, a
   if (!before) throw notFound();
   // A message that went out, is waiting to, or was withdrawn is not sent again.
   if (before.status !== "failed") throw new Refusal(409, "message_already_sent");
+  // The customer may have opted out, changed how they are reached, or left the household's list since it failed.
+  const to = await recipient(tx, businessId, before.customerId);
+  if (!to) throw new Refusal(409, "recipient_unavailable");
   // The same row goes back in line, so the status change it announces still has one message.
-  const [after] = await tx.update(s.messageLog).set({ status: "queued", error: null }).where(one).returning();
+  const [after] = await tx
+    .update(s.messageLog)
+    .set({ status: "queued", error: null, contactId: to.id, channel: to.channel, language: to.language })
+    .where(one)
+    .returning();
   await audit({ action: "message_retried", entity: "message", entityId: before.id, changes: { event: before.event } });
   return shownMessage(after!);
 });

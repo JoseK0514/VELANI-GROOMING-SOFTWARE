@@ -119,6 +119,33 @@ compares each answer with the contract file.
   entry it names, and by what is left on the books. A payment is not
   reversed while money returned from it is on the books, so the order in
   which a refund and a reversal arrive cannot return more than came in.
+- **Who a message goes to.** One helper answers it (`recipient`): the
+  household's primary contact, when that contact has a channel and has
+  agreed to appointment messages. It is asked when a message is queued and
+  again when one is retried, and a retry goes on the contact's current
+  channel. Whatever sends messages must ask it once more before each one
+  goes out, because a customer can opt out while a message waits.
+- **A failed message can be retried, so a stale one must not stay failed.**
+  Messages that have not gone out are withdrawn once they have nothing
+  left to say: all of an appointment's when it is cancelled or marked a
+  no-show; a booking notice, reminder or notice of a new time at check-in;
+  those and any ready message at pickup. A receipt is never withdrawn at
+  pickup, because that is when it goes out.
+- **A change kept for a person to look at.** Resolving it applies nothing.
+  It records who dealt with it and their note, and whoever was first stays
+  on the record. The app that sent the step still gets its original
+  refusal if it asks again.
+- **The offline bundle.** Today and tomorrow are the location's own days.
+  A day's groom cards are read together in a fixed number of queries,
+  whatever the number of pets. It carries what the day view shows and no
+  more: it does not say which agreements or documents a pet still lacks,
+  so a groom started offline can still be refused when the device syncs.
+- **Commission.** Worked out for each appointment at the rate copied when
+  the pet went home, rounded to the cent, then added up, so a later raise
+  changes nothing already earned. The charge is the price the customer
+  accepted last. A refund does not lower it. A tip counts for the person
+  it names, which need not be the groomer. The multiplication is done on
+  exact decimals: whole numbers overflow at a few thousand dollars.
 - **Not indexed yet.** The capacity check reads a salon's appointments by
   time. Every index begins with the salon, so the read stays inside one
   salon, which is fast at the size of a small salon. An index by time is

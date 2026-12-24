@@ -56,10 +56,10 @@ export function registerMessagePaths({ op }: Api): void {
     tag: "messages",
     summary: "Tries again to send a message that failed.",
     description:
-      "Only a failed message can be retried; any other is refused with `message_already_sent`. The same message is sent again, so a status change never gets a second message. A message that had not gone out when its appointment was cancelled, marked a no-show or picked up is withdrawn (`cancelled`), failed ones included, so it cannot be retried.",
+      "Only a failed message can be retried; any other is refused with `message_already_sent`. The same message is sent again, so a status change never gets a second message. It goes to whoever the household's messages go to now: its primary contact, on that contact's current channel. When that contact has no channel or has not agreed to appointment messages, the retry is refused with `recipient_unavailable`. A message is withdrawn (`cancelled`), failed ones included, once it has nothing left to say: every message about an appointment that was cancelled or marked a no-show, a booking notice, reminder or notice of a new time once the pet is checked in, and those plus any ready message once the pet is picked up. A withdrawn message cannot be retried.",
     roles: office,
     params: ids("messageId"),
-    conflicts: ["message_already_sent"],
+    conflicts: ["message_already_sent", "recipient_unavailable"],
     ok: { description: "The message, queued again.", schema: messageSchema },
   });
 }

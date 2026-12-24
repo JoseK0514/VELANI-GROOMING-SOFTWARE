@@ -380,6 +380,27 @@ describe("trying a failed message again", () => {
     expect(await audits("message", failed.id)).toEqual([{ action: "message_retried", changes: { event: "reminder" } }]);
   });
 
+  it("goes to whoever the household's messages go to now", async () => {
+    const failed = await failedMessage();
+    const { rows } = await owner.query("SELECT customer_id, contact_id FROM message_log WHERE id = $1", [failed.id]);
+    // The household now takes its messages by SMS, in English.
+    await owner.query("UPDATE customer_contacts SET channel = 'sms', phone = '+17875550100', language = 'en' WHERE id = $1", [rows[0].contact_id]);
+    expect(await ok(await retry(failed.id), 200, messageSchema)).toMatchObject({ status: "queued", channel: "sms", language: "en" });
+  });
+
+  it.each([
+    ["has opted out", "INSERT INTO consents (business_id, customer_id, contact_id, kind, granted, source, recorded_by) VALUES ($1, $2, $3, 'appointment_messages', false, 'in_person', $4)"],
+    ["has no channel any more", "UPDATE customer_contacts SET channel = NULL WHERE business_id = $1 AND customer_id = $2 AND id = $3 AND $4::uuid IS NOT NULL"],
+    ["was archived", "UPDATE customer_contacts SET archived_at = now() WHERE business_id = $1 AND customer_id = $2 AND id = $3 AND $4::uuid IS NOT NULL"],
+  ])("refuses when the customer %s, and leaves the message as it was", async (_what, change) => {
+    const failed = await failedMessage();
+    const { rows } = await owner.query("SELECT customer_id, contact_id FROM message_log WHERE id = $1", [failed.id]);
+    await quietly(change, [salon.business, rows[0].customer_id, rows[0].contact_id, salon.owner]);
+    await refusal(await retry(failed.id), 409, "recipient_unavailable");
+    expect(await messageStatus(failed.id)).toEqual({ status: "failed", error: "The mailbox is full" });
+    expect(await audits("message", failed.id)).toEqual([]);
+  });
+
   it("answers a retry sent twice once, and refuses a second retry", async () => {
     const failed = await failedMessage();
     const options = as("owner", { key: randomUUID() });
@@ -419,16 +440,34 @@ describe("a failed message with nothing left to say", () => {
     await refusal(await retry(failed.id), 409, "message_already_sent");
   });
 
-  it("is withdrawn when the pet goes home", async () => {
-    const failed = await failedMessage();
-    await makeReady(failed.appointmentId, undefined, true);
-    await owner.query("UPDATE message_log SET status = 'failed' WHERE appointment_id = $1 AND event = 'ready'", [failed.appointmentId]);
-    expect((await pickUp(failed.appointmentId)).status).toBe(200);
-    const { rows } = await owner.query("SELECT event, status FROM message_log WHERE appointment_id = $1 ORDER BY event", [failed.appointmentId]);
-    expect(rows).toEqual([
-      { event: "reminder", status: "cancelled" },
-      { event: "ready", status: "cancelled" },
-    ]);
+  const statuses = async (appointmentId: string) =>
+    Object.fromEntries(
+      (await owner.query("SELECT event, status FROM message_log WHERE appointment_id = $1", [appointmentId])).rows.map((row) => [row.event, row.status]),
+    );
+
+  it("is withdrawn once the pet is checked in, when it was about getting there", async () => {
+    const failed = await failedMessage("reminder");
+    await owner.query(
+      `INSERT INTO message_log (business_id, customer_id, appointment_id, event, channel, language, status)
+       SELECT business_id, customer_id, appointment_id, 'booking', channel, language, 'queued' FROM message_log WHERE id = $1`,
+      [failed.id],
+    );
+    expect((await post(checkInRoutes.POST, failed.appointmentId, "/check-in", { occurredAt: ago(0) })).status).toBe(200);
+    expect(await statuses(failed.appointmentId)).toEqual({ reminder: "cancelled", booking: "cancelled" });
+    await refusal(await retry(failed.id), 409, "message_already_sent");
+  });
+
+  it("is withdrawn when the pet goes home, and a receipt still goes out", async () => {
+    const booked = await book();
+    await makeReady(booked.id, undefined, true);
+    await owner.query("UPDATE message_log SET status = 'failed' WHERE appointment_id = $1 AND event = 'ready'", [booked.id]);
+    await owner.query(
+      `INSERT INTO message_log (business_id, customer_id, appointment_id, event, channel, language, status)
+       SELECT business_id, customer_id, appointment_id, 'receipt', channel, language, 'queued' FROM message_log WHERE appointment_id = $1`,
+      [booked.id],
+    );
+    expect((await pickUp(booked.id)).status).toBe(200);
+    expect(await statuses(booked.id)).toEqual({ ready: "cancelled", receipt: "queued" });
   });
 });
 
@@ -494,6 +533,24 @@ describe("the offline bundle", () => {
     const home = kept.households.find((entry) => entry.customerId === now.customerId)!;
     expect(home.contacts.map((contact) => contact.name)).toEqual(["Ana Rivera"]);
     expect(home.contacts[0]).toMatchObject({ id: now.contactId, mayPickUp: true, isPrimary: true });
+
+    // Each pet's card holds that pet's own visits, the latest first.
+    const [luna, sol] = [await completed(), await completed()];
+    const lunaAgain = await book();
+    const solAgain = await book();
+    await quietly("UPDATE appointments SET pet_id = $2, customer_id = $3 WHERE id = $1", [lunaAgain.id, luna.petId, luna.customerId]);
+    await quietly("UPDATE appointments SET pet_id = $2, customer_id = $3 WHERE id = $1", [solAgain.id, sol.petId, sol.customerId]);
+    const earlier = await completed();
+    await quietly("UPDATE appointments SET pet_id = $2, customer_id = $3 WHERE id = $1", [earlier.id, luna.petId, luna.customerId]);
+    await move(lunaAgain.id, 0);
+    await move(solAgain.id, 1);
+    const cards = (await ok(await bundle(), 200, offlineBundleSchema)).groomCards;
+    const lunaCard = cards.find((card) => card.petId === luna.petId)!;
+    expect(lunaCard.latestVisit).toMatchObject({ appointmentId: earlier.id, outcome: "complete" });
+    expect(lunaCard.earlierVisits.map((visit) => visit.appointmentId)).toEqual([luna.id]);
+    const solCard = cards.find((card) => card.petId === sol.petId)!;
+    expect(solCard.latestVisit).toMatchObject({ appointmentId: sol.id });
+    expect(solCard.earlierVisits).toEqual([]);
 
     // A groomer takes home their own assignments and nothing else.
     const mine = await ok(await bundle(as("groomer")), 200, offlineBundleSchema);
@@ -658,6 +715,34 @@ describe("the commission report", () => {
       expect(theirs.day > second.day).toBe(true);
     } finally {
       await owner.query("UPDATE memberships SET commission_bps = 4000 WHERE id = $1", [people.groomer.memberId]);
+    }
+  });
+
+  it("adds up a very large price at a full rate without failing", async () => {
+    await owner.query("UPDATE memberships SET commission_bps = 10000 WHERE id = $1", [people.groomer.memberId]);
+    await owner.query("UPDATE service_prices SET price_to_cents = 900000 WHERE business_id = $1", [salon.business]);
+    try {
+      const visit = await completed([bathLine(250_000)]);
+      const report = await ok(await commission(visit.day, visit.day), 200, commissionReportSchema);
+      expect(line(report, people.groomer.memberId)).toMatchObject({ chargeCents: 250_000, commissionCents: 250_000 });
+      expect(await ok(await commission(visit.day, visit.day, as("groomer")), 200, commissionReportSchema)).toMatchObject({
+        items: [{ commissionCents: 250_000 }],
+      });
+    } finally {
+      await owner.query("UPDATE memberships SET commission_bps = 4000 WHERE id = $1", [people.groomer.memberId]);
+      await owner.query("UPDATE service_prices SET price_to_cents = 5000 WHERE business_id = $1", [salon.business]);
+    }
+  });
+
+  it("shows someone who is front desk and groomer their own line only", async () => {
+    const visit = await completed();
+    await owner.query("UPDATE memberships SET is_groomer = true WHERE id = $1", [people.front_desk.memberId]);
+    try {
+      const report = await ok(await commission(visit.day, visit.day, as("front_desk")), 200, commissionReportSchema);
+      expect(report.items.map((item) => item.groomer.id)).toEqual([people.front_desk.memberId]);
+      await refusal(await commission(visit.day, visit.day, as("front_desk"), people.groomer.memberId), 403, "forbidden");
+    } finally {
+      await owner.query("UPDATE memberships SET is_groomer = false WHERE id = $1", [people.front_desk.memberId]);
     }
   });
 

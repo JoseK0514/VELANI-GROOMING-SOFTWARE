@@ -85,7 +85,10 @@ export const changeSchema = z
     memberId: idSchema,
     operation: z.string().openapi({ description: "The operation it called, such as `checkIn`." }),
     request: z
-      .record(z.string(), z.unknown())
+      .object({
+        path: z.string().openapi({ description: "The address the request was sent to, in lower case." }),
+        body: z.unknown().openapi({ description: "The body the app sent. Null when there was none." }),
+      })
       .nullable()
       .openapi({ description: "What the app sent." }),
     appointmentId: idSchema.nullable().openapi({

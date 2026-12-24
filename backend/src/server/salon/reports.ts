@@ -35,8 +35,8 @@ export const getCommissionReport = salonRoute(
              count(*)::int as visits,
              coalesce(sum(p.total_cents), 0) as charge,
              coalesce(sum(round(
-               (case when ${afterDiscounts}::boolean then p.total_cents else p.subtotal_cents end)
-               * coalesce(a.commission_bps, 0) / 10000.0)), 0) as commission
+               (case when ${afterDiscounts}::boolean then p.total_cents else p.subtotal_cents end)::numeric
+               * coalesce(a.commission_bps, 0) / 10000)), 0) as commission
         from appointments a
         left join lateral (
           select pa.total_cents, pa.subtotal_cents
@@ -61,7 +61,8 @@ export const getCommissionReport = salonRoute(
         left join lateral (
           select sum(x.amount_cents) as reversed
             from payments x
-           where x.business_id = t.business_id and x.kind = 'reversal' and x.answers_id = t.id
+           where x.business_id = t.business_id and x.appointment_id = t.appointment_id
+             and x.kind = 'reversal' and x.answers_id = t.id
         ) r on true
        where t.business_id = ${businessId}
          and t.kind = 'tip'

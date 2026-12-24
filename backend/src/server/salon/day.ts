@@ -120,6 +120,8 @@ export const checkIn = salonRoute(
     const at = noLater(body.occurredAt, await clockNow(tx));
     if (before.status !== "scheduled") throw await outOfTurn(tx, businessId, before, "checked_in", at);
     const { after } = await move(tx, businessId, caller.id, before, "checked_in", at);
+    // The customer is at the counter. A reminder or a notice of a new time has nothing left to say.
+    await withdrawMessages(tx, businessId, before.id, ["booking", "reminder", "reschedule"]);
     return shownAppointment(tx, businessId, caller, after);
   },
 );
@@ -185,7 +187,8 @@ export const completePickup = salonRoute(
       .from(s.memberships)
       .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.id, before.groomerId)));
     // The customer is here, so a message still waiting to go out has nothing left to say.
-    await withdrawMessages(tx, businessId, before.id);
+    // Everything about the visit that was, and never a receipt, which goes out after the pet has left.
+    await withdrawMessages(tx, businessId, before.id, ["booking", "reminder", "reschedule", "ready", "ready_withdrawn"]);
     const { after } = await move(tx, businessId, caller.id, before, "completed", at, {
       releasedToContactId: contact?.id ?? null,
       // A contact is released to under the name the household gave.

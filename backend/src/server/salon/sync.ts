@@ -95,7 +95,7 @@ const shownChange = (row: typeof s.clientChanges.$inferSelect): Change => ({
   id: row.id,
   memberId: row.membershipId,
   operation: row.operation,
-  request: (row.request as Record<string, unknown> | null) ?? null,
+  request: (row.request as { path: string; body: unknown } | null) ?? null,
   appointmentId: appointmentOf(row.request),
   outcome: row.outcome,
   flagReason: row.flagReason,

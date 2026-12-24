@@ -318,6 +318,7 @@ components:
         - owner_approval_required
         - deposit_required
         - message_already_sent
+        - recipient_unavailable
         - member_has_appointments
         - subscription_suspended
         - rate_limited
@@ -4408,7 +4409,14 @@ components:
           type:
             - object
             - "null"
-          additionalProperties: {}
+          properties:
+            path:
+              type: string
+              description: The address the request was sent to, in lower case.
+            body:
+              description: The body the app sent. Null when there was none.
+          required:
+            - path
           description: What the app sent.
         appointmentId:
           type:
@@ -9655,11 +9663,17 @@ paths:
     post:
       operationId: retryMessage
       summary: Tries again to send a message that failed.
-      description: Only a failed message can be retried; any other is refused with
+      description: "Only a failed message can be retried; any other is refused with
         `message_already_sent`. The same message is sent again, so a status
-        change never gets a second message. A message that had not gone out when
-        its appointment was cancelled, marked a no-show or picked up is
-        withdrawn (`cancelled`), failed ones included, so it cannot be retried.
+        change never gets a second message. It goes to whoever the household's
+        messages go to now: its primary contact, on that contact's current
+        channel. When that contact has no channel or has not agreed to
+        appointment messages, the retry is refused with `recipient_unavailable`.
+        A message is withdrawn (`cancelled`), failed ones included, once it has
+        nothing left to say: every message about an appointment that was
+        cancelled or marked a no-show, a booking notice, reminder or notice of a
+        new time once the pet is checked in, and those plus any ready message
+        once the pet is picked up. A withdrawn message cannot be retried."
       tags:
         - messages
       security:
@@ -9703,7 +9717,8 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "409":
           description: "The change cannot be applied as sent. Codes:
-            `message_already_sent`, `idempotency_key_reused`."
+            `message_already_sent`, `recipient_unavailable`,
+            `idempotency_key_reused`."
           content:
             application/problem+json:
               schema:

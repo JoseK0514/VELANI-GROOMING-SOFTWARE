@@ -160,6 +160,7 @@ export const problemCodeSchema = z
     "owner_approval_required",
     "deposit_required",
     "message_already_sent",
+    "recipient_unavailable",
     "member_has_appointments",
     "subscription_suspended",
     "rate_limited",
