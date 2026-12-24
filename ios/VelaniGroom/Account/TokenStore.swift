@@ -50,6 +50,34 @@ struct KeychainTokenStore: TokenStore {
 }
 #endif
 
+/// Reads the stored token once and keeps it in memory, so a request never
+/// waits on the Keychain and a person stays signed in for this run even if
+/// the Keychain refuses a write.
+final class CachedTokenStore: TokenStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private let stored: any TokenStore
+    private var token: String?
+
+    init(_ stored: any TokenStore) {
+        self.stored = stored
+        self.token = stored.read()
+    }
+
+    func read() -> String? {
+        lock.withLock { token }
+    }
+
+    func save(_ token: String) {
+        lock.withLock { self.token = token }
+        stored.save(token)
+    }
+
+    func delete() {
+        lock.withLock { token = nil }
+        stored.delete()
+    }
+}
+
 /// Keeps the token in memory only. For tests and the debug scenes.
 final class MemoryTokenStore: TokenStore, @unchecked Sendable {
     private let lock = NSLock()

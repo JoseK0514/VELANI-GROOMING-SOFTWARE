@@ -56,7 +56,7 @@ jobs:
             -destination "id=$SIMULATOR" \
             -derivedDataPath build \
             -skipPackagePluginValidation \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY=- \
             | tee build.log | grep -E "error|warning:|Test Suite|Test run|✔|✘|passed|failed|BUILD|TEST" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" build.log
 

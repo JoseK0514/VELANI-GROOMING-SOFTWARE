@@ -72,6 +72,21 @@ struct SessionTests {
         #expect(account.calls == [.signOut])
     }
 
+    @Test("The cached store reads the stored token once and keeps both in step")
+    func cachedStore() {
+        let stored = MemoryTokenStore(token: "kept")
+        let cached = CachedTokenStore(stored)
+        #expect(cached.read() == "kept")
+
+        cached.save("new")
+        #expect(cached.read() == "new")
+        #expect(stored.read() == "new")
+
+        cached.delete()
+        #expect(cached.read() == nil)
+        #expect(stored.read() == nil)
+    }
+
     @Test("An invitation comes before anything else")
     func invitationFirst() {
         let account = ScriptedAccount(person: Fixture.person(salons: [Fixture.salon], invitations: [Fixture.invitation]))
