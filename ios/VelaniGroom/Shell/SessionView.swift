@@ -36,6 +36,7 @@ struct StartingView: View {
     var body: some View {
         VStack(spacing: Metrics.space24) {
             Wordmark()
+            Text("Probe string with no Spanish")
             PawProgress(size: 28)
                 .foregroundStyle(Palette.secondaryText.color)
         }
