@@ -52,7 +52,7 @@ enum DebugScene: String, CaseIterable {
                 failed: .sendingCode
             ))
         case .invitation:
-            SessionView(session: Self.session(Self.person(invitations: [Self.invitation])))
+            SessionView(session: Self.session(Self.person(invitations: [Self.sampleInvitation])))
         case .noSalon:
             SessionView(session: Self.session(Self.person()))
         case .createSalon:
@@ -60,9 +60,9 @@ enum DebugScene: String, CaseIterable {
                 CreateSalonView(session: Self.session(Self.person(name: "")))
             }
         case .salonPicker:
-            SessionView(session: Self.session(Self.person(salons: [Self.salon, Self.otherSalon])))
+            SessionView(session: Self.session(Self.person(salons: [Self.sampleSalon, Self.secondSalon])))
         case .home:
-            SessionView(session: Self.session(Self.person(salons: [Self.salon])))
+            SessionView(session: Self.session(Self.person(salons: [Self.sampleSalon])))
         case .starting:
             StartingView()
         case .unreachable:
@@ -70,21 +70,21 @@ enum DebugScene: String, CaseIterable {
         }
     }
 
-    private static let salon = Membership(
+    private static let sampleSalon = Membership(
         businessId: "scene-salon",
         businessName: "Salón Patitas",
         memberId: "scene-member",
         roles: Roles(frontDesk: true, groomer: true)
     )
 
-    private static let otherSalon = Membership(
+    private static let secondSalon = Membership(
         businessId: "scene-salon-2",
         businessName: "Peluquería Canina Luna",
         memberId: "scene-member-2",
         roles: Roles(groomer: true)
     )
 
-    private static let invitation = Invitation(
+    private static let sampleInvitation = Invitation(
         businessId: "scene-invitation",
         businessName: "Salón Patitas",
         roles: Roles(groomer: true),
