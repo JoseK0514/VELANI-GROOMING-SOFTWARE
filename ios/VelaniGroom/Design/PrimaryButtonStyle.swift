@@ -52,7 +52,7 @@ private struct PrimaryButtonBody: View {
     }
 
     private var label: Color {
-        guard isEnabled else { return Palette.secondaryText.color }
+        guard isEnabled else { return Palette.onFill.color }
         return switch kind {
         case .brand: Palette.onBrand.color
         case .destructive: Palette.onDangerFill.color

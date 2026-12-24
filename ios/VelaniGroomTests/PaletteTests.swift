@@ -39,8 +39,8 @@ struct PaletteTests {
 
     @Test(arguments: Appearance.allCases)
     func aButtonThatCannotBeUsedStillShowsItsLabel(_ appearance: Appearance) {
-        let ratio = contrast(value(Palette.secondaryText, appearance), value(Palette.fill, appearance))
-        #expect(ratio >= 3, "the label of an unavailable button is \(ratio) to 1")
+        let ratio = contrast(value(Palette.onFill, appearance), value(Palette.fill, appearance))
+        #expect(ratio >= 4.5, "the label of an unavailable button is \(ratio) to 1")
     }
 
     private func value(_ tone: Tone, _ appearance: Appearance) -> UInt32 {

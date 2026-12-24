@@ -41,6 +41,8 @@ enum Palette {
     static let separator = Tone(light: 0xE3E3E8, dark: 0x38383A)
     /// The fill of a control that cannot be used right now.
     static let fill = Tone(light: 0xE4E4EA, dark: 0x2C2C2E)
+    /// The label on that fill. Quieter than a live button, still easy to read.
+    static let onFill = Tone(light: 0x55555A, dark: 0xB4B4B9)
 }
 
 extension UIColor {

@@ -33,20 +33,30 @@ private struct ControlsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space24) {
-                GalleryGroup(name: "Primary action") {
+                GalleryGroup(name: "Main action, ready to tap") {
                     Button("Check in") {}
                         .buttonStyle(.primary)
+                }
+                GalleryGroup(name: "Main action, not available yet") {
                     Button("Check in") {}
                         .buttonStyle(.primary)
                         .disabled(true)
+                }
+                GalleryGroup(name: "Action that removes or cancels something") {
                     Button("Mark as no-show") {}
                         .buttonStyle(.primaryDestructive)
+                }
+                GalleryGroup(name: "Way out") {
                     Button("Cancel") {}
                         .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget)
                 }
-                GalleryGroup(name: "After a change") {
+                GalleryGroup(name: "A change was sent") {
                     StatusNote(.working, title: "Saving")
+                }
+                GalleryGroup(name: "The server confirmed it") {
                     StatusNote(.done, title: "Saved")
+                }
+                GalleryGroup(name: "It did not go through") {
                     StatusNote(
                         .failed,
                         title: "Not saved.",
@@ -54,6 +64,8 @@ private struct ControlsPage: View {
                         actionTitle: "Try again",
                         action: {}
                     )
+                }
+                GalleryGroup(name: "Two people changed the same visit") {
                     StatusNote(
                         .review,
                         title: "Needs review.",
@@ -147,7 +159,7 @@ private struct GalleryGroup<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.space12) {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
             Text(verbatim: name)
                 .font(.footnote)
                 .foregroundStyle(Palette.secondaryText.color)
