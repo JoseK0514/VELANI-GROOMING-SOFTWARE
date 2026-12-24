@@ -72,7 +72,7 @@ enum SampleDay {
         "Luna", "Javier Rivera", .checkedIn, from: at(8, 30), groomer: sonia, priceAccepted: true, dueCents: 4800
     )
     private static let toby = visit("Toby", "Elena Cruz", .inProgress, from: at(8), dueCents: 5500)
-    private static let bella = visit("Bella", "Pedro Morales", .ready, from: at(8), groomer: sonia, dueCents: 5500)
+    static let bella = visit("Bella", "Pedro Morales", .ready, from: at(8), groomer: sonia, dueCents: 5500)
     private static let simba = visit("Simba", "Rosa Vélez", .completed, from: at(8), services: [bath])
     private static let kira = visit("Kira", "Ángel Torres", .noShow, from: at(8, 30), groomer: sonia)
 
@@ -130,9 +130,25 @@ enum SampleDay {
         missingDocuments: [.vaccinationRecord]
     )
 
+    static let bellaInFull = VisitDetail(
+        visit: bella,
+        contacts: [
+            VisitContact(id: "scene-contact-3", name: "Pedro Morales", phone: "(787) 555-0118", isPrimary: true, mayPickUp: true),
+        ],
+        events: [
+            VisitEvent(id: "scene-event-3", status: .scheduled, from: nil, at: at(16, 40, daysAgo: 6), actorId: andres.id),
+            VisitEvent(id: "scene-event-4", status: .checkedIn, from: .scheduled, at: at(8, 4), actorId: andres.id),
+            VisitEvent(id: "scene-event-5", status: .inProgress, from: .checkedIn, at: at(8, 20), actorId: sonia.id),
+            VisitEvent(id: "scene-event-6", status: .ready, from: .inProgress, at: at(10, 42), actorId: sonia.id),
+        ],
+        acceptedTotalCents: 5500,
+        missingAgreements: [],
+        missingDocuments: []
+    )
+
     /// A salon that answers with this day.
     static func salon(day: SalonDay = busyDay, failing: ScriptedSalon.Call? = nil) -> ScriptedSalon {
-        let salon = ScriptedSalon(locations: [location], staff: staff, day: day, visits: [maxInFull])
+        let salon = ScriptedSalon(locations: [location], staff: staff, day: day, visits: [maxInFull, bellaInFull])
         if let failing {
             salon.fail(failing, with: .offline)
         }

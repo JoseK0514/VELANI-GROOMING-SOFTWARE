@@ -51,6 +51,7 @@ final class TodayModel {
         salon: Membership,
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = Date.init,
+        location: SalonLocation? = nil,
         day: SalonDay? = nil,
         loadedAt: Date? = nil,
         failure: APIFailure? = nil
@@ -59,6 +60,8 @@ final class TodayModel {
         self.salon = salon
         self.defaults = defaults
         self.now = now
+        self.location = location
+        self.locations = location.map { [$0] } ?? []
         self.day = day
         self.loadedAt = loadedAt
         self.failure = failure

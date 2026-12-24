@@ -52,6 +52,14 @@ struct VisitView: View {
         .background(Palette.screen.color)
         .navigationTitle(Text(verbatim: model.visit?.petName ?? ""))
         .navigationBarTitleDisplayMode(.inline)
+        // The name is the first line of the page, so the bar does not repeat it.
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .accessibilityHidden(true)
+            }
+        }
         .refreshable { await model.load() }
         .task { await model.load() }
     }

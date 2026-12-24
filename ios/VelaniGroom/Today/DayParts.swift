@@ -122,10 +122,12 @@ struct DayRow: View {
         if arriving || showsGroomer {
             VStack(alignment: alignment, spacing: 2) {
                 if arriving {
+                    // The time is never cut short. A long groomer name gives way first.
                     Text(verbatim: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))
                         .font(.subheadline)
                         .monospacedDigit()
                         .foregroundStyle(Palette.text.color)
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 }
                 if showsGroomer {
                     if let groomer = visit.groomer {

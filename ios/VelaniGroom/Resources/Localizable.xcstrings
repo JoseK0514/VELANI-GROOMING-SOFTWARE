@@ -720,7 +720,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Última lectura: %@."
+            "value" : "Última lectura: %@"
           }
         }
       }

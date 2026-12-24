@@ -25,6 +25,7 @@ enum DebugScene: String, CaseIterable {
     case attentionList
     case visit
     case visitUnread
+    case visitReady
     case calendar
     case more
 
@@ -91,7 +92,12 @@ enum DebugScene: String, CaseIterable {
             let session = Self.session(Self.person(salons: [Self.sampleSalon]), salon: SampleDay.salon())
             NavigationStack {
                 AttentionListView(
-                    model: TodayModel(session: session, salon: Self.sampleSalon, day: SampleDay.busyDay),
+                    model: TodayModel(
+                        session: session,
+                        salon: Self.sampleSalon,
+                        location: SampleDay.location,
+                        day: SampleDay.busyDay
+                    ),
                     kind: .notConfirmed
                 )
             }
@@ -99,6 +105,8 @@ enum DebugScene: String, CaseIterable {
             Self.visitScreen(salon: SampleDay.salon())
         case .visitUnread:
             Self.visitScreen(salon: SampleDay.salon(failing: .visit))
+        case .visitReady:
+            Self.visitScreen(SampleDay.bella, salon: SampleDay.salon())
         case .calendar:
             Self.tabs(salon: SampleDay.salon(), start: .calendar)
         case .more:
@@ -117,18 +125,24 @@ enum DebugScene: String, CaseIterable {
         let session = Self.session(Self.person(salons: [membership, secondSalon]), salon: salon)
         // A list that was read a few minutes ago, for the scene where the reload fails.
         let model = loaded.map {
-            TodayModel(session: session, salon: membership, day: $0, loadedAt: Date.now.addingTimeInterval(-240))
+            TodayModel(
+                session: session,
+                salon: membership,
+                location: SampleDay.location,
+                day: $0,
+                loadedAt: Date.now.addingTimeInterval(-240)
+            )
         }
         return MainTabs(session: session, salon: membership, start: start, today: model)
     }
 
     /// One visit, opened the way a tap on its row opens it.
     @MainActor
-    private static func visitScreen(salon: any SalonAPI) -> some View {
+    private static func visitScreen(_ visit: DayVisit = SampleDay.max, salon: any SalonAPI) -> some View {
         let session = Self.session(Self.person(salons: [sampleSalon]), salon: salon)
         return NavigationStack {
             VisitView(
-                model: VisitModel(session: session, salon: sampleSalon, visitId: SampleDay.max.id, known: SampleDay.max),
+                model: VisitModel(session: session, salon: sampleSalon, visitId: visit.id, known: visit),
                 zone: SampleDay.location.timeZone,
                 staff: SampleDay.staff
             )

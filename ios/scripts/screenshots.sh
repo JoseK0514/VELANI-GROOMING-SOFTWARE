@@ -12,7 +12,7 @@ OUT="$3"
 BUNDLE="com.velanigroom.app"
 
 SCENES="signInEmail signInCode signInWrongCode signInChecking signInOffline invitation noSalon createSalon salonPicker starting unreachable"
-SCENES="$SCENES today todayGroomer todayStale todayEmpty todayReading todayUnread attentionList visit visitUnread calendar more"
+SCENES="$SCENES today todayGroomer todayStale todayEmpty todayReading todayUnread attentionList visit visitUnread visitReady calendar more"
 LARGE_SCENES="signInCode signInWrongCode invitation createSalon today todayStale visit"
 
 mkdir -p "$OUT"
