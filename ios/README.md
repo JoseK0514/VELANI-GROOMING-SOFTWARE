@@ -1,6 +1,7 @@
 # iPhone app
 
-Swift and SwiftUI, iOS 18 and later, no third-party interface libraries.
+Swift and SwiftUI, iOS 18 and later, no third-party interface libraries. The
+only packages are Apple's, for the generated API client.
 
 ## Layout
 
@@ -8,6 +9,7 @@ Swift and SwiftUI, iOS 18 and later, no third-party interface libraries.
 | --- | --- |
 | `project.yml` | The definition of the Xcode project. The project file is generated from it. |
 | `VelaniGroom/App` | The app's entry point. |
+| `VelaniGroom/API` | How the app reaches the server. The client itself is generated from `contract/openapi.yaml` on every build. |
 | `VelaniGroom/Design` | The design system: colors, sizes, the primary button, the paw, status lines. |
 | `VelaniGroom/Gallery` | A debug-only catalog that shows each part of the design system in each state. |
 | `VelaniGroom/Resources` | Colors and icon for the system, and `Localizable.xcstrings` with English and Spanish. |
@@ -16,16 +18,21 @@ Swift and SwiftUI, iOS 18 and later, no third-party interface libraries.
 
 ## Open it on a Mac
 
-The project file is not committed. Create it once, and again after
-`project.yml` changes:
+The project file is not committed. It is created by a script that also copies
+the API contract to where the client generator reads it. Run the script once
+after cloning, and again whenever `contract/openapi.yaml` or `project.yml`
+changes:
 
 ```bash
 brew install xcodegen
 ```
 
 ```bash
-cd ios && xcodegen generate && open VelaniGroom.xcodeproj
+ios/scripts/prepare.sh && open ios/VelaniGroom.xcodeproj
 ```
+
+The first build asks to trust the OpenAPIGenerator plugin. It is Apple's, and
+it is what writes the API client.
 
 ## Checks
 
@@ -50,5 +57,4 @@ a real iPhone.
 
 ## Not here yet
 
-The API client, generated from `contract/openapi.yaml` with Apple's Swift
-OpenAPI Generator, and every real screen.
+Every real screen, starting with sign-in.
