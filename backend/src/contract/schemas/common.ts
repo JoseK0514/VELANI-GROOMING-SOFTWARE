@@ -152,6 +152,7 @@ export const problemCodeSchema = z
     "owner_approval_required",
     "deposit_required",
     "message_already_sent",
+    "member_has_appointments",
     "subscription_suspended",
     "rate_limited",
     "service_unavailable",
@@ -190,7 +191,7 @@ export const problemSchema = z
       .optional()
       .openapi({
         description:
-          "Facts the app needs to act on the error. With `capacity_full` it has the shape of `CapacityFullData`.",
+          "Facts the app needs to act on the error. With `capacity_full` it has the shape of `CapacityFullData`, and with `member_has_appointments` the shape of `MemberHasAppointmentsData`.",
       }),
   })
   .openapi("Problem");
@@ -222,6 +223,20 @@ export const capacityFullDataSchema = z
   })
   .openapi("CapacityFullData");
 export type CapacityFullData = z.infer<typeof capacityFullDataSchema>;
+
+/** The `data` of a `member_has_appointments` problem. */
+export const memberHasAppointmentsDataSchema = z
+  .object({
+    openAppointments: z.int().min(1).openapi({
+      description:
+        "How many appointments still name this person as groomer or bather: scheduled, checked in, in progress or ready, today or later.",
+    }),
+    nextServiceDate: calendarDaySchema.openapi({
+      description: "The day of the earliest one.",
+    }),
+  })
+  .openapi("MemberHasAppointmentsData");
+export type MemberHasAppointmentsData = z.infer<typeof memberHasAppointmentsDataSchema>;
 
 /** The `data` of an `invalid_transition` or `correction_not_allowed` problem. */
 export const statusConflictDataSchema = z

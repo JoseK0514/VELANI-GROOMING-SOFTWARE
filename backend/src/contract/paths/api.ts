@@ -1,6 +1,7 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import {
   capacityFullDataSchema,
+  memberHasAppointmentsDataSchema,
   idSchema,
   type ProblemCode,
   problemSchema,
@@ -124,6 +125,7 @@ export function createApi(registry: OpenAPIRegistry): Api {
   });
 
   registry.register("CapacityFullData", capacityFullDataSchema);
+  registry.register("MemberHasAppointmentsData", memberHasAppointmentsDataSchema);
   registry.register("StatusConflictData", statusConflictDataSchema);
 
   function op(operation: Operation): void {
@@ -171,6 +173,9 @@ export function createApi(registry: OpenAPIRegistry): Api {
             : "") +
           (conflicts.includes("invalid_transition")
             ? " With `invalid_transition` or `correction_not_allowed`, `data` has the shape of `#/components/schemas/StatusConflictData`: the status the appointment has now, who changed it last and when."
+            : "") +
+          (conflicts.includes("member_has_appointments")
+            ? " With `member_has_appointments`, `data` has the shape of `#/components/schemas/MemberHasAppointmentsData`: how many open appointments still name the person and the day of the earliest."
             : ""),
         content: problemContent,
       };

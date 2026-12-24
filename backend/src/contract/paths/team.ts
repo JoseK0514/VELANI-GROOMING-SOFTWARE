@@ -70,9 +70,10 @@ export function registerTeamPaths({ op }: Api): void {
     tag: "team",
     summary: "Removes a person from the salon.",
     description:
-      "The person can no longer sign in to this salon. Everything they recorded stays. The salon must keep at least one active owner.",
+      "The person can no longer sign in to this salon. Everything they recorded stays. The salon must keep at least one active owner. Refused with `member_has_appointments` while the person is the groomer or the bather of an appointment that is still open, today or later: the owner reassigns those first, and `listAppointments` with `groomerId` finds them.",
     roles: ownerOnly,
     params: ids("memberId"),
+    conflicts: ["member_has_appointments"],
     ok: { description: "The member, now removed.", schema: memberSchema },
   });
 

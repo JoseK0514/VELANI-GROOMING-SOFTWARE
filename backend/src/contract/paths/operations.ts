@@ -113,8 +113,8 @@ export function registerReportPaths({ op }: Api): void {
     tag: "reports",
     summary: "Shows each groomer's completed work, commission and tips between two dates.",
     description:
-      "Counts appointments completed with a service date in the range. Commission uses the rate copied to each appointment when it completed, before or after discounts as the salon has set. A groomer receives only their own line.",
-    roles: everyone,
+      "Counts appointments completed with a service date in the range. Commission uses the rate copied to each appointment when it completed, before or after discounts as the salon has set. An owner receives every line. A groomer receives only their own line. Front desk cannot read this report: what each person earns stays with the owner.",
+    roles: ["owner", "groomer"],
     query: getCommissionReportQuerySchema,
     ok: { description: "One line for each groomer.", schema: commissionReportSchema },
   });

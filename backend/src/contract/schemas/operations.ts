@@ -31,6 +31,10 @@ export const messageSchema = z
     appointmentEventId: idSchema.nullable().openapi({
       description: "The status change this message announces, when it announces one.",
     }),
+    changeId: idSchema.nullable().openapi({
+      description:
+        "With `reschedule`: the `Idempotency-Key` of the request that moved the appointment. Each move sends one message.",
+    }),
     event: messageEventSchema,
     channel: contactChannelSchema,
     language: languageSchema,

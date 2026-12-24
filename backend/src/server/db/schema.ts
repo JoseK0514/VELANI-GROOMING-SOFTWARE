@@ -241,6 +241,28 @@ export const dropOffWindows = pgTable(
 );
 
 /**
+ * When a location is open, one row for each day of the week it opens.
+ * A weekday with no row is a day the location is closed.
+ */
+export const locationHours = pgTable(
+  "location_hours",
+  {
+    businessId: businessId(),
+    locationId: uuid("location_id").notNull(),
+    /** 0 is Sunday, 6 is Saturday. */
+    weekday: smallint("weekday").notNull(),
+    opensAt: time("opens_at").notNull(),
+    closesAt: time("closes_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.businessId, t.locationId, t.weekday] }),
+    link("location_hours_location", [t.businessId, t.locationId], locations),
+    check("location_hours_weekday", sql`${t.weekday} between 0 and 6`),
+    check("location_hours_order", sql`${t.closesAt} > ${t.opensAt}`),
+  ],
+);
+
+/**
  * A person's place in one salon. The roles live here, and one person can
  * hold all three. An invited person has no user until they first sign in.
  */
@@ -827,7 +849,10 @@ export const appointmentEvents = pgTable(
   ],
 );
 
-/** The customer's acceptance of the final price. Extra work adds a new one. */
+/**
+ * The customer's acceptance of the final price. Extra work adds a new one
+ * that states the whole price again. The latest one is the price in force.
+ */
 export const priceAcceptances = pgTable(
   "price_acceptances",
   {
@@ -1070,6 +1095,8 @@ export const messageLog = pgTable(
     appointmentId: uuid("appointment_id"),
     /** The status change this message announces, for ready and its withdrawal. */
     appointmentEventId: uuid("appointment_event_id"),
+    /** The move this message announces, for a reschedule. */
+    clientChangeId: uuid("client_change_id"),
     event: messageEvent("event").notNull(),
     channel: contactChannel("channel").notNull(),
     language: language("language").notNull(),
@@ -1085,6 +1112,7 @@ export const messageLog = pgTable(
     link("message_log_contact", [t.businessId, t.contactId], customerContacts),
     link("message_log_appointment", [t.businessId, t.appointmentId], appointments),
     link("message_log_event", [t.businessId, t.appointmentEventId], appointmentEvents),
+    link("message_log_change", [t.businessId, t.clientChangeId], clientChanges),
     // A ready message always names the status change it announces.
     check(
       "message_log_ready_names_its_event",
@@ -1095,10 +1123,19 @@ export const messageLog = pgTable(
     uniqueIndex("message_log_once_per_status_change_key")
       .on(t.businessId, t.appointmentEventId)
       .where(sql`${t.appointmentEventId} is not null`),
+    // A reschedule message always names the move it announces, and nothing
+    // else does. An appointment moved twice sends two messages, one per move.
+    check(
+      "message_log_reschedule_names_its_change",
+      sql`(${t.event} = 'reschedule') = (${t.clientChangeId} is not null)`,
+    ),
+    uniqueIndex("message_log_once_per_move_key")
+      .on(t.businessId, t.clientChangeId)
+      .where(sql`${t.clientChangeId} is not null`),
     // Every other event sends at most one message per appointment.
     uniqueIndex("message_log_once_key")
       .on(t.businessId, t.appointmentId, t.event)
-      .where(sql`${t.appointmentEventId} is null`),
+      .where(sql`${t.appointmentEventId} is null and ${t.clientChangeId} is null`),
     index("message_log_failed_idx")
       .on(t.businessId, t.createdAt)
       .where(sql`${t.status} = 'failed'`),

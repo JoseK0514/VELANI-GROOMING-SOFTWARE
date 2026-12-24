@@ -91,7 +91,7 @@ export function registerSchedulingPaths({ op }: Api): void {
     operationId: "rescheduleAppointment",
     tag: "scheduling",
     summary: "Moves an appointment to another day or drop-off time.",
-    description: `The old place is released and the new one is taken together, or nothing changes. ${onlyWhileScheduled}`,
+    description: `The old place is released and the new one is taken together, or nothing changes. Each move queues one reschedule message to the customer, so an appointment moved twice sends two. ${onlyWhileScheduled}`,
     roles: office,
     params: ids("appointmentId"),
     body: rescheduleAppointmentBodySchema,

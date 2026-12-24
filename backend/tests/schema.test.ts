@@ -44,7 +44,7 @@ describe("every table is protected", () => {
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r' order by 1`,
     );
-    expect(tables.rows).toHaveLength(32);
+    expect(tables.rows).toHaveLength(33);
     for (const row of tables.rows) {
       expect(row, row.name).toMatchObject({ enabled: true, forced: true });
       expect(row.policies, row.name).toBeGreaterThan(0);
@@ -52,7 +52,7 @@ describe("every table is protected", () => {
   });
 
   it("carries the business id on every table except users and businesses", () => {
-    expect(salonTables).toHaveLength(30);
+    expect(salonTables).toHaveLength(31);
   });
 });
 
@@ -170,6 +170,9 @@ describe("a signed-in person who has not chosen a salon", () => {
   });
 
   it("does not see a salon they were removed from", async () => {
+    // The owner grooms the salon's one appointment. It needs another groomer first.
+    const reassign = "update appointments set groomer_id = $1 where groomer_id = $2";
+    await owner.query(reassign, [b.groomer, b.owner]);
     await owner.query("update memberships set status = 'removed' where id = $1", [b.owner]);
     try {
       await withUser(b.user, async (tx) => {
@@ -177,6 +180,7 @@ describe("a signed-in person who has not chosen a salon", () => {
       });
     } finally {
       await owner.query("update memberships set status = 'active' where id = $1", [b.owner]);
+      await owner.query(reassign, [b.owner, b.groomer]);
     }
   });
 });

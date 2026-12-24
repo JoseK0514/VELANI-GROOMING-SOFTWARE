@@ -4,6 +4,7 @@ import {
   locationListSchema,
   locationSchema,
   replaceDropOffWindowsBodySchema,
+  replaceLocationHoursBodySchema,
   updateBusinessBodySchema,
   updateLocationBodySchema,
 } from "../schemas";
@@ -77,5 +78,19 @@ export function registerBusinessPaths({ op }: Api): void {
     params: ids("locationId"),
     body: replaceDropOffWindowsBodySchema,
     ok: { description: "The location with its new windows.", schema: locationSchema },
+  });
+
+  op({
+    method: "put",
+    path: "/locations/{locationId}/hours",
+    operationId: "replaceLocationHours",
+    tag: "business",
+    summary: "Sets the hours a location is open on each day of the week.",
+    description:
+      "Takes the full week. Messages to customers quote the closing time of the day, and a pet still in the salon after closing is flagged on Today. Appointments already booked are not changed.",
+    roles: ownerOnly,
+    params: ids("locationId"),
+    body: replaceLocationHoursBodySchema,
+    ok: { description: "The location with its new hours.", schema: locationSchema },
   });
 }

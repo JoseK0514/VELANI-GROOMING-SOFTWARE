@@ -24,7 +24,7 @@ const description = `The only definition of the API. Generated from the backend'
 Rules that hold for every operation:
 
 - **Salon.** Everything except \`/health\` and \`/me\` sits under \`/api/v1/businesses/{businessId}\`. A caller who is not an active member of that salon gets 403 \`forbidden\`.
-- **Sign-in.** Every operation except \`/health\` needs the session token as \`Authorization: Bearer\`.
+- **Sign-in.** Every operation except \`/health\` needs the session token as \`Authorization: Bearer\`. Staff sign in with their email and a six-digit code sent to it; there are no passwords. The operations that issue and renew the token are added with the sign-in provider, before any other route is built.
 - **Roles.** \`x-roles\` lists who may call an operation: \`owner\`, \`front_desk\`, \`groomer\`. Where a groomer is limited to their own assignments, the description says so; those are the appointments where they are the groomer or the bather.
 - **Ids.** Ids are UUIDs created by the app, so every create carries its own \`id\`.
 - **Safe retries.** Every change carries an \`Idempotency-Key\`. Sending the same key again returns the stored answer.

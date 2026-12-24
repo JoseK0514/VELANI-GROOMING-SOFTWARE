@@ -80,6 +80,9 @@ export async function seedSalon(label: string, language: "en" | "es") {
       await tx
         .insert(s.dropOffWindows)
         .values({ ...b, locationId: ids.location, opensAt: "08:00", closesAt: "09:30" });
+      await tx
+        .insert(s.locationHours)
+        .values({ ...b, locationId: ids.location, weekday: 1, opensAt: "08:00", closesAt: "17:00" });
       await tx.insert(s.staffShifts).values({
         ...b,
         membershipId: ids.owner,

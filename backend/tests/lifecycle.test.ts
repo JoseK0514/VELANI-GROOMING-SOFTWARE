@@ -497,6 +497,114 @@ describe("messages after a correction", () => {
   });
 });
 
+describe("messages after an appointment is moved", () => {
+  /** The stored request that moved the appointment, as the API keeps one for every change. */
+  async function moved(): Promise<string> {
+    const change = randomUUID();
+    await as(boss, (tx) =>
+      tx.insert(s.clientChanges).values({
+        businessId: a.business,
+        id: change,
+        membershipId: boss.member,
+        operation: "rescheduleAppointment",
+        outcome: "applied",
+      }),
+    );
+    return change;
+  }
+  const send = (appointment: string, event: "reschedule" | "booking", change?: string) =>
+    as(boss, (tx) =>
+      tx.insert(s.messageLog).values({
+        businessId: a.business,
+        customerId: a.customer,
+        contactId: a.contact,
+        appointmentId: appointment,
+        clientChangeId: change,
+        event,
+        channel: "whatsapp",
+        language: "es",
+      }),
+    );
+
+  it("refuses a reschedule message that names no move", async () => {
+    const booked = await book();
+    expect(await refusal(send(booked.id, "reschedule"))).toMatch(/message_log_reschedule_names_its_change/);
+  });
+
+  it("refuses any other message that names a move", async () => {
+    const booked = await book();
+    expect(await refusal(send(booked.id, "booking", await moved()))).toMatch(
+      /message_log_reschedule_names_its_change/,
+    );
+  });
+
+  it("sends one message for each move, never two for the same move", async () => {
+    const booked = await book();
+    const first = await moved();
+    await send(booked.id, "reschedule", first);
+    expect(await refusal(send(booked.id, "reschedule", first))).toMatch(/message_log_once_per_move_key/);
+
+    // Moved a second time: the customer hears about this move too.
+    const second = await moved();
+    await send(booked.id, "reschedule", second);
+    const sent = await as(boss, (tx) =>
+      tx
+        .select({ change: s.messageLog.clientChangeId })
+        .from(s.messageLog)
+        .where(and(eq(s.messageLog.appointmentId, booked.id), eq(s.messageLog.event, "reschedule"))),
+    );
+    expect(sent.map((row) => row.change).sort()).toEqual([first, second].sort());
+  });
+});
+
+describe("removing staff", () => {
+  const remove = (who: Staff) =>
+    as(boss, (tx) => tx.update(s.memberships).set({ status: "removed" }).where(eq(s.memberships.id, who.member)));
+  const change = (appointment: string, values: Partial<typeof s.appointments.$inferInsert>) =>
+    as(boss, (tx) => tx.update(s.appointments).set(values).where(eq(s.appointments.id, appointment)));
+  const statusOfMember = (who: Staff) =>
+    as(boss, async (tx) => {
+      const rows = await tx.select({ status: s.memberships.status }).from(s.memberships).where(eq(s.memberships.id, who.member));
+      return rows[0]?.status;
+    });
+
+  it("refuses while the groomer still has an appointment ahead, and allows it once reassigned", async () => {
+    const leaver = await addStaff("leaving-groomer", { isGroomer: true });
+    const booked = await book();
+    await change(booked.id, { groomerId: leaver.member });
+    expect(await refusal(remove(leaver))).toMatch(/has 1 open appointments and cannot be removed/);
+    expect(await statusOfMember(leaver)).toBe("active");
+
+    await change(booked.id, { groomerId: groomer.member });
+    await remove(leaver);
+    expect(await statusOfMember(leaver)).toBe("removed");
+  });
+
+  it("counts appointments where the person is the bather", async () => {
+    const leaver = await addStaff("leaving-bather", { isGroomer: true });
+    const booked = await book();
+    await change(booked.id, { batherId: leaver.member });
+    expect(await refusal(remove(leaver))).toMatch(/has 1 open appointments and cannot be removed/);
+  });
+
+  it("counts a pet that is in the salon today", async () => {
+    const leaver = await addStaff("leaving-mid-groom", { isGroomer: true });
+    const booked = await appointmentIn("in_progress");
+    await change(booked.id, { groomerId: leaver.member });
+    expect(await refusal(remove(leaver))).toMatch(/has 1 open appointments and cannot be removed/);
+  });
+
+  it("ignores appointments that are cancelled or in the past", async () => {
+    const leaver = await addStaff("leaving-clear", { isGroomer: true });
+    const cancelled = await appointmentIn("cancelled");
+    await change(cancelled.id, { groomerId: leaver.member });
+    const old = await book();
+    await change(old.id, { groomerId: leaver.member, serviceDate: "2020-03-02" });
+    await remove(leaver);
+    expect(await statusOfMember(leaver)).toBe("removed");
+  });
+});
+
 describe("requests that arrive at the same moment", () => {
   const settle = async (work: Promise<unknown>[]) => {
     const results = await Promise.allSettled(work);

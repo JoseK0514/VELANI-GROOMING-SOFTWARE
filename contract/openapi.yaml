@@ -16,7 +16,9 @@ info:
     that salon gets 403 `forbidden`.
 
     - **Sign-in.** Every operation except `/health` needs the session token as
-    `Authorization: Bearer`.
+    `Authorization: Bearer`. Staff sign in with their email and a six-digit code
+    sent to it; there are no passwords. The operations that issue and renew the
+    token are added with the sign-in provider, before any other route is built.
 
     - **Roles.** `x-roles` lists who may call an operation: `owner`,
     `front_desk`, `groomer`. Where a groomer is limited to their own
@@ -184,6 +186,21 @@ components:
         - groomerId
         - dropOffFrom
         - dropOffTo
+    MemberHasAppointmentsData:
+      type: object
+      properties:
+        openAppointments:
+          type: integer
+          minimum: 1
+          description: "How many appointments still name this person as groomer or bather:
+            scheduled, checked in, in progress or ready, today or later."
+        nextServiceDate:
+          type: string
+          format: date
+          description: The day of the earliest one.
+      required:
+        - openAppointments
+        - nextServiceDate
     StatusConflictData:
       type: object
       properties:
@@ -255,7 +272,8 @@ components:
           type: object
           additionalProperties: {}
           description: Facts the app needs to act on the error. With `capacity_full` it
-            has the shape of `CapacityFullData`.
+            has the shape of `CapacityFullData`, and with
+            `member_has_appointments` the shape of `MemberHasAppointmentsData`.
       required:
         - code
         - status
@@ -283,6 +301,7 @@ components:
         - owner_approval_required
         - deposit_required
         - message_already_sent
+        - member_has_appointments
         - subscription_suspended
         - rate_limited
         - service_unavailable
@@ -525,6 +544,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DropOffWindow"
+        hours:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocationHours"
+          description: Opening hours in the location's time zone, at most one entry for
+            each weekday. A weekday that is missing is a day the location is
+            closed. Empty until the salon sets its hours.
       required:
         - id
         - name
@@ -535,6 +561,7 @@ components:
         - archivedAt
         - version
         - dropOffWindows
+        - hours
     DropOffWindow:
       type: object
       properties:
@@ -551,6 +578,26 @@ components:
           description: A time of day at the location, HH:MM in 24-hour form.
       required:
         - id
+        - opensAt
+        - closesAt
+    LocationHours:
+      type: object
+      properties:
+        weekday:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 is Sunday, 6 is Saturday.
+        opensAt:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: A time of day at the location, HH:MM in 24-hour form.
+        closesAt:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: A time of day at the location, HH:MM in 24-hour form.
+      required:
+        - weekday
         - opensAt
         - closesAt
     CreateLocationBody:
@@ -632,6 +679,18 @@ components:
           description: The full list. A window that is not sent is removed.
       required:
         - windows
+    ReplaceLocationHoursBody:
+      type: object
+      properties:
+        hours:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocationHours"
+          maxItems: 7
+          description: The full week. A weekday that is not sent becomes a closed day. Two
+            entries for the same weekday are refused.
+      required:
+        - hours
     MemberList:
       type: object
       properties:
@@ -3980,6 +4039,13 @@ components:
             - "null"
           format: uuid
           description: The status change this message announces, when it announces one.
+        changeId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "With `reschedule`: the `Idempotency-Key` of the request that moved
+            the appointment. Each move sends one message."
         event:
           $ref: "#/components/schemas/MessageEvent"
         channel:
@@ -4006,6 +4072,7 @@ components:
         - contactId
         - appointmentId
         - appointmentEventId
+        - changeId
         - event
         - channel
         - language
@@ -4629,6 +4696,74 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/businesses/{businessId}/locations/{locationId}/hours:
+    put:
+      operationId: replaceLocationHours
+      summary: Sets the hours a location is open on each day of the week.
+      description: Takes the full week. Messages to customers quote the closing time
+        of the day, and a pet still in the salon after closing is flagged on
+        Today. Appointments already booked are not changed.
+      tags:
+        - business
+      security:
+        - sessionToken: []
+      x-roles: *a4
+      parameters:
+        - *a2
+        - *a3
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: locationId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceLocationHoursBody"
+      responses:
+        "200":
+          description: The location with its new hours.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+        "401":
+          description: "There is no valid session token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "The caller may not do this. Codes: `forbidden`,
+            `subscription_suspended`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "A record named in the path does not exist in this salon. Code:
+            `not_found`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "The change cannot be applied as sent. Code:
+            `idempotency_key_reused`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/businesses/{businessId}/members:
     get:
       operationId: listMembers
@@ -4837,8 +4972,12 @@ paths:
     post:
       operationId: removeMember
       summary: Removes a person from the salon.
-      description: The person can no longer sign in to this salon. Everything they
-        recorded stays. The salon must keep at least one active owner.
+      description: "The person can no longer sign in to this salon. Everything they
+        recorded stays. The salon must keep at least one active owner. Refused
+        with `member_has_appointments` while the person is the groomer or the
+        bather of an appointment that is still open, today or later: the owner
+        reassigns those first, and `listAppointments` with `groomerId` finds
+        them."
       tags:
         - team
       security:
@@ -4881,8 +5020,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "The change cannot be applied as sent. Code:
-            `idempotency_key_reused`."
+          description: "The change cannot be applied as sent. Codes:
+            `member_has_appointments`, `idempotency_key_reused`. With
+            `member_has_appointments`, `data` has the shape of
+            `#/components/schemas/MemberHasAppointmentsData`: how many open
+            appointments still name the person and the day of the earliest."
           content:
             application/problem+json:
               schema:
@@ -7685,8 +7827,10 @@ paths:
       operationId: rescheduleAppointment
       summary: Moves an appointment to another day or drop-off time.
       description: The old place is released and the new one is taken together, or
-        nothing changes. Only while the appointment is scheduled; after that it
-        is refused with `invalid_transition`.
+        nothing changes. Each move queues one reschedule message to the
+        customer, so an appointment moved twice sends two. Only while the
+        appointment is scheduled; after that it is refused with
+        `invalid_transition`.
       tags:
         - scheduling
       security:
@@ -9094,15 +9238,18 @@ paths:
       operationId: getCommissionReport
       summary: Shows each groomer's completed work, commission and tips between two
         dates.
-      description: Counts appointments completed with a service date in the range.
+      description: "Counts appointments completed with a service date in the range.
         Commission uses the rate copied to each appointment when it completed,
-        before or after discounts as the salon has set. A groomer receives only
-        their own line.
+        before or after discounts as the salon has set. An owner receives every
+        line. A groomer receives only their own line. Front desk cannot read
+        this report: what each person earns stays with the owner."
       tags:
         - reports
       security:
         - sessionToken: []
-      x-roles: *a1
+      x-roles:
+        - owner
+        - groomer
       parameters:
         - *a2
         - schema:

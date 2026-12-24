@@ -62,6 +62,15 @@ export const dropOffWindowSchema = z
   })
   .openapi("DropOffWindow");
 
+/** The hours a location is open on one day of the week. */
+export const locationHoursSchema = z
+  .object({
+    weekday: z.int().min(0).max(6).openapi({ description: "0 is Sunday, 6 is Saturday." }),
+    opensAt: timeOfDaySchema,
+    closesAt: timeOfDaySchema,
+  })
+  .openapi("LocationHours");
+
 const timeZoneSchema = z.string().min(1).max(64).openapi({
   description: "IANA name, such as America/Puerto_Rico.",
 });
@@ -80,6 +89,10 @@ export const locationSchema = z
     archivedAt: instantSchema.nullable(),
     version: versionSchema,
     dropOffWindows: z.array(dropOffWindowSchema),
+    hours: z.array(locationHoursSchema).openapi({
+      description:
+        "Opening hours in the location's time zone, at most one entry for each weekday. A weekday that is missing is a day the location is closed. Empty until the salon sets its hours.",
+    }),
   })
   .openapi("Location");
 
@@ -115,3 +128,12 @@ export const replaceDropOffWindowsBodySchema = z
     }),
   })
   .openapi("ReplaceDropOffWindowsBody");
+
+export const replaceLocationHoursBodySchema = z
+  .object({
+    hours: z.array(locationHoursSchema).max(7).openapi({
+      description:
+        "The full week. A weekday that is not sent becomes a closed day. Two entries for the same weekday are refused.",
+    }),
+  })
+  .openapi("ReplaceLocationHoursBody");
