@@ -60,14 +60,15 @@ export function checked<S extends z.ZodType>(value: unknown, schema: S): z.infer
   if (bad !== undefined) throw new Refusal(422, "validation_failed", { fields: [{ path: bad, code: "invalid" }] });
   const parsed = schema.safeParse(value, { reportInput: true });
   if (parsed.success) return parsed.data;
+  const fields = parsed.error.issues.map((issue) => ({
+    path: issue.path.join("."),
+    code:
+      issue.code === "invalid_type" && issue.input === undefined ? "required" : (fieldCodes[issue.code] ?? "invalid"),
+  }));
+  // A value can fail two checks of one kind. The field is still named once.
+  const seen = new Set<string>();
   throw new Refusal(422, "validation_failed", {
-    fields: parsed.error.issues.map((issue) => ({
-      path: issue.path.join("."),
-      code:
-        issue.code === "invalid_type" && issue.input === undefined
-          ? "required"
-          : (fieldCodes[issue.code] ?? "invalid"),
-    })),
+    fields: fields.filter((field) => !seen.has(`${field.path} ${field.code}`) && seen.add(`${field.path} ${field.code}`)),
   });
 }
 

@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { operationRule } from "@/contract/paths/all";
 import type { Role } from "@/contract/paths/api";
+import { calendarDaySchema } from "@/contract/schemas";
 import { signedIn } from "@/server/auth/auth";
 import { type Transaction, withBusiness } from "@/server/db/client";
 import * as s from "@/server/db/schema";
@@ -36,6 +37,11 @@ export interface SalonCall<I extends string, B, Q> {
   query: Shape<Q>;
   /** Records who did what. Call it for every change. */
   audit(entry: AuditEntry): Promise<void>;
+  /**
+   * The id of this change's own record, written now so that other rows can
+   * point at it. Only a change has one.
+   */
+  change(): Promise<string>;
 }
 
 interface Options<I extends string, B, Q> {
@@ -43,6 +49,10 @@ interface Options<I extends string, B, Q> {
   ids?: readonly I[];
   body?: B;
   query?: Q;
+  /** Path parameters that are calendar days. They arrive with the ids. */
+  days?: readonly I[];
+  /** Query parameters that may be repeated, read as lists. */
+  lists?: readonly string[];
 }
 
 type Context = { params: Promise<Record<string, string | undefined>> };
@@ -142,10 +152,17 @@ export function salonRoute<
             if (!isId(value)) throw new Refusal(404, "not_found");
             ids[name] = value.toLowerCase();
           }
+          for (const name of options.days ?? []) {
+            const value = params[name];
+            if (!calendarDaySchema.safeParse(value).success) throw new Refusal(404, "not_found");
+            ids[name] = value!;
+          }
           const body = (options.body ? parseBody(text, options.body) : undefined) as Shape<B>;
-          const query = (
-            options.query ? checked(Object.fromEntries(url.searchParams), options.query) : undefined
-          ) as Shape<Q>;
+          const asked: Record<string, unknown> = Object.fromEntries(url.searchParams);
+          for (const name of options.lists ?? []) {
+            if (url.searchParams.has(name)) asked[name] = url.searchParams.getAll(name);
+          }
+          const query = (options.query ? checked(asked, options.query) : undefined) as Shape<Q>;
 
           if (key) {
             // Copies of one request wait here for the first to finish, then are
@@ -162,6 +179,16 @@ export function salonRoute<
             if (business?.status !== "active") throw new Refusal(403, "subscription_suspended");
           }
 
+          let recorded = false;
+          const record = (response: unknown) => ({
+            businessId,
+            id: key!,
+            membershipId: caller.id,
+            operation: operationId,
+            request: sent(body),
+            response,
+            outcome: "applied" as const,
+          });
           const answer = await work({
             tx,
             businessId,
@@ -179,18 +206,21 @@ export function salonRoute<
                 changes: entry.changes ?? null,
               });
             },
+            change: async () => {
+              if (!key) throw new Error(`${operationId} is not a change and has no record`);
+              if (!recorded) await tx.insert(s.clientChanges).values(record(null));
+              recorded = true;
+              return key;
+            },
           });
 
-          if (key) {
-            await tx.insert(s.clientChanges).values({
-              businessId,
-              id: key,
-              membershipId: caller.id,
-              operation: operationId,
-              request: sent(body),
-              response: answer ?? null,
-              outcome: "applied",
-            });
+          if (key && recorded) {
+            await tx
+              .update(s.clientChanges)
+              .set({ response: answer ?? null })
+              .where(and(eq(s.clientChanges.businessId, businessId), eq(s.clientChanges.id, key)));
+          } else if (key) {
+            await tx.insert(s.clientChanges).values(record(answer ?? null));
           }
           return answer;
         },

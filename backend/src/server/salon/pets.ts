@@ -267,7 +267,7 @@ const stateRank: Document["state"][] = ["accepted", "submitted", "expired", "rej
  * accepted document past its last day counts as expired. The day is the
  * salon's own: today at its first location.
  */
-async function documentsOf(tx: Transaction, businessId: string, petId: string) {
+export async function documentsOf(tx: Transaction, businessId: string, petId: string) {
   const { rows } = await tx.execute<{ today: string; requires_vaccination_record: boolean }>(sql`
     select
       (now() at time zone coalesce((

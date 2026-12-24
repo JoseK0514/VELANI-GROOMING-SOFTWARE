@@ -44,7 +44,7 @@ const hasAssignedPet = (businessId: string, memberId: string): SQL =>
 
 // ── Shapes ──────────────────────────────────────────────────────────────────
 
-const shownContact = (row: ContactRow): Contact => ({
+export const shownContact = (row: ContactRow): Contact => ({
   id: row.id,
   name: row.name,
   phone: row.phone,
