@@ -67,9 +67,10 @@ info:
     visit has already passed is answered with `invalid_transition` and nothing
     more, because the work was done. Any other step that is no longer valid is
     answered the same way and kept as a flagged change: never dropped, never
-    forced. The app shows it as needing review, and an owner or front desk
-    settles it through `listFlaggedChanges` and `resolveChange`. Sending a
-    flagged change again with its key returns the same refusal.
+    forced. `data.flagged` on the refusal says which happened. The app shows a
+    flagged change as needing review, and an owner or front desk settles it
+    through `listFlaggedChanges` and `resolveChange`. Sending a flagged change
+    again with its key returns the same refusal.
 
     - **Money and time.** Money is whole cents. Moments are ISO 8601 in UTC,
     days are YYYY-MM-DD and times of day are HH:MM at the location.
@@ -223,10 +224,15 @@ components:
             - "null"
           format: date-time
           description: When that change happened.
+        flagged:
+          type: boolean
+          description: True when the refused change was kept as a flagged change, for the
+            app to show as needing review.
       required:
         - currentStatus
         - changedBy
         - changedAt
+        - flagged
     AppointmentStatus:
       type: string
       enum:
@@ -8882,11 +8888,14 @@ paths:
         flagged change, so that a customer's acceptance is never lost. A service
         booked on the appointment is held to the range quoted at booking; a
         service added during the visit is held to the catalog as it is now for
-        this pet, and must have a price for it. A line outside the catalog rules
-        (an adjustment, a discount, a service amount outside its range for this
-        pet, or a surcharge amount that differs from the catalog) is refused
-        with `owner_approval_required` unless an owner records it. Open to an
-        owner, front desk and the groomer assigned to the appointment."
+        this pet, and must have a price for it. A price that leaves out a main
+        service booked on the appointment charges less than was quoted and
+        counts as outside the rules; an add-on may be left out by anyone. A line
+        outside the catalog rules (an adjustment, a discount, a service amount
+        outside its range for this pet, or a surcharge amount that differs from
+        the catalog) is refused with `owner_approval_required` unless an owner
+        records it. Open to an owner, front desk and the groomer assigned to the
+        appointment."
       tags:
         - day
       security:
@@ -9043,16 +9052,17 @@ paths:
         may also follow check-in directly, for a service that could not start.
         The ready message is queued only when `notifyCustomer` is true, a
         deliberate choice by staff, and it is sent at most once for each time
-        the pet becomes ready. It goes to the household's primary contact; when
-        that contact has no channel or has not agreed to appointment messages
-        nothing is queued, and `messages` on the answer shows which happened.
-        Open to an owner, front desk and the groomer assigned to the
-        appointment. A step that is not the valid next step is refused with
-        `invalid_transition`. When the visit is already at or past the status
-        the step leads to, the work was done and nothing more happens. Any other
-        step out of turn, such as a step on a cancelled appointment, is also
-        kept as a flagged change for staff to look at: never dropped, never
-        forced."
+        the pet becomes ready. A message that the pet needs more time, when it
+        has not reached the customer, is cancelled. The ready message goes to
+        the household's primary contact; when that contact has no channel or has
+        not agreed to appointment messages nothing is queued, and `messages` on
+        the answer shows which happened. Open to an owner, front desk and the
+        groomer assigned to the appointment. A step that is not the valid next
+        step is refused with `invalid_transition`. When the visit is already at
+        or past the status the step leads to, the work was done and nothing more
+        happens. Any other step out of turn, such as a step on a cancelled
+        appointment, is also kept as a flagged change for staff to look at:
+        never dropped, never forced."
       tags:
         - day
       security:
@@ -9123,14 +9133,16 @@ paths:
       summary: Records who took the pet home and completes the appointment.
       description: "The appointment completes even when a balance is still due.
         Completed is final and is never reopened. The groomer's commission rate
-        is copied to the appointment at this moment. A ready message still
-        waiting to be sent is cancelled, because the customer is here. Open to
-        an owner, front desk and the groomer assigned to the appointment. A step
-        that is not the valid next step is refused with `invalid_transition`.
-        When the visit is already at or past the status the step leads to, the
-        work was done and nothing more happens. Any other step out of turn, such
-        as a step on a cancelled appointment, is also kept as a flagged change
-        for staff to look at: never dropped, never forced."
+        is copied to the appointment at this moment. With `releasedToContactId`,
+        the name kept is the contact's. A message that the pet is ready or needs
+        more time, when it has not reached the customer, is cancelled, because
+        the customer is here. Open to an owner, front desk and the groomer
+        assigned to the appointment. A step that is not the valid next step is
+        refused with `invalid_transition`. When the visit is already at or past
+        the status the step leads to, the work was done and nothing more
+        happens. Any other step out of turn, such as a step on a cancelled
+        appointment, is also kept as a flagged change for staff to look at:
+        never dropped, never forced."
       tags:
         - day
       security:
@@ -9360,8 +9372,13 @@ paths:
         the app reads `messages` on the appointment to tell staff whether the
         customer was already told. When the pet becomes ready again, `markReady`
         can tell the customer again, once. The outcome recorded when the pet was
-        marked ready is cleared. A completed appointment cannot be returned.
-        Open to an owner and front desk."
+        marked ready is cleared. A pet that was marked ready because the service
+        could not start was never groomed, so returning it starts the groom: the
+        price, the agreements and the documents must be in place as for
+        `startGrooming`, and it is refused with the same codes. For an owner the
+        reason given for the correction also stands as the reason for starting
+        without them. A completed appointment cannot be returned. Open to an
+        owner and front desk."
       tags:
         - day
       security:
@@ -9411,7 +9428,8 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "409":
           description: "The change cannot be applied as sent. Codes: `invalid_transition`,
-            `correction_not_allowed`, `idempotency_key_reused`. With
+            `correction_not_allowed`, `price_not_accepted`, `agreement_missing`,
+            `document_missing`, `idempotency_key_reused`. With
             `invalid_transition` or `correction_not_allowed`, `data` has the
             shape of `#/components/schemas/StatusConflictData`: the status the
             appointment has now, who changed it last and when."
@@ -9434,12 +9452,13 @@ paths:
         can be recorded at any status of the appointment. Entries are added and
         never changed: a mistake is corrected with a `reversal` that names the
         entry it answers. A reversal takes back one whole entry, for the same
-        amount, once, and a reversal is not itself reversed. A `refund` may be
-        recorded only by an owner, as may the reversal of a refund. A refund is
-        never more than the money still on the books, and one that names an
-        entry is never more than what is left of that entry. A `tip` names the
-        staff member it belongs to. A groomer may record entries only on their
-        own assignments."
+        amount, once, and a reversal is not itself reversed. A payment is not
+        reversed while money returned from it is on the books: the refund is
+        reversed first. A `refund` may be recorded only by an owner, as may the
+        reversal of a refund. A refund is never more than the money still on the
+        books, and one that names an entry is never more than what is left of
+        that entry. A `tip` names the staff member it belongs to. A groomer may
+        record entries only on their own assignments."
       tags:
         - payments
       security:

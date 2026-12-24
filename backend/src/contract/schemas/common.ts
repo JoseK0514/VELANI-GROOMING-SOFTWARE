@@ -258,6 +258,9 @@ export const statusConflictDataSchema = z
     changedAt: instantSchema.nullable().openapi({
       description: "When that change happened.",
     }),
+    flagged: z.boolean().openapi({
+      description: "True when the refused change was kept as a flagged change, for the app to show as needing review.",
+    }),
   })
   .openapi("StatusConflictData");
 export type StatusConflictData = z.infer<typeof statusConflictDataSchema>;

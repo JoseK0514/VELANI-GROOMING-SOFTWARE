@@ -68,9 +68,16 @@ export class Flagged extends Refusal {
     /** When the step was taken on the device. */
     readonly deviceTime: Date,
   ) {
-    super(refusal.status, refusal.code, refusal.extra);
+    super(refusal.status, refusal.code, { ...refusal.extra, data: { ...refusal.extra.data, flagged: true } });
   }
 }
+
+/**
+ * Thrown when a change finds that another change to the same appointment
+ * began after it and finished before it. History is ordered by when each
+ * change began, so this one starts over and takes its place at the end.
+ */
+export class Overtaken extends Error {}
 
 /** What is stored of a kept refusal, and sent again when the app repeats the request. */
 interface KeptProblem {
@@ -279,13 +286,18 @@ export function salonRoute<
       );
 
     let answer: unknown;
-    try {
-      answer = await run();
-    } catch (error) {
-      // Two requests claimed the same new id at the same moment. The loser
-      // runs again and is told the id is taken.
-      if (rule.changes && (error as { cause?: { code?: string } }).cause?.code === "23505") answer = await run();
-      else throw error;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        answer = await run();
+        break;
+      } catch (error) {
+        // Two requests claimed the same new id at the same moment: the loser
+        // runs again and is told the id is taken. Or this change was
+        // overtaken, and runs again from the start.
+        const again =
+          error instanceof Overtaken || (rule.changes && (error as { cause?: { code?: string } }).cause?.code === "23505");
+        if (!again || attempt === 3) throw error;
+      }
     }
     if (answer instanceof Kept) {
       throw new Refusal(answer.problem.status, answer.problem.code, answer.problem.data ? { data: answer.problem.data } : {});

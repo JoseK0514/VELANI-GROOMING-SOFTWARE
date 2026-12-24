@@ -18,7 +18,7 @@ import { checked, isId } from "@/server/http/route";
 import { bookedPlaces, type Load, parts, peakPlaces } from "./capacity";
 import { shownContact } from "./customers";
 import { documentsOf } from "./pets";
-import { type Caller, invalid, notFound, salonRoute } from "./scope";
+import { type Caller, invalid, notFound, Overtaken, salonRoute } from "./scope";
 import { clockNow, instantsAt, nowAt, weekdayOf } from "./zone";
 
 export type AppointmentRecord = typeof s.appointments.$inferSelect;
@@ -131,6 +131,7 @@ export async function wrongStatus(
     currentStatus: record.status,
     changedBy: last ? { id: last.actorId, name: last.name } : null,
     changedAt: last?.at.toISOString() ?? null,
+    flagged: false,
   };
   return new Refusal(409, code, { data });
 }
@@ -554,6 +555,21 @@ export async function appointmentFor(
   const query = tx.select().from(s.appointments).where(oneAppointment(businessId, id));
   const [record] = await (hold ? query.for("no key update") : query);
   if (!record) throw notFound();
+  if (hold) {
+    // The history and the prices of an appointment are read in the order their changes began.
+    const { rows } = await tx.execute<{ overtaken: boolean }>(sql`
+      select (
+        exists (
+          select 1 from ${s.appointmentEvents} e
+          where e.business_id = ${businessId} and e.appointment_id = ${id} and e.recorded_at >= transaction_timestamp()
+        ) or exists (
+          select 1 from ${s.priceAcceptances} p
+          where p.business_id = ${businessId} and p.appointment_id = ${id} and p.recorded_at >= transaction_timestamp()
+        )
+      ) as overtaken
+    `);
+    if (rows[0]!.overtaken) throw new Overtaken();
+  }
   if (!caller.isOffice && record.groomerId !== caller.id && record.batherId !== caller.id) {
     throw new Refusal(403, "forbidden");
   }
@@ -737,6 +753,7 @@ export const getDay = salonRoute(
             .from(s.clientChanges)
             .where(and(eq(s.clientChanges.businessId, businessId), eq(s.clientChanges.outcome, "flagged")))
             .orderBy(asc(s.clientChanges.receivedAt), asc(s.clientChanges.id))
+            .limit(100)
         : [];
     const [hours] = await tx
       .select({ closesAt: s.locationHours.closesAt })

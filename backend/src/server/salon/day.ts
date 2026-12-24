@@ -92,11 +92,37 @@ async function readyNotice(tx: Transaction, businessId: string, appointmentId: s
   return { eventId: became.id, message };
 }
 
-const withdraw = (tx: Transaction, businessId: string, messageIds: string[]) =>
+/** Withdraws the messages about a status that no longer holds, when they have not reached the customer. */
+const withdraw = (tx: Transaction, businessId: string, appointmentId: string, events: ("ready" | "ready_withdrawn")[]) =>
   tx
     .update(s.messageLog)
     .set({ status: "cancelled" })
-    .where(and(eq(s.messageLog.businessId, businessId), inArray(s.messageLog.id, messageIds)));
+    .where(
+      and(
+        eq(s.messageLog.businessId, businessId),
+        eq(s.messageLog.appointmentId, appointmentId),
+        inArray(s.messageLog.event, events),
+        inArray(s.messageLog.status, ["queued", "failed"]),
+      ),
+    );
+
+type Needs = Awaited<ReturnType<typeof requirementsOf>>;
+/** What grooming still waits for, the first thing first. */
+const waitingFor = (needs: Needs) =>
+  !needs.priceAccepted
+    ? "price_not_accepted"
+    : needs.missingAgreements.length
+      ? "agreement_missing"
+      : needs.missingDocuments.length
+        ? "document_missing"
+        : undefined;
+/** What the audit log keeps of a start without them. */
+const exception = (reason: string, needs: Needs) => ({
+  reason,
+  priceAccepted: needs.priceAccepted,
+  missingAgreements: needs.missingAgreements.map((agreement) => agreement.agreementId),
+  missingDocuments: needs.missingDocuments,
+});
 
 // ── The steps of a visit ────────────────────────────────────────────────────
 
@@ -120,29 +146,13 @@ export const startGrooming = salonRoute(
     const at = noLater(body.occurredAt, await clockNow(tx));
     if (before.status !== "checked_in") throw await outOfTurn(tx, businessId, before, "in_progress", at);
     const needs = await requirementsOf(tx, businessId, before);
-    const missing = !needs.priceAccepted
-      ? "price_not_accepted"
-      : needs.missingAgreements.length
-        ? "agreement_missing"
-        : needs.missingDocuments.length
-          ? "document_missing"
-          : undefined;
+    const missing = waitingFor(needs);
     // Only an owner starts without them, and says why. The reason stays with the status change.
     const reason = missing && caller.isOwner ? body.exceptionReason : undefined;
     if (missing && !reason) throw new Refusal(409, missing);
     const { after } = await move(tx, businessId, caller.id, before, "in_progress", at, {}, reason ? { exceptionReason: reason } : {});
     if (reason) {
-      await audit({
-        action: "started_with_exception",
-        entity: "appointment",
-        entityId: before.id,
-        changes: {
-          reason,
-          priceAccepted: needs.priceAccepted,
-          missingAgreements: needs.missingAgreements.map((agreement) => agreement.agreementId),
-          missingDocuments: needs.missingDocuments,
-        },
-      });
+      await audit({ action: "started_with_exception", entity: "appointment", entityId: before.id, changes: exception(reason, needs) });
     }
     return shownAppointment(tx, businessId, caller, after);
   },
@@ -163,6 +173,8 @@ export const markReady = salonRoute(
       outcome: body.outcome,
       outcomeReason: reason,
     });
+    // Ready again: a message that the pet needs more time has nothing left to say.
+    await withdraw(tx, businessId, before.id, ["ready_withdrawn"]);
     if (body.notifyCustomer) await queueMessage(tx, businessId, after, { event: "ready", appointmentEventId: eventId });
     return shownAppointment(tx, businessId, caller, after);
   },
@@ -186,12 +198,12 @@ export const completePickup = salonRoute(
       .select({ commissionBps: s.memberships.commissionBps })
       .from(s.memberships)
       .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.id, before.groomerId)));
-    // The customer is here, so a ready message still waiting to go out has nothing left to say.
-    const { message } = await readyNotice(tx, businessId, before.id);
-    if (message?.status === "queued") await withdraw(tx, businessId, [message.id]);
+    // The customer is here, so a message still waiting to go out has nothing left to say.
+    await withdraw(tx, businessId, before.id, ["ready", "ready_withdrawn"]);
     const { after } = await move(tx, businessId, caller.id, before, "completed", at, {
       releasedToContactId: contact?.id ?? null,
-      releasedToName: body.releasedToName,
+      // A contact is released to under the name the household gave.
+      releasedToName: contact?.name ?? body.releasedToName,
       releaseAuthorizedBy: body.releaseAuthorizedBy ?? null,
       releasedAt: at,
       commissionBps: groomer?.commissionBps ?? null,
@@ -243,6 +255,22 @@ export const returnToGrooming = salonRoute(
     const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     if (before.status === "completed") throw await wrongStatus(tx, businessId, before, "correction_not_allowed");
     if (before.status !== "ready") throw await wrongStatus(tx, businessId, before);
+    // A pet marked ready because the service could not start was never groomed, so returning it
+    // starts the groom, and the groom waits for the same things as any other.
+    const [started] = await tx
+      .select({ id: s.appointmentEvents.id })
+      .from(s.appointmentEvents)
+      .where(
+        and(
+          eq(s.appointmentEvents.businessId, businessId),
+          eq(s.appointmentEvents.appointmentId, before.id),
+          eq(s.appointmentEvents.toStatus, "in_progress"),
+        ),
+      )
+      .limit(1);
+    const needs = started ? undefined : await requirementsOf(tx, businessId, before);
+    const missing = needs && waitingFor(needs);
+    if (missing && !caller.isOwner) throw new Refusal(409, missing);
     const at = noLater(body.occurredAt, await clockNow(tx));
     const { message } = await readyNotice(tx, businessId, before.id);
     const { after, eventId } = await move(
@@ -253,10 +281,14 @@ export const returnToGrooming = salonRoute(
       "in_progress",
       at,
       { outcome: null, outcomeReason: null },
-      { correctionReason: body.reason },
+      // An owner's reason for the correction is also the reason for starting without them.
+      { correctionReason: body.reason, ...(missing ? { exceptionReason: body.reason } : {}) },
     );
+    if (missing) {
+      await audit({ action: "started_with_exception", entity: "appointment", entityId: before.id, changes: exception(body.reason, needs) });
+    }
     // A ready message that never reached the customer is withdrawn, and the customer hears nothing.
-    if (message?.status === "queued" || message?.status === "failed") await withdraw(tx, businessId, [message.id]);
+    await withdraw(tx, businessId, before.id, ["ready"]);
     // One that did reach them is answered only if staff choose to.
     const told = message?.status === "sent" || message?.status === "delivered";
     if (told && body.notifyCustomer) {

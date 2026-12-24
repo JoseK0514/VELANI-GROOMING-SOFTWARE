@@ -9,6 +9,7 @@ import {
   appointmentFor,
   balanceOf,
   householdContact,
+  inCatalog,
   shownAcceptance,
   shownPayment,
   wrongStatus,
@@ -148,7 +149,20 @@ export const acceptPrice = salonRoute(
     }
 
     const lines = await priced(tx, businessId, appointment, body.lines);
-    if (!caller.isOwner && lines.some((line) => line.outside)) throw new Refusal(403, "owner_approval_required");
+    // A price without a main service that was booked charges less than was quoted, which is a discount by another name.
+    const mains = await tx
+      .select({ serviceId: s.appointmentServices.serviceId })
+      .from(s.appointmentServices)
+      .innerJoin(s.services, inCatalog)
+      .where(
+        and(
+          eq(s.appointmentServices.businessId, businessId),
+          eq(s.appointmentServices.appointmentId, appointment.id),
+          eq(s.services.kind, "main"),
+        ),
+      );
+    const dropped = mains.some((main) => !lines.some((line) => line.serviceId === main.serviceId));
+    if (!caller.isOwner && (dropped || lines.some((line) => line.outside))) throw new Refusal(403, "owner_approval_required");
     const sum = (kinds: NewLine["kind"][]) =>
       lines.filter((line) => kinds.includes(line.kind)).reduce((total, line) => total + line.amountCents, 0);
     const subtotalCents = sum(["service", "surcharge", "adjustment"]);
@@ -205,7 +219,7 @@ type PaymentRecord = typeof s.payments.$inferSelect;
 type NewPayment = z.infer<typeof recordPaymentBodySchema>;
 
 /** The entry a refund or a reversal answers, checked against what is already recorded. */
-function answered(body: NewPayment, entries: PaymentRecord[], caller: Caller): void {
+function answered(body: NewPayment, entries: PaymentRecord[], caller: Caller): PaymentRecord {
   const entry = entries.find((candidate) => candidate.id === body.answersId);
   if (!entry) throw invalid("answersId");
   const reversed = entries.some((other) => other.kind === "reversal" && other.answersId === entry.id);
@@ -216,7 +230,7 @@ function answered(body: NewPayment, entries: PaymentRecord[], caller: Caller): v
     if (body.amountCents !== entry.amountCents) throw invalid("amountCents");
     // Taking back a refund puts money back on the books, which is as much the owner's call as the refund was.
     if (entry.kind === "refund" && !caller.isOwner) throw new Refusal(403, "forbidden");
-    return;
+    return entry;
   }
   // A refund answers money that came in and is still on the books.
   if ((entry.kind !== "payment" && entry.kind !== "deposit") || reversed) throw invalid("answersId");
@@ -225,6 +239,7 @@ function answered(body: NewPayment, entries: PaymentRecord[], caller: Caller): v
     .filter((refund) => !entries.some((other) => other.kind === "reversal" && other.answersId === refund.id))
     .reduce((total, refund) => total + refund.amountCents, 0);
   if (body.amountCents > entry.amountCents - returned) throw invalid("amountCents");
+  return entry;
 }
 
 export const recordPayment = salonRoute(
@@ -258,7 +273,7 @@ export const recordPayment = salonRoute(
         .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.id, body.tipForId)));
       if (!member || member.status === "removed") throw invalid("tipForId");
     }
-    if (body.answersId !== undefined) answered(body, entries, caller);
+    const entry = body.answersId === undefined ? undefined : answered(body, entries, caller);
 
     const [latest] = await tx
       .select({ totalCents: s.priceAcceptances.totalCents })
@@ -267,11 +282,19 @@ export const recordPayment = salonRoute(
       .orderBy(desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id))
       .limit(1);
     const charge = latest?.totalCents ?? 0;
-    if (body.kind === "refund") {
-      // No more goes back than came in.
-      const before = balanceOf(charge, entries);
-      if (body.amountCents > before.paidCents - before.refundedCents) throw invalid("amountCents");
+    const before = balanceOf(charge, entries);
+    // No more goes back than came in.
+    if (body.kind === "refund" && body.amountCents > before.paidCents - before.refundedCents) throw invalid("amountCents");
+    // Nor is money taken off the books once it was returned to the customer: the refund is taken back first.
+    if (
+      body.kind === "reversal" &&
+      (entry!.kind === "payment" || entry!.kind === "deposit") &&
+      before.paidCents - body.amountCents < before.refundedCents
+    ) {
+      throw invalid("answersId", "refunded");
     }
+    // The money on one appointment stays within what the totals can hold.
+    if (!answers && before.paidCents + before.tipCents + body.amountCents > most) throw invalid("amountCents");
 
     const [payment] = await tx
       .insert(s.payments)

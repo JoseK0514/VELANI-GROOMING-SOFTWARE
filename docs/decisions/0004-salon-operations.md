@@ -70,6 +70,55 @@ compares each answer with the contract file.
   same time does neither.
 - **No price, no booking.** A service with no price for the pet's size,
   and none agreed for that pet, is refused instead of booked at zero.
+- **The steps of a visit.** Check-in, start, ready and pickup each hold
+  the appointment, check its status, write the history entry and change
+  the status in one transaction. The database refuses a status change
+  without its entry, and refuses a step the list of allowed steps does
+  not have, so the API cannot skip either.
+- **Two times on every step.** The entry keeps the device's time and the
+  server's. A device can be late telling the server and never early, so a
+  device time ahead of the server's clock is stored as the server's. No
+  step is refused because of a clock.
+- **A step out of turn.** It is refused with the current status and who
+  set it. When the visit is already at or past the status the step leads
+  to, that is all: the work was done, and two people tapping the same
+  button is not something for the office to review. Any other step out
+  of turn, such as a check-in for a cancelled appointment, is also kept
+  as a flagged change. The record is written in the same transaction
+  that refuses the step, after a savepoint undoes whatever the step had
+  written. Sending the request again returns the same refusal, and the
+  refusal says whether it was kept.
+- **History in the order things happened.** History entries and prices
+  are ordered by when their change began. A change that began first can
+  finish last, if it was held up while someone else changed the same
+  appointment. Such a change notices once it holds the appointment and
+  starts over, so its entry lands at the end, where it belongs.
+- **Returning a pet that was never groomed.** A pet marked ready because
+  the service could not start can be returned to grooming, and that is
+  the start of its groom. It waits for the price, the agreements and the
+  documents like any other start. Without this, marking ready and
+  returning would be a way around them.
+- **A price acceptance is always kept.** One that arrives outside a visit
+  is refused and flagged whatever the status, because a customer's yes to
+  a price must not be lost.
+- **What a price is checked against.** A booked service against the range
+  quoted at booking. A service added during the visit against the catalog
+  as it is now for that pet. A surcharge against its catalog amount. A
+  discount or an adjustment against nothing, so it always needs an owner.
+  The owner's name goes on each line outside the rules, not on the whole
+  price. A price that leaves out a main service that was booked also
+  needs an owner, because it charges less than was quoted. An add-on can
+  be left out by anyone: customers change their minds at the counter.
+- **Messages about a visit.** One helper queues every message
+  (`server/salon/messages.ts`). It writes nothing when the household's
+  primary contact has no channel or has not agreed to appointment
+  messages. Sending is a later slice; until then messages stay queued.
+- **Money.** An entry is added and never changed. The appointment is held
+  while an entry is checked, so two refunds of the same money are checked
+  one after the other. A refund is limited twice: by what is left of the
+  entry it names, and by what is left on the books. A payment is not
+  reversed while money returned from it is on the books, so the order in
+  which a refund and a reversal arrive cannot return more than came in.
 - **Not indexed yet.** The capacity check reads a salon's appointments by
   time. Every index begins with the salon, so the read stays inside one
   salon, which is fast at the size of a small salon. An index by time is

@@ -490,9 +490,23 @@ describe("a step that is out of turn", () => {
     const { id } = await visit("ready");
     for (const send of [checkIn, start, ready]) {
       const key = randomUUID();
-      await outOfTurn(await send(id, as("owner", { key })), "ready");
+      expect((await outOfTurn(await send(id, as("owner", { key })), "ready")).flagged).toBe(false);
       expect(await kept(key)).toEqual([]);
     }
+  });
+
+  it("is kept once however many copies of it arrive together", async () => {
+    const { id } = await visit("cancelled");
+    const options = as("groomer", { key: randomUUID() });
+    const body = { occurredAt: ago(5) };
+    const answers = await Promise.all([1, 2, 3, 4].map(() => checkIn(id, options, body)));
+    const bodies = await Promise.all(answers.map((answer) => refusal(answer, 409, "invalid_transition")));
+    for (const problem of bodies) expect(problem).toEqual(bodies[0]);
+    expect(bodies[0]!.data).toMatchObject({ currentStatus: "cancelled", flagged: true });
+    expect(await kept(options.key!)).toHaveLength(1);
+    // The key belongs to that change: nobody else's request and no other step answers to it.
+    await refusal(await checkIn(id, as("owner", { key: options.key! }), body), 409, "idempotency_key_reused");
+    await refusal(await start(id, options, body), 409, "idempotency_key_reused");
   });
 
   it("is refused and kept for a person to look at when it cannot follow from where the visit stands", async () => {
@@ -500,7 +514,7 @@ describe("a step that is out of turn", () => {
     const key = randomUUID();
     const occurredAt = ago(90);
     const data = await outOfTurn(await checkIn(id, as("groomer", { key }), { occurredAt }), "cancelled");
-    expect(data.changedBy?.id).toBe(people.owner.memberId);
+    expect(data).toMatchObject({ flagged: true, changedBy: { id: people.owner.memberId } });
     const [change] = await kept(key);
     expect(change).toMatchObject({ operation: "checkIn", outcome: "flagged", flag_reason: "invalid_transition" });
     expect(change.device_time.toISOString()).toBe(occurredAt);
@@ -560,6 +574,33 @@ describe("a step that is out of turn", () => {
   });
 });
 
+describe("a change that began first and finished last", () => {
+  it("takes its place at the end of the history", async () => {
+    const { id } = await visit("in_progress");
+    // One request to mark the pet ready is held up on its way in, after it has begun.
+    const key = randomUUID();
+    const name = `${salon.business}:${key}`;
+    await owner.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [name]);
+    let held: Promise<Response>;
+    try {
+      held = ready(id, as("groomer", { key }), { notifyCustomer: true });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      // Meanwhile the pet is marked ready by someone else and sent back to grooming.
+      await ok(await ready(id, as("owner")), 200, appointmentSchema);
+      await ok(await back(id, as("owner")), 200, appointmentSchema);
+    } finally {
+      await owner.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [name]);
+    }
+    const after = await ok(await held, 200, appointmentSchema);
+    expect(after.status).toBe("ready");
+    expect(after.events.map((event) => event.toStatus).slice(-3)).toEqual(["ready", "in_progress", "ready"]);
+    expect(after.messages).toMatchObject([{ event: "ready", status: "queued", appointmentEventId: after.events.at(-1)!.id }]);
+    // So the message that goes with this time the pet became ready is the one withdrawn.
+    await ok(await back(id), 200, appointmentSchema);
+    expect(await messages(id)).toEqual([{ event: "ready", status: "cancelled" }]);
+  });
+});
+
 // ── The price ───────────────────────────────────────────────────────────────
 
 describe("accepting a price", () => {
@@ -616,6 +657,20 @@ describe("accepting a price", () => {
         lines.length === 1 ? [people.owner.memberId] : [null, people.owner.memberId],
       );
     }
+  });
+
+  it("needs an owner to leave out the main service that was booked, and nobody to leave out an add-on", async () => {
+    const booked = await book(undefined, { serviceIds: [salon.bath, salon.nails] });
+    await ok(await checkIn(booked.id), 200, appointmentSchema);
+    const nails = { kind: "service", serviceId: salon.nails, amountCents: 1500 };
+    for (const role of ["groomer", "front_desk"] as const) {
+      await refusal(await accept(booked.id, price([nails]), as(role)), 403, "owner_approval_required");
+    }
+    // The customer decided against the nail trim at the counter.
+    const without = await ok(await accept(booked.id, price([bathLine()]), as("groomer")), 201, priceAcceptanceSchema);
+    expect(without.totalCents).toBe(4500);
+    const owners = await ok(await accept(booked.id, price([nails]), as("owner")), 201, priceAcceptanceSchema);
+    expect(owners).toMatchObject({ totalCents: 1500, recordedBy: people.owner.memberId });
   });
 
   it("works out the discount and the total", async () => {
@@ -839,7 +894,8 @@ describe("picking a pet up", () => {
   it("completes the appointment and records who took the pet", async () => {
     const { id, contactId } = await visit("ready");
     const occurredAt = ago(2);
-    const body = { occurredAt, releasedToContactId: contactId, releasedToName: "Ana Rivera", releaseAuthorizedBy: undefined };
+    // A listed contact is released to under the name the household gave, whatever the app typed.
+    const body = { occurredAt, releasedToContactId: contactId, releasedToName: "A. R.", releaseAuthorizedBy: undefined };
     const after = await ok(await pickUp(id, as("groomer"), body), 200, appointmentSchema);
     expect(after).toMatchObject({
       status: "completed",
@@ -877,6 +933,11 @@ describe("picking a pet up", () => {
     await ok(await ready(id, undefined, { notifyCustomer: true }), 200, appointmentSchema);
     await ok(await pickUp(id), 200, appointmentSchema);
     expect(await messages(id)).toEqual([{ event: "ready", status: "cancelled" }]);
+    const failed = await visit("in_progress");
+    await ok(await ready(failed.id, undefined, { notifyCustomer: true }), 200, appointmentSchema);
+    await deliver(failed.id, "failed");
+    await ok(await pickUp(failed.id), 200, appointmentSchema);
+    expect(await messages(failed.id)).toEqual([{ event: "ready", status: "cancelled" }]);
     // One that already went out stays as it is.
     const next = await visit("in_progress");
     await ok(await ready(next.id, undefined, { notifyCustomer: true }), 200, appointmentSchema);
@@ -986,6 +1047,35 @@ describe("returning a ready pet to grooming", () => {
     await field(await back((await visit("ready")).id, undefined, { reason: undefined }), "reason", "required");
   });
 
+  it("starts a groom that never started, so it waits for what a start waits for", async () => {
+    const { id } = await visit("checked_in");
+    await ok(await ready(id, as("groomer"), { outcome: "not_performed", outcomeReason: "Too anxious" }), 200, appointmentSchema);
+    await refusal(await back(id, as("front_desk")), 409, "price_not_accepted");
+    expect((await read(id)).status).toBe("ready");
+    // An owner's reason for the correction is also the reason for starting without a price.
+    const after = await ok(await back(id, as("owner"), { reason: "Calmer now, the owner agreed by phone" }), 200, appointmentSchema);
+    expect(after.events.at(-1)).toMatchObject({
+      fromStatus: "ready",
+      toStatus: "in_progress",
+      correctionReason: "Calmer now, the owner agreed by phone",
+      exceptionReason: "Calmer now, the owner agreed by phone",
+    });
+    expect(await audits(id)).toEqual(expect.arrayContaining(["started_with_exception", "returned_to_grooming"]));
+
+    // With the price accepted there is nothing to make an exception for.
+    const priced = await visit("checked_in");
+    await ok(await accept(priced.id), 201, priceAcceptanceSchema);
+    await ok(await ready(priced.id, undefined, { outcome: "not_performed", outcomeReason: "Too anxious" }), 200, appointmentSchema);
+    const plain = await ok(await back(priced.id, as("front_desk")), 200, appointmentSchema);
+    expect(plain.events.at(-1)).toMatchObject({ toStatus: "in_progress", exceptionReason: null });
+    expect(await audits(priced.id)).not.toContain("started_with_exception");
+    // A groom that did start is returned without asking again, whatever went missing since.
+    const started = await visit("ready");
+    await withSetting("agreements", "required", true, async () => {
+      await ok(await back(started.id, as("front_desk")), 200, appointmentSchema);
+    });
+  });
+
   it("withdraws a ready message that never reached the customer, and says nothing", async () => {
     for (const fate of ["queued", "failed"] as const) {
       const { id } = await visit("in_progress");
@@ -1009,6 +1099,10 @@ describe("returning a ready pet to grooming", () => {
       // Ready again, the customer can be told again, once.
       const again = await ok(await ready(id, undefined, { notifyCustomer: true }), 200, appointmentSchema);
       expect(again.messages.filter((message) => message.event === "ready")).toHaveLength(2);
+      // And a message that the pet needs more time, still waiting to go out, has nothing left to say.
+      expect(again.messages.filter((message) => message.event === "ready_withdrawn").map((message) => message.status)).toEqual(
+        notifyCustomer ? ["cancelled"] : [],
+      );
       await refusal(await tell(id), 409, "message_already_sent");
     }
   });
@@ -1121,8 +1215,33 @@ describe("recording money", () => {
     await field(await pay(id, money("refund", 100, { answersId: rest.payment.id })), "answersId");
   });
 
+  it("does not take a payment off the books while money returned from it is on them", async () => {
+    const { id } = await visit("ready");
+    const payment = await paid(id, money("payment", 4500));
+    const refund = await paid(id, money("refund", 4500, { answersId: payment.payment.id }));
+    const reversal = () => money("reversal", 4500, { answersId: payment.payment.id });
+    for (const role of ["front_desk", "groomer", "owner"] as const) {
+      await field(await pay(id, reversal(), as(role)), "answersId", "refunded");
+    }
+    // The refund is taken back first. Then the payment can be.
+    await paid(id, money("reversal", 4500, { answersId: refund.payment.id }));
+    expect((await paid(id, reversal(), as("front_desk"))).balance).toMatchObject({ paidCents: 0, refundedCents: 0, paymentStatus: "unpaid" });
+
+    // The same holds for a refund that names no entry.
+    const next = await visit("ready");
+    const first = await paid(next.id, money("payment", 4500));
+    await paid(next.id, money("refund", 3000));
+    await field(await pay(next.id, money("reversal", 4500, { answersId: first.payment.id }), as("groomer")), "answersId", "refunded");
+    expect((await read(next.id)).balance).toMatchObject({ paidCents: 4500, refundedCents: 3000 });
+  });
+
   it("checks what it is told", async () => {
     const { id } = await visit("ready");
+    // The money on one appointment stays within what the totals can hold.
+    const full = await visit("ready");
+    await paid(full.id, money("payment", 2_000_000_000));
+    await field(await pay(full.id, money("payment", 1)), "amountCents");
+    await field(await pay(full.id, money("tip", 1, { tipForId: people.groomer.memberId })), "amountCents");
     await field(await pay(id, money("payment", 0)), "amountCents", "too_short");
     await field(await pay(id, money("payment", 10.5)), "amountCents");
     await field(await pay(id, money("gift", 100)), "kind");
@@ -1144,16 +1263,17 @@ describe("recording money", () => {
 
   it("checks two entries for the same money one after the other", async () => {
     const { id } = await visit("ready");
-    const payment = await paid(id, money("payment", 4500));
+    await paid(id, money("payment", 4500));
     const refunds = await Promise.all([pay(id, money("refund", 3000)), pay(id, money("refund", 3000))]);
     expect(refunds.map((answer) => answer.status).sort()).toEqual([201, 422]);
+    expect((await read(id)).balance).toMatchObject({ paidCents: 4500, refundedCents: 3000 });
     const next = await visit("ready");
     const wrong = await paid(next.id, money("payment", 900));
     const reversals = await Promise.all(
       [0, 1].map(() => pay(next.id, money("reversal", 900, { answersId: wrong.payment.id }))),
     );
     expect(reversals.map((answer) => answer.status).sort()).toEqual([201, 422]);
-    expect(payment.balance.paidCents).toBe(4500);
+    expect((await read(next.id)).balance.paidCents).toBe(0);
   });
 });
 
