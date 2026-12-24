@@ -79,11 +79,18 @@ export interface Operation {
   summary: string;
   description?: string;
   roles: Role[];
+  /**
+   * `open`: called before anyone is signed in, so it takes no access token, no
+   * roles and no idempotency key. The sign-in operations are the only ones.
+   */
+  access?: "open";
+  /** Reasons for a 401 on an open operation. */
+  unauthorized?: ProblemCode[];
   /** Path fields besides the business. */
   params?: Record<string, z.ZodType>;
   query?: z.ZodObject;
   body?: z.ZodType;
-  ok: { status?: 200 | 201 | 204; description: string; schema?: z.ZodType };
+  ok: { status?: 200 | 201 | 202 | 204; description: string; schema?: z.ZodType };
   /** Reasons for a 403 beyond the ones every operation has. */
   forbidden?: ProblemCode[];
   /** Reasons for a 409 beyond the ones every change has. */
@@ -104,7 +111,8 @@ export function createApi(registry: OpenAPIRegistry): Api {
   registry.registerComponent("securitySchemes", "sessionToken", {
     type: "http",
     scheme: "bearer",
-    description: "The session token of the signed-in person, sent as `Authorization: Bearer`.",
+    description:
+      "The access token of the signed-in person, sent as `Authorization: Bearer`. It comes from `signIn` and `renewAccess` and lasts 15 minutes.",
   });
 
   const businessIdParam = registry.registerComponent("parameters", "BusinessId", {
@@ -130,7 +138,8 @@ export function createApi(registry: OpenAPIRegistry): Api {
 
   function op(operation: Operation): void {
     const inBusiness = operation.scope !== "user";
-    const changes = operation.method !== "get";
+    const open = operation.access === "open";
+    const changes = operation.method !== "get" && !open;
     const versioned =
       operation.body instanceof z.ZodObject && "version" in operation.body.shape;
     const hasInput = Boolean(operation.params ?? operation.query ?? operation.body);
@@ -148,10 +157,20 @@ export function createApi(registry: OpenAPIRegistry): Api {
 
     const errors: Record<number, { description: string; content: typeof problemContent }> = {
       401: {
-        description: "There is no valid session token. Code: `unauthorized`.",
+        description: open
+          ? `The code or the session is not accepted. ${codes(operation.unauthorized ?? ["unauthorized"])}.`
+          : "There is no valid access token. Code: `unauthorized`.",
         content: problemContent,
       },
     };
+    if (open && !operation.unauthorized) delete errors[401];
+    if (open) {
+      errors[429] = {
+        description:
+          "Too many requests for this email or from this device. Code: `rate_limited`. `Retry-After` says how long to wait.",
+        content: problemContent,
+      };
+    }
     if (inBusiness) {
       errors[403] = {
         description: `The caller may not do this. ${codes(forbidden)}.`,
@@ -205,8 +224,7 @@ export function createApi(registry: OpenAPIRegistry): Api {
       summary: operation.summary,
       ...(operation.description ? { description: operation.description } : {}),
       tags: [operation.tag],
-      security: [{ sessionToken: [] }],
-      "x-roles": operation.roles,
+      ...(open ? { security: [] } : { security: [{ sessionToken: [] }], "x-roles": operation.roles }),
       ...(shared.length > 0 ? { parameters: shared } : {}),
       request: {
         ...(operation.params ? { params: z.object(operation.params) } : {}),

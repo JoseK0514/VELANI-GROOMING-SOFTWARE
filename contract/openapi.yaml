@@ -15,10 +15,15 @@ info:
     `/api/v1/businesses/{businessId}`. A caller who is not an active member of
     that salon gets 403 `forbidden`.
 
-    - **Sign-in.** Every operation except `/health` needs the session token as
-    `Authorization: Bearer`. Staff sign in with their email and a six-digit code
-    sent to it; there are no passwords. The operations that issue and renew the
-    token are added with the sign-in provider, before any other route is built.
+    - **Sign-in.** Staff sign in with their email and a six-digit code sent to
+    it; there are no passwords. Signing in returns two tokens. The session token
+    keeps the person signed in on that device for 7 days, renewed with each use,
+    and is sent only to the sign-in operations. The access token lasts 15
+    minutes and is sent as `Authorization: Bearer` on every operation except
+    `/health` and the four sign-in operations. An access token says who the
+    person is and nothing about what they may do: roles and membership are read
+    from the database on every request, so removing someone from a salon takes
+    effect at once.
 
     - **Roles.** `x-roles` lists who may call an operation: `owner`,
     `front_desk`, `groomer`. Where a groomer is limited to their own
@@ -28,8 +33,9 @@ info:
     - **Ids.** Ids are UUIDs created by the app, so every create carries its own
     `id`.
 
-    - **Safe retries.** Every change carries an `Idempotency-Key`. Sending the
-    same key again returns the stored answer.
+    - **Safe retries.** Every change carries an `Idempotency-Key`, except the
+    four sign-in operations. Sending the same key again returns the stored
+    answer.
 
     - **Pending requests.** A change is pending from the moment the app sends it
     until an answer arrives. The app shows it as processing and never as saved.
@@ -122,8 +128,8 @@ components:
     sessionToken:
       type: http
       scheme: bearer
-      description: "The session token of the signed-in person, sent as `Authorization:
-        Bearer`."
+      description: "The access token of the signed-in person, sent as `Authorization:
+        Bearer`. It comes from `signIn` and `renewAccess` and lasts 15 minutes."
   parameters:
     BusinessId:
       name: businessId
@@ -281,6 +287,8 @@ components:
       type: string
       enum:
         - unauthorized
+        - invalid_code
+        - code_attempts_exceeded
         - forbidden
         - not_found
         - validation_failed
@@ -319,6 +327,49 @@ components:
       required:
         - path
         - code
+    RequestSignInCodeBody:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          format: email
+        language:
+          $ref: "#/components/schemas/Language"
+      required:
+        - email
+    Language:
+      type: string
+      enum:
+        - en
+        - es
+      description: The language of the email that carries the code, and of a person
+        created by this sign-in. English when it is not sent.
+    SignedIn:
+      type: object
+      properties:
+        sessionToken:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Keeps the person signed in on this device. It lasts 7 days and each
+            use renews it. The app keeps it in the Keychain and sends it only to
+            the sign-in operations, never to any other.
+        accessToken:
+          type: string
+          minLength: 1
+          description: "Sent as `Authorization: Bearer` on every other operation. It lasts
+            15 minutes; the app renews it shortly before it ends."
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+        me:
+          $ref: "#/components/schemas/Me"
+      required:
+        - sessionToken
+        - accessToken
+        - accessTokenExpiresAt
+        - me
     Me:
       type: object
       properties:
@@ -342,8 +393,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MeMembership"
-          description: Salons this person is invited to or active in. Removed memberships
-            are left out.
+          description: Salons this person works in. An invitation becomes a membership
+            when the person signs in, so none is left waiting here. Removed
+            memberships are left out.
       required:
         - id
         - email
@@ -351,11 +403,6 @@ components:
         - language
         - version
         - memberships
-    Language:
-      type: string
-      enum:
-        - en
-        - es
     MeMembership:
       type: object
       properties:
@@ -389,22 +436,46 @@ components:
         - invited
         - active
         - removed
-    UpdateMeBody:
+    SignInBody:
       type: object
       properties:
-        version:
-          type: integer
-          minimum: 1
-          description: Raised by one on every change. An edit sends the version it read;
-            an older one is refused with `version_conflict`.
-        name:
+        email:
+          type: string
+          maxLength: 254
+          format: email
+        code:
+          type: string
+          pattern: ^\d{6}$
+          description: The six digits from the email.
+      required:
+        - email
+        - code
+    Access:
+      type: object
+      properties:
+        accessToken:
           type: string
           minLength: 1
-          maxLength: 120
-        language:
-          $ref: "#/components/schemas/Language"
+          description: "Sent as `Authorization: Bearer` on every other operation. It lasts
+            15 minutes; the app renews it shortly before it ends."
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
       required:
-        - version
+        - accessToken
+        - accessTokenExpiresAt
+    SessionBody:
+      type: object
+      properties:
+        sessionToken:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Keeps the person signed in on this device. It lasts 7 days and each
+            use renews it. The app keeps it in the Keychain and sends it only to
+            the sign-in operations, never to any other.
+      required:
+        - sessionToken
     Business:
       type: object
       properties:
@@ -460,6 +531,80 @@ components:
       enum:
         - active
         - suspended
+    CreateBusinessBody:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        language:
+          allOf:
+            - $ref: "#/components/schemas/Language"
+            - description: Used for a customer whose own language is not known yet.
+        memberId:
+          type: string
+          format: uuid
+          description: The id of the creator's own membership, as owner.
+        location:
+          $ref: "#/components/schemas/CreateLocationBody"
+      required:
+        - id
+        - name
+        - language
+        - memberId
+        - location
+    CreateLocationBody:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        timeZone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: IANA name, such as America/Puerto_Rico.
+        holdingPlaces:
+          type: integer
+          minimum: 1
+          description: How many pets the location can hold at once.
+        address:
+          type: string
+          minLength: 1
+          maxLength: 500
+        phone:
+          type: string
+          pattern: ^\+[1-9]\d{6,14}$
+          description: With country code, such as +17875550123.
+      required:
+        - id
+        - name
+        - timeZone
+        - holdingPlaces
+    UpdateMeBody:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Raised by one on every change. An edit sends the version it read;
+            an older one is refused with `version_conflict`.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        language:
+          $ref: "#/components/schemas/Language"
+      required:
+        - version
     UpdateBusinessBody:
       type: object
       properties:
@@ -600,38 +745,6 @@ components:
         - weekday
         - opensAt
         - closesAt
-    CreateLocationBody:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-          minLength: 1
-          maxLength: 120
-        timeZone:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: IANA name, such as America/Puerto_Rico.
-        holdingPlaces:
-          type: integer
-          minimum: 1
-          description: How many pets the location can hold at once.
-        address:
-          type: string
-          minLength: 1
-          maxLength: 500
-        phone:
-          type: string
-          pattern: ^\+[1-9]\d{6,14}$
-          description: With country code, such as +17875550123.
-      required:
-        - id
-        - name
-        - timeZone
-        - holdingPlaces
     UpdateLocationBody:
       type: object
       properties:
@@ -4329,6 +4442,215 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/auth/codes:
+    post:
+      operationId: requestSignInCode
+      summary: Emails a six-digit sign-in code.
+      description: The answer is the same whether or not the email belongs to anyone,
+        so it never reveals who has an account. A code lasts 5 minutes and stops
+        working after three wrong tries. Asking again replaces the earlier code.
+        Requests are limited for each email and each device.
+      tags:
+        - account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestSignInCodeBody"
+      responses:
+        "202":
+          description: If the email can receive a code, one is on its way.
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "Too many requests for this email or from this device. Code:
+            `rate_limited`. `Retry-After` says how long to wait."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/auth/sessions:
+    post:
+      operationId: signIn
+      summary: Signs a person in with their email and the code.
+      description: "Proves the person owns the email. A first sign-in creates the
+        person, in the language the code was requested in and with the name from
+        a salon's invitation, or an empty name until they set one with
+        `updateMe`. Invitations sent to this email become active memberships. A
+        code works once: if the answer is lost, the app asks for a new code."
+      tags:
+        - account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInBody"
+      responses:
+        "201":
+          description: The tokens and the signed-in person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedIn"
+        "401":
+          description: "The code or the session is not accepted. Codes: `invalid_code`,
+            `code_attempts_exceeded`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "Too many requests for this email or from this device. Code:
+            `rate_limited`. `Retry-After` says how long to wait."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/auth/access:
+    post:
+      operationId: renewAccess
+      summary: Exchanges the session token for a new access token.
+      description: The app calls this when it opens and shortly before the access
+        token ends. It also renews the session's 7 days, and turns an invitation
+        sent since the last sign-in into an active membership. Answers
+        `unauthorized` once the session has ended or the person signed out; the
+        app then shows the sign-in screen and keeps changes that are waiting to
+        send.
+      tags:
+        - account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionBody"
+      responses:
+        "200":
+          description: A new access token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Access"
+        "401":
+          description: "The code or the session is not accepted. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "Too many requests for this email or from this device. Code:
+            `rate_limited`. `Retry-After` says how long to wait."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/auth/sign-out:
+    post:
+      operationId: signOut
+      summary: Ends the session on this device.
+      description: The session token stops working at once. An access token already
+        issued stops within 15 minutes. Signing out twice is not an error.
+      tags:
+        - account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionBody"
+      responses:
+        "204":
+          description: Signed out.
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "Too many requests for this email or from this device. Code:
+            `rate_limited`. `Retry-After` says how long to wait."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/businesses:
+    post:
+      operationId: createBusiness
+      summary: Creates a salon with its first location and makes the caller its owner.
+      description: Open to any signed-in person. The salon, the location and the
+        owner's membership are created together, or nothing is. Every other
+        setting starts at its default and is changed with `updateBusiness`.
+      tags:
+        - account
+      security:
+        - sessionToken: []
+      x-roles: &a1
+        - owner
+        - front_desk
+        - groomer
+      parameters:
+        - &a2
+          $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBusinessBody"
+      responses:
+        "201":
+          description: The new salon.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+        "401":
+          description: "There is no valid access token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "The change cannot be applied as sent. Code:
+            `idempotency_key_reused`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/me:
     get:
       operationId: getMe
@@ -4338,10 +4660,7 @@ paths:
         - account
       security:
         - sessionToken: []
-      x-roles: &a1
-        - owner
-        - front_desk
-        - groomer
+      x-roles: *a1
       responses:
         "200":
           description: The signed-in person and their memberships.
@@ -4350,7 +4669,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Me"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4364,8 +4683,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - &a3
-          $ref: "#/components/parameters/IdempotencyKey"
+        - *a2
       requestBody:
         required: true
         content:
@@ -4380,7 +4698,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Me"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4409,7 +4727,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - &a2
+        - &a3
           $ref: "#/components/parameters/BusinessId"
       responses:
         "200":
@@ -4419,7 +4737,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Business"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4440,8 +4758,8 @@ paths:
       x-roles: &a4
         - owner
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -4456,7 +4774,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Business"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4493,7 +4811,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
       responses:
         "200":
           description: Every location.
@@ -4502,7 +4820,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/LocationList"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4522,8 +4840,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -4538,7 +4856,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Location"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4574,8 +4892,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -4596,7 +4914,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Location"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4641,8 +4959,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -4663,7 +4981,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Location"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4709,8 +5027,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -4731,7 +5049,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Location"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4778,7 +5096,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
       responses:
         "200":
           description: Every member of the salon.
@@ -4787,7 +5105,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MemberList"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4810,8 +5128,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -4826,7 +5144,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Member"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4863,7 +5181,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -4878,7 +5196,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Member"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4913,8 +5231,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -4935,7 +5253,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Member"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -4984,8 +5302,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -5000,7 +5318,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Member"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5047,8 +5365,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -5069,7 +5387,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Member"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5113,8 +5431,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -5135,7 +5453,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Member"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5179,7 +5497,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: date
@@ -5206,7 +5524,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TimeOffList"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5237,8 +5555,8 @@ paths:
         - owner
         - front_desk
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -5253,7 +5571,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TimeOff"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5289,8 +5607,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -5301,7 +5619,7 @@ paths:
         "204":
           description: The time off is removed.
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5344,7 +5662,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: boolean
             default: false
@@ -5359,7 +5677,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ServiceList"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5386,8 +5704,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -5402,7 +5720,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Service"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5440,8 +5758,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -5462,7 +5780,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Service"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5505,7 +5823,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: boolean
             default: false
@@ -5520,7 +5838,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/SurchargeList"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5547,8 +5865,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -5563,7 +5881,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Surcharge"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5600,8 +5918,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -5622,7 +5940,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Surcharge"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5667,7 +5985,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
       responses:
         "200":
           description: Every agreement.
@@ -5676,7 +5994,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AgreementList"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5696,8 +6014,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -5712,7 +6030,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Agreement"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5749,8 +6067,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -5771,7 +6089,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Agreement"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5816,8 +6134,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -5838,7 +6156,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Agreement"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5884,7 +6202,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             minLength: 1
@@ -5919,7 +6237,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CustomerPage"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -5949,8 +6267,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -5965,7 +6283,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CreatedCustomer"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6002,7 +6320,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -6017,7 +6335,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Customer"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6051,8 +6369,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6073,7 +6391,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Customer"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6119,8 +6437,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6141,7 +6459,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Customer"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6184,8 +6502,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6206,7 +6524,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Contact"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6250,8 +6568,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6278,7 +6596,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Contact"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6323,8 +6641,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6345,7 +6663,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Consent"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6390,8 +6708,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6412,7 +6730,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AgreementSignature"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6458,7 +6776,7 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -6473,7 +6791,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/FileUrl"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6508,8 +6826,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6530,7 +6848,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Pet"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6574,7 +6892,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -6589,7 +6907,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PetProfile"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6625,8 +6943,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6647,7 +6965,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Pet"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6691,8 +7009,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6713,7 +7031,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PetAlert"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6756,8 +7074,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6778,7 +7096,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PetAlert"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6823,8 +7141,8 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -6845,7 +7163,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PetServicePriceList"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6889,7 +7207,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -6904,7 +7222,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/GroomCard"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -6940,7 +7258,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -6982,7 +7300,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NotePage"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7019,8 +7337,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -7041,7 +7359,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Note"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7087,8 +7405,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -7109,7 +7427,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Photo"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7153,7 +7471,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -7168,7 +7486,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/FileUrl"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7206,8 +7524,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -7222,7 +7540,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Upload"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7260,8 +7578,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -7282,7 +7600,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Document"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7327,8 +7645,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -7349,7 +7667,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Document"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7392,7 +7710,7 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -7407,7 +7725,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/FileUrl"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7451,7 +7769,7 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -7517,7 +7835,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Availability"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7559,7 +7877,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -7580,7 +7898,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Day"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7616,7 +7934,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: date
@@ -7689,7 +8007,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AppointmentRowPage"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7722,8 +8040,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
       requestBody:
         required: true
         content:
@@ -7738,7 +8056,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7782,7 +8100,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -7797,7 +8115,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7837,8 +8155,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -7859,7 +8177,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7913,8 +8231,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -7935,7 +8253,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -7989,8 +8307,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8011,7 +8329,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8064,8 +8382,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8080,7 +8398,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8128,8 +8446,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8150,7 +8468,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8199,8 +8517,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8215,7 +8533,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8266,8 +8584,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8288,7 +8606,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8344,8 +8662,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8366,7 +8684,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PriceAcceptance"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8421,8 +8739,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8443,7 +8761,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8499,8 +8817,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8521,7 +8839,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8572,8 +8890,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8594,7 +8912,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8645,8 +8963,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8667,7 +8985,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8719,8 +9037,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8741,7 +9059,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8798,8 +9116,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8820,7 +9138,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8870,8 +9188,8 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -8892,7 +9210,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/RecordedPayment"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -8936,7 +9254,7 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
+        - *a3
         - schema:
             $ref: "#/components/schemas/MessageStatus"
           required: false
@@ -8971,7 +9289,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessagePage"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -9002,8 +9320,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -9018,7 +9336,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Message"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -9064,7 +9382,7 @@ paths:
         - sessionToken: []
       x-roles: *a1
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: uuid
@@ -9079,7 +9397,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/OfflineBundle"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -9115,7 +9433,7 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             enum:
@@ -9148,7 +9466,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ChangePage"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -9178,8 +9496,8 @@ paths:
         - sessionToken: []
       x-roles: *a5
       parameters:
-        - *a2
         - *a3
+        - *a2
         - schema:
             type: string
             format: uuid
@@ -9200,7 +9518,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Change"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -9251,7 +9569,7 @@ paths:
         - owner
         - groomer
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             format: date
@@ -9282,7 +9600,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CommissionReport"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:
@@ -9311,7 +9629,7 @@ paths:
         - sessionToken: []
       x-roles: *a4
       parameters:
-        - *a2
+        - *a3
         - schema:
             type: string
             minLength: 1
@@ -9348,7 +9666,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuditEntryPage"
         "401":
-          description: "There is no valid session token. Code: `unauthorized`."
+          description: "There is no valid access token. Code: `unauthorized`."
           content:
             application/problem+json:
               schema:

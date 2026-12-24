@@ -132,6 +132,8 @@ export const fileUrlSchema = z
 export const problemCodeSchema = z
   .enum([
     "unauthorized",
+    "invalid_code",
+    "code_attempts_exceeded",
     "forbidden",
     "not_found",
     "validation_failed",
