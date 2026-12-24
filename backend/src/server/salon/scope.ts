@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { operationRule } from "@/contract/paths/all";
 import type { Role } from "@/contract/paths/api";
@@ -61,9 +61,9 @@ const rolesOf = (caller: Caller): Role[] => [
  * 1. The token names a person (401).
  * 2. That person is an active member of this salon (403).
  * 3. One of their roles may call the operation, as the contract lists (403).
- * 4. For a change: the subscription is active (403), the request carries a
- *    key and its body is valid (422), and a key seen before returns the
- *    stored answer instead of running again.
+ * 4. For a change: the request carries a key and its body is valid (422), a
+ *    key seen before returns the stored answer instead of running again, and
+ *    the subscription is active (403).
  *
  * The work, the stored answer and the audit entries share one transaction
  * scoped to the salon, so a change is recorded completely or not at all.
@@ -84,39 +84,58 @@ export function salonRoute<
     const url = new URL(request.url);
     const text = options.body ? await request.text() : "";
 
+    const sent = (body: unknown) => ({ path: url.pathname.toLowerCase(), body: body ?? null });
+
     const run = () =>
       withBusiness(
         businessId,
         async (tx) => {
-          const [member] = await tx
+          const mine = await tx
             .select({
               id: s.memberships.id,
+              status: s.memberships.status,
               isOwner: s.memberships.isOwner,
               isFrontDesk: s.memberships.isFrontDesk,
               isGroomer: s.memberships.isGroomer,
             })
             .from(s.memberships)
-            .where(
-              and(
-                eq(s.memberships.businessId, businessId),
-                eq(s.memberships.userId, person.userId),
-                eq(s.memberships.status, "active"),
-              ),
-            );
-          if (!member) throw new Refusal(403, "forbidden");
-          const caller: Caller = { ...member, isOffice: member.isOwner || member.isFrontDesk };
-          if (!rolesOf(caller).some((role) => rule.roles.includes(role))) throw new Refusal(403, "forbidden");
+            .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.userId, person.userId)));
+          const member = mine.find((row) => row.status === "active");
+          const caller: Caller | undefined = member && { ...member, isOffice: member.isOwner || member.isFrontDesk };
 
-          let key: string | undefined;
-          if (rule.changes) {
-            const [business] = await tx
-              .select({ status: s.businesses.status })
-              .from(s.businesses)
-              .where(eq(s.businesses.id, businessId));
-            if (business?.status !== "active") throw new Refusal(403, "subscription_suspended");
-            key = idempotencyKey(request);
+          /** The answer stored for this key, if this person sent this very request before. */
+          const stored = async (key: string, request: unknown): Promise<{ answer: unknown } | "other" | undefined> => {
+            const [earlier] = await tx
+              .select()
+              .from(s.clientChanges)
+              .where(and(eq(s.clientChanges.businessId, businessId), eq(s.clientChanges.id, key)));
+            if (!earlier) return undefined;
+            const same =
+              mine.some((row) => row.id === earlier.membershipId) &&
+              earlier.operation === operationId &&
+              canonical(earlier.request) === canonical(request);
+            return same ? { answer: earlier.response } : "other";
+          };
+
+          if (!caller || !rolesOf(caller).some((role) => rule.roles.includes(role))) {
+            // A change this person made is answered from its record even when it
+            // cost them the role that allowed it: an owner who stepped down, or
+            // removed themself, and whose app is asking again.
+            const key = request.headers.get("idempotency-key");
+            if (rule.changes && isId(key ?? undefined)) {
+              let again: unknown;
+              try {
+                again = sent(options.body ? parseBody(text, options.body) : undefined);
+              } catch {
+                throw new Refusal(403, "forbidden");
+              }
+              const earlier = await stored(key!.toLowerCase(), again);
+              if (earlier && earlier !== "other") return earlier.answer;
+            }
+            throw new Refusal(403, "forbidden");
           }
 
+          const key = rule.changes ? idempotencyKey(request) : undefined;
           const ids = {} as Record<I, string>;
           for (const name of options.ids ?? []) {
             const value = params[name];
@@ -128,20 +147,19 @@ export function salonRoute<
             options.query ? checked(Object.fromEntries(url.searchParams), options.query) : undefined
           ) as Shape<Q>;
 
-          const sent = { path: url.pathname.toLowerCase(), body: body ?? null };
           if (key) {
-            const [earlier] = await tx
-              .select()
-              .from(s.clientChanges)
-              .where(and(eq(s.clientChanges.businessId, businessId), eq(s.clientChanges.id, key)));
-            if (earlier) {
-              const same =
-                earlier.membershipId === caller.id &&
-                earlier.operation === operationId &&
-                canonical(earlier.request) === canonical(sent);
-              if (!same) throw new Refusal(409, "idempotency_key_reused");
-              return earlier.response;
-            }
+            // Copies of one request wait here for the first to finish, then are
+            // answered from what it stored. The lock ends with the transaction.
+            await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${businessId}:${key}`}, 0))`);
+            const earlier = await stored(key, sent(body));
+            if (earlier === "other") throw new Refusal(409, "idempotency_key_reused");
+            if (earlier) return earlier.answer;
+
+            const [business] = await tx
+              .select({ status: s.businesses.status })
+              .from(s.businesses)
+              .where(eq(s.businesses.id, businessId));
+            if (business?.status !== "active") throw new Refusal(403, "subscription_suspended");
           }
 
           const answer = await work({
@@ -169,7 +187,7 @@ export function salonRoute<
               id: key,
               membershipId: caller.id,
               operation: operationId,
-              request: sent,
+              request: sent(body),
               response: answer ?? null,
               outcome: "applied",
             });
@@ -183,9 +201,8 @@ export function salonRoute<
     try {
       answer = await run();
     } catch (error) {
-      // Two copies of one request arrived together, or two requests claimed
-      // the same new id. The loser runs again and is answered from what the
-      // winner stored.
+      // Two requests claimed the same new id at the same moment. The loser
+      // runs again and is told the id is taken.
       if (rule.changes && (error as { cause?: { code?: string } }).cause?.code === "23505") answer = await run();
       else throw error;
     }
@@ -214,6 +231,12 @@ export function difference<T extends Record<string, unknown>>(
     if (!same) changed[field] = { from, to };
   }
   return changed;
+}
+
+/** Refuses a time zone the database does not know, so that no later date calculation can fail on it. */
+export async function knownTimeZone(tx: Transaction, name: string, path: string): Promise<void> {
+  const { rows } = await tx.execute(sql`select 1 from pg_timezone_names where name = ${name}`);
+  if (rows.length === 0) throw invalid(path);
 }
 
 /** HH:MM from the database's HH:MM:SS. */

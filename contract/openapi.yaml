@@ -30,7 +30,8 @@ info:
     are the groomer or the bather.
 
     - **Ids.** Ids are UUIDs created by the app, so every create carries its own
-    `id`.
+    `id`. Capital and small letters name the same id, and answers always use
+    small letters.
 
     - **Safe retries.** Every change carries an `Idempotency-Key`, except the
     three sign-in operations. Sending the same key again returns the stored
@@ -469,6 +470,7 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 1000
           description: Past this many no-shows a household needs a deposit or manual
             approval.
         version:
@@ -534,11 +536,12 @@ components:
           type: string
           minLength: 1
           maxLength: 64
-          description: IANA name, such as America/Puerto_Rico. A name that is not a time
-            zone is refused.
+          description: IANA name of a region, such as America/Puerto_Rico. Offsets,
+            abbreviations and names that are not a time zone are refused.
         holdingPlaces:
           type: integer
           minimum: 1
+          maximum: 1000
           description: How many pets the location can hold at once.
         address:
           type: string
@@ -600,6 +603,7 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 1000
           description: Past this many no-shows a household needs a deposit or manual
             approval.
       required:
@@ -626,11 +630,12 @@ components:
           type: string
           minLength: 1
           maxLength: 64
-          description: IANA name, such as America/Puerto_Rico. A name that is not a time
-            zone is refused.
+          description: IANA name of a region, such as America/Puerto_Rico. Offsets,
+            abbreviations and names that are not a time zone are refused.
         holdingPlaces:
           type: integer
           minimum: 1
+          maximum: 1000
           description: How many pets the location can hold at once.
         address:
           type:
@@ -726,11 +731,12 @@ components:
           type: string
           minLength: 1
           maxLength: 64
-          description: IANA name, such as America/Puerto_Rico. A name that is not a time
-            zone is refused.
+          description: IANA name of a region, such as America/Puerto_Rico. Offsets,
+            abbreviations and names that are not a time zone are refused.
         holdingPlaces:
           type: integer
           minimum: 1
+          maximum: 1000
           description: How many pets the location can hold at once.
         address:
           type:
@@ -795,12 +801,14 @@ components:
                 - integer
                 - "null"
               minimum: 1
+              maximum: 1000
               description: How many pets this groomer takes in one day. Null means no limit.
             maxPetsAtOnce:
               type:
                 - integer
                 - "null"
               minimum: 1
+              maximum: 1000
               description: How many pets this groomer has in care at once. Null means no
                 limit.
             commissionBps:
@@ -919,10 +927,12 @@ components:
         maxPetsPerDay:
           type: integer
           minimum: 1
+          maximum: 1000
           description: How many pets this groomer takes in one day. Null means no limit.
         maxPetsAtOnce:
           type: integer
           minimum: 1
+          maximum: 1000
           description: How many pets this groomer has in care at once. Null means no limit.
         commissionBps:
           type: integer
@@ -961,12 +971,14 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 1000
           description: How many pets this groomer takes in one day. Null means no limit.
         maxPetsAtOnce:
           type:
             - integer
             - "null"
           minimum: 1
+          maximum: 1000
           description: How many pets this groomer has in care at once. Null means no limit.
         commissionBps:
           type:
@@ -1086,13 +1098,16 @@ components:
         bathMinutes:
           type: integer
           minimum: 0
+          maximum: 1440
           description: With a bather assigned, the bath part counts against the bather.
         finishMinutes:
           type: integer
           minimum: 0
+          maximum: 1440
         position:
           type: integer
           minimum: 0
+          maximum: 1000
           description: Where it sits in the salon's list.
         retiredAt:
           type:
@@ -1134,9 +1149,11 @@ components:
         priceFromCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         priceToCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
       required:
         - size
         - priceFromCents
@@ -1167,13 +1184,16 @@ components:
         bathMinutes:
           type: integer
           minimum: 0
+          maximum: 1440
           description: With a bather assigned, the bath part counts against the bather.
         finishMinutes:
           type: integer
           minimum: 0
+          maximum: 1440
         position:
           type: integer
           minimum: 0
+          maximum: 1000
           description: Where it sits in the salon's list.
         prices:
           type: array
@@ -1211,13 +1231,16 @@ components:
         bathMinutes:
           type: integer
           minimum: 0
+          maximum: 1440
           description: With a bather assigned, the bath part counts against the bather.
         finishMinutes:
           type: integer
           minimum: 0
+          maximum: 1440
         position:
           type: integer
           minimum: 0
+          maximum: 1000
           description: Where it sits in the salon's list.
         prices:
           type: array
@@ -1251,6 +1274,7 @@ components:
         amountCents:
           type: integer
           minimum: 1
+          maximum: 2000000000
         retiredAt:
           type:
             - string
@@ -1285,6 +1309,7 @@ components:
         amountCents:
           type: integer
           minimum: 1
+          maximum: 2000000000
       required:
         - id
         - nameEn
@@ -1309,6 +1334,7 @@ components:
         amountCents:
           type: integer
           minimum: 1
+          maximum: 2000000000
         retired:
           type: boolean
       required:
@@ -1817,6 +1843,7 @@ components:
         weightGrams:
           type: integer
           minimum: 1
+          maximum: 1000000
         birthDate:
           type: string
           format: date
@@ -1837,6 +1864,7 @@ components:
         usualIntervalWeeks:
           type: integer
           minimum: 1
+          maximum: 520
       required:
         - id
         - name
@@ -2124,6 +2152,7 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 1000000
         birthDate:
           type:
             - string
@@ -2155,6 +2184,7 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 520
         version:
           type: integer
           minimum: 1
@@ -2272,6 +2302,7 @@ components:
             - integer
             - "null"
           minimum: 0
+          maximum: 2000000000
         durationMinutes:
           type:
             - integer
@@ -2401,6 +2432,7 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 1000000
         birthDate:
           type:
             - string
@@ -2430,6 +2462,7 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 520
       required:
         - version
       description: New `preferences` text must come with its `preferencesLanguage`.
@@ -2499,6 +2532,7 @@ components:
             - integer
             - "null"
           minimum: 1
+          maximum: 520
         alerts:
           type: array
           items:
@@ -2854,9 +2888,11 @@ components:
         quotedFromCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         quotedToCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         totalMinutes:
           type: integer
           minimum: 1
@@ -3009,9 +3045,11 @@ components:
         quotedFromCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         quotedToCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         confirmed:
           type: boolean
         priceAccepted:
@@ -3019,6 +3057,7 @@ components:
         dueCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         nextActions:
           type: array
           items:
@@ -3202,6 +3241,7 @@ components:
             depositRequiredCents:
               type: integer
               minimum: 0
+              maximum: 2000000000
             contacts:
               type: array
               items:
@@ -3302,15 +3342,19 @@ components:
         bathMinutes:
           type: integer
           minimum: 0
+          maximum: 1440
         finishMinutes:
           type: integer
           minimum: 0
+          maximum: 1440
         quotedFromCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         quotedToCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
       required:
         - serviceId
         - nameEn
@@ -3464,18 +3508,23 @@ components:
         quotedFromCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         quotedToCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         subtotalCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         discountCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         totalCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         acceptedByContactId:
           type:
             - string
@@ -3543,6 +3592,8 @@ components:
           type: string
         amountCents:
           type: integer
+          minimum: -2000000000
+          maximum: 2000000000
           description: Negative for a discount.
         reason:
           type:
@@ -3557,6 +3608,7 @@ components:
         position:
           type: integer
           minimum: 0
+          maximum: 1000
       required:
         - id
         - kind
@@ -3589,6 +3641,7 @@ components:
         amountCents:
           type: integer
           minimum: 1
+          maximum: 2000000000
         method:
           $ref: "#/components/schemas/PaymentMethod"
         reference:
@@ -3654,22 +3707,27 @@ components:
         chargeCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
           description: The accepted price in force. Zero until a price is accepted.
         paidCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
           description: Payments and deposits recorded, less the ones reversed.
         tipCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
           description: Tips recorded, less the ones reversed. Never counted toward the
             charge.
         refundedCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         dueCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
           description: What is still to pay. Never below zero.
         paymentStatus:
           $ref: "#/components/schemas/PaymentStatus"
@@ -3752,6 +3810,7 @@ components:
         depositRequiredCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         groupId:
           type: string
           format: uuid
@@ -3913,6 +3972,8 @@ components:
           description: Required for a `surcharge` line.
         amountCents:
           type: integer
+          minimum: -2000000000
+          maximum: 2000000000
           description: Negative for a discount. Zero or more for a service or a surcharge.
         reason:
           type: string
@@ -4049,6 +4110,7 @@ components:
         amountCents:
           type: integer
           minimum: 1
+          maximum: 2000000000
           description: Always more than zero, for every kind.
         method:
           $ref: "#/components/schemas/PaymentMethod"
@@ -4328,12 +4390,15 @@ components:
         chargeCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         commissionCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
         tipCents:
           type: integer
           minimum: 0
+          maximum: 2000000000
       required:
         - groomer
         - completedAppointments

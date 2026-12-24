@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { problem, Refusal } from "./problem";
 
 /**
@@ -33,9 +33,12 @@ function loggable(error: unknown): unknown {
   return error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error;
 }
 
+/** A NUL, or half of a surrogate pair on its own: text PostgreSQL refuses. */
+const unstorableText = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 /** The path of the first string holding a character PostgreSQL cannot store. */
 function unstorable(value: unknown, path = ""): string | undefined {
-  if (typeof value === "string") return value.includes("\u0000") ? path : undefined;
+  if (typeof value === "string") return unstorableText.test(value) ? path : undefined;
   if (value && typeof value === "object") {
     for (const [key, part] of Object.entries(value)) {
       const found = unstorable(part, path ? `${path}.${key}` : key);
@@ -92,15 +95,15 @@ export const canonical = (value: unknown): string =>
       : part,
   );
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = z.uuid();
 
-/** Whether a path segment can be an id at all. */
-export const isId = (value: string | undefined): value is string => value !== undefined && uuid.test(value);
+/** Whether a path segment can be an id at all, by the same rule the bodies and the database use. */
+export const isId = (value: string | undefined): value is string => uuid.safeParse(value).success;
 
 /** The key that makes a change safe to send twice. */
 export function idempotencyKey(request: Request): string {
   const key = request.headers.get("idempotency-key");
-  if (key && uuid.test(key)) return key.toLowerCase();
+  if (isId(key ?? undefined)) return key!.toLowerCase();
   throw new Refusal(422, "validation_failed", {
     fields: [{ path: "Idempotency-Key", code: key ? "invalid" : "required" }],
   });

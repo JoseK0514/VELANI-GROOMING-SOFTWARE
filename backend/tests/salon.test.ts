@@ -397,6 +397,131 @@ describe("every change", () => {
     await refusal(await invite(body, { key, token: second.token }), 409, "idempotency_key_reused");
   });
 
+  it("answers every copy of one request the same, whatever the operation", async () => {
+    const before = await currentBusiness();
+    const [key, body] = [randomUUID(), { version: before.version, noShowLimit: (before.noShowLimit ?? 1) + 1 }];
+    const edits = await Promise.all([1, 2, 3].map(() => at(salonRoutes.PATCH, "PATCH", "", asOwner({ key, body }))));
+    expect(edits.map((answer) => answer.status)).toEqual([200, 200, 200]);
+    expect((await currentBusiness()).version).toBe(before.version + 1);
+
+    const id = randomUUID();
+    await owner.query(
+      "INSERT INTO time_off (business_id, id, membership_id, first_day, last_day) VALUES ($1, $2, $3, '2027-12-01', '2027-12-01')",
+      [salon.business, id, salon.groomer],
+    );
+    const removeKey = randomUUID();
+    const removals = await Promise.all(
+      [1, 2, 3].map(() =>
+        at(timeOffItemRoutes.DELETE, "DELETE", `/time-off/${id}`, asOwner({ key: removeKey, params: { timeOffId: id } })),
+      ),
+    );
+    expect(removals.map((answer) => answer.status)).toEqual([204, 204, 204]);
+  });
+
+  it("answers a repeated request from its record even when it cost the sender their role", async () => {
+    const person = await memberWith("owner", salon.business);
+    const key = randomUUID();
+    const stepDown = () =>
+      at(memberRoutes.PATCH, "PATCH", `/members/${person.memberId}`, {
+        token: person.token,
+        key,
+        params: { memberId: person.memberId },
+        body: { version: 1, isOwner: false, isGroomer: true },
+      });
+    const first = await stepDown();
+    expect(first.status).toBe(200);
+    const again = await stepDown();
+    expect([again.status, await again.json()]).toEqual([200, await first.json()]);
+    // Anything new is refused: they are a groomer now.
+    await refusal(
+      await at(memberRoutes.PATCH, "PATCH", `/members/${person.memberId}`, {
+        token: person.token,
+        params: { memberId: person.memberId },
+        body: { version: 2, isOwner: true },
+      }),
+      403,
+      "forbidden",
+    );
+  });
+
+  it("lets a person's details, shifts and services be saved at the same moment", async () => {
+    const added = invitation();
+    await invite(added);
+    const target = { params: { memberId: added.id } };
+    for (let round = 0; round < 4; round++) {
+      const { version } = await member(added.id);
+      const answers = await Promise.all([
+        at(memberRoutes.PATCH, "PATCH", `/members/${added.id}`, asOwner({ ...target, body: { version, maxPetsPerDay: round + 2 } })),
+        at(shiftsRoutes.PUT, "PUT", `/members/${added.id}/shifts`, asOwner({
+          ...target,
+          body: { shifts: [{ id: randomUUID(), locationId: salon.location, weekday: round, startsAt: "09:00", endsAt: "17:00" }] },
+        })),
+        at(servicesRoutes.PUT, "PUT", `/members/${added.id}/services`, asOwner({ ...target, body: { serviceIds: [salon.bath] } })),
+      ]);
+      expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
+    }
+  });
+
+  it("treats an id in capital letters as the same id, as the iPhone app sends them", async () => {
+    const added = invitation();
+    await invite({ ...added, id: added.id.toUpperCase() });
+    const upper = added.id.toUpperCase();
+    const shift = { id: randomUUID().toUpperCase(), locationId: salon.location.toUpperCase(), weekday: 4, startsAt: "09:00", endsAt: "17:00" };
+    const shifts = await at(shiftsRoutes.PUT, "PUT", `/members/${upper}/shifts`, asOwner({ params: { memberId: upper }, body: { shifts: [shift] } }));
+    expect(memberSchema.parse(await shifts.json()).shifts).toEqual([
+      { ...shift, id: shift.id.toLowerCase(), locationId: salon.location },
+    ]);
+    const twice = await refusal(
+      await at(shiftsRoutes.PUT, "PUT", `/members/${upper}/shifts`, asOwner({
+        params: { memberId: upper },
+        body: { shifts: [shift, { ...shift, id: shift.id.toLowerCase() }] },
+      })),
+      422,
+      "validation_failed",
+    );
+    expect(twice.fields).toEqual([{ path: "shifts.1.id", code: "taken" }]);
+    const services = await at(servicesRoutes.PUT, "PUT", `/members/${upper}/services`, asOwner({
+      params: { memberId: upper },
+      body: { serviceIds: [salon.bath.toUpperCase()] },
+    }));
+    expect(memberSchema.parse(await services.json()).serviceIds).toEqual([salon.bath]);
+    const key = randomUUID();
+    const body = invitation();
+    const first = await invite(body, { key: key.toUpperCase() });
+    const again = await invite(body, { key });
+    expect([again.status, await again.json()]).toEqual([201, await first.json()]);
+  });
+
+  it("refuses what the database could not store, instead of failing", async () => {
+    const field = async (response: Response, path: string) => {
+      const body = await refusal(response, 422, "validation_failed");
+      expect(body.fields?.map((entry) => entry.path)).toEqual([path]);
+    };
+    await field(await invite(invitation({ maxPetsPerDay: 40000 })), "maxPetsPerDay");
+    await field(await invite(invitation({ name: "Ana\ud800" })), "name");
+    const { version } = await currentBusiness();
+    await field(await at(salonRoutes.PATCH, "PATCH", "", asOwner({ body: { version, noShowLimit: 40000 } })), "noShowLimit");
+    await field(
+      await at(timeOffRoutes.POST, "POST", "/time-off", asOwner({
+        body: { id: randomUUID(), memberId: salon.groomer, firstDay: "0000-01-01", lastDay: "2027-01-01" },
+      })),
+      "firstDay",
+    );
+    await field(await at(timeOffRoutes.GET, "GET", "/time-off?from=0000-01-01&to=2027-01-01", asOwner()), "from");
+    for (const zone of ["+05:00", "-0330", "EST5EDT", "America/Indianapolis"]) {
+      await field(
+        await at(locationsRoutes.POST, "POST", "/locations", asOwner({
+          body: { id: randomUUID(), name: "Odd zone", timeZone: zone, holdingPlaces: 2 },
+        })),
+        "timeZone",
+      );
+    }
+    const cursor = Buffer.from(JSON.stringify(["2027-13-45T99:99:99.000000Z", randomUUID()])).toString("base64url");
+    await field(await at(auditRoutes.GET, "GET", `/audit-log?cursor=${cursor}`, asOwner()), "cursor");
+    const unreal = "11111111-1111-1111-1111-111111111111";
+    await refusal(await call(salonRoutes.GET, "GET", `/businesses/${unreal}`, asOwner({ params: { businessId: unreal } })), 403, "forbidden");
+  });
+
   it("does not store an answer for a refused request, so a corrected one can use the key", async () => {
     const [key, body] = [randomUUID(), invitation({ isGroomer: false })];
     await refusal(await invite(body, { key }), 422, "validation_failed");

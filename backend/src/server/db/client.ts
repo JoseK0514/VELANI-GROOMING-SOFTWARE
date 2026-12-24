@@ -10,6 +10,8 @@ let database: NodePgDatabase | undefined;
 function db(): NodePgDatabase {
   if (!database) {
     pool = new Pool({ connectionString: env().DATABASE_URL, max: 5 });
+    // An idle connection the pooler closed is replaced on the next query.
+    pool.on("error", (error) => console.error("database connection dropped", error.message));
     database = drizzle(pool);
   }
   return database;

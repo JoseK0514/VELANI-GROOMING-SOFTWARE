@@ -12,7 +12,7 @@ import {
   z,
 } from "./common";
 
-const noShowLimitSchema = z.int().min(1).openapi({
+const noShowLimitSchema = z.int().min(1).max(1000).openapi({
   description: "Past this many no-shows a household needs a deposit or manual approval.",
 });
 
@@ -72,18 +72,18 @@ export const locationHoursSchema = z
   })
   .openapi("LocationHours");
 
-function isTimeZone(name: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: name });
-    return true;
-  } catch {
-    return false;
-  }
-}
-const timeZoneSchema = z.string().min(1).max(64).refine(isTimeZone).openapi({
-  description: "IANA name, such as America/Puerto_Rico. A name that is not a time zone is refused.",
-});
-const holdingPlacesSchema = z.int().min(1).openapi({
+const timeZones = new Set(Intl.supportedValuesOf("timeZone"));
+/** A named zone only. An offset such as +05:00 means different things to different systems. */
+const timeZoneSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((name) => timeZones.has(name))
+  .openapi({
+    description:
+      "IANA name of a region, such as America/Puerto_Rico. Offsets, abbreviations and names that are not a time zone are refused.",
+  });
+const holdingPlacesSchema = z.int().min(1).max(1000).openapi({
   description: "How many pets the location can hold at once.",
 });
 

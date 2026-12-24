@@ -29,7 +29,7 @@ export const updateBusiness = salonRoute(
   { body: updateBusinessBodySchema },
   async ({ tx, businessId, body, audit }): Promise<Business> => {
     const { version, ...changes } = body;
-    const [before] = await tx.select().from(s.businesses).where(eq(s.businesses.id, businessId)).for("update");
+    const [before] = await tx.select().from(s.businesses).where(eq(s.businesses.id, businessId)).for("no key update");
     if (!before) throw notFound();
     if (before.version !== version) throw new Refusal(409, "version_conflict");
     const wanted = { ...before, ...changes };

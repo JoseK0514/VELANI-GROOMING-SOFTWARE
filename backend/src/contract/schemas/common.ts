@@ -9,19 +9,24 @@ export { z };
 
 // ── Building blocks ───────────────────────────────────────────────────────
 
-/** Ids are UUIDs, and the app creates them. */
-export const idSchema = z.uuid();
+/**
+ * Ids are UUIDs, and the app creates them. They are compared in lower case,
+ * so an id sent in capitals (as Swift writes them) is the same id.
+ */
+export const idSchema = z.uuid().toLowerCase();
+/** Years the database and every calendar agree on. */
+const sensibleYear = (value: string) => value >= "1900" && value < "2200";
 /** A moment in time: ISO 8601, always UTC. */
-export const instantSchema = z.iso.datetime();
-/** A calendar day at the location: YYYY-MM-DD. */
-export const calendarDaySchema = z.iso.date();
+export const instantSchema = z.iso.datetime().refine(sensibleYear);
+/** A calendar day at the location: YYYY-MM-DD, from 1900 through 2199. */
+export const calendarDaySchema = z.iso.date().refine(sensibleYear);
 /** A time of day at the location: HH:MM in 24-hour form. */
 export const timeOfDaySchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
   .openapi({ description: "A time of day at the location, HH:MM in 24-hour form." });
 /** Money is whole cents. */
-export const centsSchema = z.int().min(0);
+export const centsSchema = z.int().min(0).max(2_000_000_000);
 /** A count of pets or places. */
 export const countSchema = z.int().min(0);
 export const versionSchema = z.int().min(1).openapi({

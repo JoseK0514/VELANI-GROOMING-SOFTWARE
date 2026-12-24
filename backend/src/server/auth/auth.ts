@@ -49,6 +49,8 @@ export function authPool(): Pool {
     const url = env().AUTH_DATABASE_URL;
     if (!url) throw new Refusal(503, "service_unavailable", { detail: "sign-in is not configured" });
     pool = new Pool({ connectionString: url, max: 3 });
+    // An idle connection the pooler closed is replaced on the next query.
+    pool.on("error", (error) => console.error("sign-in database connection dropped", error.message));
   }
   return pool;
 }

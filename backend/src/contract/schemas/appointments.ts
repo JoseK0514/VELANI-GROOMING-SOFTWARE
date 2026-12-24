@@ -61,7 +61,7 @@ export const paymentSchema = z
     id: idSchema,
     appointmentId: idSchema,
     kind: paymentKindSchema,
-    amountCents: z.int().min(1),
+    amountCents: z.int().min(1).max(2_000_000_000),
     method: paymentMethodSchema,
     reference: z.string().nullable(),
     tipForId: idSchema.nullable(),
@@ -77,7 +77,7 @@ export const recordPaymentBodySchema = z
   .object({
     id: idSchema,
     kind: paymentKindSchema,
-    amountCents: z.int().min(1).openapi({ description: "Always more than zero, for every kind." }),
+    amountCents: z.int().min(1).max(2_000_000_000).openapi({ description: "Always more than zero, for every kind." }),
     method: paymentMethodSchema,
     reference: shortTextSchema.optional().openapi({
       description: "The reference the payer or the bank gave, if any. Never a card number.",
@@ -107,12 +107,12 @@ export const priceLineSchema = z
     surchargeId: idSchema.nullable(),
     labelEn: z.string(),
     labelEs: z.string(),
-    amountCents: z.int().openapi({ description: "Negative for a discount." }),
+    amountCents: z.int().min(-2_000_000_000).max(2_000_000_000).openapi({ description: "Negative for a discount." }),
     reason: z.string().nullable(),
     approvedBy: idSchema.nullable().openapi({
       description: "The owner who approved a line outside the catalog rules.",
     }),
-    position: z.int().min(0),
+    position: z.int().min(0).max(1000),
   })
   .openapi("PriceLine");
 
@@ -141,7 +141,7 @@ export const newPriceLineSchema = z
     kind: priceLineKindSchema,
     serviceId: idSchema.optional().openapi({ description: "Required for a `service` line." }),
     surchargeId: idSchema.optional().openapi({ description: "Required for a `surcharge` line." }),
-    amountCents: z.int().openapi({
+    amountCents: z.int().min(-2_000_000_000).max(2_000_000_000).openapi({
       description: "Negative for a discount. Zero or more for a service or a surcharge.",
     }),
     reason: shortTextSchema.optional().openapi({
@@ -232,8 +232,8 @@ export const appointmentServiceSchema = z
     serviceId: idSchema,
     nameEn: z.string(),
     nameEs: z.string(),
-    bathMinutes: z.int().min(0),
-    finishMinutes: z.int().min(0),
+    bathMinutes: z.int().min(0).max(1440),
+    finishMinutes: z.int().min(0).max(1440),
     quotedFromCents: centsSchema,
     quotedToCents: centsSchema,
   })

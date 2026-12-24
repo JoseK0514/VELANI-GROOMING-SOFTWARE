@@ -20,11 +20,11 @@ export const servicePriceSchema = z
   })
   .openapi("ServicePrice");
 
-const bathMinutesSchema = z.int().min(0).openapi({
+const bathMinutesSchema = z.int().min(0).max(1440).openapi({
   description: "With a bather assigned, the bath part counts against the bather.",
 });
-const finishMinutesSchema = z.int().min(0);
-const positionSchema = z.int().min(0).openapi({
+const finishMinutesSchema = z.int().min(0).max(1440);
+const positionSchema = z.int().min(0).max(1000).openapi({
   description: "Where it sits in the salon's list.",
 });
 const pricesSchema = z.array(servicePriceSchema).openapi({
@@ -81,7 +81,7 @@ export const updateServiceBodySchema = z
   })
   .openapi("UpdateServiceBody");
 
-const surchargeAmountSchema = z.int().min(1);
+const surchargeAmountSchema = z.int().min(1).max(2_000_000_000);
 
 /** An extra charge the salon defines, such as matting. */
 export const surchargeSchema = z

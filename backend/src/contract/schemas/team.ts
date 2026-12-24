@@ -12,10 +12,10 @@ import {
   z,
 } from "./common";
 
-const maxPetsPerDaySchema = z.int().min(1).openapi({
+const maxPetsPerDaySchema = z.int().min(1).max(1000).openapi({
   description: "How many pets this groomer takes in one day. Null means no limit.",
 });
-const maxPetsAtOnceSchema = z.int().min(1).openapi({
+const maxPetsAtOnceSchema = z.int().min(1).max(1000).openapi({
   description: "How many pets this groomer has in care at once. Null means no limit.",
 });
 const commissionBpsSchema = z.int().min(0).max(10000).openapi({

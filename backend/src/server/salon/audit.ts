@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type auditEntrySchema, listAuditLogQuerySchema } from "@/contract/schemas";
 import * as s from "@/server/db/schema";
+import { isId } from "@/server/http/route";
 import { invalid, salonRoute } from "./scope";
 
 type AuditEntry = z.infer<typeof auditEntrySchema>;
@@ -14,11 +15,11 @@ function readCursor(cursor: string): { at: string; id: string } {
     const [at, id] = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as [unknown, unknown];
     if (
       typeof at === "string" &&
-      typeof id === "string" &&
-      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/.test(at) &&
-      /^[0-9a-f-]{36}$/.test(id)
+      /^(19|20|21)\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/.test(at) &&
+      !Number.isNaN(Date.parse(at)) &&
+      isId(id as string | undefined)
     ) {
-      return { at, id };
+      return { at, id: id as string };
     }
   } catch {
     // Falls through to the refusal.

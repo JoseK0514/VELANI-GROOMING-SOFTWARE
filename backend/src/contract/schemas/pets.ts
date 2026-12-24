@@ -75,8 +75,8 @@ export const petSummarySchema = z
   })
   .openapi("PetSummary");
 
-const weightGramsSchema = z.int().min(1);
-const usualIntervalWeeksSchema = z.int().min(1);
+const weightGramsSchema = z.int().min(1).max(1_000_000);
+const usualIntervalWeeksSchema = z.int().min(1).max(520);
 const preferencesSchema = longTextSchema.openapi({
   description: "Standing preferences: style, blade lengths and the like, as written.",
 });

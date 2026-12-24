@@ -78,7 +78,7 @@ const one = (businessId: string, id: string) =>
 
 /** Holds a member's row for the rest of the transaction. */
 async function held(tx: Transaction, businessId: string, id: string): Promise<Row> {
-  const [row] = await tx.select().from(s.memberships).where(one(businessId, id)).for("update");
+  const [row] = await tx.select().from(s.memberships).where(one(businessId, id)).for("no key update");
   if (!row) throw notFound();
   return row;
 }
@@ -95,7 +95,7 @@ async function heldForChange(tx: Transaction, businessId: string, id: string): P
  * owners cannot both step down at the same moment and leave none.
  */
 async function oneAtATime(tx: Transaction, businessId: string): Promise<void> {
-  await tx.select({ id: s.businesses.id }).from(s.businesses).where(eq(s.businesses.id, businessId)).for("update");
+  await tx.select({ id: s.businesses.id }).from(s.businesses).where(eq(s.businesses.id, businessId)).for("no key update");
 }
 
 /** Refuses a change that would leave the salon without an active owner. Call `oneAtATime` first. */

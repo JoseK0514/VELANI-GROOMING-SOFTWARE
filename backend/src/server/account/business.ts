@@ -4,6 +4,7 @@ import { type Transaction, withBusiness, withUser } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
 import { canonical } from "@/server/http/route";
+import { knownTimeZone } from "@/server/salon/scope";
 
 const operation = "createBusiness";
 
@@ -97,6 +98,7 @@ function create(userId: string, key: string, body: CreateBusinessBody): Promise<
         throw new Refusal(422, "validation_failed", { fields: [{ path: "me.name", code: "required" }] });
       }
 
+      await knownTimeZone(tx, body.location.timeZone, "location.timeZone");
       const b = { businessId: body.id };
       const [row] = await tx
         .insert(s.businesses)

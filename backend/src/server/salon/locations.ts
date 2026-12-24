@@ -10,7 +10,7 @@ import {
 import type { Transaction } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
-import { clock, difference, invalid, notFound, salonRoute, taken } from "./scope";
+import { clock, difference, invalid, knownTimeZone, notFound, salonRoute, taken } from "./scope";
 
 type Location = z.infer<typeof locationSchema>;
 type Row = typeof s.locations.$inferSelect;
@@ -53,7 +53,7 @@ const one = (businessId: string, id: string) => and(eq(s.locations.businessId, b
 
 /** Holds a location for the rest of the transaction. */
 async function held(tx: Transaction, businessId: string, id: string): Promise<Row> {
-  const [row] = await tx.select().from(s.locations).where(one(businessId, id)).for("update");
+  const [row] = await tx.select().from(s.locations).where(one(businessId, id)).for("no key update");
   if (!row) throw notFound();
   return row;
 }
@@ -73,6 +73,7 @@ export const createLocation = salonRoute(
   async ({ tx, businessId, body, audit }) => {
     const [existing] = await tx.select({ id: s.locations.id }).from(s.locations).where(one(businessId, body.id));
     if (existing) throw taken("id");
+    await knownTimeZone(tx, body.timeZone, "timeZone");
     const [row] = await tx
       .insert(s.locations)
       .values({
@@ -105,6 +106,7 @@ export const updateLocation = salonRoute(
     };
     const changed = difference(before, { ...before, ...set }, fields);
     if (Object.keys(changed).length === 0) return (await shown(tx, businessId, [before]))[0];
+    if (changes.timeZone) await knownTimeZone(tx, changes.timeZone, "timeZone");
     const [after] = await tx.update(s.locations).set(set).where(one(businessId, ids.locationId)).returning();
     await audit({ action: "updated", entity: "location", entityId: ids.locationId, changes: changed });
     return (await shown(tx, businessId, [after!]))[0];
