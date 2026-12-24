@@ -130,11 +130,7 @@ struct LiveAccount: AccountAPI {
     private func send<Output: Sendable>(
         _ call: @Sendable () async throws -> Output
     ) async throws(APIFailure) -> Output {
-        do {
-            return try await call()
-        } catch {
-            throw APIFailure(thrown: error)
-        }
+        try await APIFailure.guarding(call)
     }
 }
 

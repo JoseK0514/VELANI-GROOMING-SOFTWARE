@@ -1,0 +1,157 @@
+#if DEBUG
+import Foundation
+
+/// A made-up day at a made-up salon, for the debug scenes. Nobody here is real.
+enum SampleDay {
+    static let location = SalonLocation(id: "scene-location", name: "Salón Patitas", timeZoneId: "America/Puerto_Rico")
+
+    static let kiara = StaffMember(id: "scene-kiara", name: "Kiara Vega", isGroomer: true)
+    static let sonia = StaffMember(id: "scene-sonia", name: "Sonia Rosario", isGroomer: true)
+    static let andres = StaffMember(id: "scene-andres", name: "Andrés Colón", isGroomer: false)
+    static let staff = [kiara, sonia, andres]
+
+    private static let fullGroom = TwoNames(en: "Full groom", es: "Corte completo")
+    private static let bath = TwoNames(en: "Bath and brush", es: "Baño y cepillado")
+    private static let nails = TwoNames(en: "Nail trim", es: "Corte de uñas")
+
+    /// A time today on the salon's clock.
+    static func at(_ hour: Int, _ minute: Int = 0, daysAgo: Int = 0) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = location.timeZone
+        let start = calendar.startOfDay(for: .now)
+        let day = calendar.date(byAdding: .day, value: -daysAgo, to: start) ?? start
+        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+    }
+
+    private static func visit(
+        _ pet: String,
+        _ client: String,
+        _ status: VisitStatus,
+        from: Date,
+        window: Int = 30,
+        groomer: StaffMember? = kiara,
+        services: [TwoNames] = [fullGroom],
+        confirmed: Bool = true,
+        priceAccepted: Bool? = nil,
+        dueCents: Int = 0,
+        alerts: [PetAlert] = []
+    ) -> DayVisit {
+        DayVisit(
+            id: "scene-\(pet.lowercased())",
+            status: status,
+            dropOffFrom: from,
+            dropOffTo: from.addingTimeInterval(Double(window) * 60),
+            expectedPickupAt: from.addingTimeInterval(4 * 3600),
+            petName: pet,
+            alerts: alerts,
+            customerName: client,
+            groomer: groomer.map { PersonRef(id: $0.id, name: $0.name) },
+            services: services,
+            quotedFromCents: 4500,
+            quotedToCents: 6000,
+            isConfirmed: confirmed,
+            isPriceAccepted: priceAccepted ?? (status != .scheduled && status != .checkedIn),
+            dueCents: dueCents
+        )
+    }
+
+    static let max = visit(
+        "Max", "María Santiago", .checkedIn, from: at(9),
+        alerts: [
+            PetAlert(code: .bites, detail: "Muerde al cortar las uñas", detailLanguage: .es, translation: "Bites during nail trims"),
+            PetAlert(code: .senior),
+        ]
+    )
+
+    private static let coco = visit("Coco", "Ana Rivera", .scheduled, from: at(10), confirmed: false)
+    private static let nala = visit(
+        "Nala", "Luis Ortiz", .scheduled, from: at(10, 30), window: 0, groomer: sonia, services: [bath, nails]
+    )
+    private static let rocky = visit("Rocky", "Carmen Díaz", .scheduled, from: at(11), confirmed: false)
+    private static let luna = visit(
+        "Luna", "Javier Rivera", .checkedIn, from: at(8, 30), groomer: sonia, priceAccepted: true, dueCents: 4800
+    )
+    private static let toby = visit("Toby", "Elena Cruz", .inProgress, from: at(8), dueCents: 5500)
+    private static let bella = visit("Bella", "Pedro Morales", .ready, from: at(8), groomer: sonia, dueCents: 5500)
+    private static let simba = visit("Simba", "Rosa Vélez", .completed, from: at(8), services: [bath])
+    private static let kira = visit("Kira", "Ángel Torres", .noShow, from: at(8, 30), groomer: sonia)
+
+    /// What owners and front desk see on a normal morning.
+    static let busyDay = SalonDay(
+        serviceDate: "",
+        visits: [toby, bella, simba, luna, kira, max, coco, nala, rocky],
+        occupancy: Occupancy(holdingPlaces: 8, occupiedPlaces: 4),
+        attention: [
+            AttentionItem(kind: .notConfirmed, visitId: coco.id),
+            AttentionItem(kind: .notConfirmed, visitId: rocky.id),
+            AttentionItem(kind: .messageNotSent, visitId: bella.id),
+        ]
+    )
+
+    /// What a groomer sees: their own pets.
+    static let ownDay = SalonDay(
+        serviceDate: "",
+        visits: [toby, simba, max, coco, rocky],
+        occupancy: Occupancy(holdingPlaces: 8, occupiedPlaces: 4),
+        attention: []
+    )
+
+    /// Every place taken, one pet with no groomer, one cancelled.
+    static let fullDay = SalonDay(
+        serviceDate: "",
+        visits: [
+            toby, bella, luna, max,
+            visit("Milo", "Sara Nieves", .scheduled, from: at(11, 30), groomer: nil, services: [bath]),
+            visit("Chispa", "Iván Meléndez", .cancelled, from: at(12), groomer: sonia),
+        ],
+        occupancy: Occupancy(holdingPlaces: 4, occupiedPlaces: 4),
+        attention: [AttentionItem(kind: .stillHereAfterClosing, visitId: bella.id)]
+    )
+
+    static let emptyDay = SalonDay(
+        serviceDate: "",
+        visits: [],
+        occupancy: Occupancy(holdingPlaces: 8, occupiedPlaces: 0),
+        attention: []
+    )
+
+    static let maxInFull = VisitDetail(
+        visit: max,
+        contacts: [
+            VisitContact(id: "scene-contact-1", name: "María Santiago", phone: "(787) 555-0142", isPrimary: true, mayPickUp: true),
+            VisitContact(id: "scene-contact-2", name: "Carlos Santiago", phone: "(787) 555-0177", isPrimary: false, mayPickUp: true),
+        ],
+        events: [
+            VisitEvent(id: "scene-event-1", status: .scheduled, from: nil, at: at(14, 15, daysAgo: 4), actorId: andres.id),
+            VisitEvent(id: "scene-event-2", status: .checkedIn, from: .scheduled, at: at(9, 12), actorId: kiara.id),
+        ],
+        acceptedTotalCents: nil,
+        missingAgreements: [],
+        missingDocuments: [.vaccinationRecord]
+    )
+
+    /// A salon that answers with this day.
+    static func salon(day: SalonDay = busyDay, failing: ScriptedSalon.Call? = nil) -> ScriptedSalon {
+        let salon = ScriptedSalon(locations: [location], staff: staff, day: day, visits: [maxInFull])
+        if let failing {
+            salon.fail(failing, with: .offline)
+        }
+        return salon
+    }
+}
+
+/// A salon that never answers, for the picture of Today while it reads.
+struct SlowSalon: SalonAPI {
+    private func wait<Answer>() async throws(APIFailure) -> Answer {
+        try? await Task.sleep(for: .seconds(3600))
+        throw .noAnswer
+    }
+
+    func locations(of businessId: String) async throws(APIFailure) -> [SalonLocation] { try await wait() }
+    func staff(of businessId: String) async throws(APIFailure) -> [StaffMember] { try await wait() }
+    func day(_ serviceDate: String, at locationId: String, of businessId: String) async throws(APIFailure) -> SalonDay {
+        try await wait()
+    }
+    func visit(_ id: String, of businessId: String) async throws(APIFailure) -> VisitDetail { try await wait() }
+}
+#endif

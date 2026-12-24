@@ -133,10 +133,23 @@ struct LinkButton: View {
 
 /// A label and its value inside a card, outside a list.
 struct EntryRow: View {
-    let label: LocalizedStringKey
+    let label: Text
     let value: String
     /// A second, quieter line under the value.
     var note: String?
+
+    init(label: LocalizedStringKey, value: String, note: String? = nil) {
+        self.label = Text(label)
+        self.value = value
+        self.note = note
+    }
+
+    /// For a label that is already in the person's language.
+    init(verbatim label: String, value: String, note: String? = nil) {
+        self.label = Text(verbatim: label)
+        self.value = value
+        self.note = note
+    }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -157,7 +170,7 @@ struct EntryRow: View {
     }
 
     private var name: some View {
-        Text(label)
+        label
             .foregroundStyle(Palette.secondaryText.color)
     }
 

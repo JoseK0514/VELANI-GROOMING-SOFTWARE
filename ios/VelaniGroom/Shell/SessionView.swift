@@ -21,7 +21,8 @@ struct SessionView: View {
                 case .chooseSalon(let salons)?:
                     SalonPickerView(session: session, salons: salons)
                 case .salon(let salon)?:
-                    HomeView(session: session, salon: salon)
+                    MainTabs(session: session, salon: salon)
+                        .id(salon.businessId)
                 case .noSalon?, .none:
                     NoSalonView(session: session)
                 }

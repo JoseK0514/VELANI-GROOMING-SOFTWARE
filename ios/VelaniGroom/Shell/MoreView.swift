@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// What a signed-in person sees until Today, Calendar and Clients exist: who
-/// they are, where they work, and the way out.
-struct HomeView: View {
+/// The account and the ways out. Settings join it as they are built.
+struct MoreView: View {
     let session: Session
     let salon: Membership
 
@@ -16,6 +15,7 @@ struct HomeView: View {
                         }
                         FactRow(label: "Email", value: person.email)
                     }
+                    FactRow(label: "Salon", value: salon.businessName)
                     FactRow(label: "Your role", value: salon.roles.text)
                 }
                 .headerProminence(.increased)
@@ -28,11 +28,9 @@ struct HomeView: View {
 
                 Section {
                     SignOutButton(session: session)
-                } footer: {
-                    Text("Today, Calendar and Clients are not built yet. This screen shows that sign-in works.")
                 }
             }
-            .navigationTitle(Text(verbatim: salon.businessName))
+            .navigationTitle("More")
         }
     }
 }

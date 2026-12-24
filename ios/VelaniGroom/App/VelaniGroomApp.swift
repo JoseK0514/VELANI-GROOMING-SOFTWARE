@@ -34,8 +34,10 @@ extension Session {
     /// The session of the real app: the staging server and the Keychain.
     static func live() -> Session {
         let tokens = CachedTokenStore(KeychainTokenStore())
+        let client = Backend.client(token: { tokens.read() })
         return Session(
-            account: LiveAccount(client: Backend.client(token: { tokens.read() })),
+            account: LiveAccount(client: client),
+            salon: LiveSalon(client: client),
             tokens: tokens
         )
     }

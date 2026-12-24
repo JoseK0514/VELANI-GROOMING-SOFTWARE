@@ -1,0 +1,320 @@
+import SwiftUI
+
+/// One visit, read only: the pet, what staff must know before they handle it,
+/// what was booked, who to call, and what has happened so far.
+struct VisitView: View {
+    @State private var model: VisitModel
+    let zone: TimeZone
+    let staff: [StaffMember]
+
+    init(model: VisitModel, zone: TimeZone, staff: [StaffMember]) {
+        _model = State(initialValue: model)
+        self.zone = zone
+        self.staff = staff
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.space24) {
+                if let visit = model.visit {
+                    top(visit)
+                    if !visit.alerts.isEmpty {
+                        alerts(visit.alerts)
+                    }
+                    if let detail = model.detail, !(detail.missingAgreements.isEmpty && detail.missingDocuments.isEmpty) {
+                        missing(detail)
+                    }
+                    booked(visit)
+                }
+                if let detail = model.detail {
+                    if !detail.contacts.isEmpty {
+                        contacts(detail.contacts)
+                    }
+                    if !detail.events.isEmpty {
+                        history(detail)
+                    }
+                    Text("Check-in and the steps after it are not built on the phone yet.")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText.color)
+                        .padding(.horizontal, Metrics.space4)
+                } else if let failure = model.failure {
+                    unread(failure)
+                } else {
+                    WorkingLine("Getting the rest of the visit")
+                }
+            }
+            .frame(maxWidth: 640, alignment: .leading)
+            .padding(.horizontal, Metrics.space16)
+            .padding(.top, Metrics.space8)
+            .padding(.bottom, Metrics.space24)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Palette.screen.color)
+        .navigationTitle(Text(verbatim: model.visit?.petName ?? ""))
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await model.load() }
+        .task { await model.load() }
+    }
+
+    // MARK: Who and where it stands
+
+    private func top(_ visit: DayVisit) -> some View {
+        let line = visit.statusLine
+        return VStack(alignment: .leading, spacing: Metrics.space4) {
+            Text(verbatim: visit.petName)
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .foregroundStyle(Palette.text.color)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: visit.customerName)
+                .font(.body)
+                .foregroundStyle(Palette.secondaryText.color)
+            Text(verbatim: line.text)
+                .font(.body)
+                .fontWeight(.semibold)
+                .foregroundStyle(line.tone == .quiet ? Palette.text.color : line.tone.color)
+                .padding(.top, Metrics.space4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Metrics.space4)
+    }
+
+    private func alerts(_ alerts: [PetAlert]) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            GroupTitle(title: String(localized: "Handle with care"))
+            EntryCard {
+                ForEach(Array(alerts.enumerated()), id: \.offset) { index, alert in
+                    if index > 0 { EntryDivider() }
+                    HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .fontWeight(.medium)
+                            .foregroundStyle(Palette.caution.color)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: alert.code.name)
+                                .font(.body)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Palette.text.color)
+                            if let note = alert.note(for: .current) {
+                                Text(verbatim: note.main)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Palette.text.color)
+                                if let original = note.original {
+                                    Text(verbatim: original)
+                                        .font(.subheadline)
+                                        .foregroundStyle(Palette.secondaryText.color)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Metrics.space16)
+                    .padding(.vertical, Metrics.space12)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private func missing(_ detail: VisitDetail) -> some View {
+        let names = detail.missingDocuments.map(\.name) + detail.missingAgreements.map { $0.text(in: .current) }
+        return VStack(alignment: .leading, spacing: Metrics.space8) {
+            GroupTitle(title: String(localized: "Missing"))
+            EntryCard {
+                ForEach(Array(names.enumerated()), id: \.offset) { index, name in
+                    if index > 0 { EntryDivider() }
+                    HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
+                        Image(systemName: "exclamationmark.circle")
+                            .fontWeight(.medium)
+                            .foregroundStyle(Palette.danger.color)
+                            .accessibilityHidden(true)
+                        Text(verbatim: name)
+                            .font(.body)
+                            .foregroundStyle(Palette.text.color)
+                    }
+                    .padding(.horizontal, Metrics.space16)
+                    .padding(.vertical, Metrics.space12)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            Text("Grooming cannot start until the salon has these.")
+                .font(.footnote)
+                .foregroundStyle(Palette.secondaryText.color)
+                .padding(.horizontal, Metrics.space4)
+        }
+    }
+
+    // MARK: What was booked
+
+    private func booked(_ visit: DayVisit) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            GroupTitle(title: String(localized: "Visit"))
+            EntryCard {
+                EntryRow(label: "Services", value: DayWords.services(visit.services))
+                EntryDivider()
+                if let accepted = model.detail?.acceptedTotalCents {
+                    EntryRow(label: "Price accepted", value: DayWords.money(accepted))
+                } else {
+                    EntryRow(label: "Estimate", value: DayWords.price(from: visit.quotedFromCents, to: visit.quotedToCents))
+                }
+                if visit.isPriceAccepted {
+                    EntryDivider()
+                    EntryRow(
+                        label: "Balance",
+                        value: visit.dueCents > 0
+                            ? String(localized: "Owes \(DayWords.money(visit.dueCents))")
+                            : String(localized: "Nothing due")
+                    )
+                }
+                EntryDivider()
+                EntryRow(label: "Drop-off", value: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))
+                EntryDivider()
+                EntryRow(label: "Pickup, about", value: DayWords.time(visit.expectedPickupAt, in: zone))
+                EntryDivider()
+                EntryRow(label: "Groomer", value: visit.groomer?.name ?? String(localized: "No groomer"))
+                if let bather = visit.bather {
+                    EntryDivider()
+                    EntryRow(label: "Bather", value: bather.name)
+                }
+                if visit.status == .scheduled {
+                    EntryDivider()
+                    EntryRow(
+                        label: "Confirmed",
+                        value: visit.isConfirmed ? String(localized: "Yes") : String(localized: "Not yet")
+                    )
+                }
+                if let reason = model.detail?.cancellationReason, !reason.isEmpty {
+                    EntryDivider()
+                    EntryRow(label: "Reason", value: reason)
+                }
+            }
+        }
+    }
+
+    // MARK: Who to call
+
+    private func contacts(_ contacts: [VisitContact]) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            GroupTitle(title: String(localized: "Contacts"))
+            EntryCard {
+                ForEach(Array(contacts.enumerated()), id: \.element.id) { index, contact in
+                    if index > 0 { EntryDivider() }
+                    ContactRow(contact: contact)
+                }
+            }
+        }
+    }
+
+    // MARK: What happened
+
+    private func history(_ detail: VisitDetail) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            GroupTitle(title: String(localized: "History"))
+            EntryCard {
+                ForEach(Array(detail.events.enumerated()), id: \.element.id) { index, event in
+                    if index > 0 { EntryDivider() }
+                    EntryRow(
+                        verbatim: event.title,
+                        value: DayWords.moment(event.at, visitDay: detail.visit.dropOffFrom, in: zone),
+                        note: note(for: event)
+                    )
+                }
+            }
+        }
+    }
+
+    /// Who did it, and why when the entry corrects an earlier one.
+    private func note(for event: VisitEvent) -> String? {
+        var lines: [String] = []
+        if let name = staff.first(where: { $0.id == event.actorId })?.name, !name.isEmpty {
+            lines.append(name)
+        }
+        if let reason = event.correctionReason, !reason.isEmpty {
+            lines.append(String(localized: "Correction: \(reason)"))
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    // MARK: When the rest could not be read
+
+    private func unread(_ failure: APIFailure) -> some View {
+        let title: LocalizedStringKey
+        let detail: String
+        switch failure {
+        case .offline:
+            title = "No connection."
+            detail = String(localized: "The rest of this visit needs a connection.")
+        case .notFound:
+            title = "Not found."
+            detail = String(localized: "This visit is no longer in your list.")
+        default:
+            title = "The server did not answer."
+            detail = String(localized: "Try again in a moment.")
+        }
+        return StatusNote(.failed, title: title, detail: detail, actionTitle: failure == .notFound ? nil : "Try again") {
+            Task { await model.load() }
+        }
+        .padding(.horizontal, Metrics.space16)
+        .padding(.vertical, Metrics.space8)
+        .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+    }
+}
+
+/// A person the salon may call about this pet. A tap on the number starts the call.
+struct ContactRow: View {
+    let contact: VisitContact
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                who
+                Spacer(minLength: 0)
+                phone
+            }
+            VStack(alignment: .leading, spacing: Metrics.space4) {
+                who
+                phone
+            }
+        }
+        .padding(.horizontal, Metrics.space16)
+        .padding(.vertical, Metrics.space8)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+    }
+
+    private var who: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: contact.name)
+                .font(.body)
+                .foregroundStyle(Palette.text.color)
+            if let role {
+                Text(verbatim: role)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText.color)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var role: String? {
+        if contact.isPrimary { return String(localized: "Main contact") }
+        if contact.mayPickUp { return String(localized: "May pick up") }
+        return nil
+    }
+
+    @ViewBuilder private var phone: some View {
+        if let number = contact.phone, !number.isEmpty {
+            let digits = number.filter { $0.isNumber || $0 == "+" }
+            if let link = URL(string: "tel:\(digits)") {
+                Link(destination: link) {
+                    Text(verbatim: number)
+                        .font(.body)
+                        .monospacedDigit()
+                        .frame(minHeight: Metrics.minimumTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text("Call \(contact.name)"))
+            }
+        }
+    }
+}

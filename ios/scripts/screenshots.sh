@@ -1,7 +1,7 @@
 #!/bin/bash
-# Takes pictures in a simulator: the design gallery, then every sign-in
-# screen in every state, in English and light, then Spanish and dark, then a
-# few at the largest text size.
+# Takes pictures in a simulator: the design gallery and every screen in
+# every state, in English and light, then Spanish and dark, then a few at the
+# largest text size.
 #
 #   scripts/screenshots.sh <simulator id> <path to VelaniGroom.app> <output folder>
 set -euo pipefail
@@ -11,8 +11,9 @@ APP="$2"
 OUT="$3"
 BUNDLE="com.velanigroom.app"
 
-SCENES="signInEmail signInCode signInWrongCode signInChecking signInOffline invitation noSalon createSalon salonPicker home starting unreachable"
-LARGE_SCENES="signInCode signInWrongCode invitation createSalon"
+SCENES="signInEmail signInCode signInWrongCode signInChecking signInOffline invitation noSalon createSalon salonPicker starting unreachable"
+SCENES="$SCENES today todayGroomer todayStale todayEmpty todayReading todayUnread attentionList visit visitUnread calendar more"
+LARGE_SCENES="signInCode signInWrongCode invitation createSalon today todayStale visit"
 
 mkdir -p "$OUT"
 xcrun simctl bootstatus "$SIMULATOR" -b

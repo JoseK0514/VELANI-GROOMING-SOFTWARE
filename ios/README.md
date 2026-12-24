@@ -13,7 +13,8 @@ only packages are Apple's, for the generated API client.
 | `VelaniGroom/Account` | Who is signed in: the person, the session, the token in the Keychain. |
 | `VelaniGroom/SignIn` | Signing in with an email and a code. |
 | `VelaniGroom/Salon` | Answering an invitation, creating a salon, picking one of several. |
-| `VelaniGroom/Shell` | Which screen opens for whom, and the account screen that stands in until Today exists. |
+| `VelaniGroom/Shell` | Which screen opens for whom, the four tabs, and More. |
+| `VelaniGroom/Today` | The salon's day and one visit, read only. |
 | `VelaniGroom/Entry` | The layout and fields shared by the screens a person passes on the way in. |
 | `VelaniGroom/Design` | The design system: colors, sizes, the primary button, the paw, status lines. |
 | `VelaniGroom/Gallery` | Debug only: a catalog of the design system, and one scene for each state of each screen. |
@@ -63,8 +64,12 @@ a real iPhone.
   code shows a string the catalog does not have.
 - A screen's decisions live in a model with no SwiftUI in it, so they are
   tested without a screen. The view draws what the model says.
-- A model reaches the server through a protocol such as `AccountAPI`. Tests
-  and scenes pass `ScriptedAccount`; the app passes `LiveAccount`.
+- A model reaches the server through a protocol such as `AccountAPI` or
+  `SalonAPI`. Tests and scenes pass `ScriptedAccount` and `ScriptedSalon`;
+  the app passes `LiveAccount` and `LiveSalon`.
+- The contract marks a field that may be empty in a way the Swift generator
+  reads as "always present". `scripts/contract_for_swift.py` rewrites those
+  fields in the copy the generator reads. The contract itself stays as it is.
 - Text uses the system text styles, so it grows with the person's text size.
 - The app says "Saved" only after the server confirms.
 - The bundle identifier `com.velanigroom.app` and the display name `VELANI`
@@ -72,8 +77,11 @@ a real iPhone.
 
 ## Not here yet
 
-Today, the visit workflow, Calendar, Clients, More and working offline. A
-signed-in person sees their account and a way to sign out.
+Check-in and every later step of a visit, Calendar, Clients, settings and
+working offline. Today and a visit are read only.
+
+Today has not been run against the staging server from a phone. The
+decisions behind it are in `docs/decisions/0007-iphone-today.md`.
 
 Sign-in has not been run with a real code on a real iPhone. The decisions
 behind it are in `docs/decisions/0006-iphone-sign-in.md`.

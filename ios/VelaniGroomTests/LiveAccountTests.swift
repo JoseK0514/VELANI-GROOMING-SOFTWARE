@@ -161,7 +161,7 @@ struct LiveAccountTests {
 }
 
 /// Answers every request the same way and remembers what was sent.
-private actor StubTransport: ClientTransport {
+actor StubTransport: ClientTransport {
     enum Answer: Sendable {
         case response(Int, String?, String, [HTTPField.Name: String])
         case error(URLError)

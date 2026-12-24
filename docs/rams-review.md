@@ -35,7 +35,7 @@ every screen.
 
 ## 2. Sign-in and the way into a salon
 
-Eight files. These are the first real screens.
+Seven files. These are the first real screens.
 
 - `ios/VelaniGroom/Entry/EntryPage.swift`: the layout, field, link and card these screens share
 - `ios/VelaniGroom/SignIn/SignInView.swift`: email, then the eight-digit code
@@ -43,30 +43,43 @@ Eight files. These are the first real screens.
 - `ios/VelaniGroom/Salon/NoSalonView.swift`: a person no salon has invited
 - `ios/VelaniGroom/Salon/CreateSalonView.swift`: create a salon
 - `ios/VelaniGroom/Salon/SalonPickerView.swift`: choose between several salons
-- `ios/VelaniGroom/Shell/HomeView.swift`: the account screen that stands in until Today exists
 - `ios/VelaniGroom/Shell/SessionView.swift`: launch, and no connection at launch
 
-## 3. Debug only
+## 3. Today and the tabs
 
-Three files that never reach a customer. Review them last, or skip them.
+Six files. Today is the first screen of the salon itself.
+
+- `ios/VelaniGroom/Shell/MainTabs.swift`: the four tabs
+- `ios/VelaniGroom/Shell/MoreView.swift`: the account, switching salon and signing out
+- `ios/VelaniGroom/Today/TodayView.swift`: the day, what needs attention, and the states with no list
+- `ios/VelaniGroom/Today/DayParts.swift`: the row for one pet, group titles and the card of rows
+- `ios/VelaniGroom/Today/VisitView.swift`: one visit, read only
+- `ios/VelaniGroom/Today/DayWords.swift`: the wording of statuses, times and money (no layout)
+
+## 4. Debug only
+
+Four files that never reach a customer. Review them last, or skip them.
 
 - `ios/VelaniGroom/Gallery/DesignGallery.swift`
 - `ios/VelaniGroom/Gallery/DebugScene.swift`
+- `ios/VelaniGroom/Gallery/SampleDay.swift`
 - `ios/VelaniGroom/App/VelaniGroomApp.swift`
 
-## 4. The prototype
+## 5. The prototype
 
 - `design/prototype/index.html`
 
 One HTML file with its styles inside. It holds the screens not yet built in
-SwiftUI: Today, the visit workflow, Calendar, Clients and More. Read
+SwiftUI: the visit workflow, Calendar and Clients. Today is built, so review
+the Swift files for it. Read
 `design/prototype/README.md` first.
 
 ## Not interface code
 
 Do not send these. They hold each screen's decisions and the calls to the
 server: every file in `ios/VelaniGroom/API` and `ios/VelaniGroom/Account`,
-and `SignInModel.swift`, `InvitationModel.swift` and `CreateSalonModel.swift`.
+and every `*Model.swift`, `SalonDay.swift`, `SalonAPI.swift` and
+`ScriptedSalon.swift`.
 
 ## Seeing the screens
 
@@ -103,11 +116,11 @@ leave the code.
 
 - At the largest text size in Spanish, a long email address breaks across
   lines with a hyphen.
-- The account screen is a placeholder.
+- Calendar and Clients are placeholders that say they are not built.
+- A row on Today shows no time for "checked in" or "ready", because the
+  server does not send one with the day.
 
 ## Where findings go
 
 Write them to `docs/rams-findings.md`: the file and line, what Rams said,
-whether you confirmed it on the screen, and what you changed. The next screen
-under construction is Today, in `ios/VelaniGroom/Today`, so leave that folder
-to the session building it.
+whether you confirmed it on the screen, and what you changed.

@@ -14,9 +14,19 @@ enum DebugScene: String, CaseIterable {
     case noSalon
     case createSalon
     case salonPicker
-    case home
     case starting
     case unreachable
+    case today
+    case todayGroomer
+    case todayStale
+    case todayEmpty
+    case todayReading
+    case todayUnread
+    case attentionList
+    case visit
+    case visitUnread
+    case calendar
+    case more
 
     static var requested: DebugScene? {
         UserDefaults.standard.string(forKey: "scene").flatMap(DebugScene.init(rawValue:))
@@ -61,14 +71,76 @@ enum DebugScene: String, CaseIterable {
             }
         case .salonPicker:
             SessionView(session: Self.session(Self.person(salons: [Self.sampleSalon, Self.secondSalon])))
-        case .home:
-            SessionView(session: Self.session(Self.person(salons: [Self.sampleSalon])))
         case .starting:
             StartingView()
         case .unreachable:
             UnreachableView(session: Self.session(), failure: .offline)
+        case .today:
+            Self.tabs(salon: SampleDay.salon())
+        case .todayGroomer:
+            Self.tabs(as: Self.groomerOnly, salon: SampleDay.salon(day: SampleDay.ownDay))
+        case .todayStale:
+            Self.tabs(salon: SampleDay.salon(day: SampleDay.fullDay, failing: .day), loaded: SampleDay.fullDay)
+        case .todayEmpty:
+            Self.tabs(salon: SampleDay.salon(day: SampleDay.emptyDay))
+        case .todayReading:
+            Self.tabs(salon: SlowSalon())
+        case .todayUnread:
+            Self.tabs(salon: SampleDay.salon(failing: .locations))
+        case .attentionList:
+            let session = Self.session(Self.person(salons: [Self.sampleSalon]), salon: SampleDay.salon())
+            NavigationStack {
+                AttentionListView(
+                    model: TodayModel(session: session, salon: Self.sampleSalon, day: SampleDay.busyDay),
+                    kind: .notConfirmed
+                )
+            }
+        case .visit:
+            Self.visitScreen(salon: SampleDay.salon())
+        case .visitUnread:
+            Self.visitScreen(salon: SampleDay.salon(failing: .visit))
+        case .calendar:
+            Self.tabs(salon: SampleDay.salon(), start: .calendar)
+        case .more:
+            Self.tabs(salon: SampleDay.salon(), start: .more)
         }
     }
+
+    /// The four tabs over a scripted salon.
+    @MainActor
+    private static func tabs(
+        as membership: Membership = sampleSalon,
+        salon: any SalonAPI,
+        start: MainTabs.Place = .today,
+        loaded: SalonDay? = nil
+    ) -> some View {
+        let session = Self.session(Self.person(salons: [membership, secondSalon]), salon: salon)
+        // A list that was read a few minutes ago, for the scene where the reload fails.
+        let model = loaded.map {
+            TodayModel(session: session, salon: membership, day: $0, loadedAt: Date.now.addingTimeInterval(-240))
+        }
+        return MainTabs(session: session, salon: membership, start: start, today: model)
+    }
+
+    /// One visit, opened the way a tap on its row opens it.
+    @MainActor
+    private static func visitScreen(salon: any SalonAPI) -> some View {
+        let session = Self.session(Self.person(salons: [sampleSalon]), salon: salon)
+        return NavigationStack {
+            VisitView(
+                model: VisitModel(session: session, salon: sampleSalon, visitId: SampleDay.max.id, known: SampleDay.max),
+                zone: SampleDay.location.timeZone,
+                staff: SampleDay.staff
+            )
+        }
+    }
+
+    private static let groomerOnly = Membership(
+        businessId: "scene-salon",
+        businessName: "Salón Patitas",
+        memberId: "scene-kiara",
+        roles: Roles(groomer: true)
+    )
 
     private static let sampleSalon = Membership(
         businessId: "scene-salon",
@@ -111,9 +183,10 @@ enum DebugScene: String, CaseIterable {
 
     /// A session that never touches the server or the Keychain.
     @MainActor
-    private static func session(_ person: Person? = nil) -> Session {
+    private static func session(_ person: Person? = nil, salon: any SalonAPI = NoSalon()) -> Session {
         Session(
             account: ScriptedAccount(person: person ?? Self.person()),
+            salon: salon,
             tokens: MemoryTokenStore(token: person == nil ? nil : "scene-token"),
             defaults: UserDefaults(suiteName: "scenes") ?? .standard,
             phase: person.map { .signedIn($0) } ?? .signedOut
