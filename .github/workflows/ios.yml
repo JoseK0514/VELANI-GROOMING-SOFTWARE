@@ -75,6 +75,20 @@ jobs:
           path: ios/screenshots
           if-no-files-found: warn
 
+      - name: Collect the generated API client
+        if: always()
+        run: |
+          mkdir -p generated
+          find build -path "*OpenAPIGenerator*" -name "*.swift" -exec cp {} generated/ \; || true
+
+      - name: Keep the generated API client
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-api-client
+          path: ios/generated
+          if-no-files-found: warn
+
       - name: Keep the build log
         if: always()
         uses: actions/upload-artifact@v4
