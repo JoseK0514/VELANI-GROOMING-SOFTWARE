@@ -43,6 +43,13 @@ struct EntryPage<Content: View>: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.screen.color)
+        // With the keyboard up the page scrolls. This keeps its text from
+        // passing behind the clock and the battery.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear
+                .frame(height: 0)
+                .background(Palette.screen.color)
+        }
     }
 }
 
