@@ -2,7 +2,6 @@ import { createLocationBodySchema } from "./business";
 import {
   emailSchema,
   idSchema,
-  instantSchema,
   languageSchema,
   membershipStatusSchema,
   nameSchema,
@@ -49,15 +48,6 @@ export const requestSignInCodeBodySchema = z
   })
   .openapi("RequestSignInCodeBody");
 
-const sessionTokenSchema = z.string().min(1).max(1024).openapi({
-  description:
-    "Keeps the person signed in on this device. It lasts 7 days and each use renews it. The app keeps it in the Keychain and sends it only to the sign-in operations, never to any other.",
-});
-const accessTokenSchema = z.string().min(1).openapi({
-  description:
-    "Sent as `Authorization: Bearer` on every other operation. It lasts 15 minutes; the app renews it shortly before it ends.",
-});
-
 export const signInBodySchema = z
   .object({
     email: emailSchema,
@@ -65,23 +55,15 @@ export const signInBodySchema = z
   })
   .openapi("SignInBody");
 
-export const accessSchema = z
-  .object({
-    accessToken: accessTokenSchema,
-    accessTokenExpiresAt: instantSchema,
-  })
-  .openapi("Access");
-
 export const signedInSchema = z
   .object({
-    sessionToken: sessionTokenSchema,
-    accessToken: accessTokenSchema,
-    accessTokenExpiresAt: instantSchema,
+    token: z.string().min(1).openapi({
+      description:
+        "Sent as `Authorization: Bearer` on every other operation. It stays valid for 30 days after its last use and stops at sign-out. The app keeps it in the Keychain.",
+    }),
     me: meSchema,
   })
   .openapi("SignedIn");
-
-export const sessionBodySchema = z.object({ sessionToken: sessionTokenSchema }).openapi("SessionBody");
 
 // ── A new salon ───────────────────────────────────────────────────────────
 

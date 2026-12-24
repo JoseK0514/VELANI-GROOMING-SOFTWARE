@@ -1,10 +1,8 @@
 import {
-  accessSchema,
   businessSchema,
   createBusinessBodySchema,
   meSchema,
   requestSignInCodeBodySchema,
-  sessionBodySchema,
   signInBodySchema,
   signedInSchema,
   updateMeBodySchema,
@@ -34,43 +32,26 @@ export function registerAccountPaths({ op }: Api): void {
     access: "open",
     operationId: "signIn",
     tag: "account",
-    summary: "Signs a person in with their email and the code.",
+    summary: "Exchanges the email and the code for a token.",
     description:
       "Proves the person owns the email. A first sign-in creates the person, in the language the code was requested in and with the name from a salon's invitation, or an empty name until they set one with `updateMe`. Invitations sent to this email become active memberships. A code works once: if the answer is lost, the app asks for a new code.",
     roles: [],
     unauthorized: ["invalid_code", "code_attempts_exceeded"],
     body: signInBodySchema,
-    ok: { status: 201, description: "The tokens and the signed-in person.", schema: signedInSchema },
+    ok: { status: 201, description: "The token and the signed-in person.", schema: signedInSchema },
   });
 
   op({
-    method: "post",
-    path: "/auth/access",
+    method: "delete",
+    path: "/auth/sessions/current",
     scope: "user",
-    access: "open",
-    operationId: "renewAccess",
-    tag: "account",
-    summary: "Exchanges the session token for a new access token.",
-    description:
-      "The app calls this when it opens and shortly before the access token ends. It also renews the session's 7 days, and turns an invitation sent since the last sign-in into an active membership. Answers `unauthorized` once the session has ended or the person signed out; the app then shows the sign-in screen and keeps changes that are waiting to send.",
-    roles: [],
-    unauthorized: ["unauthorized"],
-    body: sessionBodySchema,
-    ok: { description: "A new access token.", schema: accessSchema },
-  });
-
-  op({
-    method: "post",
-    path: "/auth/sign-out",
-    scope: "user",
-    access: "open",
+    keyless: true,
     operationId: "signOut",
     tag: "account",
     summary: "Ends the session on this device.",
     description:
-      "The session token stops working at once. An access token already issued stops within 15 minutes. Signing out twice is not an error.",
-    roles: [],
-    body: sessionBodySchema,
+      "The token stops working at once. Sessions on the person's other devices carry on. A token that has already stopped answers `unauthorized`, which the app treats as signed out.",
+    roles: everyone,
     ok: { status: 204, description: "Signed out." },
   });
 
@@ -95,7 +76,8 @@ export function registerAccountPaths({ op }: Api): void {
     operationId: "getMe",
     tag: "account",
     summary: "Shows who is signed in and which salons they work in.",
-    description: "Open to any signed-in person, whatever their roles.",
+    description:
+      "Open to any signed-in person, whatever their roles. An invitation sent to this person's email since their last visit becomes a membership here.",
     roles: everyone,
     ok: { description: "The signed-in person and their memberships.", schema: meSchema },
   });

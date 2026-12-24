@@ -80,10 +80,12 @@ export interface Operation {
   description?: string;
   roles: Role[];
   /**
-   * `open`: called before anyone is signed in, so it takes no access token, no
-   * roles and no idempotency key. The sign-in operations are the only ones.
+   * `open`: called before anyone is signed in, so it takes no token, no roles
+   * and no idempotency key. Only the two operations that sign a person in.
    */
   access?: "open";
+  /** A change that needs no idempotency key because repeating it is harmless. */
+  keyless?: boolean;
   /** Reasons for a 401 on an open operation. */
   unauthorized?: ProblemCode[];
   /** Path fields besides the business. */
@@ -112,7 +114,7 @@ export function createApi(registry: OpenAPIRegistry): Api {
     type: "http",
     scheme: "bearer",
     description:
-      "The access token of the signed-in person, sent as `Authorization: Bearer`. It comes from `signIn` and `renewAccess` and lasts 15 minutes.",
+"The token of the signed-in person, sent as `Authorization: Bearer`. It comes from `signIn` and stays valid for 30 days after its last use.",
   });
 
   const businessIdParam = registry.registerComponent("parameters", "BusinessId", {
@@ -139,7 +141,7 @@ export function createApi(registry: OpenAPIRegistry): Api {
   function op(operation: Operation): void {
     const inBusiness = operation.scope !== "user";
     const open = operation.access === "open";
-    const changes = operation.method !== "get" && !open;
+    const changes = operation.method !== "get" && !open && !operation.keyless;
     const versioned =
       operation.body instanceof z.ZodObject && "version" in operation.body.shape;
     const hasInput = Boolean(operation.params ?? operation.query ?? operation.body);
@@ -158,8 +160,8 @@ export function createApi(registry: OpenAPIRegistry): Api {
     const errors: Record<number, { description: string; content: typeof problemContent }> = {
       401: {
         description: open
-          ? `The code or the session is not accepted. ${codes(operation.unauthorized ?? ["unauthorized"])}.`
-          : "There is no valid access token. Code: `unauthorized`.",
+          ? `The code is not accepted. ${codes(operation.unauthorized ?? ["unauthorized"])}.`
+          : "There is no valid token. Code: `unauthorized`.",
         content: problemContent,
       },
     };
