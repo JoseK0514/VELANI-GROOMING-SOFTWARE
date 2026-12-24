@@ -13,7 +13,7 @@ export const meMembershipSchema = z
   .object({
     businessId: idSchema,
     businessName: z.string(),
-    membershipId: idSchema,
+    memberId: idSchema,
     status: membershipStatusSchema,
     isOwner: z.boolean(),
     isFrontDesk: z.boolean(),

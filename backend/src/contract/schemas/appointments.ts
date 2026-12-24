@@ -201,6 +201,7 @@ export const appointmentRowSchema = z
     id: idSchema,
     version: versionSchema,
     status: appointmentStatusSchema,
+    locationId: idSchema,
     serviceDate: calendarDaySchema,
     dropOffFrom: instantSchema,
     dropOffTo: instantSchema.openapi({
@@ -428,7 +429,7 @@ export const listAppointmentsQuerySchema = z.object({
 
 const placesLeftSchema = z.int().min(1).openapi({
   description:
-    "Places still free under the tightest of the three limits, before this pet is booked. A large dog can take two.",
+    "Places still free under the tightest limit that applies, before this pet is booked. A large dog can take two.",
 });
 
 export const availableWindowSchema = z
@@ -482,6 +483,14 @@ export const getAvailabilityQuerySchema = z.object({
     description: "Repeat the parameter for each service.",
   }),
   groomerId: idSchema.optional().openapi({ description: "Limits the answer to one groomer." }),
+  batherId: idSchema.optional().openapi({
+    description:
+      "The bather who would take the bath part. Named, a time is listed only when the bather also has room for it.",
+  }),
+  movingAppointmentId: idSchema.optional().openapi({
+    description:
+      "The appointment being moved. The places it holds now are counted as free, so its own time and day stay open to it.",
+  }),
 });
 
 // ── The Today screen ──────────────────────────────────────────────────────

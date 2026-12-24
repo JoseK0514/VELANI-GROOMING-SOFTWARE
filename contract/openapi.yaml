@@ -72,7 +72,12 @@ info:
     automatic `translation`.
 
     - **Files.** Files are never addressed by where they are stored. They are
-    sent through an upload and read through short-lived addresses.
+    sent through an upload and read through short-lived addresses. One file is
+    at most 20 MB: a JPEG, PNG or HEIC image, or a PDF for documents.
+
+    - **Text.** Text is trimmed and never empty. A name holds up to 120
+    characters, a short note 500, a long note 4,000 and an agreement 20,000.
+    Longer text is refused with 422 `validation_failed`.
 
     - **Errors.** Every error is a `Problem` sent as `application/problem+json`.
     Besides the answers listed on each operation, any operation can answer 429
@@ -340,7 +345,7 @@ components:
           format: uuid
         businessName:
           type: string
-        membershipId:
+        memberId:
           type: string
           format: uuid
         status:
@@ -354,7 +359,7 @@ components:
       required:
         - businessId
         - businessName
-        - membershipId
+        - memberId
         - status
         - isOwner
         - isFrontDesk
@@ -870,7 +875,7 @@ components:
         id:
           type: string
           format: uuid
-        membershipId:
+        memberId:
           type: string
           format: uuid
         firstDay:
@@ -888,7 +893,7 @@ components:
           format: date-time
       required:
         - id
-        - membershipId
+        - memberId
         - firstDay
         - lastDay
         - note
@@ -899,7 +904,7 @@ components:
         id:
           type: string
           format: uuid
-        membershipId:
+        memberId:
           type: string
           format: uuid
         firstDay:
@@ -914,7 +919,7 @@ components:
           maxLength: 500
       required:
         - id
-        - membershipId
+        - memberId
         - firstDay
         - lastDay
     ServiceList:
@@ -1939,6 +1944,18 @@ components:
         - language
         - method
         - signedAt
+    FileUrl:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - url
+        - expiresAt
     Pet:
       type: object
       properties:
@@ -2593,18 +2610,6 @@ components:
         - kind
         - uploadId
         - takenAt
-    FileUrl:
-      type: object
-      properties:
-        url:
-          type: string
-          format: uri
-        expiresAt:
-          type: string
-          format: date-time
-      required:
-        - url
-        - expiresAt
     Upload:
       type: object
       properties:
@@ -2763,7 +2768,7 @@ components:
         placesLeft:
           type: integer
           minimum: 1
-          description: Places still free under the tightest of the three limits, before
+          description: Places still free under the tightest limit that applies, before
             this pet is booked. A large dog can take two.
       required:
         - windowId
@@ -2779,7 +2784,7 @@ components:
         placesLeft:
           type: integer
           minimum: 1
-          description: Places still free under the tightest of the three limits, before
+          description: Places still free under the tightest limit that applies, before
             this pet is booked. A large dog can take two.
       required:
         - exactTime
@@ -2830,6 +2835,9 @@ components:
             an older one is refused with `version_conflict`.
         status:
           $ref: "#/components/schemas/AppointmentStatus"
+        locationId:
+          type: string
+          format: uuid
         serviceDate:
           type: string
           format: date
@@ -2879,6 +2887,7 @@ components:
         - id
         - version
         - status
+        - locationId
         - serviceDate
         - dropOffFrom
         - dropOffTo
@@ -3044,9 +3053,6 @@ components:
         - $ref: "#/components/schemas/AppointmentRow"
         - type: object
           properties:
-            locationId:
-              type: string
-              format: uuid
             groupId:
               type:
                 - string
@@ -3125,7 +3131,6 @@ components:
             requirements:
               $ref: "#/components/schemas/Requirements"
           required:
-            - locationId
             - groupId
             - depositRequiredCents
             - contacts
@@ -4080,7 +4085,7 @@ components:
           type: string
           format: uuid
           description: The `Idempotency-Key` the app sent with it.
-        membershipId:
+        memberId:
           type: string
           format: uuid
         operation:
@@ -4124,7 +4129,7 @@ components:
           format: date-time
       required:
         - id
-        - membershipId
+        - memberId
         - operation
         - request
         - appointmentId
@@ -6298,6 +6303,59 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/businesses/{businessId}/signatures/{signatureId}/url:
+    get:
+      operationId: getSignatureUrl
+      summary: Gives a short-lived address to view the drawn signature or the photo of
+        the paper.
+      description: Answers 404 `not_found` when the signature has no file (`hasFile`
+        is false).
+      tags:
+        - clients
+      security:
+        - sessionToken: []
+      x-roles: *a5
+      parameters:
+        - *a2
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: signatureId
+          in: path
+      responses:
+        "200":
+          description: Where to fetch the file, and until when.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileUrl"
+        "401":
+          description: "There is no valid session token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "The caller may not do this. Code: `forbidden`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "A record named in the path does not exist in this salon. Code:
+            `not_found`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/businesses/{businessId}/customers/{customerId}/pets:
     post:
       operationId: createPet
@@ -7237,11 +7295,14 @@ paths:
       operationId: getAvailability
       summary: Shows when a pet can be booked for the chosen services on one day.
       description: "For each groomer who performs every service asked for and works
-        that day, lists the drop-off windows and exact times that pass all three
-        limits: the groomer's pets per day, the groomer's pets in care at once,
-        and the location's holding places. Also gives the price range and total
-        minutes quoted for this pet. The answer is a snapshot: the booking
-        checks the limits again."
+        that day, lists the drop-off windows and exact times that pass every
+        limit: the groomer's pets per day, the groomer's pets in care at once,
+        and the location's holding places. With `batherId`, the bath part counts
+        against the bather's two limits instead of the groomer's, and a time is
+        listed only when both have room. With `movingAppointmentId`, the places
+        that appointment holds now are counted as free. Also gives the price
+        range and total minutes quoted for this pet. The answer is a snapshot:
+        the booking checks the limits again."
       tags:
         - scheduling
       security:
@@ -7285,6 +7346,26 @@ paths:
           required: false
           description: Limits the answer to one groomer.
           name: groomerId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: The bather who would take the bath part. Named, a time is listed
+              only when the bather also has room for it.
+          required: false
+          description: The bather who would take the bath part. Named, a time is listed
+            only when the bather also has room for it.
+          name: batherId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: The appointment being moved. The places it holds now are counted as
+              free, so its own time and day stay open to it.
+          required: false
+          description: The appointment being moved. The places it holds now are counted as
+            free, so its own time and day stay open to it.
+          name: movingAppointmentId
           in: query
       responses:
         "200":

@@ -7,6 +7,7 @@ import {
   createdCustomerSchema,
   customerPageSchema,
   customerSchema,
+  fileUrlSchema,
   listCustomersQuerySchema,
   mergeCustomersBodySchema,
   recordConsentBodySchema,
@@ -140,5 +141,17 @@ export function registerClientPaths({ op }: Api): void {
     params: ids("customerId"),
     body: signAgreementBodySchema,
     ok: { status: 201, description: "The recorded signature.", schema: agreementSignatureSchema },
+  });
+
+  op({
+    method: "get",
+    path: "/signatures/{signatureId}/url",
+    operationId: "getSignatureUrl",
+    tag: "clients",
+    summary: "Gives a short-lived address to view the drawn signature or the photo of the paper.",
+    description: "Answers 404 `not_found` when the signature has no file (`hasFile` is false).",
+    roles: office,
+    params: ids("signatureId"),
+    ok: { description: "Where to fetch the file, and until when.", schema: fileUrlSchema },
   });
 }

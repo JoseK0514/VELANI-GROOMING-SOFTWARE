@@ -115,7 +115,7 @@ export const replaceMemberServicesBodySchema = z
 export const timeOffSchema = z
   .object({
     id: idSchema,
-    membershipId: idSchema,
+    memberId: idSchema,
     firstDay: calendarDaySchema,
     lastDay: calendarDaySchema,
     note: z.string().nullable(),
@@ -134,7 +134,7 @@ export const listTimeOffQuerySchema = z.object({
 export const createTimeOffBodySchema = z
   .object({
     id: idSchema,
-    membershipId: idSchema,
+    memberId: idSchema,
     firstDay: calendarDaySchema,
     lastDay: calendarDaySchema,
     note: shortTextSchema.optional(),

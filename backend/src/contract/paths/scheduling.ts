@@ -26,7 +26,7 @@ export function registerSchedulingPaths({ op }: Api): void {
     tag: "scheduling",
     summary: "Shows when a pet can be booked for the chosen services on one day.",
     description:
-      "For each groomer who performs every service asked for and works that day, lists the drop-off windows and exact times that pass all three limits: the groomer's pets per day, the groomer's pets in care at once, and the location's holding places. Also gives the price range and total minutes quoted for this pet. The answer is a snapshot: the booking checks the limits again.",
+      "For each groomer who performs every service asked for and works that day, lists the drop-off windows and exact times that pass every limit: the groomer's pets per day, the groomer's pets in care at once, and the location's holding places. With `batherId`, the bath part counts against the bather's two limits instead of the groomer's, and a time is listed only when both have room. With `movingAppointmentId`, the places that appointment holds now are counted as free. Also gives the price range and total minutes quoted for this pet. The answer is a snapshot: the booking checks the limits again.",
     roles: office,
     query: getAvailabilityQuerySchema,
     conflicts: ["pet_not_bookable", "service_retired"],

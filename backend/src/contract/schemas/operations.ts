@@ -78,7 +78,7 @@ export const offlineBundleSchema = z
 export const changeSchema = z
   .object({
     id: idSchema.openapi({ description: "The `Idempotency-Key` the app sent with it." }),
-    membershipId: idSchema,
+    memberId: idSchema,
     operation: z.string().openapi({ description: "The operation it called, such as `checkIn`." }),
     request: z
       .record(z.string(), z.unknown())

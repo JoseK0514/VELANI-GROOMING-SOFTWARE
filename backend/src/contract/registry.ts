@@ -36,7 +36,8 @@ Rules that hold for every operation:
 - **Money and time.** Money is whole cents. Moments are ISO 8601 in UTC, days are YYYY-MM-DD and times of day are HH:MM at the location.
 - **Lists.** A list that can grow returns \`items\` and \`nextCursor\`, and takes \`cursor\` and \`limit\` (1 to 100, 50 when left out).
 - **Two languages.** Names the salon enters come as \`nameEn\` and \`nameEs\`. Free text carries the \`language\` it was written in and, when read, its automatic \`translation\`.
-- **Files.** Files are never addressed by where they are stored. They are sent through an upload and read through short-lived addresses.
+- **Files.** Files are never addressed by where they are stored. They are sent through an upload and read through short-lived addresses. One file is at most 20 MB: a JPEG, PNG or HEIC image, or a PDF for documents.
+- **Text.** Text is trimmed and never empty. A name holds up to 120 characters, a short note 500, a long note 4,000 and an agreement 20,000. Longer text is refused with 422 \`validation_failed\`.
 - **Errors.** Every error is a \`Problem\` sent as \`application/problem+json\`. Besides the answers listed on each operation, any operation can answer 429 \`rate_limited\`, 500 \`internal_error\` or 503 \`service_unavailable\`. A salon whose subscription is suspended can still read everything, and its changes are refused with 403 \`subscription_suspended\`.`;
 
 function buildRegistry(): OpenAPIRegistry {
