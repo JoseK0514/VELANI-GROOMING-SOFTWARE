@@ -26,7 +26,7 @@ import {
   wrongStatus,
 } from "./appointments";
 import { type Limits, type Load, parts, pickupOf, room } from "./capacity";
-import { queueMessage } from "./messages";
+import { queueMessage, withdrawMessages } from "./messages";
 import { clock, invalid, salonRoute, taken } from "./scope";
 import { clockNow, dayAfter, instantsAt, localTimes, nowAt, weekdayOf } from "./zone";
 
@@ -996,16 +996,7 @@ async function release(
     .set({ status: to, cancellationReason: reason })
     .where(and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, before.id)))
     .returning();
-  await tx
-    .update(s.messageLog)
-    .set({ status: "cancelled" })
-    .where(
-      and(
-        eq(s.messageLog.businessId, businessId),
-        eq(s.messageLog.appointmentId, before.id),
-        eq(s.messageLog.status, "queued"),
-      ),
-    );
+  await withdrawMessages(tx, businessId, before.id);
   return after!;
 }
 

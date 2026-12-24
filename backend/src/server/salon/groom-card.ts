@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { addNoteBodySchema, type groomCardSchema, listPetNotesQuerySchema } from "@/contract/schemas";
+import type { Transaction } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { catalogOrder, inCatalog, shownNote, shownPhoto } from "./appointments";
 import { momentCursor, readMomentCursor } from "./paging";
@@ -81,27 +82,51 @@ export const listPetNotes = salonRoute(
 
 // ── The groom card ──────────────────────────────────────────────────────────
 
-export const getGroomCard = salonRoute("getGroomCard", { ids: ["petId"] }, async ({ tx, businessId, caller, ids }) => {
-  const pet = await petFor(tx, businessId, caller, ids.petId);
+type PetRow = typeof s.pets.$inferSelect;
+
+/**
+ * The groom cards of some pets, read together: a device asks for a day's
+ * worth at once. A visit counts once the pet has gone home.
+ */
+export async function groomCards(tx: Transaction, businessId: string, pets: PetRow[]): Promise<GroomCard[]> {
+  if (pets.length === 0) return [];
+  const petIds = pets.map((pet) => pet.id);
   const alerts = await tx
     .select()
     .from(s.petAlerts)
-    .where(and(eq(s.petAlerts.businessId, businessId), eq(s.petAlerts.petId, pet.id), isNull(s.petAlerts.removedAt)))
+    .where(and(eq(s.petAlerts.businessId, businessId), inArray(s.petAlerts.petId, petIds), isNull(s.petAlerts.removedAt)))
     .orderBy(s.petAlerts.createdAt, s.petAlerts.id);
-  // The visits the pet went home from, the latest first.
-  const visits = await tx
-    .select({ id: s.appointments.id, serviceDate: s.appointments.serviceDate, outcome: s.appointments.outcome })
-    .from(s.appointments)
-    .where(
-      and(
-        eq(s.appointments.businessId, businessId),
-        eq(s.appointments.petId, pet.id),
-        eq(s.appointments.status, "completed"),
+  // The visits each pet went home from, the latest first, and no more than the card shows.
+  const nth = sql<number>`row_number() over (
+    partition by ${s.appointments.petId}
+    order by ${s.appointments.serviceDate} desc, ${s.appointments.releasedAt} desc, ${s.appointments.id} desc)`;
+  const ranked = tx.$with("ranked").as(
+    tx
+      .select({
+        id: s.appointments.id,
+        petId: s.appointments.petId,
+        serviceDate: s.appointments.serviceDate,
+        outcome: s.appointments.outcome,
+        nth: nth.as("nth"),
+      })
+      .from(s.appointments)
+      .where(
+        and(
+          eq(s.appointments.businessId, businessId),
+          inArray(s.appointments.petId, petIds),
+          eq(s.appointments.status, "completed"),
+        ),
       ),
-    )
-    .orderBy(desc(s.appointments.serviceDate), desc(s.appointments.releasedAt), desc(s.appointments.id))
-    .limit(earlierVisits + 1);
-  const services = visits.length
+  );
+  const visits = await tx
+    .with(ranked)
+    .select()
+    .from(ranked)
+    .where(sql`${ranked.nth} <= ${earlierVisits + 1}`)
+    .orderBy(ranked.petId, ranked.nth);
+  const visitIds = visits.map((visit) => visit.id);
+  const latestIds = visits.filter((visit) => Number(visit.nth) === 1).map((visit) => visit.id);
+  const services = visitIds.length
     ? await tx
         .select({
           appointmentId: s.appointmentServices.appointmentId,
@@ -110,16 +135,22 @@ export const getGroomCard = salonRoute("getGroomCard", { ids: ["petId"] }, async
         })
         .from(s.appointmentServices)
         .innerJoin(s.services, inCatalog)
-        .where(
-          and(
-            eq(s.appointmentServices.businessId, businessId),
-            inArray(
-              s.appointmentServices.appointmentId,
-              visits.map((visit) => visit.id),
-            ),
-          ),
-        )
+        .where(and(eq(s.appointmentServices.businessId, businessId), inArray(s.appointmentServices.appointmentId, visitIds)))
         .orderBy(...catalogOrder)
+    : [];
+  const notes = latestIds.length
+    ? await tx
+        .select()
+        .from(s.notes)
+        .where(and(eq(s.notes.businessId, businessId), inArray(s.notes.appointmentId, latestIds)))
+        .orderBy(s.notes.writtenAt, s.notes.id)
+    : [];
+  const photos = latestIds.length
+    ? await tx
+        .select()
+        .from(s.photos)
+        .where(and(eq(s.photos.businessId, businessId), inArray(s.photos.appointmentId, latestIds)))
+        .orderBy(s.photos.takenAt, s.photos.id)
     : [];
   const summary = (visit: (typeof visits)[number]) => ({
     appointmentId: visit.id,
@@ -129,40 +160,36 @@ export const getGroomCard = salonRoute("getGroomCard", { ids: ["petId"] }, async
       .filter((service) => service.appointmentId === visit.id)
       .map(({ nameEn, nameEs }) => ({ nameEn, nameEs })),
   });
-  const [latest, ...earlier] = visits;
-  const card: GroomCard = {
-    petId: pet.id,
-    preferences: pet.preferences,
-    preferencesLanguage: pet.preferencesLanguage,
-    preferencesTranslation: pet.preferencesTranslation,
-    preferredGroomerId: pet.preferredGroomerId,
-    usualIntervalWeeks: pet.usualIntervalWeeks,
-    alerts: alerts.map((alert) => ({
-      code: alert.code,
-      detail: alert.detail,
-      detailLanguage: alert.detailLanguage,
-      detailTranslation: alert.detailTranslation,
-    })),
-    latestVisit: latest
-      ? {
-          ...summary(latest),
-          notes: (
-            await tx
-              .select()
-              .from(s.notes)
-              .where(and(eq(s.notes.businessId, businessId), eq(s.notes.appointmentId, latest.id)))
-              .orderBy(s.notes.writtenAt, s.notes.id)
-          ).map(shownNote),
-          photos: (
-            await tx
-              .select()
-              .from(s.photos)
-              .where(and(eq(s.photos.businessId, businessId), eq(s.photos.appointmentId, latest.id)))
-              .orderBy(s.photos.takenAt, s.photos.id)
-          ).map(shownPhoto),
-        }
-      : null,
-    earlierVisits: earlier.map(summary),
-  };
-  return card;
+  return pets.map((pet) => {
+    const [latest, ...earlier] = visits.filter((visit) => visit.petId === pet.id);
+    return {
+      petId: pet.id,
+      preferences: pet.preferences,
+      preferencesLanguage: pet.preferencesLanguage,
+      preferencesTranslation: pet.preferencesTranslation,
+      preferredGroomerId: pet.preferredGroomerId,
+      usualIntervalWeeks: pet.usualIntervalWeeks,
+      alerts: alerts
+        .filter((alert) => alert.petId === pet.id)
+        .map((alert) => ({
+          code: alert.code,
+          detail: alert.detail,
+          detailLanguage: alert.detailLanguage,
+          detailTranslation: alert.detailTranslation,
+        })),
+      latestVisit: latest
+        ? {
+            ...summary(latest),
+            notes: notes.filter((note) => note.appointmentId === latest.id).map(shownNote),
+            photos: photos.filter((photo) => photo.appointmentId === latest.id).map(shownPhoto),
+          }
+        : null,
+      earlierVisits: earlier.map(summary),
+    };
+  });
+}
+
+export const getGroomCard = salonRoute("getGroomCard", { ids: ["petId"] }, async ({ tx, businessId, caller, ids }) => {
+  const pet = await petFor(tx, businessId, caller, ids.petId);
+  return (await groomCards(tx, businessId, [pet]))[0]!;
 });

@@ -56,7 +56,7 @@ export function registerMessagePaths({ op }: Api): void {
     tag: "messages",
     summary: "Tries again to send a message that failed.",
     description:
-      "Only a failed message can be retried; any other is refused with `message_already_sent`. The same message is sent again, so a status change never gets a second message.",
+      "Only a failed message can be retried; any other is refused with `message_already_sent`. The same message is sent again, so a status change never gets a second message. A message that had not gone out when its appointment was cancelled, marked a no-show or picked up is withdrawn (`cancelled`), failed ones included, so it cannot be retried.",
     roles: office,
     params: ids("messageId"),
     conflicts: ["message_already_sent"],
@@ -72,7 +72,7 @@ export function registerSyncPaths({ op }: Api): void {
     tag: "sync",
     summary: "Gives a device what it needs to keep working without a connection.",
     description:
-      "Today's and tomorrow's appointment rows at the location, with the alerts and the groom card of each pet on them. Never documents or agreement texts. A groomer receives only their own assignments.",
+      "Today's and tomorrow's appointment rows at the location, with the alerts and the groom card of each pet on them. Today is the location's own day. Cancelled appointments are included, as on the day view. Each household comes with the contacts it has not archived. Never documents or agreement texts. A groomer receives only their own assignments.",
     roles: everyone,
     params: ids("locationId"),
     ok: { description: "The bundle for today and tomorrow.", schema: offlineBundleSchema },
@@ -97,7 +97,7 @@ export function registerSyncPaths({ op }: Api): void {
     tag: "sync",
     summary: "Marks a flagged change as looked at and dealt with.",
     description:
-      "Resolving does not apply the change. Staff make whatever correction is needed as a new change, and the note is kept in the audit log.",
+      "Resolving does not apply the change. Staff make whatever correction is needed as a new change, and the note is kept in the audit log. A change that is already resolved is answered as it stands: whoever dealt with it first stays on the record. A change that was applied answers 404 `not_found`.",
     roles: office,
     params: ids("changeId"),
     body: resolveChangeBodySchema,
@@ -113,7 +113,7 @@ export function registerReportPaths({ op }: Api): void {
     tag: "reports",
     summary: "Shows each groomer's completed work, commission and tips between two dates.",
     description:
-      "Counts appointments completed with a service date in the range. Commission uses the rate copied to each appointment when it completed, before or after discounts as the salon has set. An owner receives every line. A groomer receives only their own line. Front desk cannot read this report: what each person earns stays with the owner.",
+      "Counts appointments completed with a service date in the range, both ends included, to the groomer of each. The charge is the price the customer accepted last. Commission uses the rate copied to each appointment when it completed, before or after discounts as the salon has set, and is rounded to the cent for each appointment. A tip counts for the person it names, less any reversal. An owner receives a line for everyone who grooms and has not been removed, and for anyone else with work or tips in the range, or one line with `memberId`. A groomer receives only their own line, and is refused with 403 when `memberId` names someone else. Front desk cannot read this report: what each person earns stays with the owner. The range covers at most 366 days: a longer one is refused on `to` with `too_long`, and a `to` before `from` with `invalid`.",
     roles: ["owner", "groomer"],
     query: getCommissionReportQuerySchema,
     ok: { description: "One line for each groomer.", schema: commissionReportSchema },

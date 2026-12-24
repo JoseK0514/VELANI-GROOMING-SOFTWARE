@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import {
   checkInBodySchema,
   completePickupBodySchema,
@@ -20,7 +20,7 @@ import {
   shownAppointment,
   wrongStatus,
 } from "./appointments";
-import { queueMessage } from "./messages";
+import { queueMessage, withdrawMessages } from "./messages";
 import { Flagged, invalid, salonRoute } from "./scope";
 import { clockNow, noLater } from "./zone";
 
@@ -92,20 +92,6 @@ async function readyNotice(tx: Transaction, businessId: string, appointmentId: s
   return { eventId: became.id, message };
 }
 
-/** Withdraws the messages about a status that no longer holds, when they have not reached the customer. */
-const withdraw = (tx: Transaction, businessId: string, appointmentId: string, events: ("ready" | "ready_withdrawn")[]) =>
-  tx
-    .update(s.messageLog)
-    .set({ status: "cancelled" })
-    .where(
-      and(
-        eq(s.messageLog.businessId, businessId),
-        eq(s.messageLog.appointmentId, appointmentId),
-        inArray(s.messageLog.event, events),
-        inArray(s.messageLog.status, ["queued", "failed"]),
-      ),
-    );
-
 type Needs = Awaited<ReturnType<typeof requirementsOf>>;
 /** What grooming still waits for, the first thing first. */
 const waitingFor = (needs: Needs) =>
@@ -174,7 +160,7 @@ export const markReady = salonRoute(
       outcomeReason: reason,
     });
     // Ready again: a message that the pet needs more time has nothing left to say.
-    await withdraw(tx, businessId, before.id, ["ready_withdrawn"]);
+    await withdrawMessages(tx, businessId, before.id, ["ready_withdrawn"]);
     if (body.notifyCustomer) await queueMessage(tx, businessId, after, { event: "ready", appointmentEventId: eventId });
     return shownAppointment(tx, businessId, caller, after);
   },
@@ -199,7 +185,7 @@ export const completePickup = salonRoute(
       .from(s.memberships)
       .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.id, before.groomerId)));
     // The customer is here, so a message still waiting to go out has nothing left to say.
-    await withdraw(tx, businessId, before.id, ["ready", "ready_withdrawn"]);
+    await withdrawMessages(tx, businessId, before.id);
     const { after } = await move(tx, businessId, caller.id, before, "completed", at, {
       releasedToContactId: contact?.id ?? null,
       // A contact is released to under the name the household gave.
@@ -288,7 +274,7 @@ export const returnToGrooming = salonRoute(
       await audit({ action: "started_with_exception", entity: "appointment", entityId: before.id, changes: exception(body.reason, needs) });
     }
     // A ready message that never reached the customer is withdrawn, and the customer hears nothing.
-    await withdraw(tx, businessId, before.id, ["ready"]);
+    await withdrawMessages(tx, businessId, before.id, ["ready"]);
     // One that did reach them is answered only if staff choose to.
     const told = message?.status === "sent" || message?.status === "delivered";
     if (told && body.notifyCustomer) {
