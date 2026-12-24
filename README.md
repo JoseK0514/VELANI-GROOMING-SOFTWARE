@@ -10,11 +10,11 @@ web app, both on one backend.
 | `contract/` | `openapi.yaml`, the only definition of the API. Generated; never edited by hand. |
 | `backend/` | Next.js app: `/api/v1` routes, business rules, database migrations, tests. |
 | `ios/` | The iPhone app (SwiftUI). The Xcode project is added from a Mac. |
-| `docs/` | Decisions, one short file each. |
+| `docs/` | Decisions, one short file each, and how the environments are set up. |
 
 ## Run the backend
 
-It needs Node 22 and PostgreSQL 16 running locally with a `velani_test`
+It needs Node 22 and PostgreSQL 16 or later (staging and the automated checks run 17) running locally with a `velani_test`
 database owned by a `postgres` user whose password is `postgres`.
 
 ```bash
