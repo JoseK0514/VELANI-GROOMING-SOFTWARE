@@ -10,8 +10,13 @@ only packages are Apple's, for the generated API client.
 | `project.yml` | The definition of the Xcode project. The project file is generated from it. |
 | `VelaniGroom/App` | The app's entry point. |
 | `VelaniGroom/API` | How the app reaches the server. The client itself is generated from `contract/openapi.yaml` on every build. |
+| `VelaniGroom/Account` | Who is signed in: the person, the session, the token in the Keychain. |
+| `VelaniGroom/SignIn` | Signing in with an email and a code. |
+| `VelaniGroom/Salon` | Answering an invitation, creating a salon, picking one of several. |
+| `VelaniGroom/Shell` | Which screen opens for whom, and the account screen that stands in until Today exists. |
+| `VelaniGroom/Entry` | The layout and fields shared by the screens a person passes on the way in. |
 | `VelaniGroom/Design` | The design system: colors, sizes, the primary button, the paw, status lines. |
-| `VelaniGroom/Gallery` | A debug-only catalog that shows each part of the design system in each state. |
+| `VelaniGroom/Gallery` | Debug only: a catalog of the design system, and one scene for each state of each screen. |
 | `VelaniGroom/Resources` | Colors and icon for the system, and `Localizable.xcstrings` with English and Spanish. |
 | `VelaniGroomTests` | Unit tests. |
 | `scripts` | What the automated build runs. |
@@ -37,9 +42,13 @@ it is what writes the API client.
 ## Checks
 
 Every push that touches `ios/` builds the app on a Mac at GitHub, runs the
-tests in an iPhone simulator, and saves pictures of the gallery in English,
-Spanish, light, dark and the largest text size. The pictures are attached to
-the run as `gallery-screenshots`.
+tests in an iPhone simulator, and saves pictures of the gallery and of every
+scene in English, Spanish, light, dark and the largest text size. The pictures
+are attached to the run as `gallery-screenshots`.
+
+To look at one state yourself, launch a debug build with `-scene` and a name
+from `Gallery/DebugScene.swift`, such as `-scene signInWrongCode`. A scene
+never touches the server or the Keychain. `-galleryPage 0` opens the catalog.
 
 A simulator shows layout, color, text and translation. It does not show how
 the app feels in a hand, in a wet salon, or on a slow connection. Those need
@@ -49,7 +58,13 @@ a real iPhone.
 
 - Screens take colors from `Palette` and sizes from `Metrics`.
 - Every string a person reads is in `Localizable.xcstrings` with a Spanish
-  translation. `scripts/check_strings.py` fails the build when one is missing.
+  translation. `scripts/check_strings.py` fails the build when the catalog has
+  a string without Spanish, and `scripts/check_export.py` fails it when the
+  code shows a string the catalog does not have.
+- A screen's decisions live in a model with no SwiftUI in it, so they are
+  tested without a screen. The view draws what the model says.
+- A model reaches the server through a protocol such as `AccountAPI`. Tests
+  and scenes pass `ScriptedAccount`; the app passes `LiveAccount`.
 - Text uses the system text styles, so it grows with the person's text size.
 - The app says "Saved" only after the server confirms.
 - The bundle identifier `com.velanigroom.app` and the display name `VELANI`
@@ -57,4 +72,8 @@ a real iPhone.
 
 ## Not here yet
 
-Every real screen, starting with sign-in.
+Today, the visit workflow, Calendar, Clients, More and working offline. A
+signed-in person sees their account and a way to sign out.
+
+Sign-in has not been run with a real code on a real iPhone. The decisions
+behind it are in `docs/decisions/0006-iphone-sign-in.md`.
