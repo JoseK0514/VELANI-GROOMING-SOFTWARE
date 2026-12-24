@@ -16,6 +16,7 @@ import {
   updateCustomerBodySchema,
 } from "../schemas";
 import { type Api, everyone, ids, office } from "./api";
+import { uploadRule } from "./documents";
 
 const groomerLimit =
   "A groomer may read only the households of pets on their own assignments, and sees only those pets in them.";
@@ -142,7 +143,7 @@ export function registerClientPaths({ op }: Api): void {
     tag: "clients",
     summary: "Records a customer's signature on an agreement.",
     description:
-      "The signature keeps the version and the language that were shown. Signatures are added and never changed.",
+      `The signature keeps the version and the language that were shown. Signatures are added and never changed. Any version the salon has published can be signed, because the customer signed what was on the screen, but only a signature on the text now in force counts toward starting a groom. \`contactId\` and \`petId\` must belong to this household, and \`appointmentId\` must be one of its appointments, for that pet when both are given. A \`signedAt\` later than the server's clock is recorded as the server's time. With \`uploadId\`: ${uploadRule}`,
     roles: office,
     params: ids("customerId"),
     body: signAgreementBodySchema,
@@ -155,7 +156,8 @@ export function registerClientPaths({ op }: Api): void {
     operationId: "getSignatureUrl",
     tag: "clients",
     summary: "Gives a short-lived address to view the drawn signature or the photo of the paper.",
-    description: "Answers 404 `not_found` when the signature has no file (`hasFile` is false).",
+    description:
+      "Answers 404 `not_found` when the signature has no file (`hasFile` is false). The address works for five minutes.",
     roles: office,
     params: ids("signatureId"),
     ok: { description: "Where to fetch the file, and until when.", schema: fileUrlSchema },

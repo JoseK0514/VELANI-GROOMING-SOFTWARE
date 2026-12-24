@@ -262,44 +262,52 @@ async function servicePricesOf(tx: Transaction, businessId: string, petId: strin
 /** The better of two states toward starting a groom: accepted first, nothing last. */
 const stateRank: Document["state"][] = ["accepted", "submitted", "expired", "rejected", "missing"];
 
+/** A document as it is shown. An accepted one past its last day counts as expired. */
+export const shownDocument = (row: typeof s.documents.$inferSelect, today: string): Document => ({
+  id: row.id,
+  petId: row.petId,
+  kind: row.kind,
+  label: row.label,
+  state: row.status === "accepted" && row.expiresOn !== null && row.expiresOn < today ? "expired" : row.status,
+  expiresOn: row.expiresOn,
+  rejectionReason: row.rejectionReason,
+  uploadedBy: row.uploadedBy,
+  reviewedBy: row.reviewedBy,
+  reviewedAt: row.reviewedAt?.toISOString() ?? null,
+  createdAt: row.createdAt.toISOString(),
+  version: row.version,
+});
+
+/** The salon's own day: today at its first location. */
+export async function salonToday(tx: Transaction, businessId: string): Promise<string> {
+  const { rows } = await tx.execute<{ today: string }>(sql`
+    select (now() at time zone coalesce((
+      select ${s.locations.timeZone} from ${s.locations}
+      where ${s.locations.businessId} = ${businessId} and ${s.locations.archivedAt} is null
+      order by ${s.locations.createdAt}, ${s.locations.id} limit 1
+    ), 'UTC'))::date::text as today
+  `);
+  return rows[0]!.today;
+}
+
 /**
  * A pet's documents, and where it stands on each kind the salon requires. An
  * accepted document past its last day counts as expired. The day is the
  * salon's own: today at its first location.
  */
 export async function documentsOf(tx: Transaction, businessId: string, petId: string) {
-  const { rows } = await tx.execute<{ today: string; requires_vaccination_record: boolean }>(sql`
-    select
-      (now() at time zone coalesce((
-        select ${s.locations.timeZone} from ${s.locations}
-        where ${s.locations.businessId} = ${businessId} and ${s.locations.archivedAt} is null
-        order by ${s.locations.createdAt}, ${s.locations.id} limit 1
-      ), 'UTC'))::date::text as today,
-      (select ${s.businesses.requiresVaccinationRecord} from ${s.businesses} where ${s.businesses.id} = ${businessId})
-        as requires_vaccination_record
-  `);
-  const { today, requires_vaccination_record: requiresVaccination } = rows[0]!;
+  const today = await salonToday(tx, businessId);
+  const [salon] = await tx
+    .select({ requiresVaccination: s.businesses.requiresVaccinationRecord })
+    .from(s.businesses)
+    .where(eq(s.businesses.id, businessId));
+  const requiresVaccination = salon?.requiresVaccination ?? false;
   const stored = await tx
     .select()
     .from(s.documents)
     .where(and(eq(s.documents.businessId, businessId), eq(s.documents.petId, petId)))
     .orderBy(asc(s.documents.createdAt), asc(s.documents.id));
-  const documents = stored.map(
-    (row): Document => ({
-      id: row.id,
-      petId: row.petId,
-      kind: row.kind,
-      label: row.label,
-      state: row.status === "accepted" && row.expiresOn !== null && row.expiresOn < today ? "expired" : row.status,
-      expiresOn: row.expiresOn,
-      rejectionReason: row.rejectionReason,
-      uploadedBy: row.uploadedBy,
-      reviewedBy: row.reviewedBy,
-      reviewedAt: row.reviewedAt?.toISOString() ?? null,
-      createdAt: row.createdAt.toISOString(),
-      version: row.version,
-    }),
-  );
+  const documents = stored.map((row) => shownDocument(row, today));
   const required: RequiredDocument[] = (requiresVaccination ? (["vaccination_record"] as const) : []).map((kind) => ({
     kind,
     state: documents

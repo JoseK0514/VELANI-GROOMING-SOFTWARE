@@ -307,6 +307,53 @@ export async function requirementsOf(
   };
 }
 
+// ── Records as they are shown ───────────────────────────────────────────────
+
+export const shownSignature = (
+  signature: typeof s.agreementSignatures.$inferSelect,
+  agreementId: string,
+  versionNumber: number,
+): Appointment["signatures"][number] => ({
+  id: signature.id,
+  agreementId,
+  agreementVersionId: signature.agreementVersionId,
+  versionNumber,
+  customerId: signature.customerId,
+  contactId: signature.contactId,
+  petId: signature.petId,
+  appointmentId: signature.appointmentId,
+  signedName: signature.signedName,
+  language: signature.language,
+  method: signature.method,
+  hasFile: signature.fileKey !== null,
+  signedAt: signature.signedAt.toISOString(),
+  recordedBy: signature.recordedBy,
+  recordedAt: signature.recordedAt.toISOString(),
+});
+
+export const shownNote = (note: typeof s.notes.$inferSelect): Appointment["notes"][number] => ({
+  id: note.id,
+  petId: note.petId,
+  appointmentId: note.appointmentId,
+  kind: note.kind,
+  body: note.body,
+  language: note.language,
+  translation: note.translation,
+  authorId: note.authorId,
+  writtenAt: note.writtenAt.toISOString(),
+  recordedAt: note.recordedAt.toISOString(),
+});
+
+export const shownPhoto = (photo: typeof s.photos.$inferSelect): Appointment["photos"][number] => ({
+  id: photo.id,
+  petId: photo.petId,
+  appointmentId: photo.appointmentId,
+  kind: photo.kind,
+  takenBy: photo.takenBy,
+  takenAt: photo.takenAt.toISOString(),
+  recordedAt: photo.recordedAt.toISOString(),
+});
+
 // ── Money as it is shown ────────────────────────────────────────────────────
 
 export const shownAcceptance = (
@@ -472,44 +519,9 @@ export async function shownAppointment(
       sentAt: iso(message.sentAt),
     })),
     priceAcceptances: all.acceptances.map((acceptance) => shownAcceptance(acceptance, lines)),
-    signatures: signatures.map(({ signature, agreementId, number }) => ({
-      id: signature.id,
-      agreementId,
-      agreementVersionId: signature.agreementVersionId,
-      versionNumber: number,
-      customerId: signature.customerId,
-      contactId: signature.contactId,
-      petId: signature.petId,
-      appointmentId: signature.appointmentId,
-      signedName: signature.signedName,
-      language: signature.language,
-      method: signature.method,
-      hasFile: signature.fileKey !== null,
-      signedAt: signature.signedAt.toISOString(),
-      recordedBy: signature.recordedBy,
-      recordedAt: signature.recordedAt.toISOString(),
-    })),
-    notes: notes.map((note) => ({
-      id: note.id,
-      petId: note.petId,
-      appointmentId: note.appointmentId,
-      kind: note.kind,
-      body: note.body,
-      language: note.language,
-      translation: note.translation,
-      authorId: note.authorId,
-      writtenAt: note.writtenAt.toISOString(),
-      recordedAt: note.recordedAt.toISOString(),
-    })),
-    photos: photos.map((photo) => ({
-      id: photo.id,
-      petId: photo.petId,
-      appointmentId: photo.appointmentId,
-      kind: photo.kind,
-      takenBy: photo.takenBy,
-      takenAt: photo.takenAt.toISOString(),
-      recordedAt: photo.recordedAt.toISOString(),
-    })),
+    signatures: signatures.map(({ signature, agreementId, number }) => shownSignature(signature, agreementId, number)),
+    notes: notes.map(shownNote),
+    photos: photos.map(shownPhoto),
     payments: all.payments.map(shownPayment),
     balance: balanceOf(all.acceptances.at(-1)?.totalCents ?? 0, all.payments),
     requirements,

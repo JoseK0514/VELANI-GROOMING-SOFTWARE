@@ -2859,14 +2859,22 @@ components:
         uploadUrl:
           type: string
           format: uri
-          description: Send the file here with PUT and the same content type, then refer
-            to it by `uploadId`.
+          description: Send the file here with PUT and every header in `headers`, then
+            refer to it by `uploadId`. The address takes a file of the declared
+            type and exactly the declared size, once.
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: Headers to send with the file, exactly as given.
         expiresAt:
           type: string
           format: date-time
+          description: Ten minutes after the address was given out.
       required:
         - uploadId
         - uploadUrl
+        - headers
         - expiresAt
     CreateUploadBody:
       type: object
@@ -2888,6 +2896,7 @@ components:
           type: integer
           minimum: 1
           maximum: 20971520
+          description: The exact size of the file. At most 20 MB.
       required:
         - id
         - purpose
@@ -2933,10 +2942,14 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-          description: Required when the decision is `rejected`.
+          description: Required when the decision is `rejected`. Not kept when it is
+            `accepted`.
         expiresOn:
           type: string
           format: date
+          description: The last day the document counts. When left out, the day already on
+            the document stays. A vaccination record cannot be accepted without
+            one.
       required:
         - decision
     Availability:
@@ -6888,8 +6901,19 @@ paths:
     post:
       operationId: signAgreement
       summary: Records a customer's signature on an agreement.
-      description: The signature keeps the version and the language that were shown.
-        Signatures are added and never changed.
+      description: "The signature keeps the version and the language that were shown.
+        Signatures are added and never changed. Any version the salon has
+        published can be signed, because the customer signed what was on the
+        screen, but only a signature on the text now in force counts toward
+        starting a groom. `contactId` and `petId` must belong to this household,
+        and `appointmentId` must be one of its appointments, for that pet when
+        both are given. A `signedAt` later than the server's clock is recorded
+        as the server's time. With `uploadId`: The upload named by `uploadId`
+        must have received its file: `validation_failed` on `uploadId` with the
+        code `not_uploaded` when nothing arrived there (an upload opened for
+        another purpose counts as nothing), `taken` when another record already
+        keeps that file, and `invalid` when the file does not start the way a
+        file of its declared type does."
       tags:
         - clients
       security:
@@ -6957,7 +6981,7 @@ paths:
       summary: Gives a short-lived address to view the drawn signature or the photo of
         the paper.
       description: Answers 404 `not_found` when the signature has no file (`hasFile`
-        is false).
+        is false). The address works for five minutes.
       tags:
         - clients
       security:
@@ -7391,7 +7415,9 @@ paths:
     get:
       operationId: getGroomCard
       summary: "Shows what the groomer needs: preferences, alerts and the last visit."
-      description: A groomer is limited to pets on their own assignments.
+      description: A visit counts once the pet has gone home. The latest comes with
+        its notes and photos, and up to 20 before it are listed. A groomer is
+        limited to pets on their own assignments.
       tags:
         - pets
       security:
@@ -7520,8 +7546,10 @@ paths:
       operationId: addNote
       summary: Adds a note about a pet or one of its visits.
       description: Notes are added and never changed. The note is kept as written and
-        its translation is filled in afterwards. A groomer is limited to pets on
-        their own assignments.
+        its translation is filled in afterwards. `appointmentId` must be one of
+        this pet's appointments. A `writtenAt` later than the server's clock is
+        recorded as the server's time. A groomer is limited to pets on their own
+        assignments.
       tags:
         - pets
       security:
@@ -7587,9 +7615,16 @@ paths:
     post:
       operationId: addPhoto
       summary: Adds a photo of a pet from a finished upload.
-      description: Photos are added and never changed. A `report_card` photo is shown
-        to the customer only with their consent. A groomer is limited to pets on
-        their own assignments.
+      description: "Photos are added and never changed. A `report_card` photo is shown
+        to the customer only with their consent. `appointmentId` must be one of
+        this pet's appointments. A `takenAt` later than the server's clock is
+        recorded as the server's time. The upload named by `uploadId` must have
+        received its file: `validation_failed` on `uploadId` with the code
+        `not_uploaded` when nothing arrived there (an upload opened for another
+        purpose counts as nothing), `taken` when another record already keeps
+        that file, and `invalid` when the file does not start the way a file of
+        its declared type does. A groomer is limited to pets on their own
+        assignments."
       tags:
         - pets
       security:
@@ -7655,7 +7690,8 @@ paths:
     get:
       operationId: getPhotoUrl
       summary: Gives a short-lived address to view one photo.
-      description: A groomer is limited to pets on their own assignments.
+      description: The address works for five minutes. A groomer is limited to pets on
+        their own assignments.
       tags:
         - pets
       security:
@@ -7706,9 +7742,16 @@ paths:
     post:
       operationId: createUpload
       summary: "Opens a place to send one file: a document, a photo or a signature."
-      description: The app sends the bytes to `uploadUrl`, then names the `uploadId`
+      description: "The app sends the bytes to `uploadUrl`, then names the `uploadId`
         when it creates the document, photo or signature. This is the only place
-        a storage address is given out for writing.
+        a storage address is given out for writing. The storage refuses a file
+        of another type or size than declared, and refuses a second file at the
+        same address, so a file that was filed can never be replaced. A file
+        that arrived wrong is left behind: open a new upload with a new id.
+        Asking again with the same `Idempotency-Key` returns the same address,
+        which stops working at `expiresAt`. An id whose file a record already
+        keeps is refused with `validation_failed`, `id`, `taken`. Answers 503
+        `service_unavailable` when the salon's file storage is not set up."
       tags:
         - documents
       security:
@@ -7761,8 +7804,13 @@ paths:
     post:
       operationId: createDocument
       summary: Files an uploaded document, such as a vaccination record, for a pet.
-      description: The document starts as submitted and counts only once staff accept
-        it. A groomer is limited to pets on their own assignments.
+      description: "The document starts as submitted and counts only once staff accept
+        it. A groomer is limited to pets on their own assignments. The upload
+        named by `uploadId` must have received its file: `validation_failed` on
+        `uploadId` with the code `not_uploaded` when nothing arrived there (an
+        upload opened for another purpose counts as nothing), `taken` when
+        another record already keeps that file, and `invalid` when the file does
+        not start the way a file of its declared type does."
       tags:
         - documents
       security:
@@ -7828,8 +7876,10 @@ paths:
     post:
       operationId: reviewDocument
       summary: Accepts or rejects a pet's document.
-      description: A later review replaces the earlier decision, and each decision is
-        kept in the audit log.
+      description: "A later review replaces the earlier decision, and each decision is
+        kept in the audit log. A vaccination record is accepted only with the
+        last day it counts, given here or already on the document: otherwise
+        `validation_failed`, `expiresOn`, `required`."
       tags:
         - documents
       security:
@@ -7895,6 +7945,8 @@ paths:
     get:
       operationId: getDocumentUrl
       summary: Gives a short-lived address to view one document.
+      description: The address works for five minutes and needs nothing else to fetch
+        the file.
       tags:
         - documents
       security:

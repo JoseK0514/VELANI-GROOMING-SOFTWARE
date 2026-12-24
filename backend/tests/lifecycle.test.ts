@@ -284,7 +284,10 @@ describe("every status change has its history", () => {
       tx.execute(
         sql`insert into ${table}
             select (jsonb_populate_record(null::${table},
-                     to_jsonb(t) || jsonb_build_object('id', gen_random_uuid(), ${column}::text, ${groomer.member}::text))).*
+                     to_jsonb(t) || jsonb_build_object('id', gen_random_uuid(), ${column}::text, ${groomer.member}::text)
+                       -- A stored file belongs to one row, so the copy names a file of its own.
+                       || case when to_jsonb(t) ->> 'file_key' is null then '{}'::jsonb
+                               else jsonb_build_object('file_key', gen_random_uuid()::text) end)).*
               from ${table} t limit 1`,
       ),
     );

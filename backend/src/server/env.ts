@@ -9,6 +9,12 @@ const schema = z.object({
   /** Sends the sign-in codes. Without these two, no code can be sent. */
   RESEND_API_KEY: z.string().min(1).optional(),
   SIGN_IN_EMAIL_FROM: z.string().min(3).optional(),
+  /** The private bucket for documents, photos and signatures. Without all five, no file is stored or fetched. */
+  FILES_ENDPOINT: z.url().optional(),
+  FILES_REGION: z.string().min(1).optional(),
+  FILES_BUCKET: z.string().min(1).optional(),
+  FILES_ACCESS_KEY_ID: z.string().min(1).optional(),
+  FILES_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof schema>;

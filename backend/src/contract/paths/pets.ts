@@ -17,6 +17,7 @@ import {
   updatePetBodySchema,
 } from "../schemas";
 import { type Api, everyone, ids, office, ownerOnly } from "./api";
+import { uploadRule } from "./documents";
 
 const groomerLimit = "A groomer is limited to pets on their own assignments.";
 
@@ -103,7 +104,7 @@ export function registerPetPaths({ op }: Api): void {
     operationId: "getGroomCard",
     tag: "pets",
     summary: "Shows what the groomer needs: preferences, alerts and the last visit.",
-    description: groomerLimit,
+    description: `A visit counts once the pet has gone home. The latest comes with its notes and photos, and up to 20 before it are listed. ${groomerLimit}`,
     roles: everyone,
     params: ids("petId"),
     ok: { description: "The pet's groom card.", schema: groomCardSchema },
@@ -128,7 +129,7 @@ export function registerPetPaths({ op }: Api): void {
     operationId: "addNote",
     tag: "pets",
     summary: "Adds a note about a pet or one of its visits.",
-    description: `Notes are added and never changed. The note is kept as written and its translation is filled in afterwards. ${groomerLimit}`,
+    description: `Notes are added and never changed. The note is kept as written and its translation is filled in afterwards. \`appointmentId\` must be one of this pet's appointments. A \`writtenAt\` later than the server's clock is recorded as the server's time. ${groomerLimit}`,
     roles: everyone,
     params: ids("petId"),
     body: addNoteBodySchema,
@@ -141,7 +142,7 @@ export function registerPetPaths({ op }: Api): void {
     operationId: "addPhoto",
     tag: "pets",
     summary: "Adds a photo of a pet from a finished upload.",
-    description: `Photos are added and never changed. A \`report_card\` photo is shown to the customer only with their consent. ${groomerLimit}`,
+    description: `Photos are added and never changed. A \`report_card\` photo is shown to the customer only with their consent. \`appointmentId\` must be one of this pet's appointments. A \`takenAt\` later than the server's clock is recorded as the server's time. ${uploadRule} ${groomerLimit}`,
     roles: everyone,
     params: ids("petId"),
     body: addPhotoBodySchema,
@@ -154,7 +155,7 @@ export function registerPetPaths({ op }: Api): void {
     operationId: "getPhotoUrl",
     tag: "pets",
     summary: "Gives a short-lived address to view one photo.",
-    description: groomerLimit,
+    description: `The address works for five minutes. ${groomerLimit}`,
     roles: everyone,
     params: ids("photoId"),
     ok: { description: "Where to fetch the photo, and until when.", schema: fileUrlSchema },

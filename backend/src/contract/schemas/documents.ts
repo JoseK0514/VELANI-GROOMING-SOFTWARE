@@ -19,7 +19,7 @@ export const createUploadBodySchema = z
     contentType: z
       .enum(["image/jpeg", "image/png", "image/heic", "application/pdf"])
       .openapi({ description: "`application/pdf` is accepted for documents only." }),
-    byteSize: z.int().min(1).max(20_971_520),
+    byteSize: z.int().min(1).max(20_971_520).openapi({ description: "The exact size of the file. At most 20 MB." }),
   })
   .openapi("CreateUploadBody");
 
@@ -28,9 +28,12 @@ export const uploadSchema = z
     uploadId: idSchema,
     uploadUrl: z.url().openapi({
       description:
-        "Send the file here with PUT and the same content type, then refer to it by `uploadId`.",
+        "Send the file here with PUT and every header in `headers`, then refer to it by `uploadId`. The address takes a file of the declared type and exactly the declared size, once.",
     }),
-    expiresAt: instantSchema,
+    headers: z.record(z.string(), z.string()).openapi({
+      description: "Headers to send with the file, exactly as given.",
+    }),
+    expiresAt: instantSchema.openapi({ description: "Ten minutes after the address was given out." }),
   })
   .openapi("Upload");
 
@@ -81,8 +84,11 @@ export const reviewDocumentBodySchema = z
   .object({
     decision: z.enum(["accepted", "rejected"]),
     rejectionReason: shortTextSchema.optional().openapi({
-      description: "Required when the decision is `rejected`.",
+      description: "Required when the decision is `rejected`. Not kept when it is `accepted`.",
     }),
-    expiresOn: calendarDaySchema.optional(),
+    expiresOn: calendarDaySchema.optional().openapi({
+      description:
+        "The last day the document counts. When left out, the day already on the document stays. A vaccination record cannot be accepted without one.",
+    }),
   })
   .openapi("ReviewDocumentBody");

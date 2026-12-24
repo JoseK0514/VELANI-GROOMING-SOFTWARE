@@ -681,6 +681,8 @@ export const documents = pgTable(
     link("documents_uploader", [t.businessId, t.uploadedBy], memberships),
     link("documents_reviewer", [t.businessId, t.reviewedBy], memberships),
     index("documents_pet_idx").on(t.businessId, t.petId),
+    // One stored file belongs to one record.
+    unique("documents_file_key").on(t.businessId, t.fileKey),
   ],
 );
 
@@ -963,6 +965,7 @@ export const agreementSignatures = pgTable(
     link("agreement_signatures_appointment", [t.businessId, t.appointmentId], appointments),
     link("agreement_signatures_recorder", [t.businessId, t.recordedBy], memberships),
     index("agreement_signatures_customer_idx").on(t.businessId, t.customerId),
+    unique("agreement_signatures_file_key").on(t.businessId, t.fileKey),
   ],
 );
 
@@ -1016,6 +1019,7 @@ export const photos = pgTable(
     link("photos_taker", [t.businessId, t.takenBy], memberships),
     index("photos_pet_idx").on(t.businessId, t.petId, t.takenAt),
     index("photos_appointment_idx").on(t.businessId, t.appointmentId),
+    unique("photos_file_key").on(t.businessId, t.fileKey),
   ],
 );
 
