@@ -1,0 +1,117 @@
+import {
+  businessStatusSchema,
+  idSchema,
+  instantSchema,
+  languageSchema,
+  listOf,
+  nameSchema,
+  phoneSchema,
+  shortTextSchema,
+  timeOfDaySchema,
+  versionSchema,
+  z,
+} from "./common";
+
+const noShowLimitSchema = z.int().min(1).openapi({
+  description: "Past this many no-shows a household needs a deposit or manual approval.",
+});
+
+export const businessSchema = z
+  .object({
+    id: idSchema,
+    name: z.string(),
+    status: businessStatusSchema,
+    /** Used for a customer whose own language is not known yet. */
+    language: languageSchema,
+    offersDropOffWindows: z.boolean(),
+    offersExactTimes: z.boolean(),
+    largeDogsCountDouble: z.boolean().openapi({
+      description: "Large and extra-large dogs take two places against the limits.",
+    }),
+    commissionAfterDiscounts: z.boolean(),
+    tipsGoToGroomer: z.boolean(),
+    requiresVaccinationRecord: z.boolean(),
+    noShowLimit: noShowLimitSchema.nullable(),
+    version: versionSchema,
+  })
+  .openapi("Business");
+
+export const updateBusinessBodySchema = z
+  .object({
+    version: versionSchema,
+    name: nameSchema.optional(),
+    language: languageSchema.optional(),
+    offersDropOffWindows: z.boolean().optional(),
+    offersExactTimes: z.boolean().optional(),
+    largeDogsCountDouble: z.boolean().optional(),
+    commissionAfterDiscounts: z.boolean().optional(),
+    tipsGoToGroomer: z.boolean().optional(),
+    requiresVaccinationRecord: z.boolean().optional(),
+    noShowLimit: noShowLimitSchema.nullable().optional(),
+  })
+  .openapi("UpdateBusinessBody", {
+    description: "The salon must keep at least one of drop-off windows and exact times.",
+  });
+
+/** A drop-off window the salon offers, such as 08:00 to 09:30. */
+export const dropOffWindowSchema = z
+  .object({
+    id: idSchema,
+    opensAt: timeOfDaySchema,
+    closesAt: timeOfDaySchema,
+  })
+  .openapi("DropOffWindow");
+
+const timeZoneSchema = z.string().min(1).max(64).openapi({
+  description: "IANA name, such as America/Puerto_Rico.",
+});
+const holdingPlacesSchema = z.int().min(1).openapi({
+  description: "How many pets the location can hold at once.",
+});
+
+export const locationSchema = z
+  .object({
+    id: idSchema,
+    name: z.string(),
+    timeZone: timeZoneSchema,
+    holdingPlaces: holdingPlacesSchema,
+    address: z.string().nullable(),
+    phone: z.string().nullable(),
+    archivedAt: instantSchema.nullable(),
+    version: versionSchema,
+    dropOffWindows: z.array(dropOffWindowSchema),
+  })
+  .openapi("Location");
+
+export const locationListSchema = listOf("LocationList", locationSchema);
+
+export const createLocationBodySchema = z
+  .object({
+    id: idSchema,
+    name: nameSchema,
+    timeZone: timeZoneSchema,
+    holdingPlaces: holdingPlacesSchema,
+    address: shortTextSchema.optional(),
+    phone: phoneSchema.optional(),
+  })
+  .openapi("CreateLocationBody");
+
+export const updateLocationBodySchema = z
+  .object({
+    version: versionSchema,
+    name: nameSchema.optional(),
+    timeZone: timeZoneSchema.optional(),
+    holdingPlaces: holdingPlacesSchema.optional(),
+    address: shortTextSchema.nullable().optional(),
+    phone: phoneSchema.nullable().optional(),
+    archived: z.boolean().optional(),
+  })
+  .openapi("UpdateLocationBody");
+
+export const replaceDropOffWindowsBodySchema = z
+  .object({
+    windows: z.array(dropOffWindowSchema).openapi({
+      description: "The full list. A window that is not sent is removed.",
+    }),
+  })
+  .openapi("ReplaceDropOffWindowsBody");

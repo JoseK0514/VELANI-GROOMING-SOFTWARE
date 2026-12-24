@@ -1,0 +1,140 @@
+import {
+  createTimeOffBodySchema,
+  inviteMemberBodySchema,
+  listTimeOffQuerySchema,
+  memberListSchema,
+  memberSchema,
+  replaceMemberServicesBodySchema,
+  replaceMemberShiftsBodySchema,
+  timeOffListSchema,
+  timeOffSchema,
+  updateMemberBodySchema,
+} from "../schemas";
+import { type Api, everyone, ids, office, ownerOnly } from "./api";
+
+export function registerTeamPaths({ op }: Api): void {
+  op({
+    method: "get",
+    path: "/members",
+    operationId: "listMembers",
+    tag: "team",
+    summary: "Lists the people who work at the salon.",
+    description:
+      "An owner and front desk receive every entry as a `Member`. A groomer receives a `MemberSummary` (name and roles) for everyone else, and a `Member` for themselves. Removed members stay in the list, marked by their status, so that old records still show a name.",
+    roles: everyone,
+    ok: { description: "Every member of the salon.", schema: memberListSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/members",
+    operationId: "inviteMember",
+    tag: "team",
+    summary: "Invites a person to work at the salon.",
+    description:
+      "The person joins when they first sign in with this email. An email already used by a member of this salon is refused with `validation_failed` and the field code `taken`.",
+    roles: ownerOnly,
+    body: inviteMemberBodySchema,
+    ok: { status: 201, description: "The invited member.", schema: memberSchema },
+  });
+
+  op({
+    method: "get",
+    path: "/members/{memberId}",
+    operationId: "getMember",
+    tag: "team",
+    summary: "Shows one staff member with their limits, shifts and services.",
+    description: "A groomer may read only their own entry.",
+    roles: everyone,
+    params: ids("memberId"),
+    ok: { description: "The member.", schema: memberSchema },
+  });
+
+  op({
+    method: "patch",
+    path: "/members/{memberId}",
+    operationId: "updateMember",
+    tag: "team",
+    summary: "Changes a staff member's name, roles, limits or commission.",
+    description: "The salon must keep at least one active owner.",
+    roles: ownerOnly,
+    params: ids("memberId"),
+    body: updateMemberBodySchema,
+    ok: { description: "The member after the change.", schema: memberSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/members/{memberId}/remove",
+    operationId: "removeMember",
+    tag: "team",
+    summary: "Removes a person from the salon.",
+    description:
+      "The person can no longer sign in to this salon. Everything they recorded stays. The salon must keep at least one active owner.",
+    roles: ownerOnly,
+    params: ids("memberId"),
+    ok: { description: "The member, now removed.", schema: memberSchema },
+  });
+
+  op({
+    method: "put",
+    path: "/members/{memberId}/shifts",
+    operationId: "replaceMemberShifts",
+    tag: "team",
+    summary: "Sets the weekly shifts a staff member works.",
+    description: "Takes the full week. Appointments already booked are not moved.",
+    roles: ownerOnly,
+    params: ids("memberId"),
+    body: replaceMemberShiftsBodySchema,
+    ok: { description: "The member with their new shifts.", schema: memberSchema },
+  });
+
+  op({
+    method: "put",
+    path: "/members/{memberId}/services",
+    operationId: "replaceMemberServices",
+    tag: "team",
+    summary: "Sets which services a staff member performs.",
+    description: "Takes the full list. Appointments already booked are not changed.",
+    roles: ownerOnly,
+    params: ids("memberId"),
+    body: replaceMemberServicesBodySchema,
+    ok: { description: "The member with their new services.", schema: memberSchema },
+  });
+
+  op({
+    method: "get",
+    path: "/time-off",
+    operationId: "listTimeOff",
+    tag: "team",
+    summary: "Lists the days staff are away between two dates.",
+    description: "A groomer receives only their own days off.",
+    roles: everyone,
+    query: listTimeOffQuerySchema,
+    ok: { description: "Every time off that touches the range.", schema: timeOffListSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/time-off",
+    operationId: "createTimeOff",
+    tag: "team",
+    summary: "Records days a staff member will be away.",
+    description:
+      "The person cannot be booked on those days. Appointments already booked with them are not moved.",
+    roles: office,
+    body: createTimeOffBodySchema,
+    ok: { status: 201, description: "The time off.", schema: timeOffSchema },
+  });
+
+  op({
+    method: "delete",
+    path: "/time-off/{timeOffId}",
+    operationId: "deleteTimeOff",
+    tag: "team",
+    summary: "Removes time off so the staff member can be booked again.",
+    roles: office,
+    params: ids("timeOffId"),
+    ok: { status: 204, description: "The time off is removed." },
+  });
+}

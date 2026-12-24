@@ -1,0 +1,144 @@
+import {
+  agreementSignatureSchema,
+  consentSchema,
+  contactSchema,
+  createContactBodySchema,
+  createCustomerBodySchema,
+  createdCustomerSchema,
+  customerPageSchema,
+  customerSchema,
+  listCustomersQuerySchema,
+  mergeCustomersBodySchema,
+  recordConsentBodySchema,
+  signAgreementBodySchema,
+  updateContactBodySchema,
+  updateCustomerBodySchema,
+} from "../schemas";
+import { type Api, everyone, ids, office } from "./api";
+
+const groomerLimit = "A groomer may read only the households of pets on their own assignments.";
+
+export function registerClientPaths({ op }: Api): void {
+  op({
+    method: "get",
+    path: "/customers",
+    operationId: "listCustomers",
+    tag: "clients",
+    summary: "Finds households by name, contact, phone, email or pet.",
+    description: `Households that were merged into another are left out. Archived households are included, each with its \`archivedAt\`. ${groomerLimit}`,
+    roles: everyone,
+    query: listCustomersQuerySchema,
+    ok: { description: "One page of households, by name.", schema: customerPageSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/customers",
+    operationId: "createCustomer",
+    tag: "clients",
+    summary: "Adds a household with its contacts and, if wanted, its pets.",
+    description:
+      "A phone or an email that another household already has never blocks the new one. The answer lists those households so staff can decide whether to merge.",
+    roles: office,
+    body: createCustomerBodySchema,
+    ok: {
+      status: 201,
+      description: "The new household and any possible duplicates.",
+      schema: createdCustomerSchema,
+    },
+  });
+
+  op({
+    method: "get",
+    path: "/customers/{customerId}",
+    operationId: "getCustomer",
+    tag: "clients",
+    summary: "Shows a household with its contacts, pets, no-shows and consents.",
+    description: groomerLimit,
+    roles: everyone,
+    params: ids("customerId"),
+    ok: { description: "The household.", schema: customerSchema },
+  });
+
+  op({
+    method: "patch",
+    path: "/customers/{customerId}",
+    operationId: "updateCustomer",
+    tag: "clients",
+    summary: "Renames a household, or archives it and brings it back.",
+    roles: office,
+    params: ids("customerId"),
+    body: updateCustomerBodySchema,
+    ok: { description: "The household after the change.", schema: customerSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/customers/{customerId}/merge",
+    operationId: "mergeCustomers",
+    tag: "clients",
+    summary: "Folds a duplicate household into the one that stays.",
+    description:
+      "The household in the path is merged into `intoCustomerId`: its contacts, pets and history are then found under that household. Nothing is deleted, and the merged household keeps a pointer to where it went.",
+    roles: office,
+    params: ids("customerId"),
+    body: mergeCustomersBodySchema,
+    ok: {
+      description: "The household that stays, with everything merged in.",
+      schema: customerSchema,
+    },
+  });
+
+  op({
+    method: "post",
+    path: "/customers/{customerId}/contacts",
+    operationId: "createContact",
+    tag: "clients",
+    summary: "Adds a person to a household.",
+    roles: office,
+    params: ids("customerId"),
+    body: createContactBodySchema,
+    ok: { status: 201, description: "The new contact.", schema: contactSchema },
+  });
+
+  op({
+    method: "patch",
+    path: "/customers/{customerId}/contacts/{contactId}",
+    operationId: "updateContact",
+    tag: "clients",
+    summary: "Changes a contact's details, or archives the contact.",
+    description: "A household always keeps one primary contact that is not archived.",
+    roles: office,
+    params: ids("customerId", "contactId"),
+    body: updateContactBodySchema,
+    ok: { description: "The contact after the change.", schema: contactSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/customers/{customerId}/consents",
+    operationId: "recordConsent",
+    tag: "clients",
+    summary: "Records a customer's yes or no to messages or photos.",
+    description:
+      "Answers are added and never changed. The latest answer for a kind and its subject is the one in force.",
+    roles: office,
+    params: ids("customerId"),
+    body: recordConsentBodySchema,
+    ok: { status: 201, description: "The recorded answer.", schema: consentSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/customers/{customerId}/signatures",
+    operationId: "signAgreement",
+    tag: "clients",
+    summary: "Records a customer's signature on an agreement.",
+    description:
+      "The signature keeps the version and the language that were shown. Signatures are added and never changed.",
+    roles: office,
+    params: ids("customerId"),
+    body: signAgreementBodySchema,
+    ok: { status: 201, description: "The recorded signature.", schema: agreementSignatureSchema },
+  });
+}

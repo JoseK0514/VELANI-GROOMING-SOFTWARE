@@ -1,30 +1,14 @@
-import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
-import { z } from "zod";
-
-extendZodWithOpenApi(z);
-
-export const problemCodeSchema = z
-  .enum(["service_unavailable", "internal_error"])
-  .openapi("ProblemCode", {
-    description: "Stable error code. Apps map it to their own localized message.",
-  });
-export type ProblemCode = z.infer<typeof problemCodeSchema>;
-
-export const problemSchema = z
-  .object({
-    code: problemCodeSchema,
-    status: z.int().openapi({ description: "The HTTP status of this response." }),
-    detail: z
-      .string()
-      .optional()
-      .openapi({ description: "Developer detail. Never shown to users." }),
-  })
-  .openapi("Problem");
-export type Problem = z.infer<typeof problemSchema>;
-
-export const healthSchema = z
-  .object({
-    status: z.literal("ok"),
-  })
-  .openapi("Health");
-export type Health = z.infer<typeof healthSchema>;
+/**
+ * The shapes of everything the API takes and returns, one file for each area.
+ * The paths that use them are in ./paths, and ./registry.ts puts the two together.
+ */
+export * from "./schemas/common";
+export * from "./schemas/account";
+export * from "./schemas/business";
+export * from "./schemas/team";
+export * from "./schemas/catalog";
+export * from "./schemas/documents";
+export * from "./schemas/pets";
+export * from "./schemas/clients";
+export * from "./schemas/appointments";
+export * from "./schemas/operations";
