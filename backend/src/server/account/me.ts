@@ -12,36 +12,28 @@ const waitingFor = (email: string) =>
     sql`lower(${s.memberships.email}) = ${email.toLowerCase()}`,
   );
 
-/**
- * Makes sure a person who has just proved they own `email` has a user row.
- * A new person takes the name a salon gave them on an invitation, if any.
- */
+/** Makes sure a person who has just proved they own `email` has a user row. */
 export async function ensureUser(userId: string, email: string, language: Language): Promise<void> {
-  await withUser(userId, async (tx) => {
-    const created = await tx
-      .insert(s.users)
-      .values({ id: userId, email, name: "", language })
-      .onConflictDoNothing({ target: s.users.id })
-      .returning({ id: s.users.id });
-    if (created.length === 0) return;
-    const [invitation] = await tx
-      .select({ name: s.memberships.name })
-      .from(s.memberships)
-      .where(waitingFor(email))
-      .orderBy(s.memberships.createdAt)
-      .limit(1);
-    if (invitation) await tx.update(s.users).set({ name: invitation.name }).where(eq(s.users.id, userId));
-  });
+  await withUser(userId, (tx) =>
+    tx.insert(s.users).values({ id: userId, email, name: "", language }).onConflictDoNothing({ target: s.users.id }),
+  );
+}
+
+interface InvitationRow extends Record<string, unknown> {
+  business_id: string;
+  business_name: string;
+  member_id: string;
+  is_owner: boolean;
+  is_front_desk: boolean;
+  is_groomer: boolean;
+  invited_by_name: string;
+  invited_by_email: string;
+  invited_at: Date | string;
 }
 
 async function readMe(tx: Transaction, userId: string): Promise<Me> {
   const [user] = await tx.select().from(s.users).where(eq(s.users.id, userId));
   if (!user) throw new Refusal(401, "unauthorized");
-  // Invitations sent to this email become memberships the moment it is seen.
-  await tx
-    .update(s.memberships)
-    .set({ userId, status: "active", acceptedAt: sql`now()` })
-    .where(waitingFor(user.email));
   const memberships = await tx
     .select({
       businessId: s.memberships.businessId,
@@ -56,6 +48,7 @@ async function readMe(tx: Transaction, userId: string): Promise<Me> {
     .innerJoin(s.businesses, eq(s.businesses.id, s.memberships.businessId))
     .where(and(eq(s.memberships.userId, userId), eq(s.memberships.status, "active")))
     .orderBy(s.businesses.name);
+  const { rows: invitations } = await tx.execute<InvitationRow>(sql`select * from my_invitations()`);
   return {
     id: user.id,
     email: user.email,
@@ -63,6 +56,16 @@ async function readMe(tx: Transaction, userId: string): Promise<Me> {
     language: user.language,
     version: user.version,
     memberships,
+    invitations: invitations.map((row) => ({
+      businessId: row.business_id,
+      businessName: row.business_name,
+      memberId: row.member_id,
+      isOwner: row.is_owner,
+      isFrontDesk: row.is_front_desk,
+      isGroomer: row.is_groomer,
+      invitedBy: { name: row.invited_by_name, email: row.invited_by_email },
+      invitedAt: new Date(row.invited_at).toISOString(),
+    })),
   };
 }
 
@@ -97,6 +100,54 @@ export function updateMe(
         .returning({ id: s.users.id });
       if (updated.length === 0) throw new Refusal(409, "version_conflict");
     }
+    return readMe(tx, userId);
+  });
+}
+
+/** The invitation one salon sent to the signed-in person's own email, if it still waits. */
+const waitingFrom = (businessId: string, email: string) => and(eq(s.memberships.businessId, businessId), waitingFor(email));
+
+/**
+ * Joins a salon that invited the person. A person with no name yet takes the
+ * one the salon wrote on the invitation. Accepting again changes nothing.
+ */
+export function acceptInvitation(userId: string, businessId: string): Promise<Me> {
+  return withUser(userId, async (tx) => {
+    const [user] = await tx.select().from(s.users).where(eq(s.users.id, userId));
+    if (!user) throw new Refusal(401, "unauthorized");
+    const [joined] = await tx
+      .update(s.memberships)
+      .set({ userId, status: "active", acceptedAt: sql`now()` })
+      .where(waitingFrom(businessId, user.email))
+      .returning({ name: s.memberships.name });
+    if (joined) {
+      if (user.name === "") await tx.update(s.users).set({ name: joined.name }).where(eq(s.users.id, userId));
+    } else {
+      const [already] = await tx
+        .select({ id: s.memberships.id })
+        .from(s.memberships)
+        .where(
+          and(
+            eq(s.memberships.businessId, businessId),
+            eq(s.memberships.userId, userId),
+            eq(s.memberships.status, "active"),
+          ),
+        );
+      if (!already) throw new Refusal(404, "not_found");
+    }
+    return readMe(tx, userId);
+  });
+}
+
+/** Turns an invitation down. The owner sees a removed member who never joined. Declining again changes nothing. */
+export function declineInvitation(userId: string, businessId: string): Promise<Me> {
+  return withUser(userId, async (tx) => {
+    const [user] = await tx.select().from(s.users).where(eq(s.users.id, userId));
+    if (!user) throw new Refusal(401, "unauthorized");
+    await tx
+      .update(s.memberships)
+      .set({ userId, status: "removed", removedAt: sql`now()` })
+      .where(waitingFrom(businessId, user.email));
     return readMe(tx, userId);
   });
 }

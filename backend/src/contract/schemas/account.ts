@@ -2,6 +2,7 @@ import { createLocationBodySchema } from "./business";
 import {
   emailSchema,
   idSchema,
+  instantSchema,
   languageSchema,
   membershipStatusSchema,
   nameSchema,
@@ -22,6 +23,27 @@ export const meMembershipSchema = z
   })
   .openapi("MeMembership");
 
+/** A salon that has invited the signed-in person and waits for their answer. */
+export const meInvitationSchema = z
+  .object({
+    businessId: idSchema,
+    businessName: z.string().openapi({
+      description: "The name the salon gave itself. Anyone can choose any name, so the app shows `invitedBy` beside it.",
+    }),
+    memberId: idSchema,
+    isOwner: z.boolean(),
+    isFrontDesk: z.boolean(),
+    isGroomer: z.boolean(),
+    invitedBy: z
+      .object({ name: z.string(), email: emailSchema })
+      .openapi({
+        description:
+          "The owner who sent the invitation. The email is one that person proved they own by signing in with it.",
+      }),
+    invitedAt: instantSchema,
+  })
+  .openapi("MeInvitation");
+
 export const meSchema = z
   .object({
     id: idSchema,
@@ -31,7 +53,11 @@ export const meSchema = z
     version: versionSchema,
     memberships: z.array(meMembershipSchema).openapi({
       description:
-        "Salons this person works in. An invitation becomes a membership when the person signs in, so none is left waiting here. Removed memberships are left out.",
+        "Salons this person works in. Removed memberships are left out.",
+    }),
+    invitations: z.array(meInvitationSchema).openapi({
+      description:
+        "Salons that have invited this person's email and wait for an answer. Until the person accepts, they are not a member: nothing inside the salon can be read and no operation in it is allowed.",
     }),
   })
   .openapi("Me");

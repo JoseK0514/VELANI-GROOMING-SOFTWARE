@@ -62,6 +62,7 @@ export async function seedSalon(label: string, language: "en" | "es") {
         {
           ...b,
           id: ids.groomer,
+          invitedBy: ids.owner,
           email: `groomer@${label}.example`,
           name: `${label} groomer`,
           isGroomer: true,

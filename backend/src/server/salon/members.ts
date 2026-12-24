@@ -137,7 +137,7 @@ export const getMember = salonRoute("getMember", { ids: ["memberId"] }, async ({
 export const inviteMember = salonRoute(
   "inviteMember",
   { body: inviteMemberBodySchema },
-  async ({ tx, businessId, body, audit }) => {
+  async ({ tx, businessId, caller, body, audit }) => {
     if (!(body.isOwner || body.isFrontDesk || body.isGroomer)) throw invalid("roles", "required");
     const email = body.email.toLowerCase();
     const [sameId] = await tx.select({ id: s.memberships.id }).from(s.memberships).where(one(businessId, body.id));
@@ -161,6 +161,7 @@ export const inviteMember = salonRoute(
         email,
         name: body.name,
         status: "invited",
+        invitedBy: caller.id,
         isOwner: body.isOwner,
         isFrontDesk: body.isFrontDesk,
         isGroomer: body.isGroomer,

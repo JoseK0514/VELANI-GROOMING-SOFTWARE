@@ -7,7 +7,7 @@ import {
   signedInSchema,
   updateMeBodySchema,
 } from "../schemas";
-import { type Api, everyone } from "./api";
+import { type Api, everyone, ids } from "./api";
 
 export function registerAccountPaths({ op }: Api): void {
   op({
@@ -34,7 +34,7 @@ export function registerAccountPaths({ op }: Api): void {
     tag: "account",
     summary: "Exchanges the email and the code for a token.",
     description:
-      "Proves the person owns the email. A first sign-in creates the person, in the language the code was requested in and with the name from a salon's invitation, or an empty name until they set one with `updateMe`. Invitations sent to this email become active memberships. A code works once: if the answer is lost, the app asks for a new code.",
+      "Proves the person owns the email. A first sign-in creates the person, in the language the code was requested in and with an empty name until they set one with `updateMe` or accept an invitation. Invitations sent to this email are listed in `me.invitations` and wait for the person's answer. A code works once: if the answer is lost, the app asks for a new code.",
     roles: [],
     unauthorized: ["invalid_code", "code_attempts_exceeded"],
     body: signInBodySchema,
@@ -77,9 +77,39 @@ export function registerAccountPaths({ op }: Api): void {
     tag: "account",
     summary: "Shows who is signed in and which salons they work in.",
     description:
-      "Open to any signed-in person, whatever their roles. An invitation sent to this person's email since their last visit becomes a membership here.",
+      "Open to any signed-in person, whatever their roles. Invitations sent to this person's email are listed in `invitations`. None becomes a membership until the person accepts it.",
     roles: everyone,
     ok: { description: "The signed-in person and their memberships.", schema: meSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/me/invitations/{businessId}/accept",
+    scope: "user",
+    keyless: true,
+    operationId: "acceptInvitation",
+    tag: "account",
+    summary: "Joins a salon that invited the signed-in person.",
+    description:
+      "The person becomes an active member with the roles the invitation names. A person who has no name yet takes the one the salon wrote on the invitation. Accepting a salon the person already belongs to changes nothing. Without a waiting invitation from that salon the answer is `not_found`.",
+    roles: everyone,
+    params: ids("businessId"),
+    ok: { description: "The person, with the salon now among their memberships.", schema: meSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/me/invitations/{businessId}/decline",
+    scope: "user",
+    keyless: true,
+    operationId: "declineInvitation",
+    tag: "account",
+    summary: "Turns down a salon's invitation.",
+    description:
+      "The invitation leaves the person's list and shows to the salon's owner as a removed member who never joined. The owner can invite the same email again. Declining an invitation that is no longer waiting changes nothing.",
+    roles: everyone,
+    params: ids("businessId"),
+    ok: { description: "The person, without that invitation.", schema: meSchema },
   });
 
   op({

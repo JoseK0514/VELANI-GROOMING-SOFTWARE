@@ -52,5 +52,8 @@ indexed read, and the app has no renewal to get wrong.
   million codes is about a 0.1% chance in a year for one email attacked
   without pause, during which its owner receives 120 emails a day. The code
   was six digits at first, which made that chance about 12%.
-- An invitation is accepted without the invited person agreeing to it. Before
-  invitations are built, decide whether a person must confirm a new salon.
+- An invitation does nothing until the invited person accepts it. They see
+  the salon's name beside the name and email of the owner who sent it, since
+  a salon can call itself anything. At first an invitation became a
+  membership at the next sign-in, which let any salon attach itself to a
+  person's list.

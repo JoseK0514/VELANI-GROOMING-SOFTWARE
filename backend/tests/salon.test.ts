@@ -18,6 +18,7 @@ import * as servicesRoutes from "@/app/api/v1/businesses/[businessId]/members/[m
 import * as shiftsRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/shifts/route";
 import * as timeOffRoutes from "@/app/api/v1/businesses/[businessId]/time-off/route";
 import * as timeOffItemRoutes from "@/app/api/v1/businesses/[businessId]/time-off/[timeOffId]/route";
+import { POST as acceptInvitation } from "@/app/api/v1/me/invitations/[businessId]/accept/route";
 import { GET as getMe } from "@/app/api/v1/me/route";
 import {
   auditEntryPageSchema,
@@ -748,7 +749,7 @@ describe("staff", () => {
   const remove = (id: string, options: Options = {}) =>
     at(removeRoutes.POST, "POST", `/members/${id}/remove`, asOwner({ params: { memberId: id }, ...options }));
 
-  it("invites a person, who joins when they sign in with that email", async () => {
+  it("invites a person, who joins when they accept after signing in with that email", async () => {
     const body = invitation({ commissionBps: 4500, maxPetsPerDay: 5 });
     const response = await invite({ ...body, email: body.email.toUpperCase() });
     expect(response.status).toBe(201);
@@ -767,7 +768,22 @@ describe("staff", () => {
     expect((await call(requestCode, "POST", "/auth/codes", { body: { email: body.email } })).status).toBe(202);
     const session = await call(signIn, "POST", "/auth/sessions", { body: { email: body.email, code: sent.at(-1)!.code } });
     const { token, me } = signedInSchema.parse(await session.json());
-    expect(me.memberships).toEqual([expect.objectContaining({ businessId: salon.business, memberId: body.id, isGroomer: true })]);
+    expect(me.memberships).toEqual([]);
+    expect(me.invitations).toEqual([
+      expect.objectContaining({
+        businessId: salon.business,
+        memberId: body.id,
+        isGroomer: true,
+        invitedBy: { name: "Test owner", email: people.owner.email },
+      }),
+    ]);
+    await refusal(await at(salonRoutes.GET, "GET", "", { token }), 403, "forbidden");
+    const accepted = await call(acceptInvitation, "POST", `/me/invitations/${salon.business}/accept`, {
+      token,
+      key: null,
+      params: { businessId: salon.business },
+    });
+    expect(meSchema.parse(await accepted.json()).memberships.map((membership) => membership.memberId)).toEqual([body.id]);
     expect((await at(salonRoutes.GET, "GET", "", { token })).status).toBe(200);
     expect((await member(body.id)).status).toBe("active");
   });

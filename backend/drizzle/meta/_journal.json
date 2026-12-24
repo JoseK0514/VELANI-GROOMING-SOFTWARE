@@ -43,6 +43,13 @@
       "when": 1798121519472,
       "tag": "0005_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798124833946,
+      "tag": "0006_invitation_consent",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,10 @@ The build runs `npm run build:deploy`, which applies pending migrations with
 the owner connection and then builds the app. A migration that fails stops the
 build, so the previous deployment keeps serving.
 
+The owner role must have `BYPASSRLS`. One function, `my_invitations()`, runs
+as the owner to show a person the salons that invited them, which they cannot
+read yet. The migration that creates it stops if the owner lacks that right.
+
 The running app never has the owner connection. It connects as a login role
 that is a member of `app_api`, owns no tables and cannot bypass row-level
 security.

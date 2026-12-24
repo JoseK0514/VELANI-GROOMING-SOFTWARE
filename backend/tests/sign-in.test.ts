@@ -4,7 +4,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { POST as requestCode } from "@/app/api/v1/auth/codes/route";
 import { DELETE as signOut } from "@/app/api/v1/auth/sessions/current/route";
 import { POST as signIn } from "@/app/api/v1/auth/sessions/route";
+import { GET as getBusiness } from "@/app/api/v1/businesses/[businessId]/route";
 import { POST as createBusiness } from "@/app/api/v1/businesses/route";
+import { POST as acceptInvitation } from "@/app/api/v1/me/invitations/[businessId]/accept/route";
+import { POST as declineInvitation } from "@/app/api/v1/me/invitations/[businessId]/decline/route";
 import { GET as getMe, PATCH as updateMe } from "@/app/api/v1/me/route";
 import { businessSchema, type Me, meSchema, signedInSchema } from "@/contract/schemas";
 import { closeAuth } from "@/server/auth/auth";
@@ -167,25 +170,62 @@ describe("signIn", () => {
 });
 
 describe("invitations", () => {
-  async function invite(business: string, email: string, name: string) {
+  async function invite(salon: { business: string; owner: string }, email: string, name: string) {
     const id = randomUUID();
     await owner.query(
-      "INSERT INTO memberships (business_id, id, email, name, is_groomer) VALUES ($1, $2, $3, $4, true)",
-      [business, id, email, name],
+      "INSERT INTO memberships (business_id, id, email, name, is_groomer, invited_by) VALUES ($1, $2, $3, $4, true, $5)",
+      [salon.business, id, email, name, salon.owner],
     );
     return id;
   }
+  const answer = (handler: typeof acceptInvitation, token: string, business: string, word: string) =>
+    call(handler, "POST", `/me/invitations/${business}/${word}`, { token, key: null, params: { businessId: business } });
+  const accept = (token: string, business: string) => answer(acceptInvitation, token, business, "accept");
+  const decline = (token: string, business: string) => answer(declineInvitation, token, business, "decline");
+  const stored = async (member: string) =>
+    (await owner.query("SELECT status, user_id, accepted_at, removed_at FROM memberships WHERE id = $1", [member])).rows[0];
 
-  it("turns an invitation into a membership at the first sign-in, with the name the salon gave", async () => {
+  it("shows a waiting invitation with the salon and the owner who sent it, and joins nothing by itself", async () => {
     const salon = await seedSalon("invited", "es");
     const email = address();
-    const member = await invite(salon.business, email.toUpperCase(), "Ana Ríos");
+    const member = await invite(salon, email.toUpperCase(), "Ana Ríos");
     const signedIn = await signInAs(email);
-    expect(signedIn.me.name).toBe("Ana Ríos");
-    expect(signedIn.me.memberships).toEqual([
+    expect(signedIn.me.name).toBe("");
+    expect(signedIn.me.memberships).toEqual([]);
+    expect(signedIn.me.invitations).toEqual([
       {
         businessId: salon.business,
-        businessName: expect.any(String),
+        businessName: "invited",
+        memberId: member,
+        isOwner: false,
+        isFrontDesk: false,
+        isGroomer: true,
+        invitedBy: { name: "invited owner", email: "owner@invited.example" },
+        invitedAt: expect.any(String),
+      },
+    ]);
+    expect(await stored(member)).toMatchObject({ status: "invited", user_id: null });
+    // Nothing in the salon answers until the person accepts.
+    await refusal(
+      await call(getBusiness, "GET", `/businesses/${salon.business}`, { token: signedIn.token, params: { businessId: salon.business } }),
+      403,
+      "forbidden",
+    );
+  });
+
+  it("joins the salon when the person accepts, with the name the salon gave", async () => {
+    const salon = await seedSalon("accepted", "es");
+    const email = address();
+    const member = await invite(salon, email, "Ana Ríos");
+    const { token, me: person } = await signInAs(email);
+    const response = await accept(token, salon.business);
+    expect(response.status).toBe(200);
+    const joined = meSchema.parse(await response.json());
+    expect(joined).toMatchObject({ name: "Ana Ríos", invitations: [] });
+    expect(joined.memberships).toEqual([
+      {
+        businessId: salon.business,
+        businessName: "accepted",
         memberId: member,
         status: "active",
         isOwner: false,
@@ -193,33 +233,89 @@ describe("invitations", () => {
         isGroomer: true,
       },
     ]);
-    const { rows } = await owner.query("SELECT user_id, accepted_at FROM memberships WHERE id = $1", [member]);
-    expect(rows[0]).toMatchObject({ user_id: signedIn.me.id, accepted_at: expect.any(Date) });
+    expect(await stored(member)).toMatchObject({ status: "active", user_id: person.id, accepted_at: expect.any(Date) });
+    expect(
+      (await call(getBusiness, "GET", `/businesses/${salon.business}`, { token, params: { businessId: salon.business } })).status,
+    ).toBe(200);
+    // Accepting again changes nothing, and so does a capital-letter id.
+    const again = await accept(token, salon.business.toUpperCase());
+    expect([again.status, await again.json()]).toEqual([200, joined]);
   });
 
-  it("picks up an invitation sent after the person signed in", async () => {
+  it("keeps the name a person already has", async () => {
+    const salon = await seedSalon("named", "en");
+    const email = address();
+    const { token, me: person } = await signInAs(email);
+    await call(updateMe, "PATCH", "/me", { token, body: { version: person.version, name: "Lucía Marrero" } });
+    await invite(salon, email, "Lucy");
+    expect(meSchema.parse(await (await accept(token, salon.business)).json()).name).toBe("Lucía Marrero");
+  });
+
+  it("lists an invitation sent after the person signed in", async () => {
     const salon = await seedSalon("later", "en");
     const email = address();
     const { token } = await signInAs(email);
-    await invite(salon.business, email, "Luis");
+    await invite(salon, email, "Luis");
     const body = meSchema.parse(await (await me(token)).json());
-    expect(body.memberships.map((m) => m.businessId)).toEqual([salon.business]);
+    expect(body.memberships).toEqual([]);
+    expect(body.invitations.map((invitation) => invitation.businessId)).toEqual([salon.business]);
   });
 
-  it("leaves an invitation for another email alone", async () => {
+  it("removes a declined invitation, which the owner sees as someone who never joined", async () => {
+    const salon = await seedSalon("declined", "en");
+    const email = address();
+    const member = await invite(salon, email, "Not interested");
+    const { token, me: person } = await signInAs(email);
+    const response = await decline(token, salon.business);
+    expect(response.status).toBe(200);
+    expect(meSchema.parse(await response.json())).toMatchObject({ memberships: [], invitations: [] });
+    expect(await stored(member)).toMatchObject({
+      status: "removed",
+      user_id: person.id,
+      accepted_at: null,
+      removed_at: expect.any(Date),
+    });
+    // Declining again changes nothing, it cannot be accepted any more, and the owner can invite again.
+    expect((await decline(token, salon.business)).status).toBe(200);
+    await refusal(await accept(token, salon.business), 404, "not_found");
+    await invite(salon, email, "Second try");
+    expect(meSchema.parse(await (await me(token)).json()).invitations).toHaveLength(1);
+  });
+
+  it("does not show or answer an invitation for another email", async () => {
     const salon = await seedSalon("other", "en");
-    const member = await invite(salon.business, address(), "Not me");
+    const member = await invite(salon, address(), "Not me");
     const signedIn = await signInAs(address());
-    expect(signedIn.me.memberships).toEqual([]);
-    const { rows } = await owner.query("SELECT status, user_id FROM memberships WHERE id = $1", [member]);
-    expect(rows[0]).toEqual({ status: "invited", user_id: null });
+    expect(signedIn.me.invitations).toEqual([]);
+    await refusal(await accept(signedIn.token, salon.business), 404, "not_found");
+    expect((await decline(signedIn.token, salon.business)).status).toBe(200);
+    expect(await stored(member)).toMatchObject({ status: "invited", user_id: null });
+  });
+
+  it("needs a token, and an id that can exist", async () => {
+    const { token } = await signInAs(address());
+    await refusal(await call(acceptInvitation, "POST", "/me/invitations/x/accept", { key: null, params: { businessId: randomUUID() } }), 401, "unauthorized");
+    await refusal(await accept(token, "nope"), 404, "not_found");
+    await refusal(await decline(token, "nope"), 404, "not_found");
+  });
+
+  it("refuses an invitation without the owner who sent it", async () => {
+    const salon = await seedSalon("unsigned", "en");
+    await expect(
+      owner.query("INSERT INTO memberships (business_id, id, email, name, is_groomer) VALUES ($1, $2, $3, 'No sender', true)", [
+        salon.business,
+        randomUUID(),
+        address(),
+      ]),
+    ).rejects.toThrow(/memberships_invitation_sender/);
   });
 
   it("drops a salon from the list the moment the person is removed", async () => {
     const salon = await seedSalon("removed", "en");
     const email = address();
-    const member = await invite(salon.business, email, "Eva");
+    const member = await invite(salon, email, "Eva");
     const { token } = await signInAs(email);
+    expect((await accept(token, salon.business)).status).toBe(200);
     await owner.query("UPDATE memberships SET status = 'removed', removed_at = now() WHERE id = $1", [member]);
     expect(meSchema.parse(await (await me(token)).json()).memberships).toEqual([]);
   });
@@ -474,8 +570,8 @@ describe("what the database itself refuses", () => {
     const { me: person } = await signInAs(email);
     const [mine, theirs] = [randomUUID(), randomUUID()];
     await owner.query(
-      "INSERT INTO memberships (business_id, id, email, name, is_groomer) VALUES ($1, $2, $3, 'Mine', true), ($1, $4, $5, 'Theirs', true)",
-      [salon.business, mine, email, theirs, address()],
+      "INSERT INTO memberships (business_id, id, email, name, is_groomer, invited_by) VALUES ($1, $2, $3, 'Mine', true, $6), ($1, $4, $5, 'Theirs', true, $6)",
+      [salon.business, mine, email, theirs, address(), salon.owner],
     );
     const accept = "user_id = $1, status = 'active', accepted_at = now()";
     await expect(
@@ -490,6 +586,13 @@ describe("what the database itself refuses", () => {
     expect(moved.rowCount).toBe(0);
     const other = await as(api, person.id, (c) => c.query(`UPDATE memberships SET ${accept} WHERE id = $2`, [person.id, theirs]));
     expect(other.rowCount).toBe(0);
+    // Nor can the answer leave the invitation unclaimed, or claim it for someone else.
+    await expect(
+      as(api, person.id, (c) => c.query("UPDATE memberships SET status = 'removed', removed_at = now() WHERE id = $1", [mine])),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(api, person.id, (c) => c.query(`UPDATE memberships SET ${accept} WHERE id = $2`, [randomUUID(), mine])),
+    ).rejects.toThrow();
     const own = await as(api, person.id, (c) => c.query(`UPDATE memberships SET ${accept} WHERE id = $2`, [person.id, mine]));
     expect(own.rowCount).toBe(1);
   });

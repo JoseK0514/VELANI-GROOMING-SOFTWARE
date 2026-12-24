@@ -32,7 +32,7 @@ export function registerTeamPaths({ op }: Api): void {
     tag: "team",
     summary: "Invites a person to work at the salon.",
     description:
-      "The person joins when they first sign in with this email. An email already used by a member of this salon is refused with `validation_failed` and the field code `taken`.",
+      "After signing in with this email the person sees the invitation, with the salon's name and the name and email of the owner who sent it, and joins by accepting it with `acceptInvitation`. Until then they are listed as `invited` and can do nothing in the salon. A declined invitation shows as `removed` with no `acceptedAt`. An email already used by a member of this salon is refused with `validation_failed` and the field code `taken`.",
     roles: ownerOnly,
     body: inviteMemberBodySchema,
     ok: { status: 201, description: "The invited member.", schema: memberSchema },

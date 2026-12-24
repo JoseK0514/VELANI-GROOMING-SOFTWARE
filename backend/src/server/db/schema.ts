@@ -283,6 +283,8 @@ export const memberships = pgTable(
     maxPetsAtOnce: smallint("max_pets_at_once"),
     /** Commission in hundredths of a percent: 4000 is 40%. */
     commissionBps: integer("commission_bps"),
+    /** The owner who sent the invitation, shown to the invited person. */
+    invitedBy: uuid("invited_by"),
     acceptedAt: instant("accepted_at"),
     removedAt: instant("removed_at"),
     createdAt: createdAt(),
@@ -291,6 +293,12 @@ export const memberships = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.businessId, t.id] }),
+    foreignKey({
+      name: "memberships_invited_by",
+      columns: [t.businessId, t.invitedBy],
+      foreignColumns: [t.businessId, t.id],
+    }),
+    check("memberships_invitation_sender", sql`${t.status} <> 'invited' or ${t.invitedBy} is not null`),
     check("memberships_has_role", sql`${t.isOwner} or ${t.isFrontDesk} or ${t.isGroomer}`),
     check(
       "memberships_limits",

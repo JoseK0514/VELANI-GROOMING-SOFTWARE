@@ -34,8 +34,8 @@ info:
     small letters.
 
     - **Safe retries.** Every change carries an `Idempotency-Key`, except the
-    three sign-in operations. Sending the same key again returns the stored
-    answer.
+    three sign-in operations and the two that answer an invitation, which are
+    harmless to repeat. Sending the same key again returns the stored answer.
 
     - **Pending requests.** A change is pending from the moment the app sends it
     until an answer arrives. The app shows it as processing and never as saved.
@@ -383,9 +383,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MeMembership"
-          description: Salons this person works in. An invitation becomes a membership
-            when the person signs in, so none is left waiting here. Removed
-            memberships are left out.
+          description: Salons this person works in. Removed memberships are left out.
+        invitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeInvitation"
+          description: "Salons that have invited this person's email and wait for an
+            answer. Until the person accepts, they are not a member: nothing
+            inside the salon can be read and no operation in it is allowed."
       required:
         - id
         - email
@@ -393,6 +398,7 @@ components:
         - language
         - version
         - memberships
+        - invitations
     MeMembership:
       type: object
       properties:
@@ -426,6 +432,51 @@ components:
         - invited
         - active
         - removed
+    MeInvitation:
+      type: object
+      properties:
+        businessId:
+          type: string
+          format: uuid
+        businessName:
+          type: string
+          description: The name the salon gave itself. Anyone can choose any name, so the
+            app shows `invitedBy` beside it.
+        memberId:
+          type: string
+          format: uuid
+        isOwner:
+          type: boolean
+        isFrontDesk:
+          type: boolean
+        isGroomer:
+          type: boolean
+        invitedBy:
+          type: object
+          properties:
+            name:
+              type: string
+            email:
+              type: string
+              maxLength: 254
+              format: email
+          required:
+            - name
+            - email
+          description: The owner who sent the invitation. The email is one that person
+            proved they own by signing in with it.
+        invitedAt:
+          type: string
+          format: date-time
+      required:
+        - businessId
+        - businessName
+        - memberId
+        - isOwner
+        - isFrontDesk
+        - isGroomer
+        - invitedBy
+        - invitedAt
     SignInBody:
       type: object
       properties:
@@ -4514,10 +4565,11 @@ paths:
       operationId: signIn
       summary: Exchanges the email and the code for a token.
       description: "Proves the person owns the email. A first sign-in creates the
-        person, in the language the code was requested in and with the name from
-        a salon's invitation, or an empty name until they set one with
-        `updateMe`. Invitations sent to this email become active memberships. A
-        code works once: if the answer is lost, the app asks for a new code."
+        person, in the language the code was requested in and with an empty name
+        until they set one with `updateMe` or accept an invitation. Invitations
+        sent to this email are listed in `me.invitations` and wait for the
+        person's answer. A code works once: if the answer is lost, the app asks
+        for a new code."
       tags:
         - account
       security: []
@@ -4635,9 +4687,9 @@ paths:
     get:
       operationId: getMe
       summary: Shows who is signed in and which salons they work in.
-      description: Open to any signed-in person, whatever their roles. An invitation
-        sent to this person's email since their last visit becomes a membership
-        here.
+      description: Open to any signed-in person, whatever their roles. Invitations
+        sent to this person's email are listed in `invitations`. None becomes a
+        membership until the person accepts it.
       tags:
         - account
       security:
@@ -4688,6 +4740,101 @@ paths:
         "409":
           description: "The change cannot be applied as sent. Codes: `version_conflict`,
             `idempotency_key_reused`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/me/invitations/{businessId}/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Joins a salon that invited the signed-in person.
+      description: The person becomes an active member with the roles the invitation
+        names. A person who has no name yet takes the one the salon wrote on the
+        invitation. Accepting a salon the person already belongs to changes
+        nothing. Without a waiting invitation from that salon the answer is
+        `not_found`.
+      tags:
+        - account
+      security:
+        - sessionToken: []
+      x-roles: *a1
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: businessId
+          in: path
+      responses:
+        "200":
+          description: The person, with the salon now among their memberships.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          description: "There is no valid token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "A record named in the path does not exist in this salon. Code:
+            `not_found`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/me/invitations/{businessId}/decline:
+    post:
+      operationId: declineInvitation
+      summary: Turns down a salon's invitation.
+      description: The invitation leaves the person's list and shows to the salon's
+        owner as a removed member who never joined. The owner can invite the
+        same email again. Declining an invitation that is no longer waiting
+        changes nothing.
+      tags:
+        - account
+      security:
+        - sessionToken: []
+      x-roles: *a1
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: businessId
+          in: path
+      responses:
+        "200":
+          description: The person, without that invitation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          description: "There is no valid token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "A record named in the path does not exist in this salon. Code:
+            `not_found`."
           content:
             application/problem+json:
               schema:
@@ -5101,9 +5248,13 @@ paths:
     post:
       operationId: inviteMember
       summary: Invites a person to work at the salon.
-      description: The person joins when they first sign in with this email. An email
-        already used by a member of this salon is refused with
-        `validation_failed` and the field code `taken`.
+      description: After signing in with this email the person sees the invitation,
+        with the salon's name and the name and email of the owner who sent it,
+        and joins by accepting it with `acceptInvitation`. Until then they are
+        listed as `invited` and can do nothing in the salon. A declined
+        invitation shows as `removed` with no `acceptedAt`. An email already
+        used by a member of this salon is refused with `validation_failed` and
+        the field code `taken`.
       tags:
         - team
       security:
