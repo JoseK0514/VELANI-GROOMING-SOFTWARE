@@ -80,7 +80,10 @@ export const inviteMemberBodySchema = z
     maxPetsAtOnce: maxPetsAtOnceSchema.optional(),
     commissionBps: commissionBpsSchema.optional(),
   })
-  .openapi("InviteMemberBody", { description: "At least one role must be true." });
+  .openapi("InviteMemberBody", {
+    description:
+      "At least one role must be true. With none, `validation_failed` names `roles` with the code `required`.",
+  });
 
 export const updateMemberBodySchema = z
   .object({
@@ -93,7 +96,10 @@ export const updateMemberBodySchema = z
     maxPetsAtOnce: maxPetsAtOnceSchema.nullable().optional(),
     commissionBps: commissionBpsSchema.nullable().optional(),
   })
-  .openapi("UpdateMemberBody", { description: "The member must keep at least one role." });
+  .openapi("UpdateMemberBody", {
+    description:
+      "The member must keep at least one role. With none, `validation_failed` names `roles` with the code `required`.",
+  });
 
 export const replaceMemberShiftsBodySchema = z
   .object({

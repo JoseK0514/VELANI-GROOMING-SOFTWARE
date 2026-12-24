@@ -1,20 +1,6 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
-import { registerAccountPaths } from "./paths/account";
+import { registerAllPaths } from "./paths/all";
 import { createApi, tags } from "./paths/api";
-import { registerBusinessPaths } from "./paths/business";
-import { registerCatalogPaths } from "./paths/catalog";
-import { registerClientPaths } from "./paths/clients";
-import { registerDayPaths } from "./paths/day";
-import { registerDocumentPaths } from "./paths/documents";
-import {
-  registerMessagePaths,
-  registerPaymentPaths,
-  registerReportPaths,
-  registerSyncPaths,
-} from "./paths/operations";
-import { registerPetPaths } from "./paths/pets";
-import { registerSchedulingPaths } from "./paths/scheduling";
-import { registerTeamPaths } from "./paths/team";
 import { healthSchema, problemSchema } from "./schemas";
 
 const problemContent = { "application/problem+json": { schema: problemSchema } };
@@ -59,20 +45,7 @@ function buildRegistry(): OpenAPIRegistry {
     },
   });
 
-  const api = createApi(registry);
-  registerAccountPaths(api);
-  registerBusinessPaths(api);
-  registerTeamPaths(api);
-  registerCatalogPaths(api);
-  registerClientPaths(api);
-  registerPetPaths(api);
-  registerDocumentPaths(api);
-  registerSchedulingPaths(api);
-  registerDayPaths(api);
-  registerPaymentPaths(api);
-  registerMessagePaths(api);
-  registerSyncPaths(api);
-  registerReportPaths(api);
+  registerAllPaths(createApi(registry));
 
   return registry;
 }

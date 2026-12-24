@@ -6,10 +6,11 @@ import { DELETE as signOut } from "@/app/api/v1/auth/sessions/current/route";
 import { POST as signIn } from "@/app/api/v1/auth/sessions/route";
 import { POST as createBusiness } from "@/app/api/v1/businesses/route";
 import { GET as getMe, PATCH as updateMe } from "@/app/api/v1/me/route";
-import { businessSchema, type Me, meSchema, problemSchema, signedInSchema } from "@/contract/schemas";
+import { businessSchema, type Me, meSchema, signedInSchema } from "@/contract/schemas";
 import { closeAuth } from "@/server/auth/auth";
 import { limits } from "@/server/auth/throttle";
 import { closeDatabase } from "@/server/db/client";
+import { call, refusal } from "./fixtures/http";
 import { seedSalon } from "./fixtures/salon";
 
 const sent = vi.hoisted(() => [] as { to: string; code: string; language: string }[]);
@@ -21,29 +22,6 @@ vi.mock("@/server/auth/mailer", () => ({
 }));
 
 const owner = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
-const base = "http://test/api/v1";
-
-function call(
-  handler: (request: Request) => Promise<Response>,
-  method: string,
-  path: string,
-  options: { body?: unknown; token?: string; key?: string | null; address?: string } = {},
-): Promise<Response> {
-  const headers = new Headers();
-  if (options.body !== undefined) headers.set("content-type", "application/json");
-  if (options.token) headers.set("authorization", `Bearer ${options.token}`);
-  if (options.address) headers.set("x-forwarded-for", options.address);
-  const key = options.key === undefined && method !== "GET" ? randomUUID() : options.key;
-  if (key) headers.set("idempotency-key", key);
-  return handler(
-    new Request(base + path, {
-      method,
-      headers,
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-    }),
-  );
-}
-
 const askForCode = (email: string, extra: { language?: string; address?: string } = {}) =>
   call(requestCode, "POST", "/auth/codes", {
     body: { email, ...(extra.language ? { language: extra.language } : {}) },
@@ -58,14 +36,6 @@ async function signInAs(email: string, language?: string): Promise<{ token: stri
   const response = await trySignIn(email, sent.at(-1)!.code);
   expect(response.status).toBe(201);
   return signedInSchema.parse(await response.json());
-}
-
-async function refusal(response: Response, status: number, code: string) {
-  expect(response.status).toBe(status);
-  expect(response.headers.get("content-type")).toBe("application/problem+json");
-  const body = problemSchema.parse(await response.json());
-  expect(body.code).toBe(code);
-  return body;
 }
 
 const wrongCodeFor = (code: string) => (code === "000000" ? "111111" : "000000");

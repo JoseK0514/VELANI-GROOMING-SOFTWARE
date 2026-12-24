@@ -3,18 +3,11 @@ import type { Business, CreateBusinessBody } from "@/contract/schemas";
 import { type Transaction, withBusiness, withUser } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
+import { canonical } from "@/server/http/route";
 
 const operation = "createBusiness";
 
-/** JSON with its keys in order, because the database stores them in its own. */
-const canonical = (value: unknown): string =>
-  JSON.stringify(value, (_key, part: unknown) =>
-    part && typeof part === "object" && !Array.isArray(part)
-      ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => a.localeCompare(b)))
-      : part,
-  );
-
-function toBusiness(row: typeof s.businesses.$inferSelect): Business {
+export function toBusiness(row: typeof s.businesses.$inferSelect): Business {
   return {
     id: row.id,
     name: row.name,

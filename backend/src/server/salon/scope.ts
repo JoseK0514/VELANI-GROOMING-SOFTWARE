@@ -1,0 +1,220 @@
+import { and, eq } from "drizzle-orm";
+import type { z } from "zod";
+import { operationRule } from "@/contract/paths/all";
+import type { Role } from "@/contract/paths/api";
+import { signedIn } from "@/server/auth/auth";
+import { type Transaction, withBusiness } from "@/server/db/client";
+import * as s from "@/server/db/schema";
+import { Refusal } from "@/server/http/problem";
+import { canonical, checked, idempotencyKey, isId, parseBody, route } from "@/server/http/route";
+
+/** The caller's place in the salon, read from the database for this request. */
+export interface Caller {
+  id: string;
+  isOwner: boolean;
+  isFrontDesk: boolean;
+  isGroomer: boolean;
+  /** An owner or front desk: someone who sees the whole salon. */
+  isOffice: boolean;
+}
+
+export interface AuditEntry {
+  action: string;
+  entity: string;
+  entityId: string;
+  changes?: Record<string, unknown>;
+}
+
+type Shape<S> = S extends z.ZodType ? z.infer<S> : undefined;
+
+export interface SalonCall<I extends string, B, Q> {
+  tx: Transaction;
+  businessId: string;
+  caller: Caller;
+  ids: Record<I, string>;
+  body: Shape<B>;
+  query: Shape<Q>;
+  /** Records who did what. Call it for every change. */
+  audit(entry: AuditEntry): Promise<void>;
+}
+
+interface Options<I extends string, B, Q> {
+  /** Path ids besides the salon's. */
+  ids?: readonly I[];
+  body?: B;
+  query?: Q;
+}
+
+type Context = { params: Promise<Record<string, string | undefined>> };
+
+const rolesOf = (caller: Caller): Role[] => [
+  ...(caller.isOwner ? (["owner"] as const) : []),
+  ...(caller.isFrontDesk ? (["front_desk"] as const) : []),
+  ...(caller.isGroomer ? (["groomer"] as const) : []),
+];
+
+/**
+ * Builds the handler of one operation inside a salon. Everything a salon
+ * operation must check happens here, in this order, so that no route can
+ * forget a step:
+ *
+ * 1. The token names a person (401).
+ * 2. That person is an active member of this salon (403).
+ * 3. One of their roles may call the operation, as the contract lists (403).
+ * 4. For a change: the subscription is active (403), the request carries a
+ *    key and its body is valid (422), and a key seen before returns the
+ *    stored answer instead of running again.
+ *
+ * The work, the stored answer and the audit entries share one transaction
+ * scoped to the salon, so a change is recorded completely or not at all.
+ */
+export function salonRoute<
+  I extends string = never,
+  B extends z.ZodType | undefined = undefined,
+  Q extends z.ZodType | undefined = undefined,
+>(operationId: string, options: Options<I, B, Q>, work: (call: SalonCall<I, B, Q>) => Promise<unknown>) {
+  const rule = operationRule(operationId);
+
+  return route(async (request: Request, context: Context) => {
+    const person = await signedIn(request);
+    const params = await context.params;
+    const businessId = params.businessId;
+    // An id that cannot exist names no salon this person belongs to.
+    if (!isId(businessId)) throw new Refusal(403, "forbidden");
+    const url = new URL(request.url);
+    const text = options.body ? await request.text() : "";
+
+    const run = () =>
+      withBusiness(
+        businessId,
+        async (tx) => {
+          const [member] = await tx
+            .select({
+              id: s.memberships.id,
+              isOwner: s.memberships.isOwner,
+              isFrontDesk: s.memberships.isFrontDesk,
+              isGroomer: s.memberships.isGroomer,
+            })
+            .from(s.memberships)
+            .where(
+              and(
+                eq(s.memberships.businessId, businessId),
+                eq(s.memberships.userId, person.userId),
+                eq(s.memberships.status, "active"),
+              ),
+            );
+          if (!member) throw new Refusal(403, "forbidden");
+          const caller: Caller = { ...member, isOffice: member.isOwner || member.isFrontDesk };
+          if (!rolesOf(caller).some((role) => rule.roles.includes(role))) throw new Refusal(403, "forbidden");
+
+          let key: string | undefined;
+          if (rule.changes) {
+            const [business] = await tx
+              .select({ status: s.businesses.status })
+              .from(s.businesses)
+              .where(eq(s.businesses.id, businessId));
+            if (business?.status !== "active") throw new Refusal(403, "subscription_suspended");
+            key = idempotencyKey(request);
+          }
+
+          const ids = {} as Record<I, string>;
+          for (const name of options.ids ?? []) {
+            const value = params[name];
+            if (!isId(value)) throw new Refusal(404, "not_found");
+            ids[name] = value.toLowerCase();
+          }
+          const body = (options.body ? parseBody(text, options.body) : undefined) as Shape<B>;
+          const query = (
+            options.query ? checked(Object.fromEntries(url.searchParams), options.query) : undefined
+          ) as Shape<Q>;
+
+          const sent = { path: url.pathname.toLowerCase(), body: body ?? null };
+          if (key) {
+            const [earlier] = await tx
+              .select()
+              .from(s.clientChanges)
+              .where(and(eq(s.clientChanges.businessId, businessId), eq(s.clientChanges.id, key)));
+            if (earlier) {
+              const same =
+                earlier.membershipId === caller.id &&
+                earlier.operation === operationId &&
+                canonical(earlier.request) === canonical(sent);
+              if (!same) throw new Refusal(409, "idempotency_key_reused");
+              return earlier.response;
+            }
+          }
+
+          const answer = await work({
+            tx,
+            businessId,
+            caller,
+            ids,
+            body,
+            query,
+            audit: async (entry) => {
+              await tx.insert(s.auditLog).values({
+                businessId,
+                actorId: caller.id,
+                action: entry.action,
+                entity: entry.entity,
+                entityId: entry.entityId,
+                changes: entry.changes ?? null,
+              });
+            },
+          });
+
+          if (key) {
+            await tx.insert(s.clientChanges).values({
+              businessId,
+              id: key,
+              membershipId: caller.id,
+              operation: operationId,
+              request: sent,
+              response: answer ?? null,
+              outcome: "applied",
+            });
+          }
+          return answer;
+        },
+        person.userId,
+      );
+
+    let answer: unknown;
+    try {
+      answer = await run();
+    } catch (error) {
+      // Two copies of one request arrived together, or two requests claimed
+      // the same new id. The loser runs again and is answered from what the
+      // winner stored.
+      if (rule.changes && (error as { cause?: { code?: string } }).cause?.code === "23505") answer = await run();
+      else throw error;
+    }
+    return rule.status === 204 ? new Response(null, { status: 204 }) : Response.json(answer, { status: rule.status });
+  });
+}
+
+// ── Helpers the operations share ───────────────────────────────────────────
+
+export const taken = (path: string) =>
+  new Refusal(422, "validation_failed", { fields: [{ path, code: "taken" }] });
+export const invalid = (path: string, code = "invalid") =>
+  new Refusal(422, "validation_failed", { fields: [{ path, code }] });
+export const notFound = () => new Refusal(404, "not_found");
+
+/** The fields of `after` that differ from `before`, each as what it was and what it became. */
+export function difference<T extends Record<string, unknown>>(
+  before: T,
+  after: T,
+  fields: readonly (keyof T & string)[],
+): Record<string, { from: unknown; to: unknown }> {
+  const changed: Record<string, { from: unknown; to: unknown }> = {};
+  for (const field of fields) {
+    const [from, to] = [before[field], after[field]];
+    const same = from instanceof Date && to instanceof Date ? from.getTime() === to.getTime() : from === to;
+    if (!same) changed[field] = { from, to };
+  }
+  return changed;
+}
+
+/** HH:MM from the database's HH:MM:SS. */
+export const clock = (time: string): string => time.slice(0, 5);

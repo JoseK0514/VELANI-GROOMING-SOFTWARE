@@ -51,17 +51,11 @@ const fieldCodes: Record<string, string> = {
   unrecognized_keys: "unknown",
 };
 
-/** Reads a JSON body and checks it against its contract schema. */
-export async function readBody<S extends z.ZodType>(request: Request, schema: S): Promise<z.infer<S>> {
-  let json: unknown;
-  try {
-    json = await request.json();
-  } catch {
-    throw new Refusal(422, "validation_failed", { fields: [{ path: "", code: "invalid_json" }] });
-  }
-  const bad = unstorable(json);
+/** Checks a value against its contract schema, answering with one entry for each field at fault. */
+export function checked<S extends z.ZodType>(value: unknown, schema: S): z.infer<S> {
+  const bad = unstorable(value);
   if (bad !== undefined) throw new Refusal(422, "validation_failed", { fields: [{ path: bad, code: "invalid" }] });
-  const parsed = schema.safeParse(json);
+  const parsed = schema.safeParse(value);
   if (parsed.success) return parsed.data;
   throw new Refusal(422, "validation_failed", {
     fields: parsed.error.issues.map((issue) => ({
@@ -74,7 +68,34 @@ export async function readBody<S extends z.ZodType>(request: Request, schema: S)
   });
 }
 
+/** Checks the text of a JSON body against its contract schema. */
+export function parseBody<S extends z.ZodType>(text: string, schema: S): z.infer<S> {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Refusal(422, "validation_failed", { fields: [{ path: "", code: "invalid_json" }] });
+  }
+  return checked(json, schema);
+}
+
+/** Reads a JSON body and checks it against its contract schema. */
+export async function readBody<S extends z.ZodType>(request: Request, schema: S): Promise<z.infer<S>> {
+  return parseBody(await request.text(), schema);
+}
+
+/** JSON with its keys in order, because the database stores them in its own. */
+export const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, part: unknown) =>
+    part && typeof part === "object" && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => a.localeCompare(b)))
+      : part,
+  );
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether a path segment can be an id at all. */
+export const isId = (value: string | undefined): value is string => value !== undefined && uuid.test(value);
 
 /** The key that makes a change safe to send twice. */
 export function idempotencyKey(request: Request): string {

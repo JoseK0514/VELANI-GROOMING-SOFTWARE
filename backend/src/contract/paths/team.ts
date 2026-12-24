@@ -56,7 +56,8 @@ export function registerTeamPaths({ op }: Api): void {
     operationId: "updateMember",
     tag: "team",
     summary: "Changes a staff member's name, roles, limits or commission.",
-    description: "The salon must keep at least one active owner.",
+    description:
+      "The salon must keep at least one active owner: taking the owner role from the last one is refused with `validation_failed` and the field code `last_owner` on `isOwner`. A removed member cannot be changed (`validation_failed`, `memberId`, `removed`).",
     roles: ownerOnly,
     params: ids("memberId"),
     body: updateMemberBodySchema,
@@ -70,7 +71,7 @@ export function registerTeamPaths({ op }: Api): void {
     tag: "team",
     summary: "Removes a person from the salon.",
     description:
-      "The person can no longer sign in to this salon. Everything they recorded stays. The salon must keep at least one active owner. Refused with `member_has_appointments` while the person is the groomer or the bather of an appointment that is still open, today or later: the owner reassigns those first, and `listAppointments` with `groomerId` finds them.",
+      "The person can no longer sign in to this salon. Everything they recorded stays. The salon must keep at least one active owner: removing the last one is refused with `validation_failed` and the field code `last_owner` on `memberId`. Removing someone already removed changes nothing. Refused with `member_has_appointments` while the person is the groomer or the bather of an appointment that is still open, today or later: the owner reassigns those first, and `listAppointments` with `groomerId` finds them.",
     roles: ownerOnly,
     params: ids("memberId"),
     conflicts: ["member_has_appointments"],
@@ -83,7 +84,8 @@ export function registerTeamPaths({ op }: Api): void {
     operationId: "replaceMemberShifts",
     tag: "team",
     summary: "Sets the weekly shifts a staff member works.",
-    description: "Takes the full week. Appointments already booked are not moved.",
+    description:
+      "Takes the full week. Appointments already booked are not moved. A shift at a location that is not this salon's, or one that ends before it starts, is refused with `validation_failed`.",
     roles: ownerOnly,
     params: ids("memberId"),
     body: replaceMemberShiftsBodySchema,
@@ -96,7 +98,8 @@ export function registerTeamPaths({ op }: Api): void {
     operationId: "replaceMemberServices",
     tag: "team",
     summary: "Sets which services a staff member performs.",
-    description: "Takes the full list. Appointments already booked are not changed.",
+    description:
+      "Takes the full list. Appointments already booked are not changed. A service that is not this salon's is refused with `validation_failed`.",
     roles: ownerOnly,
     params: ids("memberId"),
     body: replaceMemberServicesBodySchema,

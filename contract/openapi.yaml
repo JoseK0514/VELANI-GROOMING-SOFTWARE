@@ -936,7 +936,8 @@ components:
         - isOwner
         - isFrontDesk
         - isGroomer
-      description: At least one role must be true.
+      description: At least one role must be true. With none, `validation_failed`
+        names `roles` with the code `required`.
     UpdateMemberBody:
       type: object
       properties:
@@ -976,7 +977,8 @@ components:
           description: "Commission in hundredths of a percent: 4000 is 40%."
       required:
         - version
-      description: The member must keep at least one role.
+      description: The member must keep at least one role. With none,
+        `validation_failed` names `roles` with the code `required`.
     ReplaceMemberShiftsBody:
       type: object
       properties:
@@ -5139,7 +5141,10 @@ paths:
     patch:
       operationId: updateMember
       summary: Changes a staff member's name, roles, limits or commission.
-      description: The salon must keep at least one active owner.
+      description: "The salon must keep at least one active owner: taking the owner
+        role from the last one is refused with `validation_failed` and the field
+        code `last_owner` on `isOwner`. A removed member cannot be changed
+        (`validation_failed`, `memberId`, `removed`)."
       tags:
         - team
       security:
@@ -5206,11 +5211,13 @@ paths:
       operationId: removeMember
       summary: Removes a person from the salon.
       description: "The person can no longer sign in to this salon. Everything they
-        recorded stays. The salon must keep at least one active owner. Refused
-        with `member_has_appointments` while the person is the groomer or the
-        bather of an appointment that is still open, today or later: the owner
-        reassigns those first, and `listAppointments` with `groomerId` finds
-        them."
+        recorded stays. The salon must keep at least one active owner: removing
+        the last one is refused with `validation_failed` and the field code
+        `last_owner` on `memberId`. Removing someone already removed changes
+        nothing. Refused with `member_has_appointments` while the person is the
+        groomer or the bather of an appointment that is still open, today or
+        later: the owner reassigns those first, and `listAppointments` with
+        `groomerId` finds them."
       tags:
         - team
       security:
@@ -5273,7 +5280,9 @@ paths:
     put:
       operationId: replaceMemberShifts
       summary: Sets the weekly shifts a staff member works.
-      description: Takes the full week. Appointments already booked are not moved.
+      description: Takes the full week. Appointments already booked are not moved. A
+        shift at a location that is not this salon's, or one that ends before it
+        starts, is refused with `validation_failed`.
       tags:
         - team
       security:
@@ -5339,7 +5348,8 @@ paths:
     put:
       operationId: replaceMemberServices
       summary: Sets which services a staff member performs.
-      description: Takes the full list. Appointments already booked are not changed.
+      description: Takes the full list. Appointments already booked are not changed. A
+        service that is not this salon's is refused with `validation_failed`.
       tags:
         - team
       security:
