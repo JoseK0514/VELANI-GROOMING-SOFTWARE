@@ -40,6 +40,8 @@ async function filed(tx: Transaction, businessId: string, purpose: FilePurpose, 
   if (await inUse(tx, businessId, purpose, key)) throw taken("uploadId");
   const file = await opening(key);
   if (!file) throw invalid("uploadId", "not_uploaded");
+  // Opening an upload already keeps a PDF to documents. This holds even for a file that got there another way.
+  if (file.contentType === "application/pdf" && purpose !== "document") throw invalid("uploadId");
   if (!looksLike(file.contentType, file.bytes)) throw invalid("uploadId");
   return key;
 }

@@ -104,7 +104,7 @@ export function registerPetPaths({ op }: Api): void {
     operationId: "getGroomCard",
     tag: "pets",
     summary: "Shows what the groomer needs: preferences, alerts and the last visit.",
-    description: `A visit counts once the pet has gone home. The latest comes with its notes and photos, and up to 20 before it are listed. ${groomerLimit}`,
+    description: `A visit counts once the pet has gone home, whatever was done, and each says how it ended in \`outcome\`. The latest comes with its notes and photos, and up to 20 before it are listed. ${groomerLimit}`,
     roles: everyone,
     params: ids("petId"),
     ok: { description: "The pet's groom card.", schema: groomCardSchema },

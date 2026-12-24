@@ -2,11 +2,11 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { addNoteBodySchema, type groomCardSchema, listPetNotesQuerySchema } from "@/contract/schemas";
 import * as s from "@/server/db/schema";
-import { isId } from "@/server/http/route";
 import { catalogOrder, inCatalog, shownNote, shownPhoto } from "./appointments";
+import { momentCursor, readMomentCursor } from "./paging";
 import { petFor } from "./pets";
 import { visitOf } from "./records";
-import { invalid, salonRoute, taken } from "./scope";
+import { salonRoute, taken } from "./scope";
 import { clockNow, noLater } from "./zone";
 
 type GroomCard = z.infer<typeof groomCardSchema>;
@@ -49,29 +49,12 @@ export const addNote = salonRoute(
 /** The moment to the microsecond, so that a page boundary never skips or repeats a note. */
 const exact = sql<string>`to_char(${s.notes.writtenAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
-function readCursor(cursor: string): { at: string; id: string } {
-  try {
-    const [at, id] = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as [unknown, unknown];
-    if (
-      typeof at === "string" &&
-      /^(19|20|21)\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/.test(at) &&
-      !Number.isNaN(Date.parse(at)) &&
-      isId(id as string | undefined)
-    ) {
-      return { at, id: id as string };
-    }
-  } catch {
-    // Falls through to the refusal.
-  }
-  throw invalid("cursor");
-}
-
 export const listPetNotes = salonRoute(
   "listPetNotes",
   { ids: ["petId"], query: listPetNotesQuerySchema },
   async ({ tx, businessId, caller, ids, query }) => {
     const pet = await petFor(tx, businessId, caller, ids.petId);
-    const after = query.cursor ? readCursor(query.cursor) : undefined;
+    const after = query.cursor ? readMomentCursor(query.cursor) : undefined;
     const rows = await tx
       .select({ note: s.notes, exact })
       .from(s.notes)
@@ -91,9 +74,7 @@ export const listPetNotes = salonRoute(
     return {
       items: page.map((row) => shownNote(row.note)),
       nextCursor:
-        rows.length > query.limit && last
-          ? Buffer.from(JSON.stringify([last.exact, last.note.id])).toString("base64url")
-          : null,
+        rows.length > query.limit && last ? momentCursor(last.exact, last.note.id) : null,
     };
   },
 );
@@ -109,7 +90,7 @@ export const getGroomCard = salonRoute("getGroomCard", { ids: ["petId"] }, async
     .orderBy(s.petAlerts.createdAt, s.petAlerts.id);
   // The visits the pet went home from, the latest first.
   const visits = await tx
-    .select({ id: s.appointments.id, serviceDate: s.appointments.serviceDate })
+    .select({ id: s.appointments.id, serviceDate: s.appointments.serviceDate, outcome: s.appointments.outcome })
     .from(s.appointments)
     .where(
       and(
@@ -143,6 +124,7 @@ export const getGroomCard = salonRoute("getGroomCard", { ids: ["petId"] }, async
   const summary = (visit: (typeof visits)[number]) => ({
     appointmentId: visit.id,
     serviceDate: visit.serviceDate,
+    outcome: visit.outcome,
     serviceNames: services
       .filter((service) => service.appointmentId === visit.id)
       .map(({ nameEn, nameEs }) => ({ nameEn, nameEs })),

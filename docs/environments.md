@@ -41,10 +41,27 @@ All are set in the hosting project, never in the repository.
 | `AUTH_SECRET` | The running app, for sign-in only | At least 32 random characters that sign session tokens. Each environment has its own. |
 | `RESEND_API_KEY` | The running app, to send sign-in codes | A Resend key that can only send |
 | `SIGN_IN_EMAIL_FROM` | The running app, to send sign-in codes | The sender, such as `VELANI <codes@example.com>`, on a domain verified in Resend |
+| `FILES_ENDPOINT` | The running app, for files | The address of the private file storage, which speaks the S3 protocol |
+| `FILES_REGION` | The running app, for files | The storage's region, such as `us-east-1` |
+| `FILES_BUCKET` | The running app, for files | The private bucket that holds documents, photos and signatures |
+| `FILES_ACCESS_KEY_ID` | The running app, for files | The id of a storage key that can read and write that bucket and nothing else |
+| `FILES_SECRET_ACCESS_KEY` | The running app, for files | The secret of that key. Each environment has its own. |
 | `MIGRATION_DATABASE_URL` | The build step only | The database owner, directly |
 
 Without the two email variables the app runs, and asking for a sign-in code
-answers 503.
+answers 503. Without all five file variables the app runs, and opening an
+upload, filing a file or asking to view one answers 503.
+
+## File storage
+
+Staging keeps files in Neon object storage, in the bucket `salon-files` on
+the staging database branch. The bucket is private: nothing reads or writes
+it without an address the API signed. The storage key is scoped to that
+branch. Production gets its own bucket and its own key.
+
+To run the tests that talk to the real bucket, set the five `FILES_`
+variables in the shell and run `npx vitest run tests/storage.live.test.ts`.
+Without them those tests are skipped.
 
 ## Creating the login roles for a new environment
 
@@ -79,5 +96,8 @@ Both flags must be `false` for both roles.
 
 - Preview deployments have no database. Each pull request should get its own
   database branch; until then a preview builds but its health check answers 503.
+- Nothing removes a file that was uploaded and never filed. The storage
+  accepts rules that expire old files and does not act on them yet, so a
+  sweep of files no record keeps is a job to add.
 - Nothing emails a person who was invited to a salon yet. They see the
   invitation when they sign in.

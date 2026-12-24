@@ -40,7 +40,7 @@ import {
 import { closeAuth } from "@/server/auth/auth";
 import { closeDatabase } from "@/server/db/client";
 import { call, type CallOptions, refusal } from "./fixtures/http";
-import { type Attempt, contract, describeRoles, peopleMaker, type Person, type Role } from "./fixtures/roles";
+import { type Attempt, contract, describeRoles, peopleMaker, type Person, recordOperations, type Role } from "./fixtures/roles";
 import { type Salon, seedSalon } from "./fixtures/salon";
 
 const sent = vi.hoisted(() => [] as { code: string }[]);
@@ -361,21 +361,10 @@ const attempts: Attempt[] = [
   },
 ];
 
-/** Approved operations of these groups that are built in a later part. */
-const notBuiltYet = [
-  "signAgreement",
-  "getSignatureUrl",
-  "getGroomCard",
-  "listPetNotes",
-  "addNote",
-  "addPhoto",
-  "getPhotoUrl",
-];
-
 describe("roles", () => {
-  it("covers every service, customer and pet operation of the contract that is built", () => {
+  it("covers every service, customer and pet operation of the contract, with the ones tested beside files", () => {
     const expected = [...contract].filter(([, rule]) => ["catalog", "clients", "pets"].includes(rule.tag)).map(([id]) => id);
-    expect([...attempts.map((attempt) => attempt.operationId), ...notBuiltYet].sort()).toEqual(expected.sort());
+    expect([...attempts.map((attempt) => attempt.operationId), ...recordOperations].sort()).toEqual(expected.sort());
   });
 
   describeRoles(attempts, () => ({ business: salon.business, people, stranger, outsider }));

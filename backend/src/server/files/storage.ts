@@ -34,7 +34,20 @@ function storage(): { client: S3Client; bucket: string } {
     throw new Refusal(503, "service_unavailable", { detail: "file storage is not configured" });
   }
   cached = {
-    client: new S3Client({ endpoint, region, forcePathStyle: true, credentials: { accessKeyId, secretAccessKey } }),
+    client: new S3Client({
+      endpoint,
+      region,
+      forcePathStyle: true,
+      credentials: { accessKeyId, secretAccessKey },
+      // Without this the address to send a file would carry the checksum of
+      // an empty body, which no real file matches.
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
+      // A record waits on the storage while it holds a database connection,
+      // so the wait is short and tried twice at most.
+      requestHandler: { connectionTimeout: 1000, requestTimeout: 3000 },
+      maxAttempts: 2,
+    }),
     bucket,
   };
   return cached;
@@ -111,9 +124,12 @@ export async function opening(key: string): Promise<Opening | undefined> {
       bytes: (await found.Body?.transformToByteArray()) ?? new Uint8Array(),
     };
   } catch (error) {
-    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-    if (status === 404) return undefined;
-    throw error;
+    // Only the storage saying that this file is not there means no file. A
+    // wrong bucket, a refused key or an outage must not read as "never
+    // uploaded", which the app would take as final.
+    if ((error as { name?: string }).name === "NoSuchKey") return undefined;
+    console.error("file storage did not answer", (error as { name?: string }).name);
+    throw new Refusal(503, "service_unavailable", { detail: "file storage did not answer" });
   }
 }
 

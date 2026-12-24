@@ -34,7 +34,8 @@ import { closeAuth } from "@/server/auth/auth";
 import { closeDatabase } from "@/server/db/client";
 import { looksLike } from "@/server/files/storage";
 import { call, type CallOptions, refusal } from "./fixtures/http";
-import { type Attempt, describeRoles, peopleMaker, type Person, type Role } from "./fixtures/roles";
+import { type Attempt, contract, describeRoles, peopleMaker, type Person, recordOperations, type Role } from "./fixtures/roles";
+import { Refusal } from "@/server/http/problem";
 import { type Salon, seedSalon } from "./fixtures/salon";
 
 const sent = vi.hoisted(() => [] as { code: string }[]);
@@ -47,6 +48,8 @@ vi.mock("@/server/auth/mailer", () => ({
 
 /** The bucket, in memory: what was sent to each place, and the type it was declared as. */
 const bucket = vi.hoisted(() => new Map<string, { contentType: string; bytes: Uint8Array }>());
+/** Set while the storage is not answering. */
+const outage = vi.hoisted(() => ({ on: false }));
 vi.mock("@/server/files/storage", async (original) => ({
   ...(await original<typeof import("@/server/files/storage")>()),
   uploadAddress: async (key: string, contentType: string, byteSize: number) => ({
@@ -56,6 +59,7 @@ vi.mock("@/server/files/storage", async (original) => ({
   }),
   readAddress: async (key: string) => ({ url: `https://files.test/${key}?get`, expiresAt: new Date(Date.now() + 300_000) }),
   opening: async (key: string) => {
+    if (outage.on) throw new Refusal(503, "service_unavailable", { detail: "file storage did not answer" });
     const file = bucket.get(key);
     return file && { contentType: file.contentType, byteSize: file.bytes.length, bytes: file.bytes.slice(0, 16) };
   },
@@ -361,6 +365,11 @@ const attempts: Attempt[] = [
 ];
 describeRoles(attempts, () => ({ business: salon.business, people, stranger, outsider }));
 
+it("covers every file operation of the contract, and the customer and pet operations that keep files", () => {
+  const documents = [...contract].filter(([, rule]) => rule.tag === "documents").map(([id]) => id);
+  expect(attempts.map((attempt) => attempt.operationId).sort()).toEqual([...documents, ...recordOperations].sort());
+});
+
 describe("whose pet it is", () => {
   it("keeps a groomer to the pets on their own assignments", async () => {
     const theirs = await assigned();
@@ -507,6 +516,30 @@ describe("filing a document", () => {
     await field(await file(petId, document(await upload("document"), { kind: "passport" })), "kind");
     await field(await file(petId, document(await upload("document"), { expiresOn: "2028-02-30" })), "expiresOn");
     await field(await file(petId, { id: randomUUID(), kind: "other" }), "uploadId", "required");
+  });
+
+  it("keeps a PDF to documents even when one reached another place", async () => {
+    const { petId, customerId } = await household();
+    for (const purpose of ["photo", "signature"] as const) {
+      const id = randomUUID();
+      bucket.set(`${salon.business}/${purpose}s/${id}`, { contentType: "application/pdf", bytes: files["application/pdf"] });
+      const response = purpose === "photo" ? await snap(petId, photo(id)) : await sign(customerId, signature({ uploadId: id }));
+      await field(response, "uploadId");
+    }
+  });
+
+  it("says the storage is not answering, keeps nothing, and files the document on the next try", async () => {
+    const { petId } = await household();
+    const options = as("owner", { key: randomUUID() });
+    const body = document(await upload("document"));
+    outage.on = true;
+    try {
+      await refusal(await file(petId, body, options), 503, "service_unavailable");
+    } finally {
+      outage.on = false;
+    }
+    expect((await profile(petId)).documents).toEqual([]);
+    await ok(await file(petId, body, options), 201, documentSchema);
   });
 
   it("answers a request sent twice once", async () => {
@@ -740,6 +773,11 @@ describe("reading a pet's notes", () => {
     expect(third.items.map((item) => item.id)).toEqual([written[0]]);
     expect(third.nextCursor).toBeNull();
     await field(await notes(home.petId, "?cursor=nonsense"), "cursor");
+    // A made-up cursor naming a day that does not exist.
+    for (const day of ["2026-02-30", "2026-04-31", "2026-13-01"]) {
+      const forged = Buffer.from(JSON.stringify([`${day}T00:00:00.000000Z`, randomUUID()])).toString("base64url");
+      await field(await notes(home.petId, `?cursor=${forged}`), "cursor");
+    }
     await field(await notes(home.petId, "?limit=0"), "limit", "too_short");
   });
 
@@ -836,6 +874,8 @@ describe("the groom card", () => {
     const shown = await ok(await card(home.petId), 200, groomCardSchema);
     expect(shown.latestVisit).toMatchObject({
       appointmentId: visits[2],
+      // The pet went home without the bath, and the card says so.
+      outcome: "not_performed",
       serviceNames: [{ nameEn: "Bath and haircut", nameEs: "Baño y recorte" }],
       notes: [said],
       photos: [shot],
@@ -845,6 +885,7 @@ describe("the groom card", () => {
     expect(shown.earlierVisits[0]).toEqual({
       appointmentId: visits[1],
       serviceDate: (await appointment(visits[1]!)).serviceDate,
+      outcome: "not_performed",
       serviceNames: [{ nameEn: "Bath and haircut", nameEs: "Baño y recorte" }],
     });
     expect(JSON.stringify(shown)).not.toContain(upcoming);

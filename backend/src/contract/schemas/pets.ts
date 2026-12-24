@@ -16,6 +16,7 @@ import {
   petSizeSchema,
   petStatusSchema,
   photoKindSchema,
+  serviceOutcomeSchema,
   shortTextSchema,
   speciesSchema,
   versionSchema,
@@ -247,7 +248,11 @@ export const visitSummarySchema = z
   .object({
     appointmentId: idSchema,
     serviceDate: calendarDaySchema,
-    serviceNames: z.array(localizedNameSchema),
+    outcome: orNull(serviceOutcomeSchema).openapi({
+      description:
+        "How the visit ended. `not_performed` means the pet went home without the services listed, so the card must not present it as a groom.",
+    }),
+    serviceNames: z.array(localizedNameSchema).openapi({ description: "The services that were booked." }),
   })
   .openapi("VisitSummary");
 

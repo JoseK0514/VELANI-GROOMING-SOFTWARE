@@ -46,6 +46,17 @@ export function peopleMaker(owner: Client, sent: { code: string }[]) {
 }
 
 /** The approved contract: who may call each operation and what success looks like. */
+/** Customer and pet operations whose role checks live with the file tests, in `records.test.ts`. */
+export const recordOperations = [
+  "signAgreement",
+  "getSignatureUrl",
+  "getGroomCard",
+  "listPetNotes",
+  "addNote",
+  "addPhoto",
+  "getPhotoUrl",
+];
+
 export const contract = (() => {
   const document = parse(readFileSync(new URL("../../../contract/openapi.yaml", import.meta.url), "utf8")) as {
     paths: Record<string, Record<string, { operationId: string; tags: string[]; "x-roles"?: Role[]; responses: Record<string, unknown> }>>;

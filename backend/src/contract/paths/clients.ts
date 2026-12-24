@@ -143,7 +143,7 @@ export function registerClientPaths({ op }: Api): void {
     tag: "clients",
     summary: "Records a customer's signature on an agreement.",
     description:
-      `The signature keeps the version and the language that were shown. Signatures are added and never changed. Any version the salon has published can be signed, because the customer signed what was on the screen, but only a signature on the text now in force counts toward starting a groom. \`contactId\` and \`petId\` must belong to this household, and \`appointmentId\` must be one of its appointments, for that pet when both are given. A \`signedAt\` later than the server's clock is recorded as the server's time. With \`uploadId\`: ${uploadRule}`,
+      `The signature keeps the version and the language that were shown. Signatures are added and never changed. Any version the salon has published can be signed, because the customer signed what was on the screen, but only a signature on the text now in force counts toward starting a groom. \`contactId\` and \`petId\` must belong to this household, and \`appointmentId\` must be one of its appointments, for that pet when both are given. ${mergedLimit} A \`signedAt\` later than the server's clock is recorded as the server's time. With \`uploadId\`: ${uploadRule}`,
     roles: office,
     params: ids("customerId"),
     body: signAgreementBodySchema,
