@@ -42,5 +42,15 @@ export async function nowAt(tx: Transaction, timeZone: string): Promise<LocalTim
   return { instant, ...(await localTimes(tx, timeZone, [instant]))[0]! };
 }
 
+/** The database's clock, which every request shares. */
+export async function clockNow(tx: Transaction): Promise<Date> {
+  const { rows } = await tx.execute(sql`select (extract(epoch from now()) * 1000)::bigint as ms`);
+  return new Date(Number(rows[0]!.ms));
+}
+
+/** The calendar day after this one. */
+export const dayAfter = (day: string): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
 /** 0 is Sunday, 6 is Saturday. */
 export const weekdayOf = (day: string): number => new Date(`${day}T00:00:00Z`).getUTCDay();

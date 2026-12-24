@@ -88,9 +88,10 @@ export function salonRoute<
   return route(async (request: Request, context: Context) => {
     const person = await signedIn(request);
     const params = await context.params;
-    const businessId = params.businessId;
     // An id that cannot exist names no salon this person belongs to.
-    if (!isId(businessId)) throw new Refusal(403, "forbidden");
+    if (!isId(params.businessId)) throw new Refusal(403, "forbidden");
+    // One spelling of the id, because the locks below are named after it.
+    const businessId = params.businessId.toLowerCase();
     const url = new URL(request.url);
     const text = options.body ? await request.text() : "";
 

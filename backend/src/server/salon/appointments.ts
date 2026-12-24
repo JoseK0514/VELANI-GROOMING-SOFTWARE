@@ -6,6 +6,7 @@ import {
   type appointmentSchema,
   type balanceSchema,
   type daySchema,
+  instantSchema,
   listAppointmentsQuerySchema,
   type nextActionSchema,
   type StatusConflictData,
@@ -18,7 +19,7 @@ import { bookedPlaces, type Load, parts, peakPlaces } from "./capacity";
 import { shownContact } from "./customers";
 import { documentsOf } from "./pets";
 import { type Caller, invalid, notFound, salonRoute } from "./scope";
-import { instantsAt, nowAt, weekdayOf } from "./zone";
+import { clockNow, instantsAt, nowAt, weekdayOf } from "./zone";
 
 export type AppointmentRecord = typeof s.appointments.$inferSelect;
 type AppointmentRow = z.infer<typeof appointmentRowSchema>;
@@ -85,7 +86,8 @@ const steps: [NextAction, string, Status[]][] = [
   ["check_in", "checkIn", ["scheduled"]],
   ["accept_price", "acceptPrice", ["checked_in", "in_progress"]],
   ["start", "startGrooming", ["checked_in"]],
-  ["mark_ready", "markReady", ["in_progress"]],
+  // Straight from check-in when the service could not start.
+  ["mark_ready", "markReady", ["checked_in", "in_progress"]],
   ["pick_up", "completePickup", ["ready"]],
   ["cancel", "cancelAppointment", ["scheduled"]],
   ["mark_no_show", "markNoShow", ["scheduled"]],
@@ -185,8 +187,7 @@ async function related(tx: Transaction, businessId: string, records: Appointment
     .from(s.payments)
     .where(and(eq(s.payments.businessId, businessId), among(s.payments.appointmentId, ids)))
     .orderBy(asc(s.payments.recordedAt), asc(s.payments.id));
-  const { rows } = await tx.execute(sql`select (extract(epoch from now()) * 1000)::bigint as ms`);
-  return { pets, alerts, customers, staff, services, acceptances, payments, now: new Date(Number(rows[0]!.ms)) };
+  return { pets, alerts, customers, staff, services, acceptances, payments, now: await clockNow(tx) };
 }
 
 type Related = Awaited<ReturnType<typeof related>>;
@@ -500,7 +501,7 @@ export const getAppointment = salonRoute("getAppointment", { ids: ["appointmentI
 function readCursor(cursor: string): { at: Date; id: string } {
   try {
     const [at, id] = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as [unknown, unknown];
-    const time = checked(at, z.iso.datetime());
+    const time = checked(at, instantSchema);
     if (typeof id === "string" && isId(id)) return { at: new Date(time), id: id.toLowerCase() };
   } catch {
     // Falls through: whatever was wrong with it, it is not a cursor of this list.

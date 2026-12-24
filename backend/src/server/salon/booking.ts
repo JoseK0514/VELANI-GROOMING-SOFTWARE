@@ -24,9 +24,9 @@ import {
   shownAppointment,
   wrongStatus,
 } from "./appointments";
-import { type Limits, type Load, pickupOf, room } from "./capacity";
+import { type Limits, type Load, parts, pickupOf, room } from "./capacity";
 import { clock, invalid, salonRoute, taken } from "./scope";
-import { instantsAt, localTimes, nowAt, weekdayOf } from "./zone";
+import { clockNow, dayAfter, instantsAt, localTimes, nowAt, weekdayOf } from "./zone";
 
 type Availability = z.infer<typeof availabilitySchema>;
 type DropOff = z.infer<typeof dropOffChoiceSchema>;
@@ -61,11 +61,21 @@ const total = (services: Quoted[], field: "bathMinutes" | "finishMinutes" | "quo
  * each other. A booking also waits for a merge of households to finish, and
  * a merge waits for bookings, because a merge moves pets between households.
  */
-async function hold(tx: Transaction, businessId: string, days: string[], petId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${`${businessId}:merge`}, 0))`);
-  for (const name of [...new Set([...days.map((day) => `day:${day}`), `pet:${petId}`])].sort()) {
+async function hold(tx: Transaction, businessId: string, serviceDate: string, petId: string): Promise<void> {
+  await awayFromMerges(tx, businessId);
+  // A visit can run past midnight, so a booking also holds the day after its own.
+  for (const name of [`day:${serviceDate}`, `day:${dayAfter(serviceDate)}`, `pet:${petId}`].sort()) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${businessId}:${name}`}, 0))`);
   }
+}
+
+/**
+ * Waits for a merge of households to finish and keeps the next one out. A
+ * change to an appointment asks for this before it holds the appointment,
+ * because a merge holds the same two things in that order.
+ */
+async function awayFromMerges(tx: Transaction, businessId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${`${businessId}:merge`}, 0))`);
 }
 
 async function businessOf(tx: Transaction, businessId: string): Promise<Business> {
@@ -100,6 +110,13 @@ const unitsFor = (business: Business, pet: { species: string; size: string }): n
 
 // ── Services: what they take and what they cost for this pet ────────────────
 
+/** Each service is named once. */
+function once(serviceIds: string[]): void {
+  serviceIds.forEach((id, index) => {
+    if (serviceIds.indexOf(id) !== index) throw taken(`serviceIds.${index}`);
+  });
+}
+
 /**
  * Quotes the services for one pet from the catalog as it is now. A price or
  * a time agreed for this pet comes first. Services in `kept` are already on
@@ -112,9 +129,7 @@ async function quote(
   serviceIds: string[],
   kept: Quoted[] = [],
 ): Promise<Quoted[]> {
-  serviceIds.forEach((id, index) => {
-    if (serviceIds.indexOf(id) !== index) throw taken(`serviceIds.${index}`);
-  });
+  once(serviceIds);
   const fresh = serviceIds.filter((id) => !kept.some((service) => service.serviceId === id));
   const catalog = fresh.length
     ? await tx
@@ -233,6 +248,10 @@ interface Staffing {
   locationId: string;
   serviceDate: string;
   serviceIds: string[];
+  /** The exact drop-off time at the location, HH:MM. It must fall inside one of the groomer's shifts. */
+  time?: string;
+  /** People the appointment already has, who were checked when they got it. */
+  settled?: string[];
 }
 
 /**
@@ -255,10 +274,18 @@ async function staffFor(tx: Transaction, businessId: string, want: Staffing): Pr
     .where(and(eq(s.memberships.businessId, businessId), inArray(s.memberships.id, named)))
     .orderBy(asc(s.memberships.id))
     .for("share");
+  const limits = new Map(members.map((member) => [member.id, { perDay: member.perDay, atOnce: member.atOnce }]));
+  const settled = want.settled ?? [];
   // Someone invited who has not signed in yet can still be given pets: many groomers never open the app.
-  const usable = (id: string) => members.some((member) => member.id === id && member.status !== "removed" && member.isGroomer);
+  const usable = (id: string) =>
+    settled.includes(id) || members.some((member) => member.id === id && member.status !== "removed" && member.isGroomer);
   if (!usable(want.groomerId)) throw invalid("groomerId");
   if (want.batherId && !usable(want.batherId)) throw invalid("batherId");
+
+  const present = await working(tx, businessId, named, want.locationId, want.serviceDate);
+  const shiftsOf = (id: string) => present.filter((shift) => shift.membershipId === id);
+  if (named.some((id) => !settled.includes(id) && shiftsOf(id).length === 0)) throw new Refusal(409, "outside_shift");
+  if (settled.includes(want.groomerId)) return limits;
 
   const performed = await tx
     .select({ serviceId: s.staffServices.serviceId })
@@ -271,9 +298,11 @@ async function staffFor(tx: Transaction, businessId: string, want: Staffing): Pr
       ),
     );
   if (performed.length < want.serviceIds.length) throw new Refusal(409, "staff_cannot_perform_service");
-  const present = await working(tx, businessId, named, want.locationId, want.serviceDate);
-  if (named.some((id) => !present.some((shift) => shift.membershipId === id))) throw new Refusal(409, "outside_shift");
-  return new Map(members.map((member) => [member.id, { perDay: member.perDay, atOnce: member.atOnce }]));
+  const time = want.time;
+  if (time && !shiftsOf(want.groomerId).some((shift) => clock(shift.startsAt) <= time && time < clock(shift.endsAt))) {
+    throw new Refusal(409, "outside_shift");
+  }
+  return limits;
 }
 
 // ── Time: when the pet is dropped off ───────────────────────────────────────
@@ -299,7 +328,7 @@ async function dropOffTimes(
   location: Location,
   serviceDate: string,
   dropOff: DropOff,
-): Promise<{ from: Date; to: Date }> {
+): Promise<{ from: Date; to: Date; time?: string }> {
   const now = await nowAt(tx, location.timeZone);
   if (serviceDate < now.day) throw invalid("serviceDate", "past");
   const hours = await hoursOn(tx, business.id, location.id, serviceDate);
@@ -323,10 +352,15 @@ async function dropOffTimes(
   if (!business.offersExactTimes) throw new Refusal(409, "booking_mode_not_offered");
   const at = new Date(dropOff.exactTime);
   const [local] = await localTimes(tx, location.timeZone, [at]);
-  if (local!.day !== serviceDate || local!.time < clock(hours.opensAt) || local!.time >= clock(hours.closesAt)) {
+  if (
+    at.getTime() % minute !== 0 ||
+    local!.day !== serviceDate ||
+    local!.time < clock(hours.opensAt) ||
+    local!.time >= clock(hours.closesAt)
+  ) {
     throw invalid("dropOff.exactTime");
   }
-  return { from: at, to: at };
+  return { from: at, to: at, time: local!.time };
 }
 
 // ── The check itself ────────────────────────────────────────────────────────
@@ -357,6 +391,8 @@ interface Context {
   serviceIds: string[];
   /** The appointment being changed. Its own places count as free. */
   except?: string;
+  /** The pet's time at the location stays as it is, so the holding places are not checked again. */
+  sameStay?: boolean;
 }
 
 /**
@@ -369,7 +405,7 @@ async function mustFit(tx: Transaction, candidate: Load, limits: Map<string, Lim
   const span = { start: candidate.from, end: pickupOf(candidate) };
   await petIsFree(tx, business.id, context.petId, span, except);
   const others = (await loadsOn(tx, business.id, candidate.serviceDate, span)).filter((load) => load.id !== except);
-  const { left, limit } = room(candidate, others, limits, location.holdingPlaces);
+  const { left, limit } = room(candidate, others, limits, context.sameStay ? Infinity : location.holdingPlaces);
   if (left >= candidate.units) return;
 
   const open = await openTimes(tx, business.id, candidate, context);
@@ -548,7 +584,13 @@ export const getAvailability = salonRoute(
       const [moving] = await tx
         .select({ id: s.appointments.id })
         .from(s.appointments)
-        .where(and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, query.movingAppointmentId)));
+        .where(
+          and(
+            eq(s.appointments.businessId, businessId),
+            eq(s.appointments.id, query.movingAppointmentId),
+            eq(s.appointments.petId, pet.id),
+          ),
+        );
       if (!moving) throw invalid("movingAppointmentId");
     }
     const asking: Load = {
@@ -606,19 +648,20 @@ export const createAppointment = salonRoute(
       .from(s.appointments)
       .where(and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, body.id)));
     if (existing) throw taken("id");
-    await hold(tx, businessId, [body.serviceDate], body.petId);
+    await hold(tx, businessId, body.serviceDate, body.petId);
 
     const business = await businessOf(tx, businessId);
     const location = await openLocation(tx, businessId, body.locationId, "locationId");
     const pet = await bookablePet(tx, businessId, body.petId, "petId");
     const services = await quote(tx, businessId, pet, body.serviceIds);
-    const { from, to } = await dropOffTimes(tx, business, location, body.serviceDate, body.dropOff);
+    const { from, to, time } = await dropOffTimes(tx, business, location, body.serviceDate, body.dropOff);
     const limits = await staffFor(tx, businessId, {
       groomerId: body.groomerId,
       batherId: body.batherId ?? null,
       locationId: location.id,
       serviceDate: body.serviceDate,
       serviceIds: body.serviceIds,
+      time,
     });
     // Past the salon's no-show limit, front desk needs a deposit. An owner's own booking is the approval.
     const deposit = body.depositRequiredCents ?? 0;
@@ -764,27 +807,33 @@ export const rescheduleAppointment = salonRoute(
   "rescheduleAppointment",
   { ids: ["appointmentId"], body: rescheduleAppointmentBodySchema },
   async ({ tx, businessId, caller, ids, body, audit, change }) => {
+    await awayFromMerges(tx, businessId);
     const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     if (before.status !== "scheduled") throw await wrongStatus(tx, businessId, before);
-    await hold(tx, businessId, [body.serviceDate], before.petId);
+    await hold(tx, businessId, body.serviceDate, before.petId);
 
     const business = await businessOf(tx, businessId);
     const location = await openLocation(tx, businessId, before.locationId, "locationId");
+    await bookablePet(tx, businessId, before.petId, "petId");
     const services = await storedServices(tx, businessId, before.id);
     const serviceIds = services.map((service) => service.serviceId);
-    const { from, to } = await dropOffTimes(tx, business, location, body.serviceDate, body.dropOff);
+    const { from, to, time } = await dropOffTimes(tx, business, location, body.serviceDate, body.dropOff);
     const groomerId = body.groomerId ?? before.groomerId;
     const batherId = body.batherId === undefined ? before.batherId : body.batherId;
-    if (
-      body.serviceDate === before.serviceDate &&
-      sameMoment(from, before.dropOffFrom) &&
-      sameMoment(to, before.dropOffTo) &&
-      groomerId === before.groomerId &&
-      batherId === before.batherId
-    ) {
+    // A move is a change of time. New staff at the same time is not one: the customer has nothing new to agree to.
+    const moved =
+      body.serviceDate !== before.serviceDate || !sameMoment(from, before.dropOffFrom) || !sameMoment(to, before.dropOffTo);
+    if (!moved && groomerId === before.groomerId && batherId === before.batherId) {
       return shownAppointment(tx, businessId, caller, before);
     }
-    const limits = await staffFor(tx, businessId, { groomerId, batherId, locationId: location.id, serviceDate: body.serviceDate, serviceIds });
+    const limits = await staffFor(tx, businessId, {
+      groomerId,
+      batherId,
+      locationId: location.id,
+      serviceDate: body.serviceDate,
+      serviceIds,
+      time,
+    });
     const candidate: Load = { ...loadOf(before, services), serviceDate: body.serviceDate, groomerId, batherId, from, to };
     await mustFit(tx, candidate, limits, { business, location, petId: before.petId, serviceIds, except: before.id });
 
@@ -798,20 +847,23 @@ export const rescheduleAppointment = salonRoute(
         groomerId,
         batherId,
         // The customer agreed to the old time, not to this one.
-        confirmedAt: null,
-        confirmedBy: null,
+        ...(moved ? { confirmedAt: null, confirmedBy: null } : {}),
       })
       .where(and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, before.id)))
       .returning();
-    await announceMove(tx, businessId, after!, await change());
+    if (moved) await announceMove(tx, businessId, after!, await change());
     await audit({
-      action: "rescheduled",
+      action: moved ? "rescheduled" : "reassigned",
       entity: "appointment",
       entityId: before.id,
       changes: {
-        serviceDate: { from: before.serviceDate, to: body.serviceDate },
-        dropOffFrom: { from: before.dropOffFrom, to: from },
-        dropOffTo: { from: before.dropOffTo, to },
+        ...(moved
+          ? {
+              serviceDate: { from: before.serviceDate, to: body.serviceDate },
+              dropOffFrom: { from: before.dropOffFrom, to: from },
+              dropOffTo: { from: before.dropOffTo, to },
+            }
+          : {}),
         ...(groomerId === before.groomerId ? {} : { groomerId: { from: before.groomerId, to: groomerId } }),
         ...(batherId === before.batherId ? {} : { batherId: { from: before.batherId, to: batherId } }),
       },
@@ -824,13 +876,14 @@ export const reassignAppointment = salonRoute(
   "reassignAppointment",
   { ids: ["appointmentId"], body: reassignAppointmentBodySchema },
   async ({ tx, businessId, caller, ids, body, audit }) => {
+    await awayFromMerges(tx, businessId);
     const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     if (!["scheduled", "checked_in", "in_progress"].includes(before.status)) throw await wrongStatus(tx, businessId, before);
     const batherId = body.batherId === undefined ? before.batherId : body.batherId;
     if (body.groomerId === before.groomerId && batherId === before.batherId) {
       return shownAppointment(tx, businessId, caller, before);
     }
-    await hold(tx, businessId, [before.serviceDate], before.petId);
+    await hold(tx, businessId, before.serviceDate, before.petId);
 
     const business = await businessOf(tx, businessId);
     const [location] = await tx
@@ -845,9 +898,22 @@ export const reassignAppointment = salonRoute(
       locationId: before.locationId,
       serviceDate: before.serviceDate,
       serviceIds,
+      settled: [before.groomerId, ...(before.batherId ? [before.batherId] : [])],
     });
     const candidate: Load = { ...loadOf(before, services), groomerId: body.groomerId, batherId };
-    await mustFit(tx, candidate, limits, { business, location: location!, petId: before.petId, serviceIds, except: before.id });
+    // Someone whose part of the visit stays exactly as it was is not checked again.
+    for (const was of parts(loadOf(before, services))) {
+      const same = parts(candidate).some((now) => now.person === was.person && now.start === was.start && now.end === was.end);
+      if (same) limits.delete(was.person);
+    }
+    await mustFit(tx, candidate, limits, {
+      business,
+      location: location!,
+      petId: before.petId,
+      serviceIds,
+      except: before.id,
+      sameStay: true,
+    });
 
     const [after] = await tx
       .update(s.appointments)
@@ -871,14 +937,16 @@ export const replaceAppointmentServices = salonRoute(
   "replaceAppointmentServices",
   { ids: ["appointmentId"], body: replaceAppointmentServicesBodySchema },
   async ({ tx, businessId, caller, ids, body, audit }) => {
+    await awayFromMerges(tx, businessId);
     const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     if (before.status !== "scheduled") throw await wrongStatus(tx, businessId, before);
+    once(body.serviceIds);
     const kept = await storedServices(tx, businessId, before.id);
     const had = kept.map((service) => service.serviceId);
     if (had.length === body.serviceIds.length && body.serviceIds.every((id) => had.includes(id))) {
       return shownAppointment(tx, businessId, caller, before);
     }
-    await hold(tx, businessId, [before.serviceDate], before.petId);
+    await hold(tx, businessId, before.serviceDate, before.petId);
 
     const business = await businessOf(tx, businessId);
     const [location] = await tx
@@ -1007,7 +1075,7 @@ export const cancelAppointment = salonRoute(
 export const markNoShow = salonRoute("markNoShow", { ids: ["appointmentId"] }, async ({ tx, businessId, caller, ids, audit }) => {
   const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
   // Nobody is a no-show before their drop-off time has begun.
-  if (before.status !== "scheduled" || new Date() < before.dropOffFrom) throw await wrongStatus(tx, businessId, before);
+  if (before.status !== "scheduled" || (await clockNow(tx)) < before.dropOffFrom) throw await wrongStatus(tx, businessId, before);
   const after = await release(tx, businessId, caller.id, before, "no_show", null);
   await audit({ action: "no_show", entity: "appointment", entityId: before.id });
   return shownAppointment(tx, businessId, caller, after);

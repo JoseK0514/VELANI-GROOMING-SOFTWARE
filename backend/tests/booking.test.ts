@@ -12,6 +12,7 @@ import * as servicesRoutes from "@/app/api/v1/businesses/[businessId]/appointmen
 import * as appointmentsRoutes from "@/app/api/v1/businesses/[businessId]/appointments/route";
 import * as availabilityRoutes from "@/app/api/v1/businesses/[businessId]/availability/route";
 import * as customerRoutes from "@/app/api/v1/businesses/[businessId]/customers/[customerId]/route";
+import * as mergeRoutes from "@/app/api/v1/businesses/[businessId]/customers/[customerId]/merge/route";
 import * as removeRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/remove/route";
 import * as dayRoutes from "@/app/api/v1/businesses/[businessId]/locations/[locationId]/days/[serviceDate]/route";
 import {
@@ -444,6 +445,9 @@ describe("booking", () => {
     await field(await send({ day: sunday }), "serviceDate", "closed");
     await field(await send({ time: "07:30" }), "dropOff.exactTime");
     await field(await send({ time: "17:00" }), "dropOff.exactTime");
+    // An exact time is a whole minute.
+    await field(await send({ dropOff: { exactTime: `${day}T13:07:33Z` } }), "dropOff.exactTime");
+    await field(await send({ serviceIds: Array.from({ length: 21 }, () => randomUUID()) }), "serviceIds", "too_long");
     // A moment that falls on another day at the location.
     await field(await send({ dropOff: { exactTime: `${day}T02:00:00Z` } }), "dropOff.exactTime");
     await field(await send({ dropOff: { exactTime: pr(day, "09:00"), windowId: randomUUID() } }), "dropOff");
@@ -482,6 +486,11 @@ describe("booking", () => {
     await owner.query("INSERT INTO time_off (business_id, membership_id, first_day, last_day) VALUES ($1, $2, $3, $3)", [salon.business, away, day]);
     await refusal(await send({ groomerId: away }), 409, "outside_shift");
     await refusal(await send({ groomerId: people.groomer.memberId, batherId: away }), 409, "outside_shift");
+    // Open, but before this groomer's shift begins.
+    const afternoons = await staff(null, null);
+    await owner.query("UPDATE staff_shifts SET starts_at = '12:00' WHERE membership_id = $1", [afternoons]);
+    await refusal(await send({ groomerId: afternoons, time: "11:30" }), 409, "outside_shift");
+    await ok(await send({ groomerId: afternoons, time: "12:00" }), 201, appointmentSchema);
     const removed = await staff(null, null);
     await owner.query("UPDATE memberships SET status = 'removed', removed_at = now() WHERE id = $1", [removed]);
     await field(await send({ groomerId: removed }), "groomerId");
@@ -732,6 +741,8 @@ describe("open times", () => {
     await field(await openTimes({ ...ask, groomerId: other.owner }), "groomerId");
     await field(await openTimes({ ...ask, batherId: people.front_desk.memberId }), "batherId");
     await field(await openTimes({ ...ask, movingAppointmentId: other.appointment }), "movingAppointmentId");
+    await field(await openTimes({ ...ask, movingAppointmentId: theirs }), "movingAppointmentId");
+    await field(await openTimes({ ...ask, serviceIds: Array.from({ length: 21 }, () => randomUUID()) }), "serviceIds", "too_long");
     await field(await openTimes({ ...ask, serviceDate: "next week" }), "serviceDate");
     const gone = await pet();
     await owner.query("UPDATE pets SET status = 'archived' WHERE id = $1", [gone.petId]);
@@ -772,7 +783,28 @@ describe("moving an appointment", () => {
     expect(same).toMatchObject({ version: second.version, bather: { id: groomer } });
     expect(same.messages).toHaveLength(2);
     expect(await ok(await move(booked.id, { ...again, batherId: null }), 200, appointmentSchema)).toMatchObject({ bather: null });
-    expect(await audits(booked.id)).toEqual(["created", "confirmed", "rescheduled", "rescheduled", "rescheduled"]);
+    expect(await audits(booked.id)).toEqual(["created", "confirmed", "rescheduled", "rescheduled", "reassigned"]);
+  });
+
+  it("keeps the confirmation and sends nothing when only the staff change", async () => {
+    const [first, second] = [await staff(null, null), await staff(null, null)];
+    const day = nextDay();
+    const booked = await book({ petId: salon.pet, groomerId: first, day });
+    await ok(await confirm(booked.id), 200, appointmentSchema);
+    const body = { serviceDate: day, dropOff: { exactTime: pr(day, "09:00") }, groomerId: second };
+    const same = await ok(await move(booked.id, body), 200, appointmentSchema);
+    expect(same).toMatchObject({ confirmed: true, groomer: { id: second }, messages: [] });
+    expect(await audits(booked.id)).toEqual(["created", "confirmed", "reassigned"]);
+  });
+
+  it("does not move the appointment of a pet that can no longer be booked", async () => {
+    const household = await pet();
+    const booked = await book({ petId: household.petId });
+    await owner.query("UPDATE pets SET status = 'deceased' WHERE id = $1", [household.petId]);
+    const day = nextDay();
+    await refusal(await move(booked.id, { serviceDate: day, dropOff: { exactTime: pr(day, "09:00") } }), 409, "pet_not_bookable");
+    // It can still be cancelled.
+    await ok(await cancel(booked.id), 200, appointmentSchema);
   });
 
   it("sends nothing to a household that has not agreed to messages", async () => {
@@ -855,6 +887,26 @@ describe("giving an appointment to someone else", () => {
     await refusal(await reassign(other.appointment, { groomerId: first }), 404, "not_found");
   });
 
+  it("does not check again someone whose part of the visit stays the same", async () => {
+    const [groomer, bather, another] = [await staff(null, null), await staff(null, null), await staff(null, null)];
+    const day = nextDay();
+    const booked = await book({ groomerId: groomer, batherId: bather, day, serviceIds: [salon.bath, salon.nails] });
+    await book({ groomerId: groomer, day });
+    // Since then the groomer stopped doing nails and lost that day's shift, and the owner lowered every limit below what is booked.
+    await owner.query("DELETE FROM staff_services WHERE membership_id = $1 AND service_id = $2", [groomer, salon.nails]);
+    await owner.query("DELETE FROM staff_shifts WHERE membership_id = $1", [groomer]);
+    await owner.query("UPDATE memberships SET max_pets_per_day = 1, max_pets_at_once = 1 WHERE id = $1", [groomer]);
+    await withSetting("locations", "holding_places", 1, async () => {
+      // Another bather takes the bath. The groomer's part is the same, so nothing about the groomer is asked again.
+      expect(await ok(await reassign(booked.id, { groomerId: groomer, batherId: another }), 200, appointmentSchema)).toMatchObject({
+        groomer: { id: groomer },
+        bather: { id: another },
+      });
+    });
+    // Without a bather the groomer would carry the bath too, which is more than before.
+    await full(await reassign(booked.id, { groomerId: groomer, batherId: null }), "groomer_day");
+  });
+
   it("is allowed until the pet is ready", async () => {
     const [first, second] = [await staff(null, null), await staff(null, null)];
     const booked = await book({ groomerId: first });
@@ -877,6 +929,8 @@ describe("changing the services", () => {
       const more = await ok(await services(booked.id, [salon.nails, salon.bath]), 200, appointmentSchema);
       expect(more).toMatchObject({ quotedFromCents: 5500, quotedToCents: 6500, expectedPickupAt: later(booked.dropOffFrom, 110), version: 2 });
       expect(more.serviceNames).toHaveLength(2);
+      // A list as long as the one it has, with one service twice, is not "no change".
+      await field(await services(booked.id, [salon.bath, salon.bath]), "serviceIds.1", "taken");
       // The same list in another order changes nothing.
       expect((await ok(await services(booked.id, [salon.bath, salon.nails]), 200, appointmentSchema)).version).toBe(2);
       const less = await ok(await services(booked.id, [salon.nails]), 200, appointmentSchema);
@@ -935,6 +989,7 @@ describe("confirming, cancelling and no-shows", () => {
     // Once the pet is checked in, the visit can only end completed.
     const arrived = await book();
     await force(arrived.id, "checked_in");
+    expect((await read(arrived.id)).nextActions).toEqual(["accept_price", "start", "mark_ready"]);
     await refusal(await cancel(arrived.id), 409, "invalid_transition");
     await refusal(await noShow(arrived.id), 409, "invalid_transition");
   });
@@ -1010,6 +1065,68 @@ describe("repeated and simultaneous changes", () => {
     }
   });
 
+  it("holds the same locks however the salon's id is spelled in the address", async () => {
+    const shouting = { ...as("owner"), business: salon.business.toUpperCase() };
+    const groomer = await staff(null, 1);
+    const day = nextDay();
+    const requests = await Promise.all(Array.from({ length: 6 }, () => booking({ groomerId: groomer, day })));
+    const answers = await Promise.all(requests.map((body, index) => create(body, index % 2 ? shouting : as("owner"))));
+    expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409, 409, 409, 409, 409]);
+    // The same pet at overlapping times: one booking, and the other is told why.
+    const { petId } = await pet();
+    const next = nextDay();
+    const pair = await Promise.all([
+      create(await booking({ petId, day: next, groomerId: await staff(null, null) }), shouting),
+      create(await booking({ petId, day: next, groomerId: await staff(null, null), time: "09:30" })),
+    ]);
+    expect(pair.map((answer) => answer.status).sort()).toEqual([201, 409]);
+    await refusal(pair.find((answer) => answer.status === 409)!, 409, "pet_overlap");
+  });
+
+  it("changes an appointment while its household is being merged, without either failing", async () => {
+    const merge = (from: string, into: string) =>
+      at(mergeRoutes.POST, "POST", `/customers/${from}/merge`, as("owner", { params: { customerId: from }, body: { intoCustomerId: into } }));
+    const [first, second] = [await staff(null, null), await staff(null, null)];
+    for (const step of ["move", "reassign", "services", "move"] as const) {
+      const [from, into] = [await pet(), await pet()];
+      const booked = await book({ petId: from.petId, groomerId: first });
+      const day = nextDay();
+      const changed =
+        step === "move"
+          ? move(booked.id, { serviceDate: day, dropOff: { exactTime: pr(day, "10:00") } })
+          : step === "reassign"
+            ? reassign(booked.id, { groomerId: second })
+            : services(booked.id, [salon.bath, salon.nails]);
+      const answers = await Promise.all([changed, merge(from.customerId, into.customerId)]);
+      expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+      expect((await read(booked.id)).customer.id).toBe(into.customerId);
+    }
+  });
+
+  it("counts a visit that runs past midnight against the next day's bookings", async () => {
+    // A location open around the clock on two days in a row, with one holding place.
+    let late = nextDay();
+    while (new Date(`${late}T00:00:00Z`).getUTCDay() === 6) late = nextDay();
+    const next = nextDay();
+    const days = [late, next].map((day) => new Date(`${day}T00:00:00Z`).getUTCDay());
+    const [nightOwl, earlyBird] = [await staff(null, null), await staff(null, null)];
+    await owner.query("BEGIN");
+    try {
+      await owner.query("UPDATE location_hours SET opens_at = '00:00', closes_at = '23:59' WHERE location_id = $1 AND weekday = ANY($2)", [salon.location, days]);
+      await owner.query("UPDATE staff_shifts SET starts_at = '00:00', ends_at = '23:59' WHERE membership_id = ANY($1)", [[nightOwl, earlyBird]]);
+      await owner.query("UPDATE locations SET holding_places = 1 WHERE id = $1", [salon.location]);
+      await owner.query("COMMIT");
+      const answers = await Promise.all([
+        create(await booking({ groomerId: nightOwl, day: late, time: "23:30" })),
+        create(await booking({ groomerId: earlyBird, day: next, time: "00:30" })),
+      ]);
+      expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
+    } finally {
+      await owner.query("UPDATE location_hours SET opens_at = '08:00', closes_at = '17:00' WHERE location_id = $1", [salon.location]);
+      await owner.query("UPDATE locations SET holding_places = 6 WHERE id = $1", [salon.location]);
+    }
+  });
+
   it("moves two appointments into each other's day without waiting on each other forever", async () => {
     const groomer = await staff(null, 1);
     const [dayA, dayB] = [nextDay(), nextDay()];
@@ -1075,7 +1192,8 @@ describe("reading appointments", () => {
     expect(await ids(`?petId=${household.petId}`, { token: outsider.token, business: other.business })).toEqual([]);
 
     const bad = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-    for (const cursor of ["nonsense", bad(["2027-05-03T13:00:00.000Z"]), bad(["yesterday", randomUUID()]), bad([5, 5])]) {
+    const year0 = bad(["0000-01-01T00:00:00Z", randomUUID()]);
+    for (const cursor of ["nonsense", bad(["2027-05-03T13:00:00.000Z"]), bad(["yesterday", randomUUID()]), bad([5, 5]), year0]) {
       await field(await at(appointmentsRoutes.GET, "GET", `/appointments?cursor=${cursor}`, as("owner")), "cursor");
     }
     await field(await at(appointmentsRoutes.GET, "GET", "/appointments?status=late", as("owner")), "status.0");

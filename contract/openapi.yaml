@@ -3853,6 +3853,7 @@ components:
             type: string
             format: uuid
           minItems: 1
+          maxItems: 20
           description: The services, each one once.
         groomerId:
           type: string
@@ -3962,6 +3963,7 @@ components:
             type: string
             format: uuid
           minItems: 1
+          maxItems: 20
           description: The services, each one once.
       required:
         - serviceIds
@@ -7927,15 +7929,16 @@ paths:
         limit: the groomer's pets per day, the groomer's pets in care at once,
         and the location's holding places. With `batherId`, the bath part counts
         against the bather's two limits instead of the groomer's, and a time is
-        listed only when both have room. With `movingAppointmentId`, the places
-        that appointment holds now are counted as free. Also gives the price
-        range and total minutes quoted for this pet. Exact times are offered on
-        the hour and the half hour, while the location is open and the groomer's
-        shift runs. Only the booking modes the salon offers are listed, and a
-        time that overlaps another appointment of the same pet is left out. A
-        groomer with no room that day is listed with nothing open, and so is
-        everyone on a day already gone or a day the location is closed. The
-        answer is a snapshot: the booking checks the limits again."
+        listed only when both have room. With `movingAppointmentId`, an
+        appointment of the same pet, the places that appointment holds now are
+        counted as free. Also gives the price range and total minutes quoted for
+        this pet. Exact times are offered on the hour and the half hour, while
+        the location is open and the groomer's shift runs. Only the booking
+        modes the salon offers are listed, and a time that overlaps another
+        appointment of the same pet is left out. A groomer with no room that day
+        is listed with nothing open, and so is everyone on a day already gone or
+        a day the location is closed. The answer is a snapshot: the booking
+        checks the limits again."
       tags:
         - scheduling
       security:
@@ -7967,6 +7970,7 @@ paths:
               type: string
               format: uuid
             minItems: 1
+            maxItems: 20
             description: Repeat the parameter for each service.
           required: true
           description: Repeat the parameter for each service.
@@ -8216,15 +8220,16 @@ paths:
         with `validation_failed` and the code `no_price`. A time agreed for this
         pet is split between bath and finish as the service splits its own. The
         groomer must perform every service, have a shift at the location on that
-        weekday and not be away. A bather must be one of the salon's groomers
-        and work that day, and need not be listed for the services. Staff who
-        were invited and have not signed in yet can be booked. An exact time
-        must fall inside the location's opening hours on the service date. A day
-        already gone is refused with the code `past`, and a day the location is
-        closed with `closed`. A large or extra-large dog takes two places where
-        the salon counts large dogs double. `capacity_full` names the limit that
-        is full and offers up to five open times on the same day, the groomer
-        asked for first.
+        weekday and not be away, and an exact time must fall inside one of the
+        groomer's shifts. A bather must be one of the salon's groomers and work
+        that day, and need not be listed for the services. Staff who were
+        invited and have not signed in yet can be booked. An exact time is a
+        whole minute inside the location's opening hours on the service date. A
+        day already gone is refused with the code `past`, and a day the location
+        is closed with `closed`. A large or extra-large dog takes two places
+        where the salon counts large dogs double. `capacity_full` names the
+        limit that is full and offers up to five open times on the same day, the
+        groomer asked for first.
       tags:
         - scheduling
       security:
@@ -8341,10 +8346,12 @@ paths:
         the household's primary contact, and only when that contact has a
         channel and has agreed to appointment messages. A move takes the
         confirmation back, because the customer agreed to the old time.
-        `groomerId` and `batherId` stay as they are when left out. A request for
-        the place the appointment already has changes nothing and sends nothing.
-        The new time is checked as a new booking is. Only while the appointment
-        is scheduled; after that it is refused with `invalid_transition`.
+        `groomerId` and `batherId` stay as they are when left out. A request
+        that keeps the day and the time and changes only the staff keeps the
+        confirmation and sends nothing, and one for the place the appointment
+        already has changes nothing. The new time is checked as a new booking
+        is. Only while the appointment is scheduled; after that it is refused
+        with `invalid_transition`.
       tags:
         - scheduling
       security:
@@ -8394,13 +8401,11 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "409":
           description: "The change cannot be applied as sent. Codes: `capacity_full`,
-            `pet_overlap`, `pet_not_bookable`, `service_retired`,
-            `staff_cannot_perform_service`, `outside_shift`,
-            `booking_mode_not_offered`, `deposit_required`,
-            `invalid_transition`, `idempotency_key_reused`. With
-            `capacity_full`, `data` has the shape of
-            `#/components/schemas/CapacityFullData`: the limit that is full and
-            nearby times that still have room. With `invalid_transition` or
+            `pet_overlap`, `pet_not_bookable`, `staff_cannot_perform_service`,
+            `outside_shift`, `booking_mode_not_offered`, `invalid_transition`,
+            `idempotency_key_reused`. With `capacity_full`, `data` has the shape
+            of `#/components/schemas/CapacityFullData`: the limit that is full
+            and nearby times that still have room. With `invalid_transition` or
             `correction_not_allowed`, `data` has the shape of
             `#/components/schemas/StatusConflictData`: the status the
             appointment has now, who changed it last and when."
@@ -8421,7 +8426,8 @@ paths:
       summary: Gives an appointment to another groomer or bather.
       description: Allowed until the pet is ready. A new groomer must perform the
         services, work that day and have room under their limits. A new bather
-        must work that day and have room. `batherId` left out keeps the bather,
+        must work that day and have room. Someone whose part of the visit does
+        not change is not checked again. `batherId` left out keeps the bather,
         and null takes the bather off.
       tags:
         - scheduling

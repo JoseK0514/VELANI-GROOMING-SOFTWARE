@@ -357,7 +357,7 @@ export const dropOffChoiceSchema = z
     { unionPreferredType: "oneOf" },
   );
 
-const serviceIdsSchema = z.array(idSchema).min(1).openapi({
+const serviceIdsSchema = z.array(idSchema).min(1).max(20).openapi({
   description: "The services, each one once.",
 });
 
@@ -479,7 +479,7 @@ export const getAvailabilityQuerySchema = z.object({
   locationId: idSchema,
   serviceDate: calendarDaySchema,
   petId: idSchema,
-  serviceIds: z.array(idSchema).min(1).openapi({
+  serviceIds: z.array(idSchema).min(1).max(20).openapi({
     description: "Repeat the parameter for each service.",
   }),
   groomerId: idSchema.optional().openapi({ description: "Limits the answer to one groomer." }),

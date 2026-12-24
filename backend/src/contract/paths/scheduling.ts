@@ -26,7 +26,7 @@ export function registerSchedulingPaths({ op }: Api): void {
     tag: "scheduling",
     summary: "Shows when a pet can be booked for the chosen services on one day.",
     description:
-      "For each groomer who performs every service asked for and works that day, lists the drop-off windows and exact times that pass every limit: the groomer's pets per day, the groomer's pets in care at once, and the location's holding places. With `batherId`, the bath part counts against the bather's two limits instead of the groomer's, and a time is listed only when both have room. With `movingAppointmentId`, the places that appointment holds now are counted as free. Also gives the price range and total minutes quoted for this pet. Exact times are offered on the hour and the half hour, while the location is open and the groomer's shift runs. Only the booking modes the salon offers are listed, and a time that overlaps another appointment of the same pet is left out. A groomer with no room that day is listed with nothing open, and so is everyone on a day already gone or a day the location is closed. The answer is a snapshot: the booking checks the limits again.",
+      "For each groomer who performs every service asked for and works that day, lists the drop-off windows and exact times that pass every limit: the groomer's pets per day, the groomer's pets in care at once, and the location's holding places. With `batherId`, the bath part counts against the bather's two limits instead of the groomer's, and a time is listed only when both have room. With `movingAppointmentId`, an appointment of the same pet, the places that appointment holds now are counted as free. Also gives the price range and total minutes quoted for this pet. Exact times are offered on the hour and the half hour, while the location is open and the groomer's shift runs. Only the booking modes the salon offers are listed, and a time that overlaps another appointment of the same pet is left out. A groomer with no room that day is listed with nothing open, and so is everyone on a day already gone or a day the location is closed. The answer is a snapshot: the booking checks the limits again.",
     roles: office,
     query: getAvailabilityQuerySchema,
     conflicts: ["pet_not_bookable", "service_retired"],
@@ -66,7 +66,7 @@ export function registerSchedulingPaths({ op }: Api): void {
     tag: "scheduling",
     summary: "Books a pet for a day, a groomer and a drop-off time.",
     description:
-      "The three limits are checked and the place is taken together, so two bookings can never take the last place. The price range and the minutes are stored as quoted, and later catalog changes do not alter them. `deposit_required` is returned to front desk when the household is past the salon's no-show limit and `depositRequiredCents` is missing or zero; a booking made by an owner counts as the manual approval. Each service is quoted at the price agreed for this pet, or else at the service's price for the pet's size; a service with neither is refused with `validation_failed` and the code `no_price`. A time agreed for this pet is split between bath and finish as the service splits its own. The groomer must perform every service, have a shift at the location on that weekday and not be away. A bather must be one of the salon's groomers and work that day, and need not be listed for the services. Staff who were invited and have not signed in yet can be booked. An exact time must fall inside the location's opening hours on the service date. A day already gone is refused with the code `past`, and a day the location is closed with `closed`. A large or extra-large dog takes two places where the salon counts large dogs double. `capacity_full` names the limit that is full and offers up to five open times on the same day, the groomer asked for first.",
+      "The three limits are checked and the place is taken together, so two bookings can never take the last place. The price range and the minutes are stored as quoted, and later catalog changes do not alter them. `deposit_required` is returned to front desk when the household is past the salon's no-show limit and `depositRequiredCents` is missing or zero; a booking made by an owner counts as the manual approval. Each service is quoted at the price agreed for this pet, or else at the service's price for the pet's size; a service with neither is refused with `validation_failed` and the code `no_price`. A time agreed for this pet is split between bath and finish as the service splits its own. The groomer must perform every service, have a shift at the location on that weekday and not be away, and an exact time must fall inside one of the groomer's shifts. A bather must be one of the salon's groomers and work that day, and need not be listed for the services. Staff who were invited and have not signed in yet can be booked. An exact time is a whole minute inside the location's opening hours on the service date. A day already gone is refused with the code `past`, and a day the location is closed with `closed`. A large or extra-large dog takes two places where the salon counts large dogs double. `capacity_full` names the limit that is full and offers up to five open times on the same day, the groomer asked for first.",
     roles: office,
     body: createAppointmentBodySchema,
     conflicts: bookingConflicts,
@@ -92,11 +92,19 @@ export function registerSchedulingPaths({ op }: Api): void {
     operationId: "rescheduleAppointment",
     tag: "scheduling",
     summary: "Moves an appointment to another day or drop-off time.",
-    description: `The old place is released and the new one is taken together, or nothing changes. Each move queues one reschedule message to the customer, so an appointment moved twice sends two. The message goes to the household's primary contact, and only when that contact has a channel and has agreed to appointment messages. A move takes the confirmation back, because the customer agreed to the old time. \`groomerId\` and \`batherId\` stay as they are when left out. A request for the place the appointment already has changes nothing and sends nothing. The new time is checked as a new booking is. ${onlyWhileScheduled}`,
+    description: `The old place is released and the new one is taken together, or nothing changes. Each move queues one reschedule message to the customer, so an appointment moved twice sends two. The message goes to the household's primary contact, and only when that contact has a channel and has agreed to appointment messages. A move takes the confirmation back, because the customer agreed to the old time. \`groomerId\` and \`batherId\` stay as they are when left out. A request that keeps the day and the time and changes only the staff keeps the confirmation and sends nothing, and one for the place the appointment already has changes nothing. The new time is checked as a new booking is. ${onlyWhileScheduled}`,
     roles: office,
     params: ids("appointmentId"),
     body: rescheduleAppointmentBodySchema,
-    conflicts: [...bookingConflicts, "invalid_transition"],
+    conflicts: [
+      "capacity_full",
+      "pet_overlap",
+      "pet_not_bookable",
+      "staff_cannot_perform_service",
+      "outside_shift",
+      "booking_mode_not_offered",
+      "invalid_transition",
+    ],
     ok: { description: "The appointment at its new time.", schema: appointmentSchema },
   });
 
@@ -107,7 +115,7 @@ export function registerSchedulingPaths({ op }: Api): void {
     tag: "scheduling",
     summary: "Gives an appointment to another groomer or bather.",
     description:
-      "Allowed until the pet is ready. A new groomer must perform the services, work that day and have room under their limits. A new bather must work that day and have room. `batherId` left out keeps the bather, and null takes the bather off.",
+      "Allowed until the pet is ready. A new groomer must perform the services, work that day and have room under their limits. A new bather must work that day and have room. Someone whose part of the visit does not change is not checked again. `batherId` left out keeps the bather, and null takes the bather off.",
     roles: office,
     params: ids("appointmentId"),
     body: reassignAppointmentBodySchema,

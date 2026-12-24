@@ -6,6 +6,16 @@
 | Staging | Vercel project `velani-grooming-staging` | Neon project `velani-grooming-staging` | Every push to `main` |
 | Production | Not created yet | Not created yet | Not yet |
 
+## Addresses
+
+The domain is `velanigroom.com`. Its DNS is managed in Vercel.
+
+| Address | What it is |
+| --- | --- |
+| `https://api-staging.velanigroom.com/api/v1` | The staging API |
+| `codes@velanigroom.com` | The sender of sign-in codes. The domain is verified in Resend. |
+| `velanigroom.com`, `api.velanigroom.com` | Kept for production. They point at nothing yet. |
+
 ## How a deployment works
 
 The build runs `npm run build:deploy`, which applies pending migrations with
@@ -69,7 +79,5 @@ Both flags must be `false` for both roles.
 
 - Preview deployments have no database. Each pull request should get its own
   database branch; until then a preview builds but its health check answers 503.
-- Sign-in codes cannot be emailed until a sending domain is verified in Resend
-  and the two email variables are set.
-- Staging sits behind Vercel sign-in. The iPhone app needs a domain before it
-  can call it.
+- Nothing emails a person who was invited to a salon yet. They see the
+  invitation when they sign in.

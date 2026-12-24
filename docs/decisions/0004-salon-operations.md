@@ -49,6 +49,31 @@ compares each answer with the contract file.
   so that answer cannot be used to find one.
 - **Lists.** Lists in a request have a maximum, so a request that passes
   the checks always fits in one statement.
+- **Booking and the limits.** A booking checks the groomer's pets per
+  day, the groomer's pets in care at once and the location's holding
+  places, and writes the appointment in the same transaction. The rules
+  themselves are plain functions with no database in them
+  (`server/salon/capacity.ts`), so they are tested on their own.
+- **What a booking holds while it runs.** The day it is for and the day
+  after, because a visit can run past midnight; the pet; and the rows of
+  the groomer and the bather, so that removing a staff member and booking
+  them cannot pass each other. A change to an appointment first waits for
+  any merge of households, then holds the appointment, then the days. A
+  merge holds the same things in the same order. The names of these locks
+  are built from the salon's id in lower case, whatever the address used.
+- **Times of day.** A location's opening hours, drop-off windows and
+  shifts are times at the location. The database turns them into moments
+  with the location's time zone, so daylight saving is its job and not
+  the app's.
+- **A move is a change of time.** Moving an appointment takes the
+  customer's confirmation back and queues one message. New staff at the
+  same time does neither.
+- **No price, no booking.** A service with no price for the pet's size,
+  and none agreed for that pet, is refused instead of booked at zero.
+- **Not indexed yet.** The capacity check reads a salon's appointments by
+  time. Every index begins with the salon, so the read stays inside one
+  salon, which is fast at the size of a small salon. An index by time is
+  the first thing to add if a salon's history grows large.
 
 ## What it does not do
 
