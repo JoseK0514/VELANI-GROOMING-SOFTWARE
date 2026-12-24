@@ -1,0 +1,113 @@
+# What to review with Rams
+
+This lists every piece of interface built so far, in the order worth
+reviewing. No Rams review has run on any of it: the account connected to the
+session that wrote it had no credits left.
+
+## Rules
+
+They come from the owner and from `CLAUDE.md`.
+
+- Send only interface code: the files listed below. Never send `backend/`,
+  `contract/`, credentials, configuration or customer information.
+- Use `quick_review`, with `via` set to `rules` where the tool accepts it.
+  A scored `review_files` run or a whole-repository review needs the owner's
+  approval first.
+- Read each finding before acting on it. Do not apply a generated patch
+  without reading it, and do not weaken accessibility to make a finding go
+  away.
+- After a fix, run `verify_fixes` and look at the screen itself. A Rams result
+  is one input.
+- If a check does not run, say so.
+
+## 1. The design system
+
+Seven files. Every screen is built from these, so a problem here repeats on
+every screen.
+
+- `ios/VelaniGroom/Design/Palette.swift`: colors, each with a light and a dark value
+- `ios/VelaniGroom/Design/Metrics.swift`: spacing and sizes
+- `ios/VelaniGroom/Design/PrimaryButtonStyle.swift`: the orange button and its unavailable state
+- `ios/VelaniGroom/Design/StatusNote.swift`: the line that reports an error, a warning or a success
+- `ios/VelaniGroom/Design/PawProgress.swift`: the paw shown while the app waits for the server
+- `ios/VelaniGroom/Design/Wordmark.swift`: the VELANI mark
+- `ios/VelaniGroom/Design/FactRow.swift`: a label with its value
+
+## 2. Sign-in and the way into a salon
+
+Eight files. These are the first real screens.
+
+- `ios/VelaniGroom/Entry/EntryPage.swift`: the layout, field, link and card these screens share
+- `ios/VelaniGroom/SignIn/SignInView.swift`: email, then the eight-digit code
+- `ios/VelaniGroom/Salon/InvitationView.swift`: accept or decline an invitation
+- `ios/VelaniGroom/Salon/NoSalonView.swift`: a person no salon has invited
+- `ios/VelaniGroom/Salon/CreateSalonView.swift`: create a salon
+- `ios/VelaniGroom/Salon/SalonPickerView.swift`: choose between several salons
+- `ios/VelaniGroom/Shell/HomeView.swift`: the account screen that stands in until Today exists
+- `ios/VelaniGroom/Shell/SessionView.swift`: launch, and no connection at launch
+
+## 3. Debug only
+
+Three files that never reach a customer. Review them last, or skip them.
+
+- `ios/VelaniGroom/Gallery/DesignGallery.swift`
+- `ios/VelaniGroom/Gallery/DebugScene.swift`
+- `ios/VelaniGroom/App/VelaniGroomApp.swift`
+
+## 4. The prototype
+
+- `design/prototype/index.html`
+
+One HTML file with its styles inside. It holds the screens not yet built in
+SwiftUI: Today, the visit workflow, Calendar, Clients and More. Read
+`design/prototype/README.md` first.
+
+## Not interface code
+
+Do not send these. They hold each screen's decisions and the calls to the
+server: every file in `ios/VelaniGroom/API` and `ios/VelaniGroom/Account`,
+and `SignInModel.swift`, `InvitationModel.swift` and `CreateSalonModel.swift`.
+
+## Seeing the screens
+
+Each build of the iPhone app on GitHub saves a picture of every state of
+every screen, in English and light, Spanish and dark, and the largest text
+size. They are attached to the latest `iPhone app` run on `main` as
+`gallery-screenshots`.
+
+```bash
+gh run list --workflow "iPhone app" --branch main --limit 1
+```
+
+```bash
+gh run download <run id> -n gallery-screenshots
+```
+
+On a Mac, a debug build opens one state with a launch argument such as
+`-scene signInWrongCode`. The names are in `Gallery/DebugScene.swift`.
+
+## Decisions a finding must not undo
+
+The owner made these. If Rams argues against one, record the finding and
+leave the code.
+
+- The brand orange is `#EC6A24`, and a label on it is black.
+- No tinted pill buttons, and no summary lines joined by dots.
+- An unavailable button stays easy to read.
+- Brand color is used sparingly. Every screen adapts to light and dark.
+- Spanish addresses the reader as "usted".
+- Loading, error and empty states are written for this app. No generic spinners or alerts.
+- Text uses the system text styles, so it grows with the person's text size.
+
+## Already known
+
+- At the largest text size in Spanish, a long email address breaks across
+  lines with a hyphen.
+- The account screen is a placeholder.
+
+## Where findings go
+
+Write them to `docs/rams-findings.md`: the file and line, what Rams said,
+whether you confirmed it on the screen, and what you changed. The next screen
+under construction is Today, in `ios/VelaniGroom/Today`, so leave that folder
+to the session building it.

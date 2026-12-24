@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VELANI grooming app prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#A8430D}a:hover{color:#8B380C}
+.light{--bg:#F2F2F7;--card:#FFFFFF;--text:#000000;--sub:#6B6B70;--line:#E3E3E8;--fill:#E4E4EA;--accT:#A8430D;--green:#1E7B34;--on:#34C759;--red:#C4261D;--yel:#8A5A00;--bar:rgba(249,249,251,.94)}
+.dark{--bg:#000000;--card:#1C1C1E;--text:#FFFFFF;--sub:#A1A1A6;--line:#38383A;--fill:#2C2C2E;--accT:#FFA873;--green:#30D158;--on:#30D158;--red:#FF6961;--yel:#FFD60A;--bar:rgba(22,22,24,.94)}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{opacity:.6}
+button:focus-visible{outline:2px solid var(--accT);outline-offset:2px}
+@keyframes toe{0%,100%{opacity:.25}30%{opacity:1}}
+@keyframes tilt{0%,62%,100%{transform:rotate(0)}70%,88%{transform:rotate(-9deg)}}
+@keyframes rise{from{transform:translateY(40px);opacity:0}}
+.paw>*{opacity:.25;animation:toe 1.2s ease-in-out infinite}.paw>:nth-child(2){animation-delay:.12s}.paw>:nth-child(3){animation-delay:.24s}.paw>:nth-child(4){animation-delay:.36s}.paw>:nth-child(5){animation-delay:.5s}
+.pup{transform-origin:50% 78%;animation:tilt 5s ease-in-out infinite}
+.sheet{animation:rise .28s cubic-bezier(.2,.8,.2,1)}
+.knob{transition:transform .2s}
+input{font:inherit}
+input::placeholder{color:var(--sub);opacity:1}
+.field:focus-within{outline:2px solid var(--accT);outline-offset:-2px;border-radius:12px}
+@media (prefers-reduced-motion: reduce){.paw>*{animation:none;opacity:.8}.pup,.sheet{animation:none}.knob{transition:none}}
+</style>
+</helmet>
+<div class="{{theme}}" style="min-height: 100vh; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; -webkit-font-smoothing: antialiased">
+<div style="max-width: 430px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column">
+
+<sc-if value="{{onToday}}" hint-placeholder-val="{{true}}">
+<header style="padding: calc(20px + env(safe-area-inset-top)) 20px 12px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{dateLine}}</span>
+<h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{title}}</h1>
+</header>
+<main style="flex: 1; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 24px">
+<sc-if value="{{offline}}" hint-placeholder-val="{{false}}">
+<div role="status" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--fill)">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="flex: none"><path d="M3 9a14 14 0 0 1 18 0M6.5 12.5a9 9 0 0 1 11 0M10 16a4 4 0 0 1 4 0M4 4l16 16"/></svg>
+<span style="font-size: 15px; line-height: 20px">{{offlineText}}</span>
+</div>
+</sc-if>
+<sc-for list="{{sections}}" as="sec" hint-placeholder-count="3">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; padding: 0 4px; font-size: 20px; line-height: 25px; font-weight: 700">{{sec.title}} <span style="font-weight: 400; color: var(--sub)">{{sec.count}}</span></h2>
+<div style="background: var(--card); border-radius: 16px; overflow: hidden">
+<sc-for list="{{sec.pets}}" as="pet" hint-placeholder-count="2">
+<div style="margin-left: 16px; border-top: {{pet.sep}}">
+<button data-t="row" onClick="{{pet.open}}" style="width: 100%; min-height: 84px; padding: 10px 14px 10px 0; display: flex; align-items: center; gap: 12px; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px; font-weight: 600">{{pet.name}}</span>
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{pet.who}}</span>
+<span style="font-size: 15px; line-height: 20px; color: {{pet.tone}}">{{pet.meta}}</span>
+</span>
+<sc-if value="{{pet.hasTrail}}" hint-placeholder-val="{{false}}">
+<span style="flex: none; font-size: 15px; line-height: 20px; color: var(--sub)">{{pet.trail}}</span>
+</sc-if>
+<sc-if value="{{pet.isProcessing}}" hint-placeholder-val="{{false}}">
+<span role="status" style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--sub)"><svg class="paw" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="flex: none"><ellipse cx="5.4" cy="11" rx="1.9" ry="2.3"/><ellipse cx="9.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="14.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="18.6" cy="11" rx="1.9" ry="2.3"/><path d="M12 11.6c-3 0-5.7 2.9-5.7 5.4 0 1.8 1.4 2.8 3 2.8 1.2 0 1.8-.5 2.7-.5s1.5.5 2.7.5c1.6 0 3-1 3-2.8 0-2.5-2.7-5.4-5.7-5.4z"/></svg>{{savingText}}</span>
+</sc-if>
+<sc-if value="{{pet.isSaved}}" hint-placeholder-val="{{false}}">
+<span role="status" style="flex: none; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--green)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{savedText}}</span>
+</sc-if>
+<sc-if value="{{pet.isIdle}}" hint-placeholder-val="{{true}}">
+<svg aria-hidden="true" width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--sub); opacity: .55"><path d="M1.5 1.5L7.5 8l-6 6.5"/></svg>
+</sc-if>
+</button>
+<sc-if value="{{pet.hasNote}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 14px 4px 0">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex: none; color: {{pet.noteColor}}"><circle cx="12" cy="12" r="9"/><path d="{{pet.noteIcon}}"/></svg>
+<span style="flex: 1; min-width: 0; padding: 10px 0; font-size: 15px; line-height: 20px"><strong style="font-weight: 600; color: {{pet.noteColor}}">{{pet.noteHead}}</strong> {{pet.note}}</span>
+<sc-if value="{{pet.hasFix}}" hint-placeholder-val="{{false}}">
+<button onClick="{{pet.fix}}" style="min-height: 44px; padding: 0 2px; font-size: 16px; font-weight: 600; color: var(--accT); white-space: nowrap">{{pet.fixLabel}}</button>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+
+<section style="margin-top: 8px; border: 1px dashed var(--sub); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 17px; line-height: 22px; font-weight: 600">{{ctlTitle}}</h2>
+<span style="font-size: 13px; line-height: 18px; color: var(--sub)">{{ctlNote}}</span>
+</div>
+<sc-for list="{{controls}}" as="c" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; line-height: 18px; color: var(--sub)">{{c.label}}</span>
+<div style="display: flex; gap: 2px; padding: 2px; border-radius: 11px; background: var(--fill)">
+<sc-for list="{{c.options}}" as="o" hint-placeholder-count="2">
+<button data-t="{{o.t}}" onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="flex: 1; min-height: 44px; border-radius: 9px; font-size: 15px; font-weight: {{o.weight}}; background: {{o.bg}}; box-shadow: {{o.shadow}}">{{o.label}}</button>
+</sc-for>
+</div>
+</div>
+</sc-for>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; line-height: 18px; color: var(--sub)">{{labelTitle}}</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{labelOptions}}" as="o" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="min-height: 50px; border-radius: 14px; background: #EC6A24; color: {{o.color}}; font-size: 17px; font-weight: 600; outline: {{o.ring}}; outline-offset: 3px">{{o.sample}}</button>
+<span style="font-size: 13px; line-height: 18px; color: var(--sub)">{{o.caption}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+<button onClick="{{reset}}" style="align-self: flex-start; min-height: 44px; font-size: 16px; font-weight: 600; color: var(--accT)">{{resetLabel}}</button>
+</section>
+</main>
+</sc-if>
+
+<sc-if value="{{onVisit}}" hint-placeholder-val="{{false}}">
+<main style="flex: 1; padding: calc(8px + env(safe-area-inset-top)) 16px 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<button data-t="back" onClick="{{back}}" style="min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: 17px; color: var(--accT)"><svg aria-hidden="true" width="10" height="18" viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 1.5L1.5 8l6 6.5"/></svg>{{backLabel}}</button>
+<sc-if value="{{v.hasEdit}}" hint-placeholder-val="{{false}}">
+<button data-t="edit" onClick="{{v.edit}}" style="min-height: 44px; padding: 0 4px; font-size: 17px; color: var(--accT)">{{v.editLabel}}</button>
+</sc-if>
+</div>
+<header style="padding: 0 4px; display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{v.name}}</h1>
+<span style="font-size: 17px; line-height: 22px; color: var(--sub)">{{v.who}}</span>
+<span style="font-size: 17px; line-height: 22px; color: {{v.tone}}">{{v.status}}</span>
+</header>
+<sc-if value="{{v.hasAlert}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--card)">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--yel)"><path d="M12 3.5l9.5 16.5h-19zM12 10v4.5M12 17.4v.1"/></svg>
+<span style="font-size: 17px; line-height: 22px">{{v.alert}}</span>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-if value="{{v.hasNote}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 8px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex: none; color: {{v.noteColor}}"><circle cx="12" cy="12" r="9"/><path d="{{v.noteIcon}}"/></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px"><strong style="font-weight: 600; color: {{v.noteColor}}">{{v.noteHead}}</strong> {{v.note}}</span>
+<sc-if value="{{v.hasFix}}" hint-placeholder-val="{{false}}">
+<button data-t="fix" onClick="{{v.fix}}" style="min-height: 44px; padding: 0 2px; font-size: 16px; font-weight: 600; color: var(--accT); white-space: nowrap">{{v.fixLabel}}</button>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{v.isProcessing}}" hint-placeholder-val="{{false}}">
+<div role="status" style="min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; color: var(--sub)"><svg class="paw" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="flex: none"><ellipse cx="5.4" cy="11" rx="1.9" ry="2.3"/><ellipse cx="9.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="14.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="18.6" cy="11" rx="1.9" ry="2.3"/><path d="M12 11.6c-3 0-5.7 2.9-5.7 5.4 0 1.8 1.4 2.8 3 2.8 1.2 0 1.8-.5 2.7-.5s1.5.5 2.7.5c1.6 0 3-1 3-2.8 0-2.5-2.7-5.4-5.7-5.4z"/></svg>{{savingText}}</div>
+</sc-if>
+<sc-if value="{{v.isSaved}}" hint-placeholder-val="{{false}}">
+<div role="status" style="min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 600; color: var(--green)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{savedText}}</div>
+</sc-if>
+<sc-if value="{{v.showPrimary}}" hint-placeholder-val="{{true}}">
+<button data-t="primary" onClick="{{v.primaryAct}}" style="min-height: 52px; border-radius: 14px; background: #EC6A24; color: {{labelColor}}; font-size: 17px; font-weight: 600">{{v.primary}}</button>
+</sc-if>
+</div>
+<sc-if value="{{v.hasList}}" hint-placeholder-val="{{false}}">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 25px; font-weight: 700">{{v.listTitle}}</h2>
+<sc-if value="{{v.hasListAct}}" hint-placeholder-val="{{false}}">
+<button data-t="listact" onClick="{{v.listAct}}" style="min-height: 44px; margin: -10px 0; font-size: 17px; color: var(--accT)">{{v.listActLabel}}</button>
+</sc-if>
+</div>
+<div style="background: var(--card); border-radius: 16px; overflow: hidden">
+<sc-for list="{{v.list}}" as="pet" hint-placeholder-count="1">
+<div style="margin-left: 16px; border-top: {{pet.sep}}">
+<button data-t="row" onClick="{{pet.open}}" style="width: 100%; min-height: 84px; padding: 10px 14px 10px 0; display: flex; align-items: center; gap: 12px; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px; font-weight: 600">{{pet.name}}</span>
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{pet.who}}</span>
+<span style="font-size: 15px; line-height: 20px; color: {{pet.tone}}">{{pet.meta}}</span>
+</span>
+<sc-if value="{{pet.hasTrail}}" hint-placeholder-val="{{false}}">
+<span style="flex: none; font-size: 15px; line-height: 20px; color: var(--sub)">{{pet.trail}}</span>
+</sc-if>
+<sc-if value="{{pet.isProcessing}}" hint-placeholder-val="{{false}}">
+<span role="status" style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--sub)"><svg class="paw" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="flex: none"><ellipse cx="5.4" cy="11" rx="1.9" ry="2.3"/><ellipse cx="9.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="14.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="18.6" cy="11" rx="1.9" ry="2.3"/><path d="M12 11.6c-3 0-5.7 2.9-5.7 5.4 0 1.8 1.4 2.8 3 2.8 1.2 0 1.8-.5 2.7-.5s1.5.5 2.7.5c1.6 0 3-1 3-2.8 0-2.5-2.7-5.4-5.7-5.4z"/></svg>{{savingText}}</span>
+</sc-if>
+<sc-if value="{{pet.isSaved}}" hint-placeholder-val="{{false}}">
+<span role="status" style="flex: none; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--green)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{savedText}}</span>
+</sc-if>
+<sc-if value="{{pet.isIdle}}" hint-placeholder-val="{{true}}">
+<svg aria-hidden="true" width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--sub); opacity: .55"><path d="M1.5 1.5L7.5 8l-6 6.5"/></svg>
+</sc-if>
+</button>
+<sc-if value="{{pet.hasNote}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 14px 4px 0">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex: none; color: {{pet.noteColor}}"><circle cx="12" cy="12" r="9"/><path d="{{pet.noteIcon}}"/></svg>
+<span style="flex: 1; min-width: 0; padding: 10px 0; font-size: 15px; line-height: 20px"><strong style="font-weight: 600; color: {{pet.noteColor}}">{{pet.noteHead}}</strong> {{pet.note}}</span>
+<sc-if value="{{pet.hasFix}}" hint-placeholder-val="{{false}}">
+<button onClick="{{pet.fix}}" style="min-height: 44px; padding: 0 2px; font-size: 16px; font-weight: 600; color: var(--accT); white-space: nowrap">{{pet.fixLabel}}</button>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{v.hasPhotos}}" hint-placeholder-val="{{false}}">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 25px; font-weight: 700">{{v.photosTitle}}</h2>
+<sc-if value="{{v.hasPhotoAct}}" hint-placeholder-val="{{false}}">
+<button data-t="addphoto" onClick="{{v.photoAct}}" style="min-height: 44px; margin: -10px 0; font-size: 17px; color: var(--accT)">{{v.photoActLabel}}</button>
+</sc-if>
+</div>
+<sc-if value="{{v.hasPhotoTiles}}" hint-placeholder-val="{{false}}">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{v.photos}}" as="ph" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="aspect-ratio: 1 / 1; border-radius: 12px; background: var(--fill); display: flex; align-items: center; justify-content: center; color: var(--sub)">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16v11H4zM4 15l4.5-4 3.5 3 2.5-2 5.5 4.5M15.5 9.6v.1"/></svg>
+</div>
+<span style="padding: 0 2px; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px">{{ph.label}}</span>
+<span style="font-size: 13px; line-height: 18px; color: {{ph.tone}}">{{ph.at}}</span>
+<sc-if value="{{ph.isFail}}" hint-placeholder-val="{{false}}">
+<button data-t="rephoto" onClick="{{ph.retry}}" style="min-height: 44px; align-self: flex-start; font-size: 15px; font-weight: 600; color: var(--accT)">{{ph.retryLabel}}</button>
+</sc-if>
+</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{v.noPhotos}}" hint-placeholder-val="{{false}}">
+<div style="padding: 14px 16px; border-radius: 16px; background: var(--card); font-size: 15px; line-height: 20px; color: var(--sub)">{{v.photosEmpty}}</div>
+</sc-if>
+</section>
+</sc-if>
+<sc-if value="{{v.hasEmpty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="padding: 40px 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center">
+<svg class="pup" aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="color: var(--sub); margin-bottom: 10px"><path d="M11.25 16.25h1.5L12 17zM16 14v.5M4.42 11.247A13.152 13.152 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.702 11.702 0 0 0-.493-3.309M8 14v.5M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.497 7.497 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5"/></svg>
+<span style="font-size: 20px; line-height: 25px; font-weight: 600">{{v.emptyHead}}</span>
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{v.emptyText}}</span>
+</div>
+</sc-if>
+<sc-for list="{{v.groups}}" as="g" hint-placeholder-count="3">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 25px; font-weight: 700">{{g.title}}</h2>
+<sc-if value="{{g.hasAct}}" hint-placeholder-val="{{false}}">
+<button data-t="gact" onClick="{{g.act}}" style="min-height: 44px; margin: -10px 0; font-size: 17px; color: var(--accT)">{{g.actLabel}}</button>
+</sc-if>
+</div>
+<div style="background: var(--card); border-radius: 16px; overflow: hidden">
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+<sc-if value="{{r.isPlain}}" hint-placeholder-val="{{true}}">
+<div style="margin-left: 16px; border-top: {{r.sep}}; padding: 12px 14px 12px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 16px">
+<span style="min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px">{{r.k}}</span>
+<sc-if value="{{r.hasSub}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{r.sub}}</span>
+</sc-if>
+</span>
+<span style="flex: none; font-size: 17px; line-height: 22px; text-align: right; color: {{r.tone}}">{{r.v}}</span>
+</div>
+</sc-if>
+<sc-if value="{{r.isLink}}" hint-placeholder-val="{{false}}">
+<div style="margin-left: 16px; border-top: {{r.sep}}">
+<button data-t="link" onClick="{{r.open}}" style="width: 100%; min-height: 52px; padding: 8px 14px 8px 0; display: flex; align-items: center; gap: 12px; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px; color: {{r.ink}}">{{r.k}}</span>
+<sc-if value="{{r.hasSub}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{r.sub}}</span>
+</sc-if>
+</span>
+<span style="flex: none; font-size: 17px; line-height: 22px; color: {{r.tone}}">{{r.v}}</span>
+<svg aria-hidden="true" width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--sub); opacity: .55"><path d="M1.5 1.5L7.5 8l-6 6.5"/></svg>
+</button>
+</div>
+</sc-if>
+<sc-if value="{{r.isHref}}" hint-placeholder-val="{{false}}">
+<div style="margin-left: 16px; border-top: {{r.sep}}">
+<a data-t="href" href="{{r.href}}" style="min-height: 52px; box-sizing: border-box; padding: 8px 14px 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 17px; line-height: 22px; text-decoration: none; color: var(--accT)">
+<span>{{r.k}}</span>
+<span style="color: var(--sub)">{{r.v}}</span>
+</a>
+</div>
+</sc-if>
+</sc-for>
+</div>
+<sc-if value="{{g.hasFoot}}" hint-placeholder-val="{{false}}">
+<span style="padding: 0 4px; font-size: 13px; line-height: 18px; color: var(--sub)">{{g.foot}}</span>
+</sc-if>
+</section>
+</sc-for>
+<sc-for list="{{v.foot}}" as="l" hint-placeholder-count="0">
+<button data-t="foot" onClick="{{l.act}}" style="min-height: 52px; border-radius: 16px; background: var(--card); font-size: 17px; color: {{l.tone}}">{{l.label}}</button>
+</sc-for>
+</main>
+</sc-if>
+
+<sc-if value="{{onCalendar}}" hint-placeholder-val="{{false}}">
+<header style="padding: calc(20px + env(safe-area-inset-top)) 12px 12px 20px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{cal.month}}</span>
+<h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{cal.title}}</h1>
+</div>
+<sc-if value="{{cal.canAdd}}" hint-placeholder-val="{{true}}">
+<button data-t="new" onClick="{{cal.add}}" aria-label="{{cal.addLabel}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--accT)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</sc-if>
+</header>
+<main style="flex: 1; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; gap: 2px; padding: 2px; border-radius: 11px; background: var(--fill)">
+<sc-for list="{{cal.modes}}" as="o" hint-placeholder-count="2">
+<button data-t="{{o.t}}" onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="flex: 1; min-height: 40px; border-radius: 9px; font-size: 15px; font-weight: {{o.weight}}; background: {{o.bg}}; box-shadow: {{o.shadow}}">{{o.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{cal.isMonth}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div aria-hidden="true" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr))">
+<sc-for list="{{cal.letters}}" as="w" hint-placeholder-count="7">
+<span style="text-align: center; font-size: 13px; line-height: 16px; color: var(--sub)">{{w.t}}</span>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr))">
+<sc-for list="{{cal.cells}}" as="d" hint-placeholder-count="31">
+<button data-t="mday" onClick="{{d.pick}}" aria-pressed="{{d.on}}" aria-label="{{d.name}}" tabindex="{{d.tab}}" style="min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; visibility: {{d.vis}}">
+<span style="width: 34px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: {{d.weight}}; background: {{d.bg}}; color: {{d.fg}}">{{d.num}}</span>
+<span style="height: 13px; font-size: 11px; line-height: 13px; font-weight: 500; color: {{d.countTone}}">{{d.count}}</span>
+</button>
+</sc-for>
+</div>
+<span style="padding: 0 4px; font-size: 13px; line-height: 18px; color: var(--sub)">{{cal.legend}}</span>
+</div>
+</sc-if>
+<sc-if value="{{cal.isWeek}}" hint-placeholder-val="{{true}}">
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr))">
+<sc-for list="{{cal.days}}" as="d" hint-placeholder-count="7">
+<button data-t="day" onClick="{{d.pick}}" aria-pressed="{{d.on}}" aria-label="{{d.name}}" style="min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<span style="font-size: 13px; line-height: 16px; color: var(--sub)">{{d.letter}}</span>
+<span style="width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: {{d.weight}}; background: {{d.bg}}; color: {{d.fg}}">{{d.num}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<div style="padding: 0 4px; display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 20px; line-height: 25px; font-weight: 700">{{cal.dayTitle}}</h2>
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{cal.capacity}}</span>
+</div>
+<sc-for list="{{cal.groups}}" as="sec" hint-placeholder-count="2">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; padding: 0 4px; font-size: 15px; line-height: 20px; font-weight: 600">{{sec.title}}</h3>
+<div style="background: var(--card); border-radius: 16px; overflow: hidden">
+<sc-for list="{{sec.pets}}" as="pet" hint-placeholder-count="2">
+<div style="margin-left: 16px; border-top: {{pet.sep}}">
+<button data-t="row" onClick="{{pet.open}}" style="width: 100%; min-height: 84px; padding: 10px 14px 10px 0; display: flex; align-items: center; gap: 12px; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px; font-weight: 600">{{pet.name}}</span>
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{pet.who}}</span>
+<span style="font-size: 15px; line-height: 20px; color: {{pet.tone}}">{{pet.meta}}</span>
+</span>
+<sc-if value="{{pet.hasTrail}}" hint-placeholder-val="{{false}}">
+<span style="flex: none; font-size: 15px; line-height: 20px; color: var(--sub)">{{pet.trail}}</span>
+</sc-if>
+<sc-if value="{{pet.isProcessing}}" hint-placeholder-val="{{false}}">
+<span role="status" style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--sub)"><svg class="paw" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="flex: none"><ellipse cx="5.4" cy="11" rx="1.9" ry="2.3"/><ellipse cx="9.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="14.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="18.6" cy="11" rx="1.9" ry="2.3"/><path d="M12 11.6c-3 0-5.7 2.9-5.7 5.4 0 1.8 1.4 2.8 3 2.8 1.2 0 1.8-.5 2.7-.5s1.5.5 2.7.5c1.6 0 3-1 3-2.8 0-2.5-2.7-5.4-5.7-5.4z"/></svg>{{savingText}}</span>
+</sc-if>
+<sc-if value="{{pet.isSaved}}" hint-placeholder-val="{{false}}">
+<span role="status" style="flex: none; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--green)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{savedText}}</span>
+</sc-if>
+<sc-if value="{{pet.isIdle}}" hint-placeholder-val="{{true}}">
+<svg aria-hidden="true" width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--sub); opacity: .55"><path d="M1.5 1.5L7.5 8l-6 6.5"/></svg>
+</sc-if>
+</button>
+<sc-if value="{{pet.hasNote}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 14px 4px 0">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex: none; color: {{pet.noteColor}}"><circle cx="12" cy="12" r="9"/><path d="{{pet.noteIcon}}"/></svg>
+<span style="flex: 1; min-width: 0; padding: 10px 0; font-size: 15px; line-height: 20px"><strong style="font-weight: 600; color: {{pet.noteColor}}">{{pet.noteHead}}</strong> {{pet.note}}</span>
+<sc-if value="{{pet.hasFix}}" hint-placeholder-val="{{false}}">
+<button onClick="{{pet.fix}}" style="min-height: 44px; padding: 0 2px; font-size: 16px; font-weight: 600; color: var(--accT); white-space: nowrap">{{pet.fixLabel}}</button>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</main>
+</sc-if>
+
+<sc-if value="{{onClients}}" hint-placeholder-val="{{false}}">
+<header style="padding: calc(20px + env(safe-area-inset-top)) 12px 12px 20px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
+<h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{cl.title}}</h1>
+<button data-t="newclient" onClick="{{cl.add}}" aria-label="{{cl.addLabel}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--accT)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</header>
+<main style="flex: 1; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 16px">
+<label class="field" style="min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--fill); display: flex; align-items: center; gap: 8px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex: none; color: var(--sub)"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+<input data-t="search" type="search" value="{{cl.q}}" onChange="{{cl.setQ}}" placeholder="{{cl.hint}}" aria-label="{{cl.hint}}" autocomplete="off" style="flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 17px; color: var(--text)">
+</label>
+<sc-if value="{{cl.hasRows}}" hint-placeholder-val="{{true}}">
+<div style="background: var(--card); border-radius: 16px; overflow: hidden">
+<sc-for list="{{cl.rows}}" as="pet" hint-placeholder-count="4">
+<div style="margin-left: 16px; border-top: {{pet.sep}}">
+<button data-t="row" onClick="{{pet.open}}" style="width: 100%; min-height: 84px; padding: 10px 14px 10px 0; display: flex; align-items: center; gap: 12px; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px; font-weight: 600">{{pet.name}}</span>
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{pet.who}}</span>
+<span style="font-size: 15px; line-height: 20px; color: {{pet.tone}}">{{pet.meta}}</span>
+</span>
+<sc-if value="{{pet.hasTrail}}" hint-placeholder-val="{{false}}">
+<span style="flex: none; font-size: 15px; line-height: 20px; color: var(--sub)">{{pet.trail}}</span>
+</sc-if>
+<sc-if value="{{pet.isProcessing}}" hint-placeholder-val="{{false}}">
+<span role="status" style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--sub)"><svg class="paw" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="flex: none"><ellipse cx="5.4" cy="11" rx="1.9" ry="2.3"/><ellipse cx="9.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="14.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="18.6" cy="11" rx="1.9" ry="2.3"/><path d="M12 11.6c-3 0-5.7 2.9-5.7 5.4 0 1.8 1.4 2.8 3 2.8 1.2 0 1.8-.5 2.7-.5s1.5.5 2.7.5c1.6 0 3-1 3-2.8 0-2.5-2.7-5.4-5.7-5.4z"/></svg>{{savingText}}</span>
+</sc-if>
+<sc-if value="{{pet.isSaved}}" hint-placeholder-val="{{false}}">
+<span role="status" style="flex: none; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--green)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{savedText}}</span>
+</sc-if>
+<sc-if value="{{pet.isIdle}}" hint-placeholder-val="{{true}}">
+<svg aria-hidden="true" width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--sub); opacity: .55"><path d="M1.5 1.5L7.5 8l-6 6.5"/></svg>
+</sc-if>
+</button>
+<sc-if value="{{pet.hasNote}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 14px 4px 0">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex: none; color: {{pet.noteColor}}"><circle cx="12" cy="12" r="9"/><path d="{{pet.noteIcon}}"/></svg>
+<span style="flex: 1; min-width: 0; padding: 10px 0; font-size: 15px; line-height: 20px"><strong style="font-weight: 600; color: {{pet.noteColor}}">{{pet.noteHead}}</strong> {{pet.note}}</span>
+<sc-if value="{{pet.hasFix}}" hint-placeholder-val="{{false}}">
+<button onClick="{{pet.fix}}" style="min-height: 44px; padding: 0 2px; font-size: 16px; font-weight: 600; color: var(--accT); white-space: nowrap">{{pet.fixLabel}}</button>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{cl.empty}}" hint-placeholder-val="{{false}}">
+<div role="status" style="padding: 40px 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center">
+<svg class="pup" aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="color: var(--sub); margin-bottom: 10px"><path d="M11.25 16.25h1.5L12 17zM16 14v.5M4.42 11.247A13.152 13.152 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.702 11.702 0 0 0-.493-3.309M8 14v.5M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.497 7.497 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5"/></svg>
+<span style="font-size: 20px; line-height: 25px; font-weight: 600">{{cl.emptyHead}}</span>
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{cl.emptyText}}</span>
+<button data-t="addfromsearch" onClick="{{cl.add}}" style="min-height: 48px; font-size: 17px; color: var(--accT)">{{cl.addLabel}}</button>
+</div>
+</sc-if>
+</main>
+</sc-if>
+
+<sc-if value="{{onMore}}" hint-placeholder-val="{{false}}">
+<header style="padding: calc(20px + env(safe-area-inset-top)) 20px 12px">
+<h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{mo.title}}</h1>
+</header>
+<main style="flex: 1; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 24px">
+<sc-for list="{{mo.groups}}" as="g" hint-placeholder-count="3">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="padding: 0 4px; margin: 0; font-size: 20px; line-height: 25px; font-weight: 700">{{g.title}}</h2>
+<div style="background: var(--card); border-radius: 16px; overflow: hidden">
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+<div style="margin-left: 16px; border-top: {{r.sep}}">
+<button data-t="more" onClick="{{r.open}}" style="width: 100%; min-height: 52px; padding: 8px 14px 8px 0; display: flex; align-items: center; gap: 12px; text-align: left">
+<span style="flex: 1; min-width: 0; font-size: 17px; line-height: 22px">{{r.k}}</span>
+<span style="flex: none; font-size: 17px; line-height: 22px; font-weight: {{r.weight}}; color: {{r.tone}}">{{r.v}}</span>
+<svg aria-hidden="true" width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--sub); opacity: .55"><path d="M1.5 1.5L7.5 8l-6 6.5"/></svg>
+</button>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="padding: 0 4px; margin: 0; font-size: 20px; line-height: 25px; font-weight: 700">{{mo.accountTitle}}</h2>
+<div style="background: var(--card); border-radius: 16px; padding: 12px 16px; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px">{{mo.me}}</span>
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{mo.meSub}}</span>
+</div>
+<button data-t="signout" onClick="{{mo.signOut}}" style="min-height: 52px; border-radius: 16px; background: var(--card); font-size: 17px; color: var(--red)">{{mo.signOutLabel}}</button>
+</section>
+</main>
+</sc-if>
+
+<sc-if value="{{onAuth}}" hint-placeholder-val="{{false}}">
+<main style="flex: 1; padding: calc(28px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 10px"><svg class="pup" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color: #EC6A24"><path d="M11.25 16.25h1.5L12 17zM16 14v.5M4.42 11.247A13.152 13.152 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.702 11.702 0 0 0-.493-3.309M8 14v.5M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.497 7.497 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5"/></svg><span style="font-size: 15px; line-height: 20px; font-weight: 700; letter-spacing: 0.16em">VELANI</span></div>
+<header style="padding-top: 28px; display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{au.title}}</h1>
+<p style="margin: 0; font-size: 17px; line-height: 22px; color: var(--sub)">{{au.text}}</p>
+</header>
+<sc-if value="{{au.hasField}}" hint-placeholder-val="{{true}}">
+<label class="field" style="min-height: 52px; padding: 0 16px; border-radius: 14px; background: var(--card); display: flex; align-items: center; gap: 12px; font-size: 17px">
+<span style="flex: none; color: var(--sub)">{{au.fieldLabel}}</span>
+<input data-t="authfield" type="{{au.type}}" inputmode="{{au.mode}}" value="{{au.value}}" onChange="{{au.set}}" placeholder="{{au.hint}}" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 17px; color: var(--text); letter-spacing: {{au.spacing}}">
+</label>
+</sc-if>
+<sc-if value="{{au.hasRows}}" hint-placeholder-val="{{false}}">
+<div style="background: var(--card); border-radius: 16px; overflow: hidden">
+<sc-for list="{{au.rows}}" as="r" hint-placeholder-count="3">
+<div style="margin-left: 16px; border-top: {{r.sep}}; padding: 13px 16px 13px 0; display: flex; justify-content: space-between; gap: 16px; font-size: 17px; line-height: 22px">
+<span style="color: var(--sub)">{{r.k}}</span>
+<span style="text-align: right">{{r.v}}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{au.hasError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display: flex; align-items: flex-start; gap: 8px; padding: 0 4px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex: none; color: var(--red)"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px"><strong style="font-weight: 600; color: var(--red)">{{au.errHead}}</strong> {{au.errText}}</span>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-if value="{{au.busy}}" hint-placeholder-val="{{false}}">
+<div role="status" style="min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; color: var(--sub)"><svg class="paw" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="flex: none"><ellipse cx="5.4" cy="11" rx="1.9" ry="2.3"/><ellipse cx="9.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="14.5" cy="6.2" rx="2" ry="2.5"/><ellipse cx="18.6" cy="11" rx="1.9" ry="2.3"/><path d="M12 11.6c-3 0-5.7 2.9-5.7 5.4 0 1.8 1.4 2.8 3 2.8 1.2 0 1.8-.5 2.7-.5s1.5.5 2.7.5c1.6 0 3-1 3-2.8 0-2.5-2.7-5.4-5.7-5.4z"/></svg>{{au.busyText}}</div>
+</sc-if>
+<sc-if value="{{au.showPrimary}}" hint-placeholder-val="{{true}}">
+<button data-t="authgo" onClick="{{au.go}}" aria-disabled="{{au.blocked}}" style="min-height: 52px; border-radius: 14px; background: #EC6A24; color: {{labelColor}}; font-size: 17px; font-weight: 600; opacity: {{au.opacity}}">{{au.primary}}</button>
+</sc-if>
+<sc-for list="{{au.links}}" as="l" hint-placeholder-count="1">
+<button data-t="authlink" onClick="{{l.act}}" style="min-height: 48px; font-size: 17px; color: {{l.tone}}">{{l.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{au.hasNote}}" hint-placeholder-val="{{false}}">
+<div style="margin-top: auto; border: 1px dashed var(--sub); border-radius: 16px; padding: 14px 16px; font-size: 13px; line-height: 18px; color: var(--sub)">{{au.note}}</div>
+</sc-if>
+</main>
+</sc-if>
+
+<sc-if value="{{showNav}}" hint-placeholder-val="{{true}}">
+<nav aria-label="{{navLabel}}" style="position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--bar); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--line)">
+<sc-for list="{{tabs}}" as="tab" hint-placeholder-count="4">
+<button onClick="{{tab.pick}}" aria-current="{{tab.current}}" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: {{tab.color}}">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{tab.icon}}"/></svg>
+<span style="font-size: 11px; line-height: 13px; font-weight: 500">{{tab.label}}</span>
+</button>
+</sc-for>
+</nav>
+</sc-if>
+</div>
+
+<sc-if value="{{sheetOpen}}" hint-placeholder-val="{{false}}">
+<div style="position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end">
+<button onClick="{{closeSheet}}" aria-label="{{cancelLabel}}" style="position: absolute; inset: 0; width: 100%; background: rgba(0,0,0,.4); cursor: default"></button>
+<div class="sheet" role="dialog" aria-modal="true" aria-label="{{sheet.title}}" style="position: relative; width: 100%; max-width: 430px; max-height: 92vh; overflow-y: auto; margin: 0 auto; box-sizing: border-box; background: var(--bg); border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px">
+<span aria-hidden="true" style="align-self: center; width: 36px; height: 5px; border-radius: 3px; background: var(--fill)"></span>
+<div style="display: flex; align-items: flex-start; gap: 12px; padding: 0 4px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">{{sheet.title}}</h2>
+<sc-if value="{{sheet.hasSub}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 15px; line-height: 20px; color: var(--sub)">{{sheet.sub}}</span>
+</sc-if>
+</div>
+<button onClick="{{closeSheet}}" style="min-height: 44px; font-size: 17px; color: var(--accT)">{{cancelLabel}}</button>
+</div>
+<sc-for list="{{sheet.blocks}}" as="b" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{b.hasLabel}}" hint-placeholder-val="{{false}}">
+<span style="padding: 0 4px; font-size: 13px; line-height: 18px; color: var(--sub)">{{b.label}}</span>
+</sc-if>
+<sc-if value="{{b.isChoices}}" hint-placeholder-val="{{false}}">
+<div style="background: var(--card); border-radius: 14px; overflow: hidden">
+<sc-for list="{{b.options}}" as="o" hint-placeholder-count="3">
+<div style="margin-left: 16px; border-top: {{o.sep}}">
+<button data-t="choice" onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="width: 100%; min-height: 48px; padding: 0 14px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 17px; text-align: left; opacity: {{o.opacity}}">
+<span style="flex: 1">{{o.label}}</span>
+<span style="font-size: 15px; color: var(--sub)">{{o.detail}}</span>
+<sc-if value="{{o.on}}" hint-placeholder-val="{{false}}">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--accT)"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+</sc-if>
+</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{b.isToggle}}" hint-placeholder-val="{{false}}">
+<button data-t="toggle" role="switch" aria-checked="{{b.on}}" onClick="{{b.flip}}" style="min-height: 52px; padding: 0 14px 0 16px; border-radius: 14px; background: var(--card); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 17px; text-align: left">
+<span>{{b.text}}</span>
+<span aria-hidden="true" style="flex: none; width: 51px; height: 31px; border-radius: 16px; background: {{b.track}}; display: flex; align-items: center; padding: 2px; box-sizing: border-box"><span class="knob" style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0,0,0,.2); transform: {{b.knob}}"></span></span>
+</button>
+</sc-if>
+<sc-if value="{{b.isMessage}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--card); font-size: 17px; line-height: 22px">{{b.text}}</p>
+</sc-if>
+<sc-if value="{{b.isStepper}}" hint-placeholder-val="{{false}}">
+<div style="min-height: 52px; padding: 0 8px 0 16px; border-radius: 14px; background: var(--card); display: flex; align-items: center; gap: 8px; font-size: 17px">
+<span style="flex: 1">{{b.text}}</span>
+<button data-t="minus" onClick="{{b.dec}}" aria-label="{{b.decLabel}}" style="width: 44px; height: 44px; font-size: 24px; color: var(--accT)">−</button>
+<span style="min-width: 48px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums">{{b.value}}</span>
+<button data-t="plus" onClick="{{b.inc}}" aria-label="{{b.incLabel}}" style="width: 44px; height: 44px; font-size: 24px; color: var(--accT)">+</button>
+</div>
+</sc-if>
+<sc-if value="{{b.isNote}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display: flex; align-items: flex-start; gap: 8px; padding: 0 4px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex: none; color: var(--red)"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px"><strong style="font-weight: 600; color: var(--red)">{{b.head}}</strong> {{b.text}}</span>
+</div>
+</sc-if>
+<sc-if value="{{b.isFields}}" hint-placeholder-val="{{false}}">
+<div style="background: var(--card); border-radius: 14px; overflow: hidden">
+<sc-for list="{{b.fields}}" as="f" hint-placeholder-count="2">
+<label class="field" style="display: block; padding-left: 16px; font-size: 17px">
+<span style="min-height: 52px; padding-right: 16px; border-top: {{f.sep}}; display: flex; align-items: center; gap: 12px">
+<span style="flex: none; width: {{f.w}}">{{f.text}}</span>
+<sc-if value="{{f.hasPre}}" hint-placeholder-val="{{false}}">
+<span style="flex: none; margin-right: -8px; color: var(--sub)">{{f.pre}}</span>
+</sc-if>
+<input data-t="field" type="{{f.type}}" inputmode="{{f.mode}}" value="{{f.value}}" onChange="{{f.set}}" placeholder="{{f.hint}}" autocomplete="off" style="flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 17px; color: var(--text)">
+</span>
+</label>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{b.isLink}}" hint-placeholder-val="{{false}}">
+<button data-t="blink" onClick="{{b.go}}" style="min-height: 52px; padding: 0 16px; border-radius: 14px; background: var(--card); font-size: 17px; text-align: left; color: var(--accT)">{{b.text}}</button>
+</sc-if>
+<sc-if value="{{b.isRows}}" hint-placeholder-val="{{false}}">
+<div style="background: var(--card); border-radius: 14px; overflow: hidden">
+<sc-for list="{{b.rows}}" as="r" hint-placeholder-count="2">
+<div style="margin-left: 16px; border-top: {{r.sep}}; padding: 13px 16px 13px 0; display: flex; justify-content: space-between; gap: 16px; font-size: 17px; line-height: 22px; font-weight: {{r.weight}}"><span>{{r.k}}</span><span>{{r.v}}</span></div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+<button data-t="confirm" onClick="{{sheet.confirm}}" aria-disabled="{{sheet.blocked}}" style="min-height: 52px; border-radius: 14px; background: {{sheet.fill}}; color: {{sheet.ink}}; font-size: 17px; font-weight: 600; opacity: {{sheet.opacity}}">{{sheet.primary}}</button>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"language":{"editor":"enum","options":["en","es"],"default":"en"},"dark":{"editor":"boolean","default":false},"buttonLabel":{"editor":"enum","options":["black","white"],"default":"black"},"$preview":{"width":390,"height":1640}}'>
+class Component extends DCLogic {
+seed() {
+const P = (o) => Object.assign({ stage: 0, docs: true, told: null, price: null, paid: false, paidAmt: 0, photos: [], ev: [], clang: 'es', lo: 0, hi: 0 }, o);
+const E = (k, at, x) => ({ k, at, who: 'Kiara', x });
+const A = (o) => Object.assign({ confirmed: false, cancelled: false, ev: [] }, o);
+const C = (id, name, phone, lang, other, pets, noShows) => ({ id, name, first: name.split(' ')[0], phone, lang, other, pets, noShows: noShows || 0, remind: 0 });
+return {
+conn: 'online', tab: 'today', visit: null, appt: null, day: 24, sheet: null, raced: false, q: '', client: null, cpet: null,
+role: 'owner', auth: null, more: null, mode: 'week', range: 0, recs: {},
+prices: { full: [[55, 65], [65, 80], [85, 110], [105, 130]], bath: [[40, 50], [45, 55], [55, 70], [70, 85]], wash: [[35, 45], [40, 50], [45, 60], [60, 75]] },
+staff: [
+{ id: 'sonia', name: 'Sonia Rosario', roles: ['owner', 'groomer'], rate: 50, invited: false },
+{ id: 'paola', name: 'Paola Reyes', roles: ['front'], rate: 35, invited: false },
+{ id: 'kiara', name: 'Kiara Lugo', roles: ['groomer'], rate: 40, invited: false },
+{ id: 'andres', name: 'Andrés Cotto', roles: ['groomer'], rate: 30, invited: true }
+],
+hours: [null, [480, 1020], [480, 1020], [480, 1020], [480, 1020], [480, 1020], [480, 840]],
+msgs: [
+{ id: 'm5', what: 'ready', pet: 'Kiwi', to: 'Pedro Santos', st: 'delivered', at: 615 },
+{ id: 'm4', what: 'ready', pet: 'Rocky', to: 'Sofía Méndez', st: 'delivered', at: 575 },
+{ id: 'm3', what: 'reminder', pet: 'Lola', to: 'Iris Nieves', st: 'failed', at: 480 },
+{ id: 'm2', what: 'reminder', pet: 'Milo', to: 'Rosa Pérez', st: 'delivered', at: 480 },
+{ id: 'm1', what: 'reminder', pet: 'Simba', to: 'Omar Cruz', st: 'sent', at: 480 }
+],
+flags: [
+{ id: 'f1', pet: 'Duke', what: 'checkin', who: 'Kiara', at: 545, why: ['The server refused it because the appointment was cancelled at 8:40 AM.', 'El servidor lo rechazó porque la cita se canceló a las 8:40 a. m.'] },
+{ id: 'f2', pet: 'Toby', what: 'start', who: 'Kiara', at: 555, why: ['The server refused it because the price was not accepted yet.', 'El servidor lo rechazó porque el precio todavía no estaba aceptado.'] }
+],
+clients: [
+C('ortiz', 'Carmen Ortiz', '787-555-0142', 'es', 'Luis Ortiz', ['Luna']),
+C('ortiz2', 'Carmen Ortiz', '787-555-0142', 'es', null, ['Pelusa']),
+C('rivera', 'Héctor Rivera', '787-555-0177', 'es', 'Marta Rivera', ['Bruno']),
+C('colon', 'Ana Colón', '939-555-0121', 'en', 'David Colón', ['Nala']),
+C('vega', 'Marisol Vega', '787-555-0163', 'es', 'Iván Vega', ['Coco', 'Mango']),
+C('marrero', 'José Marrero', '787-555-0108', 'en', 'Nilda Marrero', ['Toby']),
+C('diaz', 'Laura Díaz', '939-555-0155', 'es', 'Raúl Díaz', ['Max']),
+C('santos', 'Pedro Santos', '787-555-0119', 'es', 'Elena Santos', ['Kiwi']),
+C('mendez', 'Sofía Méndez', '787-555-0184', 'es', 'Luis Méndez', ['Rocky']),
+C('perez', 'Rosa Pérez', '787-555-0136', 'es', null, ['Milo']),
+C('nieves', 'Iris Nieves', '939-555-0190', 'es', null, ['Lola'], 2),
+C('cruz', 'Omar Cruz', '787-555-0127', 'en', null, ['Simba']),
+C('ruiz', 'Marta Ruiz', '787-555-0171', 'es', null, ['Canela']),
+C('velez', 'Luis Vélez', '939-555-0114', 'es', null, ['Thor'])
+],
+info: {
+Pelusa: ['Poodle', 'Poodle', 9, 11, null, null, 'wash', 40],
+Luna: ['Goldendoodle', 'Goldendoodle', 48, 3, 'Teddy bear face. One inch on the body.', 'Cara de osito. Una pulgada en el cuerpo.', 'full', 95],
+Bruno: ['French Bulldog', 'Bulldog francés', 26, 5, 'Clean the face folds. Short nails.', 'Limpiar los pliegues de la cara. Uñas cortas.', 'bath', 45],
+Nala: ['Yorkie', 'Yorkie', 7, 2, 'Puppy cut. Bow on the head.', 'Corte de cachorro. Lazo en la cabeza.', 'full', 60],
+Coco: ['Shih Tzu', 'Shih Tzu', 14, 6, 'Short ears. Keep the tail long.', 'Orejas cortas. Dejar la cola larga.', 'full', 65],
+Mango: ['Shih Tzu', 'Shih Tzu', 12, 1, null, null, 'full', null],
+Toby: ['Schnauzer', 'Schnauzer', 18, 4, 'Schnauzer cut. Leave the beard full.', 'Corte schnauzer. Dejar la barba llena.', 'full', 65],
+Max: ['Poodle mix', 'Poodle mixto', 22, 7, null, null, 'wash', 45],
+Kiwi: ['Maltese', 'Maltés', 8, 3, 'Sensitive skin. Hypoallergenic shampoo.', 'Piel sensible. Champú hipoalergénico.', 'full', 60],
+Rocky: ['Pug', 'Pug', 19, 8, null, null, 'wash', 45],
+Milo: ['Cocker Spaniel', 'Cocker spaniel', 27, 4, null, null, 'full', 75],
+Lola: ['Chihuahua', 'Chihuahua', 6, 9, 'Muzzle for nails.', 'Bozal para las uñas.', 'wash', 45],
+Simba: ['Pomeranian', 'Pomerania', 9, 2, null, null, 'bath', 55],
+Canela: ['Sato', 'Sata', 34, 5, null, null, 'full', 70],
+Thor: ['Husky', 'Husky', 58, 3, 'Heavy undercoat. Book extra time.', 'Mucho subpelo. Reservar tiempo adicional.', 'full', 105]
+},
+appts: [
+A({ id: 'milo', day: 26, name: 'Milo', owner: 'Rosa Pérez', svc: 'full', win: [540, 570], groomer: 'Kiara', confirmed: true, lo: 70, hi: 85 }),
+A({ id: 'lola', day: 26, name: 'Lola', owner: 'Iris Nieves', svc: 'wash', win: [540, 570], groomer: 'Paola', lo: 45, hi: 45 }),
+A({ id: 'simba', day: 26, name: 'Simba', owner: 'Omar Cruz', svc: 'bath', win: [600, 630], groomer: 'Kiara', confirmed: true, lo: 50, hi: 60 }),
+A({ id: 'canela', day: 28, name: 'Canela', owner: 'Marta Ruiz', svc: 'full', win: [540, 570], groomer: 'Kiara', lo: 65, hi: 80 }),
+A({ id: 'thor', day: 30, name: 'Thor', owner: 'Luis Vélez', svc: 'full', win: [570, 600], groomer: 'Paola', confirmed: true, lo: 90, hi: 120 })
+],
+pets: [
+P({ id: 'luna', name: 'Luna', breed: ['Goldendoodle', 'Goldendoodle'], owner: 'Carmen Ortiz', first: 'Carmen', other: 'Luis Ortiz', svc: 'full', win: [660, 690], lo: 85, hi: 110, alert: ['Nervous around the dryer', 'Se pone nerviosa con el secador'] }),
+P({ id: 'bruno', name: 'Bruno', breed: ['French Bulldog', 'Bulldog francés'], owner: 'Héctor Rivera', first: 'Héctor', other: 'Marta Rivera', svc: 'bath', win: [660, 690], lo: 40, hi: 50, docs: false }),
+P({ id: 'nala', name: 'Nala', breed: ['Yorkie', 'Yorkie'], owner: 'Ana Colón', first: 'Ana', other: 'David Colón', svc: 'full', win: [780, 810], lo: 55, hi: 65, clang: 'en' }),
+P({ id: 'coco', name: 'Coco', breed: ['Shih Tzu', 'Shih Tzu'], owner: 'Marisol Vega', first: 'Marisol', other: 'Iván Vega', svc: 'full', stage: 1, at: 632, lo: 60, hi: 70, ev: [E('checkin', 632)] }),
+P({ id: 'toby', name: 'Toby', breed: ['Schnauzer', 'Schnauzer'], owner: 'José Marrero', first: 'José', other: 'Nilda Marrero', svc: 'full', stage: 3, at: 580, price: 65, clang: 'en', photos: [{ key: 'a', k: 0, at: 556 }], ev: [E('checkin', 552), E('price', 560, 65), E('start', 580)] }),
+P({ id: 'max', name: 'Max', breed: ['Poodle mix', 'Poodle mixto'], owner: 'Laura Díaz', first: 'Laura', other: 'Raúl Díaz', svc: 'wash', stage: 3, at: 595, price: 45, op: 'review', ev: [E('checkin', 570), E('price', 581, 45), E('start', 595)] }),
+P({ id: 'kiwi', name: 'Kiwi', breed: ['Maltese', 'Maltés'], owner: 'Pedro Santos', first: 'Pedro', other: 'Elena Santos', svc: 'full', stage: 4, at: 615, price: 60, told: 615, photos: [{ key: 'a', k: 0, at: 524 }, { key: 'b', k: 1, at: 612 }], ev: [E('checkin', 520), E('price', 528, 60), E('start', 535), E('ready', 615), E('told', 615)] }),
+P({ id: 'rocky', name: 'Rocky', breed: ['Pug', 'Pug'], owner: 'Sofía Méndez', first: 'Sofía', other: 'Luis Méndez', svc: 'wash', stage: 5, at: 605, price: 45, paid: true, paidAmt: 45, ev: [E('checkin', 500), E('price', 506, 45), E('start', 512), E('ready', 575), E('told', 575), E('pickup', 605, 'Sofía Méndez'), E('paid', 605, [45, 0])] })
+]
+};
+}
+data() { if (!this.m) this.m = this.seed(); return this.m; }
+put(changes) {
+const d = this.data();
+const where = () => (d.auth ? ['auth', d.auth.step] : [d.tab, d.visit || d.appt || d.client || d.more, d.cpet].filter(Boolean)).join('|');
+const from = where();
+Object.assign(d, changes);
+const to = where();
+this.setState({ rev: ((this.state && this.state.rev) || 0) + 1 });
+if (from === to || typeof window === 'undefined') return;
+this.tops = this.tops || {};
+this.tops[from] = window.scrollY;
+const y = from.startsWith(to + '|') ? this.tops[to] || 0 : 0;
+setTimeout(() => { try { window.scrollTo(0, y); } catch (e) {} }, 0);
+}
+patch(id, changes) { const d = this.data(); const fix = (list) => list.map((p) => (p.id === id ? Object.assign({}, p, changes) : p)); this.put({ pets: fix(d.pets), appts: fix(d.appts) }); }
+find(id) { const d = this.data(); return d.pets.find((p) => p.id === id) || d.appts.find((p) => p.id === id); }
+draft(changes) { this.put({ sheet: Object.assign({}, this.data().sheet, changes) }); }
+now() { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+run(id, label, apply, online) {
+const pet = this.find(id);
+if (!pet || pet.op === 'processing') return;
+this.patch(id, { op: 'processing', block: false, pending: { label, apply, online } });
+setTimeout(() => this.settle(id), 700);
+}
+settle(id) {
+const pet = this.find(id);
+if (!pet || pet.op !== 'processing' || !pet.pending) return;
+const conn = this.data().conn;
+if (conn === 'offline') return this.patch(id, { op: pet.pending.online ? 'failed' : 'waiting' });
+if (conn === 'failing') return this.patch(id, { op: 'failed' });
+this.patch(id, Object.assign({ op: 'saved', pending: null }, pet.pending.apply(pet)));
+setTimeout(() => { const p = this.find(id); if (p && p.op === 'saved') this.patch(id, { op: null }); }, 1600);
+}
+retry(id) {
+this.patch(id, { op: 'processing' });
+setTimeout(() => this.settle(id), 700);
+}
+setConn(conn) {
+const d = this.data();
+const waiting = d.pets.concat(d.appts).filter((p) => p.op === 'waiting').map((p) => p.id);
+if (conn === 'online') d.pets.forEach((p) => p.photos.filter((ph) => ph.st === 'wait').forEach((ph) => setTimeout(() => this.rePhoto(p.id, ph.key), 300)));
+if (conn !== 'online' || !waiting.length) return this.put({ conn });
+const wake = (list) => list.map((p) => (p.op === 'waiting' ? Object.assign({}, p, { op: 'processing' }) : p));
+this.put({ conn, pets: wake(d.pets), appts: wake(d.appts) });
+waiting.forEach((id, i) => setTimeout(() => this.settle(id), 700 + i * 150));
+}
+commit(apply) {
+this.draft({ busy: true, error: null });
+setTimeout(() => {
+const d = this.data();
+if (!d.sheet || !d.sheet.busy) return;
+if (d.conn !== 'online') return this.put({ sheet: Object.assign({}, d.sheet, { busy: false, error: d.conn }) });
+this.put({ sheet: null });
+apply();
+}, 700);
+}
+addPhoto(id, k) {
+const pet = this.find(id);
+if (!pet) return;
+const key = 'p' + Date.now();
+this.put({ sheet: null });
+this.patch(id, { photos: pet.photos.concat([{ key, k, at: this.now(), st: 'up' }]) });
+setTimeout(() => this.photoSettle(id, key), 900);
+}
+photoSettle(id, key) {
+const pet = this.find(id);
+if (!pet) return;
+const conn = this.data().conn;
+const st = conn === 'online' ? null : conn === 'offline' ? 'wait' : 'fail';
+this.patch(id, { photos: pet.photos.map((p) => (p.key === key ? Object.assign({}, p, { st }) : p)) });
+}
+rePhoto(id, key) {
+const pet = this.find(id);
+if (!pet) return;
+this.patch(id, { photos: pet.photos.map((p) => (p.key === key ? Object.assign({}, p, { st: 'up' }) : p)) });
+setTimeout(() => this.photoSettle(id, key), 900);
+}
+retryMessages() {
+const d = this.data();
+this.put({ msgs: d.msgs.map((x) => (x.st === 'failed' ? Object.assign({}, x, { st: 'sending' }) : x)) });
+setTimeout(() => {
+const now = this.data();
+const to = now.conn === 'online' ? 'queued' : 'failed';
+this.put({ msgs: now.msgs.map((x) => (x.st === 'sending' ? Object.assign({}, x, { st: to }) : x)) });
+}, 900);
+}
+authGo() {
+const a = this.data().auth;
+if (!a || a.busy) return;
+this.put({ auth: Object.assign({}, a, { busy: true, error: null }) });
+setTimeout(() => {
+const d = this.data();
+const b = d.auth;
+if (!b || !b.busy) return;
+const set = (o) => this.put({ auth: Object.assign({}, b, { busy: false }, o) });
+if (d.conn !== 'online') return set({ error: 'conn' });
+if (b.step === 'email') return set({ step: 'code', code: '', tries: 5, resent: false });
+if (b.step === 'code') return b.code === '00000000' ? set({ code: '', tries: b.tries - 1, error: b.tries - 1 > 0 ? 'code' : 'locked' }) : set({ step: 'invite' });
+this.put({ auth: null, tab: 'today', more: null });
+}, 700);
+}
+book(day, client, svc, win, groomer, dep) {
+this.draft({ busy: true, error: null });
+setTimeout(() => {
+const d = this.data();
+if (!d.sheet || d.sheet.kind !== 'book') return;
+const fail = (error, more, extra) => this.put(Object.assign({ sheet: Object.assign({}, d.sheet, { busy: false, error }, more) }, extra));
+if (d.conn === 'offline') return fail([['Not booked.', 'No se reservó.'], ['Booking needs a connection, because the server checks the places.', 'Reservar requiere conexión, porque el servidor verifica los cupos.']]);
+if (d.conn === 'failing') return fail([['Not booked.', 'No se reservó.'], ['The server did not answer. Nothing was booked.', 'El servidor no respondió. No se reservó nada.']]);
+if (day === 26 && win[0] === 600 && !d.raced) return fail([['That time just filled.', 'Ese horario se acaba de llenar.'], ['Kiara booked Nube there a moment ago. Choose another time.', 'Kiara reservó a Nube ahí hace un momento. Elija otro horario.']], { w: null }, { raced: true, appts: d.appts.concat([{ id: 'nube', day: 26, name: 'Nube', owner: 'Eva Soto', svc: 'wash', win: [600, 630], groomer: 'Kiara', confirmed: false, cancelled: false, lo: 45, hi: 45, ev: [] }]) });
+const id = 'n' + Date.now();
+this.put({ sheet: null, appts: d.appts.concat([{ id, day, name: client[0], owner: client[1], svc, win, groomer, confirmed: false, cancelled: false, lo: 60, hi: 75, ev: [], op: 'saved', dep: dep || null }]) });
+setTimeout(() => { const a = this.find(id); if (a && a.op === 'saved') this.patch(id, { op: null }); }, 1600);
+}, 700);
+}
+step(id, label, make, online) {
+const at = this.now();
+const add = (p, list) => p.ev.concat(list.map((e) => Object.assign({ at, who: 'Paola' }, e)));
+this.put({ sheet: null });
+this.run(id, label, (p) => make(p, at, add), online);
+}
+renderVals() {
+const m = this.data();
+const props = this.props || {};
+const es = (m.lang ?? props.language ?? 'en') === 'es';
+const dark = m.dark ?? props.dark ?? false;
+const label = m.label ?? props.buttonLabel ?? 'black';
+const L = (en, sp) => (es ? sp : en);
+const out = !!m.auth;
+const role = m.role;
+const isOwner = role === 'owner';
+const isOffice = role !== 'groomer';
+const segm = (on) => ({ on, weight: on ? 600 : 400, bg: on ? 'var(--card)' : 'transparent', shadow: on ? '0 1px 3px rgba(0,0,0,.18)' : 'none' });
+const pickOf = (text, on, pick, t) => Object.assign({ label: text, pick, t }, segm(on));
+const num = (t, d) => { const n = parseFloat(String(t).replace(/[^0-9.]/g, '')); return isNaN(n) ? d : Math.round(n * 100) / 100; };
+const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
+const owed = (p) => Math.max(0, (p.price || 0) - (p.paidAmt || 0));
+const months = es ? ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'] : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const longDate = (iso) => { const p = iso.split('-').map(Number); return es ? p[2] + ' de ' + months[p[1] - 1] + ' de ' + p[0] : months[p[1] - 1] + ' ' + p[2] + ', ' + p[0]; };
+const dress = (r) => { const x = Object.assign({ hasSub: false, sub: '', tone: 'var(--text)', isLink: false, isHref: false, ink: 'var(--text)' }, r); x.isPlain = !x.isLink && !x.isHref; return x; };
+const clock = (min) => (Math.floor(min / 60) % 12 || 12) + ':' + String(min % 60).padStart(2, '0');
+const fmt = (min) => clock(min) + (es ? (min >= 720 ? ' p. m.' : ' a. m.') : (min >= 720 ? ' PM' : ' AM'));
+const svc = { full: L('Full groom', 'Corte completo'), bath: L('Bath and nails', 'Baño y uñas'), wash: L('Bath', 'Baño') };
+const acts = { checkin: L('Check in', 'Registrar llegada'), price: L('Accept price', 'Aceptar precio'), start: L('Start grooming', 'Empezar grooming'), ready: L('Mark ready', 'Marcar para recoger'), pickup: L('Hand over', 'Entregar'), undo: L('Undo check-in', 'Anular llegada'), back: L('Return to grooming', 'Regresar a grooming'), tell: L('Tell the customer', 'Avisar al cliente'), confirm: L('Mark confirmed', 'Marcar confirmada'), move: L('Move', 'Mover'), cancel: L('Cancel appointment', 'Cancelar cita'), noshow: L('Mark as no-show', 'Marcar ausencia'), pay: L('Take payment', 'Cobrar') };
+const reasons = {
+undo: [L('Wrong pet', 'Mascota equivocada'), L('Customer left before drop-off', 'El cliente se fue antes de dejarla'), L('Checked in by mistake', 'Se registró por error')],
+back: [L('Missed a spot', 'Faltó una parte'), L('Customer asked for a change', 'El cliente pidió un cambio'), L('Not dry yet', 'Todavía no está seco')],
+cancel: [L('Customer asked', 'Lo pidió el cliente'), L('Pet is sick', 'La mascota está enferma'), L('Salon cannot take it that day', 'El salón no puede ese día')],
+removepet: [L('Passed away', 'Falleció'), L('Has a new home', 'Tiene otro hogar'), L('Added by mistake', 'Se añadió por error')]
+};
+const pays = [L('Cash', 'Efectivo'), 'ATH Móvil', L('Card', 'Tarjeta'), L('Pay later', 'Pagar después')];
+const payWord = (i) => (i === 1 ? pays[1] : pays[i].toLowerCase());
+const win = (pet) => (pet.win ? clock(pet.win[0]) + '–' + fmt(pet.win[1]) : '');
+const meta = (pet) => {
+const T = fmt(pet.at || 0);
+return [svc[pet.svc], L('Checked in ' + T, 'Llegó a las ' + T), L('Price accepted, $' + pet.price, 'Precio aceptado, $' + pet.price), L('Grooming since ' + T, 'En grooming desde las ' + T), L('Ready since ' + T, 'Para recoger desde las ' + T), L('Picked up ' + T, 'Se entregó a las ' + T), L('Did not come', 'No se presentó')][pet.stage];
+};
+const group = (stage) => (stage === 6 ? 4 : stage === 0 ? 0 : stage < 4 ? 1 : stage === 4 ? 2 : 3);
+const sepd = (rows) => rows.map((row, i) => Object.assign(row, { sep: i ? '1px solid var(--line)' : 'none' }));
+const noteOf = (pet) => {
+const what = pet.pending ? acts[pet.pending.label] : '';
+if (pet.op === 'waiting') return { head: L('Waiting to send.', 'Pendiente de enviar.'), text: what, color: 'var(--sub)', icon: 'M12 7v5l3 2' };
+if (pet.op === 'failed') return { head: L('Not saved.', 'No se guardó.'), text: what, color: 'var(--red)', icon: 'M12 7.5v5.5M12 16.4v.1', fix: () => this.retry(pet.id), fixLabel: L('Try again', 'Intentar de nuevo') };
+if (pet.op === 'review') return { head: L('Needs review.', 'Requiere revisión.'), text: L('Kiara already marked Max ready at 10:42 AM.', 'Kiara ya marcó a Max para recoger a las 10:42 a. m.'), color: 'var(--yel)', icon: 'M12 7.5v5.5M12 16.4v.1', fix: () => this.patch(pet.id, { op: null, stage: 4, at: 642, ev: pet.ev.concat([{ k: 'ready', at: 642, who: 'Kiara' }]) }), fixLabel: L('See change', 'Ver cambio') };
+if (pet.block) return { head: L('Grooming cannot start.', 'No se puede empezar.'), text: L('The rabies record is missing.', 'Falta el certificado de rabia.'), color: 'var(--red)', icon: 'M12 7.5v5.5M12 16.4v.1', fix: () => this.put({ sheet: { kind: 'record', pet: pet.name, src: null, exp: '' } }), fixLabel: L('Add record', 'Añadir') };
+return null;
+};
+const view = (pet) => {
+const note = noteOf(pet);
+return {
+name: pet.name, who: pet.owner, meta: meta(pet), tone: pet.stage === 4 ? 'var(--green)' : 'var(--sub)',
+trail: win(pet), hasTrail: !pet.op && pet.stage === 0, open: () => this.put({ visit: pet.id }),
+isProcessing: pet.op === 'processing', isSaved: pet.op === 'saved', isIdle: pet.op !== 'processing' && pet.op !== 'saved',
+hasNote: !!note, noteHead: note ? note.head : '', note: note ? note.text : '', noteColor: note ? note.color : 'var(--sub)', noteIcon: note ? note.icon : 'M12 12v.1',
+hasFix: !!(note && note.fix), fix: note ? note.fix : null, fixLabel: note ? note.fixLabel : ''
+};
+};
+const counts = [0, 1, 2, 3, 4].map((g) => m.pets.filter((pet) => group(pet.stage) === g).length);
+const titles = [L('Arriving', 'Por llegar'), L('In the salon', 'En el salón'), L('Ready for pickup', 'Para recoger'), L('Done', 'Entregados'), L('No-shows', 'Ausencias')];
+const sections = [0, 1, 2, 3, 4].map((g) => ({ title: titles[g], count: counts[g], pets: sepd(m.pets.filter((pet) => group(pet.stage) === g).map(view)) })).filter((x) => x.pets.length);
+
+const open = m.visit ? this.find(m.visit) : null;
+const evText = (e, pet) => ({
+checkin: L('Checked in', 'Llegada registrada'), undo: L('Check-in undone', 'Llegada anulada'), price: L('Price accepted, $' + e.x, 'Precio aceptado, $' + e.x),
+start: L('Grooming started', 'Comenzó el grooming'), ready: L('Marked ready', 'Marcado para recoger'), told: L(pet.first + ' was told: ready', 'Aviso a ' + pet.first + ': para recoger'),
+back: L('Returned to grooming', 'Regresó a grooming'), more: L(pet.first + ' was told: more time', 'Aviso a ' + pet.first + ': más tiempo'),
+pickup: L('Handed over to ' + e.x, 'Entrega a ' + e.x), paid: Array.isArray(e.x) ? L('Paid $' + e.x[0], 'Pago de $' + e.x[0]) + ', ' + payWord(e.x[1]) : '',
+noshow: L('Marked as a no-show', 'Ausencia registrada'), tip: Array.isArray(e.x) ? L('Tip of $' + e.x[0] + ' for ' + e.x[2], 'Propina de $' + e.x[0] + ' para ' + e.x[2]) + ', ' + payWord(e.x[1]) : ''
+}[e.k]);
+const shots = [L('Before', 'Antes'), L('After', 'Después')];
+const photoRow = (pet) => (ph) => ({ label: shots[ph.k], at: ph.st === 'up' ? L('Uploading', 'Subiendo') : ph.st === 'wait' ? L('Waiting to send', 'Pendiente de enviar') : ph.st === 'fail' ? L('Not uploaded', 'No se subió') : fmt(ph.at), tone: ph.st === 'fail' ? 'var(--red)' : 'var(--sub)', isFail: ph.st === 'fail', retry: () => this.rePhoto(pet.id, ph.key), retryLabel: L('Try again', 'Intentar de nuevo') });
+const start = (pet) => (pet.docs ? this.step(pet.id, 'start', (p, at, add) => ({ stage: 3, at, ev: add(p, [{ k: 'start' }]) })) : this.patch(pet.id, { block: true }));
+const blank = { name: '', who: '', status: '', tone: 'var(--sub)', hasAlert: false, alert: '', hasNote: false, noteHead: '', note: '', noteColor: 'var(--sub)', noteIcon: 'M12 12v.1', hasFix: false, fix: null, fixLabel: '', isProcessing: false, isSaved: false, showPrimary: false, primary: '', primaryAct: null, foot: [], groups: [], hasList: false, listTitle: '', list: [], hasListAct: false, listAct: null, listActLabel: '', hasEdit: false, edit: null, editLabel: '', hasPhotos: false, photosTitle: '', hasPhotoAct: false, photoAct: null, photoActLabel: '', hasPhotoTiles: false, photos: [], noPhotos: false, photosEmpty: '', hasEmpty: false, emptyHead: '', emptyText: '' };
+const visit = open ? (() => {
+const base = view(open);
+const busy = !!open.op;
+const primaryAct = [
+() => this.step(open.id, 'checkin', (p, at, add) => ({ stage: 1, at, ev: add(p, [{ k: 'checkin' }]) })),
+() => this.put({ sheet: { kind: 'price', base: open.lo, mat: false, shed: false, by: 0 } }),
+() => start(open),
+() => this.put({ sheet: { kind: 'ready', outcome: 0, tell: true } }),
+() => this.put({ sheet: { kind: 'pickup', to: 0, pay: 0, name: '', auth: 0, amt: '', tip: '', tipFor: 0 } }),
+() => this.put({ sheet: { kind: 'pay', pay: 0, amt: '' } })
+][open.stage] || null;
+const foot = [];
+if (!busy && open.stage === 0) foot.push({ tone: 'var(--red)', label: acts.noshow, act: () => this.put({ sheet: { kind: 'noshow' } }) });
+if (!busy && open.stage === 1) foot.push({ tone: 'var(--accT)', label: acts.undo, act: () => this.put({ sheet: { kind: 'undo', reason: null } }) });
+if (!busy && open.stage === 4) foot.push({ tone: 'var(--accT)', label: L('Needs more work', 'Necesita más trabajo'), act: () => this.put({ sheet: { kind: 'back', reason: null, tell: true } }) });
+const told = open.told !== null;
+const messages = { title: L('Messages', 'Mensajes'), rows: [{ k: L('Ready for pickup', 'Para recoger'), v: told ? L('Sent ' + fmt(open.told || 0), 'Enviado, ' + fmt(open.told || 0)) : L('Not sent', 'Sin enviar'), tone: told ? 'var(--text)' : 'var(--sub)' }],
+hasAct: !busy && open.stage === 4 && !told, actLabel: L('Tell ' + open.first, 'Avisar a ' + open.first), act: () => this.step(open.id, 'tell', (p, at, add) => ({ told: at, ev: add(p, [{ k: 'told' }]) })) };
+const facts = [{ k: L('Breed', 'Raza'), v: open.breed[es ? 1 : 0] }, { k: L('Service', 'Servicio'), v: svc[open.svc] }];
+if (open.stage === 0) facts.push({ k: L('Drop-off', 'Hora de llegada'), v: win(open) });
+facts.push(open.price === null ? { k: L('Estimate', 'Estimado'), v: open.lo === open.hi ? '$' + open.lo : '$' + open.lo + '–$' + open.hi } : { k: L('Price', 'Precio'), v: '$' + open.price });
+const due = owed(open);
+if (open.stage === 5) facts.push({ k: L('Payment', 'Pago'), v: !due ? L('Paid', 'Pagado') : L('Owes ' + money(due), 'Debe ' + money(due)), sub: due && open.paidAmt ? L('Paid ' + money(open.paidAmt) + ' so far', 'Ha pagado ' + money(open.paidAmt)) : '', hasSub: !!(due && open.paidAmt), tone: due ? 'var(--red)' : 'var(--text)' });
+const checks = [
+{ k: L('Price', 'Precio'), v: open.price === null ? L('Not accepted yet', 'Sin aceptar') : L('Accepted', 'Aceptado'), tone: open.price === null ? 'var(--sub)' : 'var(--text)' },
+{ k: L('Service agreement', 'Acuerdo de servicio'), v: L('Signed', 'Firmado') },
+{ k: L('Rabies record', 'Certificado de rabia'), v: open.docs ? L('On file', 'En archivo') : L('Missing', 'Falta'), tone: open.docs ? 'var(--text)' : 'var(--red)' }
+];
+const history = open.ev.slice().reverse().map((e) => ({ k: evText(e, open), sub: e.r != null ? e.who + ': ' + reasons[e.k][e.r] : e.note ? e.who + ': ' + e.note : e.who, hasSub: true, v: fmt(e.at), tone: 'var(--sub)' }));
+const fill = (rows) => sepd(rows.map(dress));
+const groups = [{ title: L('Visit', 'Visita'), rows: fill(facts) }];
+if (open.stage >= 4) groups.push(Object.assign(messages, { rows: fill(messages.rows) }));
+if (open.stage < 3) groups.push({ title: L('Before grooming', 'Antes de empezar'), rows: fill(checks) });
+if (history.length) groups.push({ title: L('History', 'Historial'), rows: fill(history) });
+return Object.assign({}, blank, base, {
+status: open.stage === 0 ? L('Arrives ' + win(open), 'Llega ' + win(open)) : base.meta,
+hasAlert: !!open.alert, alert: open.alert ? open.alert[es ? 1 : 0] : '',
+showPrimary: !busy && (open.stage < 5 || (open.stage === 5 && due > 0)), primary: [acts.checkin, acts.price, acts.start, acts.ready, acts.pickup, acts.pay][open.stage] || '', primaryAct, foot, groups,
+hasPhotos: open.stage >= 1 && open.stage <= 5, photosTitle: L('Photos', 'Fotos'), hasPhotoAct: !busy && open.stage >= 1 && open.stage <= 4, photoAct: () => this.put({ sheet: { kind: 'photo', k: open.stage >= 4 ? 1 : 0 } }), photoActLabel: L('Add photo', 'Añadir foto'),
+hasPhotoTiles: open.photos.length > 0, photos: open.photos.map(photoRow(open)), noPhotos: open.photos.length === 0, photosEmpty: open.stage === 5 ? L('No photos from this visit.', 'Esta visita no tiene fotos.') : L('No photos yet. A before and an after photo go on the groom card.', 'Todavía sin fotos. La foto de antes y la de después van a la ficha de grooming.')
+});
+})() : blank;
+
+const days = [24, 25, 26, 27, 28, 29, 30].map((num, i) => ({ num, dow: (4 + i) % 7 }));
+const dowShort = es ? ['D', 'L', 'M', 'M', 'J', 'V', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const dowLong = es ? ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'] : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const upper = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const dowOf = (num) => (num + 1) % 7;
+const dayName = (num) => { const dow = dowLong[dowOf(num)]; return L(dow + ', December ' + num, dow + ', ' + num + ' de diciembre'); };
+const plural = (dow) => (es ? (dowLong[dow].endsWith('s') ? dowLong[dow] : dowLong[dow] + 's') : dowLong[dow] + 's');
+const closed = (num) => (num === 25 ? L('Closed on December 25.', 'Cerrado el 25 de diciembre.') : !m.hours[dowOf(num)] ? L('Closed on ' + plural(dowOf(num)) + '.', 'Cerrado los ' + plural(dowOf(num)) + '.') : '');
+const winsFor = (num) => (num === 24 ? [[780, 810], [810, 840]] : [[540, 570], [570, 600], [600, 630]]);
+const winText = (w) => clock(w[0]) + '–' + fmt(w[1]);
+const earlier = { coco: [600, 630], toby: [540, 570], max: [540, 570], kiwi: [480, 510], rocky: [480, 510] };
+const sel = m.day;
+const apptRow = (a) => {
+const note = noteOf(a);
+return { name: a.name, who: a.owner, meta: svc[a.svc], tone: 'var(--sub)', trail: L('Not confirmed', 'Sin confirmar'), hasTrail: !a.op && !a.confirmed, open: () => this.put({ appt: a.id }),
+isProcessing: a.op === 'processing', isSaved: a.op === 'saved', isIdle: a.op !== 'processing' && a.op !== 'saved',
+hasNote: !!note, noteHead: note ? note.head : '', note: note ? note.text : '', noteColor: note ? note.color : 'var(--sub)', noteIcon: note ? note.icon : 'M12 12v.1', hasFix: !!(note && note.fix), fix: note ? note.fix : null, fixLabel: note ? note.fixLabel : '' };
+};
+const onDay = (num) => (num === 24 ? m.pets.filter((p) => p.stage !== 6).map((p) => ({ id: p.id, win: p.win || earlier[p.id], row: Object.assign(view(p), { hasTrail: false }) })) : m.appts.filter((a) => a.day === num && !a.cancelled).map((a) => ({ id: a.id, win: a.win, row: apptRow(a) })));
+const left = (num, w, skip) => 2 - onDay(num).filter((x) => x.win[0] === w[0] && x.id !== skip).length;
+const places = (n) => (n <= 0 ? L('Full', 'Lleno') : n === 1 ? L('1 place', '1 cupo') : L(n + ' places', n + ' cupos'));
+const booked = onDay(sel);
+const starts = booked.map((x) => x.win[0]).filter((x, i, all) => all.indexOf(x) === i).sort((a, b) => a - b);
+const cap = sel === 24 ? 10 : 6;
+const cal = {
+title: L('Calendar', 'Calendario'), month: L('December 2026', 'Diciembre de 2026'), addLabel: L('New appointment', 'Nueva cita'), canAdd: !closed(sel) && sel >= 24,
+isWeek: m.mode === 'week', isMonth: m.mode === 'month',
+modes: [pickOf(L('Week', 'Semana'), m.mode === 'week', () => this.put({ mode: 'week', day: sel >= 24 && sel <= 30 ? sel : 24 }), 'week'), pickOf(L('Month', 'Mes'), m.mode === 'month', () => this.put({ mode: 'month' }), 'month')],
+letters: dowShort.map((t) => ({ t })), legend: L('The number under a day is how many pets are booked.', 'El número debajo de cada día indica cuántas mascotas hay reservadas.'),
+cells: [0, 0].concat(Array.from({ length: 31 }, (_, i) => i + 1)).map((n) => {
+if (!n) return { num: '', name: '', on: false, pick: () => {}, tab: -1, vis: 'hidden', weight: 400, bg: 'transparent', fg: 'var(--text)', count: '', countTone: 'var(--sub)' };
+const on = n === sel;
+const dim = n < 24 || !!closed(n);
+const has = dim ? 0 : onDay(n).length;
+const full = has >= (n === 24 ? 10 : 6);
+return { num: n, name: dayName(n), on, pick: () => this.put({ day: n }), tab: 0, vis: 'visible', weight: on || n === 24 ? 600 : 400, bg: on ? 'var(--text)' : 'transparent', fg: on ? 'var(--bg)' : n === 24 ? 'var(--accT)' : dim ? 'var(--sub)' : 'var(--text)', count: has ? (full ? L('Full', 'Lleno') : String(has)) : '', countTone: full ? 'var(--red)' : 'var(--sub)' };
+}),
+add: () => this.put({ sheet: { kind: 'book', pet: null, svc: 0, w: null, groomer: 0, busy: false, error: null } }),
+days: days.map((d) => { const on = d.num === sel; return { letter: dowShort[d.dow], num: d.num, name: dayName(d.num), on, pick: () => this.put({ day: d.num }), bg: on ? 'var(--text)' : 'transparent', fg: on ? 'var(--bg)' : d.num === 24 ? 'var(--accT)' : closed(d.num) ? 'var(--sub)' : 'var(--text)', weight: on || d.num === 24 ? 600 : 400 }; }),
+dayTitle: upper(dayName(sel)), capacity: closed(sel) || (sel < 24 ? L('This prototype starts on December 24.', 'Este prototipo empieza el 24 de diciembre.') : booked.length ? L(booked.length + ' of ' + cap + ' places booked', booked.length + ' de ' + cap + ' cupos reservados') : L('No appointments yet. ' + cap + ' places open.', 'Sin citas todavía. ' + cap + ' cupos libres.')),
+groups: starts.map((st) => { const rows = booked.filter((x) => x.win[0] === st); return { title: winText(rows[0].win), pets: sepd(rows.map((x) => x.row)) }; })
+};
+const appt = m.appt ? this.find(m.appt) : null;
+const fillRows = (rows) => sepd(rows.map(dress));
+const apptView = appt ? (() => {
+const base = apptRow(appt);
+const busy = !!appt.op;
+const live = !busy && !appt.cancelled;
+const foot = live ? [{ tone: 'var(--red)', label: acts.cancel, act: () => this.put({ sheet: { kind: 'cancel', reason: null } }) }] : [];
+return Object.assign({}, blank, base, {
+status: appt.cancelled ? L('Cancelled', 'Cancelada') : appt.confirmed ? L('Confirmed', 'Confirmada') : L('Not confirmed', 'Sin confirmar'), tone: appt.cancelled ? 'var(--red)' : 'var(--sub)',
+showPrimary: !busy && !appt.cancelled && !appt.confirmed, primary: acts.confirm, primaryAct: () => this.step(appt.id, 'confirm', () => ({ confirmed: true })), foot,
+groups: [{ hasAct: live, actLabel: acts.move, act: () => this.put({ sheet: { kind: 'move', dayIx: null, w: null } }), title: L('Appointment', 'Cita'), rows: fillRows([{ k: L('Day', 'Día'), v: upper(dayName(appt.day)) }, { k: L('Drop-off', 'Hora de llegada'), v: winText(appt.win) }, { k: L('Service', 'Servicio'), v: svc[appt.svc] }, { k: 'Groomer', v: appt.groomer }, { k: L('Estimate', 'Estimado'), v: appt.lo === appt.hi ? '$' + appt.lo : '$' + appt.lo + '–$' + appt.hi }].concat(appt.dep ? [{ k: L('Deposit', 'Depósito'), v: L('$' + appt.dep[0] + ' paid, ', '$' + appt.dep[0] + ' pagado, ') + payWord(appt.dep[1]) }] : [])) }]
+});
+})() : null;
+const norm = (t) => t.normalize('NFD').replace(/[^a-zA-Z0-9 ]/g, '').toLowerCase();
+const rowOf = (o) => Object.assign({ tone: 'var(--sub)', trail: '', hasTrail: !!o.trail, isProcessing: false, isSaved: false, isIdle: true, hasNote: false, noteHead: '', note: '', noteColor: 'var(--sub)', noteIcon: 'M12 12v.1', hasFix: false, fix: null, fixLabel: '' }, o);
+const todayOf = (name) => m.pets.find((p) => p.name === name);
+const nextOf = (name) => m.appts.filter((a) => a.name === name && !a.cancelled).sort((a, b) => a.day - b.day)[0];
+const noRecord = (name) => { const t = todayOf(name); return t ? !t.docs : m.info[name][8] === false; };
+const unset = L('Not set', 'Sin indicar');
+const owes = (c) => c.pets.reduce((sum, name) => { const t = todayOf(name); return sum + (t && t.stage === 5 ? owed(t) : 0); }, 0);
+const both = (list) => (list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + L(' and ', ' y ') + list[list.length - 1]);
+const petStatus = (name) => {
+const t = todayOf(name);
+if (t) return t.stage === 0 ? L('Arrives today, ' + win(t), 'Llega hoy, ' + win(t)) : meta(t);
+const a = nextOf(name);
+return a ? L('Next visit ' + dayName(a.day), 'Próxima visita: ' + dayName(a.day)) : L('No visit booked', 'Sin cita');
+};
+const bookDays = days.map((d) => d.num).filter((num) => num !== 24 && !closed(num));
+const startBook = (c, name) => this.put({ sheet: { kind: 'book', household: c.id, pet: name ? c.pets.indexOf(name) : c.pets.length === 1 ? 0 : null, dayIx: null, svc: 0, w: null, groomer: 0, dep: false, busy: false, error: null } });
+const newClient = (name, then, day) => this.put({ sheet: { kind: 'newclient', name: name || '', phone: '', lang: 0, pet: '', breed: '', then: then || null, day: day || null } });
+const remindBy = [L('Text message', 'Mensaje de texto'), L('Email', 'Correo electrónico'), L('No reminders', 'Sin recordatorios')];
+const digits = (t) => t.replace(/[^0-9]/g, '');
+const typed = norm(m.q).trim();
+const found = m.clients.filter((c) => !typed || norm(c.name + ' ' + c.pets.join(' ') + ' ' + c.phone).includes(typed)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+const cl = {
+title: L('Clients', 'Clientes'), q: m.q, setQ: (e) => this.put({ q: e.target.value }), hint: L('Owner, pet or phone', 'Dueño, mascota o teléfono'),
+add: () => newClient(found.length || /[0-9]/.test(m.q) ? '' : m.q.trim()), addLabel: L('Add a client', 'Añadir un cliente'),
+hasRows: found.length > 0, empty: found.length === 0,
+emptyHead: L('No client matches “' + m.q.trim() + '”', 'Ningún cliente coincide con “' + m.q.trim() + '”'), emptyText: L('Search by owner, pet or phone.', 'Busque por dueño, mascota o teléfono.'),
+rows: sepd(found.map((c) => rowOf({ name: c.name, who: both(c.pets), meta: c.phone, trail: owes(c) ? L('Owes $' + owes(c), 'Debe $' + owes(c)) : c.noShows >= 2 ? L('Deposit required', 'Requiere depósito') : '', open: () => this.put({ client: c.id }) })))
+};
+const cur = m.client ? m.clients.find((c) => c.id === m.client) : null;
+const reads = (lang) => (lang === 'es' ? L('Spanish', 'Español') : L('English', 'Inglés'));
+const due = cur ? owes(cur) : 0;
+const clientV = cur && !m.cpet ? Object.assign({}, blank, {
+name: cur.name, who: cur.phone,
+hasEdit: true, editLabel: L('Edit', 'Editar'), edit: () => this.put({ sheet: { kind: 'editclient', name: cur.name, phone: cur.phone, lang: cur.lang === 'es' ? 0 : 1, remind: cur.remind, other: cur.other || '' } }),
+foot: m.clients.length > 1 ? [{ tone: 'var(--accT)', label: L('Merge with a duplicate', 'Unir con un duplicado'), act: () => this.put({ sheet: { kind: 'merge', dup: null } }) }] : [],
+status: due ? L('Owes $' + due, 'Debe $' + due) : cur.noShows >= 2 ? L('Deposit required to book', 'Requiere depósito para reservar') : '', tone: due ? 'var(--red)' : 'var(--yel)',
+showPrimary: true, primary: L('Book appointment', 'Reservar cita'), primaryAct: () => startBook(cur),
+hasList: true, listTitle: L('Pets', 'Mascotas'),
+hasListAct: true, listActLabel: L('Add a pet', 'Añadir mascota'), listAct: () => this.put({ sheet: { kind: 'addpet', pet: '', breed: '' } }),
+list: sepd(cur.pets.map((name) => rowOf({ name, who: m.info[name][es ? 1 : 0] || '', meta: noRecord(name) ? L('Rabies record missing', 'Falta el certificado de rabia') : petStatus(name), tone: noRecord(name) ? 'var(--red)' : 'var(--sub)', open: () => this.put({ cpet: name }) }))),
+groups: [{ title: L('Contact', 'Contacto'), rows: fillRows([{ k: L('Call', 'Llamar'), v: cur.phone, isHref: true, href: 'tel:+1' + digits(cur.phone) }, { k: L('Send a text message', 'Enviar mensaje de texto'), v: '', isHref: true, href: 'sms:+1' + digits(cur.phone) }]) }].concat(cur.other ? [{ title: L('Can also pick up', 'También puede recoger'), rows: fillRows([{ k: cur.other, v: '' }]) }] : []).concat([
+{ title: L('Messages', 'Mensajes'), rows: fillRows([{ k: L('Language', 'Idioma'), v: reads(cur.lang) }, { k: L('Reminders', 'Recordatorios'), v: remindBy[cur.remind] }]) },
+{ title: L('Account', 'Cuenta'), rows: fillRows([{ k: L('Balance', 'Balance'), v: due ? L('Owes $' + due, 'Debe $' + due) : L('Nothing due', 'Sin deuda'), tone: due ? 'var(--red)' : 'var(--text)' }, { k: L('No-shows this year', 'Ausencias este año'), v: String(cur.noShows), tone: cur.noShows >= 2 ? 'var(--yel)' : 'var(--text)' }]) }
+])
+}) : null;
+const petV = cur && m.cpet ? (() => {
+const name = m.cpet;
+const i = m.info[name];
+const t = todayOf(name);
+const missing = noRecord(name);
+const about = [{ k: L('Breed', 'Raza'), v: i[es ? 1 : 0] || unset, tone: i[0] ? 'var(--text)' : 'var(--sub)' }];
+if (i[2]) about.push({ k: L('Weight', 'Peso'), v: i[2] + ' lb' });
+if (i[3]) about.push({ k: L('Age', 'Edad'), v: L(i[3] + (i[3] === 1 ? ' year' : ' years'), i[3] + (i[3] === 1 ? ' año' : ' años')) });
+const addRecord = () => this.put({ sheet: { kind: 'record', pet: name, src: null, exp: '' } });
+const groups = [{ title: L('About', 'Datos'), rows: fillRows(about) }, { title: L('Records', 'Documentos'), rows: fillRows([{ k: L('Rabies record', 'Certificado de rabia'), v: missing ? L('Missing', 'Falta') : L('On file', 'En archivo'), tone: missing ? 'var(--red)' : 'var(--sub)', isLink: true, open: addRecord, sub: !missing && m.recs[name] ? L('Expires ' + longDate(m.recs[name]), 'Vence el ' + longDate(m.recs[name])) : '', hasSub: !missing && !!m.recs[name] }, { k: L('Service agreement', 'Acuerdo de servicio'), v: i[7] ? L('Signed', 'Firmado') : L('Not signed', 'Sin firmar'), tone: i[7] ? 'var(--text)' : 'var(--sub)' }]) }];
+if (i[4]) groups.push({ title: L('Grooming notes', 'Notas de grooming'), rows: fillRows([{ k: i[es ? 5 : 4], v: '' }]) });
+if (i[7]) groups.push({ title: L('Past visits', 'Visitas anteriores'), rows: fillRows([[L('November 19', '19 de noviembre'), i[7]], [L('October 8', '8 de octubre'), i[7] - 5]].map((x) => ({ k: x[0], sub: svc[i[6]], hasSub: true, v: '$' + x[1], tone: 'var(--sub)' }))) });
+return Object.assign({}, blank, {
+name, who: i[es ? 1 : 0] || '', status: petStatus(name),
+hasAlert: !!(t && t.alert), alert: t && t.alert ? t.alert[es ? 1 : 0] : '',
+hasNote: missing, noteHead: L('Rabies record missing.', 'Falta el certificado de rabia.'), note: L('Grooming cannot start without it.', 'Sin él no se puede empezar.'), noteColor: 'var(--red)', noteIcon: 'M12 7.5v5.5M12 16.4v.1',
+hasFix: missing, fix: addRecord, fixLabel: L('Add record', 'Añadir'),
+hasEdit: true, editLabel: L('Edit', 'Editar'), edit: () => this.put({ sheet: { kind: 'editpet', breed: i[es ? 1 : 0] || '', weight: i[2] ? String(i[2]) : '', notes: i[es ? 5 : 4] || '' } }),
+foot: !t && !nextOf(name) ? [{ tone: 'var(--red)', label: L('Remove ' + name, 'Quitar a ' + name), act: () => this.put({ sheet: { kind: 'removepet', reason: null } }) }] : [],
+hasPhotos: !!i[7], photosTitle: L('Last groom', 'Último grooming'), hasPhotoTiles: !!i[7], photos: [0, 1].map((k) => ({ label: shots[k], at: L('November 19', '19 de noviembre'), tone: 'var(--sub)', isFail: false, retry: null, retryLabel: '' })),
+showPrimary: true, primary: L('Book appointment', 'Reservar cita'), primaryAct: () => startBook(cur, name), groups
+});
+})() : null;
+const roleWord = { owner: L('Owner', 'Dueño'), front: L('Front desk', 'Recepción'), groomer: 'Groomer' };
+const myRoles = { owner: ['owner', 'groomer'], front: ['front'], groomer: ['groomer'] }[role];
+const team = m.staff.map((p) => (p.id === 'paola' ? Object.assign({}, p, { roles: myRoles }) : p));
+const rolesOf = (p) => both(p.roles.map((r, i) => (i ? roleWord[r].toLowerCase() : roleWord[r])));
+const go = (more) => () => this.put({ more });
+const failedCount = m.msgs.filter((x) => x.st === 'failed').length;
+const menu = (k, to, v, tone) => ({ k, v: v || '', open: go(to), tone: tone || 'var(--sub)', weight: tone ? 600 : 400 });
+const moreGroups = [];
+if (isOffice && (failedCount || m.flags.length)) moreGroups.push({ title: L('Needs attention', 'Requiere atención'), rows: (failedCount ? [menu(L('Messages not sent', 'Mensajes sin enviar'), 'messages', String(failedCount), 'var(--red)')] : []).concat(m.flags.length ? [menu(L('Changes to review', 'Cambios por revisar'), 'changes', String(m.flags.length), 'var(--yel)')] : []) });
+if (isOffice) moreGroups.push({ title: L('Salon', 'Salón'), rows: [menu(L('Services and prices', 'Servicios y precios'), 'services')].concat(isOwner ? [menu(L('Staff', 'Equipo'), 'staff', String(team.length))] : []).concat([menu(L('Hours', 'Horario'), 'hours')]) });
+moreGroups.push({ title: L('Reports', 'Informes'), rows: (isOwner ? [menu(L('Commission', 'Comisiones'), 'commission')] : role === 'groomer' ? [menu(L('My commission', 'Mi comisión'), 'commission')] : []).concat(isOffice ? [menu(L('Messages', 'Mensajes'), 'messages')] : []).concat(isOffice && !failedCount && !m.flags.length ? [menu(L('Changes to review', 'Cambios por revisar'), 'changes')] : []).concat(isOwner ? [menu(L('Activity', 'Actividad'), 'activity')] : []) });
+const mo = { title: L('More', 'Más'), groups: moreGroups.map((g) => Object.assign(g, { rows: sepd(g.rows) })), accountTitle: L('Account', 'Cuenta'), me: 'Paola Reyes', meSub: L(roleWord[role] + ' at Salón Patitas', 'Salón Patitas, función de ' + roleWord[role].toLowerCase()), signOut: () => this.put({ sheet: { kind: 'signout' } }), signOutLabel: L('Sign out', 'Cerrar sesión') };
+const sizes = [L('Small, up to 20 lb', 'Pequeño, hasta 20 lb'), L('Medium, 21 to 40 lb', 'Mediano, 21 a 40 lb'), L('Large, 41 to 70 lb', 'Grande, 41 a 70 lb'), L('Extra large, over 70 lb', 'Extra grande, más de 70 lb')];
+const span = (r) => (r[0] === r[1] ? '$' + r[0] : '$' + r[0] + '–$' + r[1]);
+const takes = { full: L('About 2 hours', 'Unas 2 horas'), bath: L('About 1 hour', 'Alrededor de 1 hora'), wash: L('About 45 minutes', 'Unos 45 minutos') };
+const kindIds = ['full', 'bath', 'wash'];
+const hoursOf = (h) => (h ? fmt(h[0]) + '–' + fmt(h[1]) : L('Closed', 'Cerrado'));
+const periods = [[L('This week', 'Esta semana'), L('December 21 to 24', '21 al 24 de diciembre')], [L('Last week', 'Semana pasada'), L('December 14 to 19', '14 al 19 de diciembre')], [L('This month', 'Este mes'), L('December 1 to 24', '1 al 24 de diciembre')]];
+const earned = { kiara: [[14, 910, 364, 86], [22, 1430, 572, 131], [71, 4620, 1848, 418]], paola: [[9, 560, 196, 41], [13, 815, 285, 60], [44, 2740, 959, 197]], sonia: [[6, 480, 240, 35], [10, 790, 395, 52], [31, 2450, 1225, 160]] };
+const msgName = (x) => (x.what === 'ready' ? L('Ready notice for ' + x.pet, 'Aviso de recogido de ' + x.pet) : L('Reminder for ' + x.pet, 'Recordatorio de ' + x.pet));
+const msgState = { delivered: L('Delivered', 'Entregado'), sent: L('Sent', 'Enviado'), queued: L('In line to send', 'En fila para enviar'), sending: L('Sending', 'Enviando'), failed: L('Not sent', 'No se envió') };
+const flagName = (f) => (f.what === 'checkin' ? L('Check-in for ' + f.pet, 'Llegada de ' + f.pet) : L('Start of grooming for ' + f.pet, 'Inicio de grooming de ' + f.pet));
+const moreV = m.tab === 'more' && m.more ? (() => {
+const page = (o) => Object.assign({}, blank, o);
+if (m.more === 'services') return page({ name: L('Services and prices', 'Servicios y precios'), who: isOwner ? '' : L('Only an owner can change prices.', 'Solo un dueño puede cambiar los precios.'), groups: [
+{ title: L('Services', 'Servicios'), rows: fillRows(kindIds.map((k) => ({ k: svc[k], sub: takes[k], hasSub: true, v: '$' + m.prices[k][0][0] + '–$' + m.prices[k][3][1], tone: 'var(--sub)', isLink: true, open: go('svc:' + k) }))), hasFoot: true, foot: L('Each range runs from the smallest dog to the largest.', 'Cada rango va del perro más pequeño al más grande.') },
+{ title: L('Extras', 'Extras'), rows: fillRows([{ k: L('Matting', 'Nudos'), v: '$15' }, { k: L('De-shedding', 'Deslanado'), v: '$10' }]), hasFoot: true, foot: L('Staff add these when the customer accepts the price.', 'El personal los añade cuando el cliente acepta el precio.') }
+] });
+if (m.more.startsWith('svc:')) { const k = m.more.slice(4); return page({ name: svc[k], who: takes[k], groups: [
+{ title: L('Price by size', 'Precio por tamaño'), rows: fillRows(sizes.map((label, i) => (isOwner ? { k: label, v: span(m.prices[k][i]), tone: 'var(--sub)', isLink: true, open: () => this.put({ sheet: { kind: 'svcprice', svc: k, size: i, lo: m.prices[k][i][0], hi: m.prices[k][i][1] } }) } : { k: label, v: span(m.prices[k][i]) }))), hasFoot: true, foot: L('The groomer picks the final price inside the range and the customer accepts it before grooming starts.', 'El groomer escoge el precio final dentro del rango y el cliente lo acepta antes de empezar.') },
+{ title: L('Who does it', 'Quién lo hace'), rows: fillRows(team.filter((p) => p.roles.includes('groomer') && !p.invited).map((p) => ({ k: p.name, v: '' }))) }
+] }); }
+if (m.more === 'staff') return page({ name: L('Staff', 'Equipo'), hasEdit: true, editLabel: L('Invite', 'Invitar'), edit: () => this.put({ sheet: { kind: 'invite', name: '', email: '', front: false, groomer: true } }), groups: [
+{ title: '', rows: fillRows(team.map((p) => ({ k: p.name, sub: rolesOf(p), hasSub: true, v: p.invited ? L('Invited', 'Invitación enviada') : '', tone: 'var(--sub)', isLink: true, open: go('member:' + p.id) }))) }
+] });
+if (m.more.startsWith('member:')) { const p = team.find((x) => x.id === m.more.slice(7)); const first = p.name.split(' ')[0]; const mine = p.id === 'paola'; return page({ name: p.name, who: rolesOf(p), status: p.invited ? L(first + ' joins after signing in with the invited email and accepting.', first + ' entra al iniciar sesión con el correo invitado y aceptar.') : mine ? L('This is you.', 'Esta es su cuenta.') : '', groups: [
+{ title: L('Work', 'Trabajo'), rows: fillRows([{ k: L('Roles', 'Funciones'), v: rolesOf(p), tone: 'var(--sub)', isLink: !mine, open: () => this.put({ sheet: { kind: 'roles', who: p.id, front: p.roles.includes('front'), groomer: p.roles.includes('groomer'), owner: p.roles.includes('owner') } }) }].concat(p.roles.includes('groomer') ? [{ k: L('Commission', 'Comisión'), v: p.rate + '%', tone: 'var(--sub)', isLink: true, open: () => this.put({ sheet: { kind: 'rate', who: p.id, rate: p.rate } }) }] : [])), hasFoot: p.roles.includes('groomer'), foot: L('A new rate counts from the next completed visit. Earlier visits keep the rate they had.', 'La tasa nueva cuenta desde la próxima visita completada. Las anteriores conservan la que tenían.') },
+{ title: L('Schedule', 'Horario'), rows: fillRows([{ k: L('Monday to Friday', 'Lunes a viernes'), v: hoursOf([480, 1020]) }, { k: L('Saturday', 'Sábado'), v: hoursOf([480, 840]) }]) }
+], foot: mine ? [] : [{ tone: 'var(--red)', label: L('Remove ' + first + ' from the salon', 'Quitar a ' + first + ' del salón'), act: () => this.put({ sheet: { kind: 'removemember', who: p.id } }) }] }); }
+if (m.more === 'hours') return page({ name: L('Hours', 'Horario'), who: isOwner ? '' : L('Only an owner can change the hours.', 'Solo un dueño puede cambiar el horario.'), groups: [
+{ title: L('Open', 'Abierto'), rows: fillRows([1, 2, 3, 4, 5, 6, 0].map((dow) => { const h = m.hours[dow]; const row = { k: upper(dowLong[dow]), v: hoursOf(h), tone: 'var(--sub)' }; return isOwner ? Object.assign(row, { isLink: true, open: () => this.put({ sheet: { kind: 'hours', dow, open: !!h, from: h ? h[0] : 480, to: h ? h[1] : 1020 } }) }) : row; })) },
+{ title: L('Closed days', 'Días cerrados'), rows: fillRows([{ k: L('December 25', '25 de diciembre'), v: '' }, { k: L('January 1', '1 de enero'), v: '' }]) },
+{ title: L('Places', 'Cupos'), rows: fillRows([{ k: L('Pets per drop-off time', 'Mascotas por hora de llegada'), v: '2' }, { k: L('Pets in the salon at once', 'Mascotas en el salón a la vez'), v: '10' }]), hasFoot: true, foot: L('Booking stops when a drop-off time or the salon is full.', 'No se puede reservar cuando una hora de llegada o el salón está lleno.') }
+] });
+if (m.more === 'commission') { const shown = isOwner ? ['kiara', 'paola', 'sonia'] : ['paola']; return page({ name: isOwner ? L('Commission', 'Comisiones') : L('My commission', 'Mi comisión'), who: periods[m.range][1], groups: [
+{ title: L('Period', 'Periodo'), rows: fillRows([{ k: periods[m.range][0], v: '', isLink: true, open: () => this.put({ sheet: { kind: 'period', range: m.range } }) }]) }
+].concat(shown.map((id, n) => { const e = earned[id][m.range]; return { title: isOwner ? team.find((p) => p.id === id).name : L('Earned', 'Ganado'), rows: fillRows([{ k: L('Completed visits', 'Visitas completadas'), v: String(e[0]) }, { k: L('Charged', 'Cobrado'), v: '$' + e[1].toLocaleString('en-US') }, { k: L('Commission', 'Comisión'), v: '$' + e[2].toLocaleString('en-US') }, { k: L('Tips', 'Propinas'), v: '$' + e[3] }]), hasFoot: n === shown.length - 1, foot: L('Each visit keeps the rate the groomer had when the pet went home. Tips are separate from commission.', 'Cada visita conserva la tasa que tenía el groomer cuando la mascota se fue. Las propinas van aparte.') }; })) }); }
+if (m.more === 'messages') { const bad = m.msgs.filter((x) => x.st === 'failed' || x.st === 'sending'); const rest = m.msgs.filter((x) => x.st !== 'failed' && x.st !== 'sending'); return page({ name: L('Messages', 'Mensajes'), who: L('Thursday, December 24', 'Jueves, 24 de diciembre'), groups: (bad.length ? [{ title: L('Not sent', 'Sin enviar'), hasAct: bad.some((x) => x.st === 'failed'), actLabel: L('Try again', 'Intentar de nuevo'), act: () => this.retryMessages(), rows: fillRows(bad.map((x) => ({ k: msgName(x), sub: x.to + '. ' + L('The phone company rejected the number.', 'La compañía telefónica rechazó el número.'), hasSub: true, v: x.st === 'sending' ? msgState.sending : fmt(x.at), tone: 'var(--sub)' }))), hasFoot: true, foot: L('Trying again sends the same message. The customer never gets it twice.', 'Al intentar de nuevo se envía el mismo mensaje. El cliente nunca lo recibe dos veces.') }] : []).concat([
+{ title: L('Sent today', 'Enviados hoy'), rows: fillRows(rest.map((x) => ({ k: msgName(x), sub: x.to + ', ' + fmt(x.at), hasSub: true, v: msgState[x.st], tone: 'var(--sub)' }))) }
+]) }); }
+if (m.more === 'changes') return page({ name: L('Changes to review', 'Cambios por revisar'), who: m.flags.length ? L('Steps a phone sent that the server refused.', 'Pasos que envió un teléfono y el servidor rechazó.') : '', hasEmpty: !m.flags.length, emptyHead: L('Nothing to review', 'Nada por revisar'), emptyText: L('A step lands here when a phone sends it late and the server refuses it.', 'Un paso llega aquí cuando un teléfono lo envía tarde y el servidor lo rechaza.'), groups: m.flags.length ? [
+{ title: '', rows: fillRows(m.flags.map((f) => ({ k: flagName(f), sub: L('Sent from ' + f.who + "'s phone at " + fmt(f.at), 'Enviado desde el teléfono de ' + f.who + ' a las ' + fmt(f.at)), hasSub: true, v: '', isLink: true, open: () => this.put({ sheet: { kind: 'resolve', flag: f.id, note: '' } }) }))) }
+] : [] });
+return page({ name: L('Activity', 'Actividad'), who: L('Who changed what, and when.', 'Quién cambió qué y cuándo.'), groups: [
+{ title: L('December', 'Diciembre'), rows: fillRows([
+{ k: L('Check-in undone for Luna', 'Llegada de Luna anulada'), sub: 'Paola Reyes: ' + reasons.undo[2], v: L('Dec 22', '22 dic') },
+{ k: L('Full groom, small, changed to $55–$65', 'Corte completo, pequeño, cambiado a $55–$65'), sub: 'Sonia Rosario', v: L('Dec 21', '21 dic') },
+{ k: L('Andrés Cotto invited as groomer', 'Andrés Cotto invitado como groomer'), sub: 'Sonia Rosario', v: L('Dec 19', '19 dic') },
+{ k: L('Commission for Kiara Lugo changed to 40%', 'Comisión de Kiara Lugo cambiada a 40%'), sub: 'Sonia Rosario', v: L('Dec 15', '15 dic') },
+{ k: L('Refund of $20 to Marta Ruiz', 'Reembolso de $20 a Marta Ruiz'), sub: 'Sonia Rosario: ' + L('Charged twice', 'Se cobró dos veces'), v: L('Dec 12', '12 dic') }
+].map((r) => Object.assign({ hasSub: true, tone: 'var(--sub)' }, r))), hasFoot: true, foot: L('Nobody can edit or delete an entry.', 'Nadie puede editar ni borrar una entrada.') }
+] });
+})() : null;
+const moreBack = m.more && m.more.startsWith('svc:') ? L('Services', 'Servicios') : m.more && m.more.startsWith('member:') ? L('Staff', 'Equipo') : L('More', 'Más');
+const s = m.sheet;
+const block = (o) => Object.assign({ hasLabel: !!o.label, label: '', isChoices: false, isToggle: false, isMessage: false, isStepper: false, isRows: false, isNote: false, isFields: false, isLink: false }, o);
+const stepper = (text, value, dec, inc) => block({ isStepper: true, text, value, dec, inc, decLabel: L('Less', 'Menos'), incLabel: L('More', 'Más') });
+const say = (text, label) => block({ label: label || '', isMessage: true, text });
+const choices = (text, list, at, key, details, offs) => block({ label: text, isChoices: true, options: sepd(list.map((item, i) => { const off = !!(offs && offs[i]); return { label: item, on: at === i, detail: details ? details[i] : '', opacity: off ? 0.4 : 1, pick: off ? () => {} : () => this.draft({ [key]: i }) }; })) });
+const toggle = (text, on, key) => block({ isToggle: true, text, on, flip: () => this.draft({ [key]: !on }), track: on ? 'var(--on)' : 'var(--fill)', knob: on ? 'translateX(20px)' : 'none' });
+const message = (pet, en, sp) => block({ label: pet.clang === 'es' ? L(pet.first + ' reads Spanish', pet.first + ' lee en español') : L(pet.first + ' reads English', pet.first + ' lee en inglés'), isMessage: true, text: pet.clang === 'es' ? sp : en });
+const fields = (text, list) => block({ label: text, isFields: true, fields: sepd(list.map((f) => ({ text: f[0], value: s[f[1]], set: (e) => this.draft({ [f[1]]: e.target.value }), hint: f[2], type: f[3] || 'text', mode: f[4] || 'text', pre: f[5] || '', hasPre: !!f[5], w: f[6] || '88px' }))) });
+const sheet = s ? (() => {
+if (s.kind === 'newclient') {
+const ok = s.name.trim().length > 1 && s.phone.replace(/[^0-9]/g, '').length >= 7 && s.pet.trim().length > 0;
+return { title: L('New client', 'Cliente nuevo'), sub: '', blocks: [fields(L('Client', 'Cliente'), [[L('Name', 'Nombre'), 'name', 'Carmen Ortiz'], [L('Phone', 'Teléfono'), 'phone', '787-555-0100', 'tel']]), choices(L('Messages in', 'Mensajes en'), ['Español', 'English'], s.lang, 'lang'), fields(L('Pet', 'Mascota'), [[L('Name', 'Nombre'), 'pet', 'Luna'], [L('Breed', 'Raza'), 'breed', L('Optional', 'Opcional')]])],
+primary: L('Add client', 'Añadir cliente'), ok, confirm: () => {
+const id = 'c' + Date.now();
+const pet = s.pet.trim();
+const breed = s.breed.trim() || null;
+this.put({ sheet: s.then === 'book' ? { kind: 'book', household: id, fixDay: s.day, pet: 0, dayIx: null, svc: 0, w: null, groomer: 0, dep: false, busy: false, error: null } : null, q: '', client: s.then === 'book' ? null : id, clients: m.clients.concat([{ id, name: s.name.trim(), first: s.name.trim().split(' ')[0], phone: s.phone.trim(), lang: s.lang === 0 ? 'es' : 'en', other: null, pets: [pet], noShows: 0, remind: 0 }]), info: Object.assign({}, m.info, { [pet]: [breed, breed, null, null, null, null, 'full', null, false] }) });
+} };
+}
+if (s.kind === 'addpet') {
+const pet = s.pet.trim();
+const taken = !!m.info[pet];
+const blocks = [fields('', [[L('Name', 'Nombre'), 'pet', 'Luna'], [L('Breed', 'Raza'), 'breed', L('Optional', 'Opcional')]])];
+if (taken) blocks.push(block({ isNote: true, head: L('That name is taken.', 'Ese nombre ya existe.'), text: L('This prototype tells pets apart by name.', 'Este prototipo distingue las mascotas por nombre.') }));
+return { title: L('Add a pet', 'Añadir mascota'), sub: cur.name, blocks, primary: L('Add pet', 'Añadir mascota'), ok: pet.length > 0 && !taken, confirm: () => {
+const breed = s.breed.trim() || null;
+this.put({ sheet: null, clients: m.clients.map((c) => (c.id === cur.id ? Object.assign({}, c, { pets: c.pets.concat([pet]) }) : c)), info: Object.assign({}, m.info, { [pet]: [breed, breed, null, null, null, null, 'full', null, false] }) });
+} };
+}
+if (s.kind === 'book') {
+const house = s.household ? m.clients.find((c) => c.id === s.household) : null;
+const clients = house ? house.pets.map((name) => [name, house.name]) : [['Milo', 'Rosa Pérez'], ['Lola', 'Iris Nieves'], ['Canela', 'Marta Ruiz'], ['Thor', 'Luis Vélez']];
+const kinds = ['full', 'bath', 'wash'];
+const staff = ['Kiara', 'Paola'];
+const day = house ? (s.fixDay || (s.dayIx === null ? null : bookDays[s.dayIx])) : sel;
+const ws = winsFor(day || 26);
+const payer = house || (s.pet !== null ? m.clients.find((c) => c.name === clients[s.pet][1]) : null);
+const needDep = !!payer && payer.noShows >= 2;
+const blocks = [choices(L('Pet', 'Mascota'), clients.map((c) => c[0]), s.pet, 'pet', house ? null : clients.map((c) => c[1]))];
+if (!house) blocks.push(block({ isLink: true, text: L('Add a new client', 'Añadir un cliente nuevo'), go: () => newClient('', 'book', sel) }));
+if (house && !s.fixDay) blocks.push(choices(L('Day', 'Día'), bookDays.map((num) => upper(dayName(num))), s.dayIx, 'dayIx'));
+blocks.push(choices(L('Service', 'Servicio'), kinds.map((k) => svc[k]), s.svc, 'svc'));
+if (day !== null) blocks.push(choices(L('Drop-off', 'Hora de llegada'), ws.map(winText), s.w, 'w', ws.map((w) => places(left(day, w))), ws.map((w) => left(day, w) <= 0)));
+if (s.error) blocks.push(block({ isNote: true, head: s.error[0][es ? 1 : 0], text: s.error[1][es ? 1 : 0] }));
+blocks.push(choices('Groomer', staff, s.groomer, 'groomer'));
+if (needDep) blocks.push(Object.assign(toggle(L('Deposit of $20 collected', 'Depósito de $20 cobrado'), !!s.dep, 'dep'), { hasLabel: true, label: L(payer.first + ' has ' + payer.noShows + ' no-shows this year', payer.first + ' tiene ' + payer.noShows + ' ausencias este año') }));
+if (needDep && s.dep) blocks.push(choices(L('Deposit paid with', 'Depósito pagado con'), pays.slice(0, 3), s.depPay || 0, 'depPay'));
+return { title: L('New appointment', 'Nueva cita'), sub: house ? (s.fixDay ? house.name + ', ' + dayName(day) : house.name) : upper(dayName(sel)), blocks, primary: s.busy ? L('Booking', 'Reservando') : L('Book', 'Reservar'), ok: s.pet !== null && day !== null && s.w !== null && !s.busy && (!needDep || !!s.dep), confirm: () => this.book(day, clients[s.pet], kinds[s.svc], ws[s.w], staff[s.groomer], needDep ? [20, s.depPay || 0] : null) };
+}
+if (s.kind === 'move') {
+const openDays = days.map((d) => d.num).filter((num) => num !== 24 && !closed(num));
+const blocks = [choices(L('Day', 'Día'), openDays.map((num) => upper(dayName(num))), s.dayIx, 'dayIx')];
+const to = s.dayIx === null ? null : openDays[s.dayIx];
+const ws = winsFor(26);
+if (to !== null) blocks.push(choices(L('Drop-off', 'Hora de llegada'), ws.map(winText), s.w, 'w', ws.map((w) => places(left(to, w, appt.id))), ws.map((w) => left(to, w, appt.id) <= 0)));
+const ok = to !== null && s.w !== null && left(to, ws[s.w], appt.id) > 0;
+return { title: L('Move ' + appt.name, 'Mover a ' + appt.name), sub: L('Now ' + dayName(appt.day) + ', ' + winText(appt.win), 'Ahora ' + dayName(appt.day) + ', ' + winText(appt.win)), blocks, primary: acts.move, ok, confirm: () => this.step(appt.id, 'move', () => ({ day: to, win: ws[s.w] }), true) };
+}
+if (s.kind === 'cancel') return { title: acts.cancel, sub: L('The place opens for another pet.', 'El cupo queda libre para otra mascota.'), blocks: [choices(L('Reason', 'Motivo'), reasons.cancel, s.reason, 'reason')], primary: acts.cancel, ok: s.reason !== null, danger: true, confirm: () => this.step(appt.id, 'cancel', () => ({ cancelled: true }), true) };
+if (s.kind === 'signout') return { title: L('Sign out?', '¿Cerrar sesión?'), sub: L('You need a new code to sign in again.', 'Para volver a entrar necesita un código nuevo.'), blocks: [], primary: L('Sign out', 'Cerrar sesión'), ok: true, danger: true, confirm: () => this.put({ sheet: null, auth: { step: 'email', email: '', code: '', salon: '', busy: false, error: null, tries: 5, resent: false }, tab: 'today', more: null, visit: null, appt: null, client: null, cpet: null }) };
+if (s.kind === 'svcprice') return { title: svc[s.svc], sub: sizes[s.size], blocks: [stepper(L('From', 'Desde'), '$' + s.lo, () => this.draft({ lo: Math.max(5, s.lo - 5) }), () => this.draft({ lo: Math.min(s.hi, s.lo + 5) })), stepper(L('To', 'Hasta'), '$' + s.hi, () => this.draft({ hi: Math.max(s.lo, s.hi - 5) }), () => this.draft({ hi: s.hi + 5 })), block({ label: L('Booked appointments keep the estimate they were given.', 'Las citas ya reservadas conservan el estimado que se les dio.') })], primary: L('Save', 'Guardar'), ok: true, confirm: () => this.commit(() => this.put({ prices: Object.assign({}, m.prices, { [s.svc]: m.prices[s.svc].map((r, i) => (i === s.size ? [s.lo, s.hi] : r)) }) })) };
+if (s.kind === 'invite') { const ok = s.name.trim().length > 1 && /^\S+@\S+\.\S+$/.test(s.email.trim()) && (s.front || s.groomer); return { title: L('Invite to the salon', 'Invitar al salón'), sub: L('They join when they sign in with this email and accept.', 'La persona entra cuando inicia sesión con este correo y acepta.'), blocks: [fields('', [[L('Name', 'Nombre'), 'name', 'Andrés Cotto'], [L('Email', 'Correo'), 'email', 'andres@correo.com', 'email', 'email']]), Object.assign(toggle(roleWord.front, s.front, 'front'), { hasLabel: true, label: L('Roles', 'Funciones') }), toggle('Groomer', s.groomer, 'groomer')], primary: L('Send invitation', 'Enviar invitación'), ok, confirm: () => this.commit(() => this.put({ staff: m.staff.concat([{ id: 's' + Date.now(), name: s.name.trim(), roles: (s.front ? ['front'] : []).concat(s.groomer ? ['groomer'] : []), rate: 0, invited: true }]) })) }; }
+if (s.kind === 'roles') { const p = m.staff.find((x) => x.id === s.who); const owners = team.filter((x) => x.roles.includes('owner')).length; const last = p.roles.includes('owner') && owners === 1 && !s.owner; const blocks = [toggle(roleWord.front, s.front, 'front'), toggle('Groomer', s.groomer, 'groomer'), toggle(L('Owner', 'Dueño'), s.owner, 'owner')]; if (last) blocks.push(block({ isNote: true, head: L('The salon needs an owner.', 'El salón necesita un dueño.'), text: L('Make someone else an owner first.', 'Primero asigne esa función a otra persona.') })); return { title: L('Roles', 'Funciones'), sub: p.name, blocks, primary: L('Save', 'Guardar'), ok: (s.front || s.groomer || s.owner) && !last, confirm: () => this.commit(() => this.put({ staff: m.staff.map((x) => (x.id === s.who ? Object.assign({}, x, { roles: (s.owner ? ['owner'] : []).concat(s.front ? ['front'] : []).concat(s.groomer ? ['groomer'] : []) }) : x)) })) }; }
+if (s.kind === 'rate') { const p = m.staff.find((x) => x.id === s.who); return { title: L('Commission', 'Comisión'), sub: p.name, blocks: [stepper(L('Share of each visit', 'Parte de cada visita'), s.rate + '%', () => this.draft({ rate: Math.max(0, s.rate - 5) }), () => this.draft({ rate: Math.min(100, s.rate + 5) }))], primary: L('Save', 'Guardar'), ok: true, confirm: () => this.commit(() => this.put({ staff: m.staff.map((x) => (x.id === s.who ? Object.assign({}, x, { rate: s.rate }) : x)) })) }; }
+if (s.kind === 'removemember') { const p = m.staff.find((x) => x.id === s.who); const first = p.name.split(' ')[0]; const theirs = m.appts.filter((a) => !a.cancelled && a.groomer === first).sort((a, b) => a.day - b.day); const blocks = theirs.length ? [block({ isNote: true, head: L(first + ' still has ' + theirs.length + (theirs.length === 1 ? ' appointment.' : ' appointments.'), first + ' todavía tiene ' + theirs.length + (theirs.length === 1 ? ' cita.' : ' citas.')), text: L('The first is ' + dayName(theirs[0].day) + '. Move them to another groomer, then remove ' + first + '.', 'La primera es el ' + dayName(theirs[0].day) + '. Muévalas a otro groomer y luego quite a ' + first + '.') })] : []; return { title: L('Remove ' + first + '?', '¿Quitar a ' + first + '?'), sub: L(first + ' can no longer sign in to this salon. Past visits keep ' + first + "'s name.", first + ' ya no podrá entrar a este salón. Las visitas anteriores conservan su nombre.'), blocks, primary: L('Remove ' + first, 'Quitar a ' + first), ok: !theirs.length, danger: true, confirm: () => this.commit(() => this.put({ more: 'staff', staff: m.staff.filter((x) => x.id !== s.who) })) }; }
+if (s.kind === 'hours') { const blocks = [toggle(L('Open', 'Abierto'), s.open, 'open')]; if (s.open) blocks.push(stepper(L('Opens', 'Abre'), fmt(s.from), () => this.draft({ from: Math.max(360, s.from - 30) }), () => this.draft({ from: Math.min(s.to - 60, s.from + 30) })), stepper(L('Closes', 'Cierra'), fmt(s.to), () => this.draft({ to: Math.max(s.from + 60, s.to - 30) }), () => this.draft({ to: Math.min(1260, s.to + 30) }))); return { title: upper(dowLong[s.dow]), sub: '', blocks, primary: L('Save', 'Guardar'), ok: true, confirm: () => this.commit(() => this.put({ hours: m.hours.map((h, i) => (i === s.dow ? (s.open ? [s.from, s.to] : null) : h)) })) }; }
+if (s.kind === 'period') return { title: L('Period', 'Periodo'), sub: '', blocks: [choices('', periods.map((p) => p[0]), s.range, 'range', periods.map((p) => p[1]))], primary: L('Show', 'Mostrar'), ok: true, confirm: () => this.put({ sheet: null, range: s.range }) };
+if (s.kind === 'resolve') { const f = m.flags.find((x) => x.id === s.flag); return { title: flagName(f), sub: L(f.who + "'s phone sent this at " + fmt(f.at) + ' while it was offline. ', 'El teléfono de ' + f.who + ' lo envió a las ' + fmt(f.at) + ' sin conexión. ') + f.why[es ? 1 : 0], blocks: [fields(L('What you did about it', 'Qué hizo al respecto'), [[L('Note', 'Nota'), 'note', L('Optional', 'Opcional')]]), block({ label: L('Marking it reviewed changes nothing else. Fix the visit itself if it needs fixing.', 'Marcarlo como revisado no cambia nada más. Corrija la visita si hace falta.') })], primary: L('Mark reviewed', 'Marcar revisado'), ok: true, confirm: () => this.commit(() => this.put({ flags: m.flags.filter((x) => x.id !== s.flag) })) }; }
+if (s.kind === 'editclient') { const ok = s.name.trim().length > 1 && digits(s.phone).length >= 7; return { title: L('Edit client', 'Editar cliente'), sub: '', blocks: [fields('', [[L('Name', 'Nombre'), 'name', 'Carmen Ortiz'], [L('Phone', 'Teléfono'), 'phone', '787-555-0100', 'tel', 'tel']]), choices(L('Messages in', 'Mensajes en'), ['Español', 'English'], s.lang, 'lang'), choices(L('Reminders by', 'Recordatorios por'), remindBy, s.remind, 'remind'), fields(L('Can also pick up', 'También puede recoger'), [[L('Name', 'Nombre'), 'other', L('Optional', 'Opcional')]])], primary: L('Save', 'Guardar'), ok, confirm: () => this.commit(() => { const name = s.name.trim(); const other = s.other.trim() || null; const moved = (list) => list.map((p) => (p.owner === cur.name ? Object.assign({}, p, { owner: name, first: name.split(' ')[0], other }) : p)); this.put({ pets: moved(m.pets), appts: moved(m.appts), clients: m.clients.map((c) => (c.id === cur.id ? Object.assign({}, c, { name, first: name.split(' ')[0], phone: s.phone.trim(), lang: s.lang === 0 ? 'es' : 'en', remind: s.remind, other }) : c)) }); }) }; }
+if (s.kind === 'merge') { const rest = m.clients.filter((c) => c.id !== cur.id).sort((a, b) => a.name.localeCompare(b.name, 'es')); const likely = rest.filter((c) => c.phone === cur.phone || c.name === cur.name); const others = likely.length ? likely : rest; const dup = s.dup === null ? null : others[s.dup]; const blocks = [choices(likely.length ? L('Looks like the same client', 'Parece el mismo cliente') : L('Duplicate of ' + cur.name, 'Duplicado de ' + cur.name), others.map((c) => c.name + ', ' + both(c.pets)), s.dup, 'dup', others.map((c) => (c.phone === cur.phone ? L('Same phone', 'Mismo teléfono') : '')))]; if (dup) blocks.push(say(L(both(dup.pets) + ' and every visit, record and balance move to this client. The duplicate is removed. This cannot be undone.', both(dup.pets) + ' y todas sus visitas, documentos y balances pasan a este cliente. El duplicado se elimina. No se puede deshacer.'))); return { title: L('Merge with a duplicate', 'Unir con un duplicado'), sub: cur.name + ', ' + cur.phone, blocks, primary: L('Merge', 'Unir'), ok: !!dup, danger: true, confirm: () => this.commit(() => { const moved = (list) => list.map((p) => (p.owner === dup.name ? Object.assign({}, p, { owner: cur.name }) : p)); this.put({ pets: moved(m.pets), appts: moved(m.appts), clients: m.clients.filter((c) => c.id !== dup.id).map((c) => (c.id === cur.id ? Object.assign({}, c, { pets: c.pets.concat(dup.pets), noShows: c.noShows + dup.noShows }) : c)) }); }) }; }
+if (s.kind === 'editpet') { const name = m.cpet; return { title: L('Edit ' + name, 'Editar a ' + name), sub: '', blocks: [fields('', [[L('Breed', 'Raza'), 'breed', 'Goldendoodle'], [L('Weight', 'Peso'), 'weight', 'lb', 'text', 'decimal']]), fields(L('Grooming notes', 'Notas de grooming'), [[L('Notes', 'Notas'), 'notes', L('Optional', 'Opcional')]])], primary: L('Save', 'Guardar'), ok: true, confirm: () => this.commit(() => { const i = m.info[name].slice(); const breed = s.breed.trim() || null; const notes = s.notes.trim() || null; i[0] = breed; i[1] = breed; i[2] = num(s.weight, null); i[4] = notes; i[5] = notes; this.put({ info: Object.assign({}, m.info, { [name]: i }) }); }) }; }
+if (s.kind === 'removepet') { const name = m.cpet; return { title: L('Remove ' + name + '?', '¿Quitar a ' + name + '?'), sub: L(name + "'s visits and records stay on file.", 'Las visitas y los documentos de ' + name + ' se conservan.'), blocks: [choices(L('Reason', 'Motivo'), reasons.removepet, s.reason, 'reason')], primary: L('Remove ' + name, 'Quitar a ' + name), ok: s.reason !== null, danger: true, confirm: () => this.commit(() => this.put({ cpet: null, clients: m.clients.map((c) => (c.id === cur.id ? Object.assign({}, c, { pets: c.pets.filter((p) => p !== name) }) : c)) })) }; }
+if (s.kind === 'record') { const name = s.pet; return { title: L('Rabies record for ' + name, 'Certificado de rabia de ' + name), sub: L('A photo of the certificate is enough.', 'Basta con una foto del certificado.'), blocks: [choices(L('Record', 'Documento'), [L('Take a photo', 'Tomar una foto'), L('Choose a file', 'Escoger un archivo')], s.src, 'src', [0, 1].map((n) => (s.src === n ? L('Attached', 'Adjunto') : ''))), fields('', [[L('Expires', 'Vence'), 'exp', '', 'date']])], primary: L('Save record', 'Guardar certificado'), ok: s.src !== null && !!s.exp, confirm: () => this.commit(() => { const t = todayOf(name); const d = this.data(); d.recs = Object.assign({}, d.recs, { [name]: s.exp }); if (t) return this.patch(t.id, { docs: true, block: false }); this.put({ info: Object.assign({}, m.info, { [name]: m.info[name].slice(0, 8).concat([true]) }) }); }) }; }
+const who = [open.owner, open.other];
+if (s.kind === 'noshow') { const c = m.clients.find((x) => x.name === open.owner); const n = (c ? c.noShows : 0) + 1; return { title: L('Mark ' + open.name + ' as a no-show?', '¿Marcar ausencia de ' + open.name + '?'), sub: L(open.name + "'s place opens for another pet.", 'El cupo de ' + open.name + ' queda libre para otra mascota.'), blocks: [say(n >= 2 ? L('This is no-show number ' + n + ' for ' + open.first + ' this year. From now on ' + open.first + ' pays a $20 deposit to book.', 'Es la ausencia número ' + n + ' de ' + open.first + ' este año. Desde ahora ' + open.first + ' paga un depósito de $20 para reservar.') : L('This is the first no-show for ' + open.first + ' this year. After the second, a $20 deposit is required to book.', 'Es la primera ausencia de ' + open.first + ' este año. A partir de la segunda se requiere un depósito de $20 para reservar.'))], primary: acts.noshow, ok: true, danger: true, confirm: () => this.step(open.id, 'noshow', (p, at, add) => { const d = this.data(); d.clients = d.clients.map((x) => (c && x.id === c.id ? Object.assign({}, x, { noShows: x.noShows + 1 }) : x)); return { stage: 6, at, ev: add(p, [{ k: 'noshow' }]) }; }, true) }; }
+if (s.kind === 'photo') return { title: L('Photo of ' + open.name, 'Foto de ' + open.name), sub: '', blocks: [choices('', shots, s.k, 'k')], primary: L('Take photo', 'Tomar foto'), ok: true, confirm: () => this.addPhoto(open.id, s.k) };
+if (s.kind === 'pay') { const due = owed(open); const amt = Math.min(due, num(s.amt, due)); return { title: L('Payment for ' + open.name, 'Pago de ' + open.name), sub: L(open.first + ' owes ' + money(due) + '.', open.first + ' debe ' + money(due) + '.'), blocks: [choices(L('Paid with', 'Paga con'), pays.slice(0, 3), s.pay, 'pay'), fields('', [[L('Amount', 'Cantidad'), 'amt', String(due), 'text', 'decimal', '$']])], primary: L('Record ' + money(amt), 'Registrar ' + money(amt)), ok: amt > 0, confirm: () => this.step(open.id, 'pay', (p, at, add) => ({ paidAmt: (p.paidAmt || 0) + amt, paid: (p.paidAmt || 0) + amt >= p.price, ev: add(p, [{ k: 'paid', x: [amt, s.pay] }]) }), true) }; }
+if (s.kind === 'price') {
+const total = s.base + (s.mat ? 15 : 0) + (s.shed ? 10 : 0);
+const first = open.lo === open.hi ? block({ isRows: true, rows: sepd([{ k: svc[open.svc], v: '$' + open.lo, weight: 400 }]) })
+: block({ label: L('Range for ' + open.name + ': $' + open.lo + ' to $' + open.hi, 'Rango para ' + open.name + ': $' + open.lo + ' a $' + open.hi), isStepper: true, text: svc[open.svc], value: '$' + s.base, dec: () => this.draft({ base: Math.max(open.lo, s.base - 5) }), inc: () => this.draft({ base: Math.min(open.hi, s.base + 5) }), decLabel: L('Lower by $5', 'Bajar $5'), incLabel: L('Raise by $5', 'Subir $5') });
+return { title: L('Price for ' + open.name, 'Precio de ' + open.name), sub: '', blocks: [first, toggle(L('Matting, $15', 'Nudos, $15'), s.mat, 'mat'), toggle(L('De-shedding, $10', 'Deslanado, $10'), s.shed, 'shed'), block({ isRows: true, rows: sepd([{ k: 'Total', v: '$' + total, weight: 600 }]) }), choices(L('Accepted by', 'Acepta'), who, s.by, 'by')],
+primary: L('Accept $' + total, 'Aceptar $' + total), ok: true, confirm: () => this.step(open.id, 'price', (p, at, add) => ({ stage: 2, at, price: total, ev: add(p, [{ k: 'price', x: total }]) })) };
+}
+if (s.kind === 'ready') {
+const blocks = [choices(L('Outcome', 'Resultado'), [L('Completed', 'Completado'), L('Partly completed', 'Completado en parte'), L('Not performed', 'No se realizó')], s.outcome, 'outcome'), toggle(L('Tell ' + open.first, 'Avisar a ' + open.first), s.tell, 'tell')];
+if (s.tell) blocks.push(message(open, 'Hi ' + open.first + '. ' + open.name + ' is ready for pickup. We are open until 5:00 PM. Salón Patitas', 'Hola, ' + open.first + '. Ya puede pasar a buscar a ' + open.name + '. Estamos abiertos hasta las 5:00 p. m. Salón Patitas'));
+return { title: L(open.name + ' is ready', open.name + ' para recoger'), sub: '', blocks, primary: acts.ready, ok: true, confirm: () => this.step(open.id, 'ready', (p, at, add) => ({ stage: 4, at, told: s.tell ? at : null, ev: add(p, s.tell ? [{ k: 'ready' }, { k: 'told' }] : [{ k: 'ready' }]) })) };
+}
+if (s.kind === 'undo') return { title: acts.undo, sub: L(open.name + ' returns to Arriving. The check-in stays in the history.', open.name + ' vuelve a Por llegar. La llegada queda en el historial.'), blocks: [choices(L('Reason', 'Motivo'), reasons.undo, s.reason, 'reason')], primary: acts.undo, ok: s.reason !== null, confirm: () => this.step(open.id, 'undo', (p, at, add) => ({ stage: 0, at: null, ev: add(p, [{ k: 'undo', r: s.reason }]) })) };
+if (s.kind === 'back') {
+const told = open.told !== null;
+const blocks = [choices(L('Reason', 'Motivo'), reasons.back, s.reason, 'reason')];
+if (told) blocks.push(toggle(L('Tell ' + open.first + ' ' + open.name + ' needs more time', 'Avisar a ' + open.first + ' que falta tiempo'), s.tell, 'tell'));
+if (told && s.tell) blocks.push(message(open, 'Hi ' + open.first + '. ' + open.name + ' needs a little more time. We will message you as soon as we finish. Salón Patitas', 'Hola, ' + open.first + '. ' + open.name + ' necesita un poco más de tiempo. Le avisamos tan pronto terminemos. Salón Patitas'));
+return { title: acts.back, sub: told ? L(open.first + ' was told ' + open.name + ' is ready at ' + fmt(open.told) + '.', open.first + ' recibió el aviso de recogido a las ' + fmt(open.told)) : L(open.first + ' has not been told ' + open.name + ' is ready.', open.first + ' no ha recibido el aviso de recogido.'), blocks, primary: acts.back, ok: s.reason !== null,
+confirm: () => this.step(open.id, 'back', (p, at, add) => ({ stage: 3, at, told: null, ev: add(p, told && s.tell ? [{ k: 'back', r: s.reason }, { k: 'more' }] : [{ k: 'back', r: s.reason }]) })) };
+}
+const due = owed(open);
+const later = s.pay === 3;
+const amt = later ? 0 : Math.min(due, num(s.amt, due));
+const tip = later ? 0 : num(s.tip, 0);
+const givers = ['Kiara', 'Paola'];
+const stranger = s.to === 2;
+const blocks = [choices(L('Who is taking ' + open.name + '?', '¿Quién se lleva a ' + open.name + '?'), who.concat([L('Someone else', 'Otra persona')]), s.to, 'to')];
+if (stranger) blocks.push(fields('', [[L('Name', 'Nombre'), 'name', L('Full name', 'Nombre completo')]]), choices(L('Authorized by', 'Autoriza'), who, s.auth, 'auth'), block({ label: L('Call ' + who[s.auth].split(' ')[0] + ' to confirm before you hand ' + open.name + ' over.', 'Llame a ' + who[s.auth].split(' ')[0] + ' para confirmar antes de entregar a ' + open.name + '.') }));
+blocks.push(choices(L('Payment, ' + money(due) + ' due', 'Pago, debe ' + money(due)), pays, s.pay, 'pay'));
+if (!later) blocks.push(fields('', [[L('Paying now', 'Paga ahora'), 'amt', String(due), 'text', 'decimal', '$', '112px'], [L('Tip', 'Propina'), 'tip', '0', 'text', 'decimal', '$', '112px']]));
+if (tip > 0) blocks.push(choices(L('Tip for', 'Propina para'), givers, s.tipFor, 'tipFor'));
+if (!later && (amt < due || tip > 0)) blocks.push(block({ isRows: true, rows: sepd([{ k: L('Collect now', 'Cobrar ahora'), v: money(amt + tip), weight: 600 }].concat(amt < due ? [{ k: L(open.first + ' still owes', open.first + ' queda debiendo'), v: money(due - amt), weight: 400 }] : [])) }));
+const taker = stranger ? s.name.trim() : who[s.to];
+return { title: L('Hand over ' + open.name, 'Entregar a ' + open.name), sub: '', blocks,
+primary: acts.pickup, ok: !stranger || s.name.trim().length > 2, confirm: () => this.step(open.id, 'pickup', (p, at, add) => ({ stage: 5, at, paidAmt: amt, paid: amt >= due, ev: add(p, [Object.assign({ k: 'pickup', x: taker }, stranger ? { note: L('Authorized by ' + who[s.auth], 'Autoriza ' + who[s.auth]) } : {})].concat(amt > 0 ? [{ k: 'paid', x: [amt, s.pay] }] : []).concat(tip > 0 ? [{ k: 'tip', x: [tip, s.pay, givers[s.tipFor]] }] : [])) })) };
+})() : null;
+if (sheet && typeof s.error === 'string') sheet.blocks = sheet.blocks.concat([block({ isNote: true, head: L('Not saved.', 'No se guardó.'), text: s.error === 'offline' ? L('This change needs a connection.', 'Este cambio requiere conexión.') : L('The server did not answer. Nothing changed.', 'El servidor no respondió. No cambió nada.') })]);
+if (sheet && s.busy && s.kind !== 'book') { sheet.primary = L('Saving', 'Guardando'); sheet.ok = false; }
+const sheetView = sheet ? { fill: sheet.danger ? '#C4261D' : '#EC6A24', ink: sheet.danger ? '#FFFFFF' : (label === 'white' ? '#FFFFFF' : '#000000'), title: sheet.title, sub: sheet.sub, hasSub: !!sheet.sub, blocks: sheet.blocks, primary: sheet.primary, blocked: !sheet.ok, opacity: sheet.ok ? 1 : 0.35, confirm: sheet.ok ? sheet.confirm : () => {} } : { fill: '#EC6A24', ink: '#000000', title: '', sub: '', hasSub: false, blocks: [], primary: '', blocked: true, opacity: 1, confirm: null };
+
+const a = m.auth;
+const au = (() => {
+const base = { title: '', text: '', hasField: false, fieldLabel: '', type: 'text', mode: 'text', value: '', set: null, hint: '', spacing: 'normal', hasRows: false, rows: [], hasError: false, errHead: '', errText: '', busy: false, busyText: '', showPrimary: false, primary: '', go: null, blocked: false, opacity: 1, links: [], hasNote: false, note: '' };
+if (!a) return base;
+const edit = (key) => (e) => this.put({ auth: Object.assign({}, a, { [key]: e.target.value, error: null }) });
+const to = (step) => () => this.put({ auth: Object.assign({}, a, { step, error: null, busy: false }) });
+const link = (label, act, tone) => ({ label, act, tone: tone || 'var(--accT)' });
+const view = (o) => Object.assign(base, { busy: a.busy, showPrimary: !a.busy, go: o.ok ? () => this.authGo() : () => {}, blocked: !o.ok, opacity: o.ok ? 1 : 0.35 }, a.error === 'conn' ? { hasError: true, errHead: L('Not sent.', 'No se envió.'), errText: m.conn === 'offline' ? L('Signing in needs a connection.', 'Para iniciar sesión hace falta conexión.') : L('The server did not answer. Try again.', 'El servidor no respondió. Intente de nuevo.') } : {}, o);
+if (a.step === 'email') return view({ title: L('Sign in', 'Iniciar sesión'), text: L('Enter your email. We send you an eight-digit code, so there is no password.', 'Escriba su correo electrónico. Le enviamos un código de ocho dígitos, así que no hay contraseña.'), hasField: true, fieldLabel: L('Email', 'Correo'), type: 'email', mode: 'email', value: a.email, set: edit('email'), hint: L('name@salon.com', 'nombre@salon.com'), ok: /^\S+@\S+\.\S+$/.test(a.email.trim()), primary: L('Send code', 'Enviar código'), busyText: L('Sending the code', 'Enviando el código') });
+if (a.step === 'code') { const locked = a.error === 'locked'; return view(Object.assign({ title: L('Enter your code', 'Escriba su código'), text: a.resent ? L('We sent a new code to ' + a.email.trim() + '. The earlier one no longer works.', 'Enviamos un código nuevo a ' + a.email.trim() + '. El anterior ya no sirve.') : L('We sent eight digits to ' + a.email.trim() + '. The code works for 10 minutes.', 'Enviamos ocho dígitos a ' + a.email.trim() + '. El código sirve por 10 minutos.'), hasField: true, fieldLabel: L('Code', 'Código'), mode: 'numeric', value: a.code, set: (e) => this.put({ auth: Object.assign({}, a, { code: e.target.value.replace(/[^0-9]/g, '').slice(0, 8), error: locked ? 'locked' : null }) }), hint: L('8 digits', '8 dígitos'), spacing: a.code ? '0.18em' : 'normal', ok: a.code.length === 8 && !locked, primary: L('Sign in', 'Iniciar sesión'), busyText: L('Checking the code', 'Verificando el código'), links: [link(L('Send a new code', 'Enviar un código nuevo'), () => this.put({ auth: Object.assign({}, a, { code: '', tries: 5, error: null, resent: true }) })), link(L('Use a different email', 'Usar otro correo'), to('email'))], hasNote: true, note: L('Prototype: any eight digits sign you in. Type 00000000 to see the wrong-code message.', 'Prototipo: cualquier código de ocho dígitos funciona. Escriba 00000000 para ver el mensaje de código incorrecto.') }, a.error === 'code' ? { hasError: true, errHead: L('That code is not right.', 'Ese código no es correcto.'), errText: L('Check the email and try again. You have ' + a.tries + (a.tries === 1 ? ' try left.' : ' tries left.'), 'Revise el correo e intente de nuevo. Le ' + (a.tries === 1 ? 'queda 1 intento.' : 'quedan ' + a.tries + ' intentos.')) } : locked ? { hasError: true, errHead: L('Too many tries.', 'Demasiados intentos.'), errText: L('Send a new code to keep going.', 'Envíe un código nuevo para continuar.') } : {})); }
+if (a.step === 'invite') return view({ title: L('Join Salón Patitas?', '¿Unirse a Salón Patitas?'), text: L('Sonia Rosario invited you. Accept only if you work there.', 'Sonia Rosario le envió una invitación. Acepte solo si trabaja ahí.'), hasRows: true, rows: sepd([{ k: L('Salon', 'Salón'), v: 'Salón Patitas' }, { k: L('Your role', 'Su función'), v: { owner: L('Owner', 'Dueño'), front: L('Front desk', 'Recepción'), groomer: 'Groomer' }[role] }, { k: L('Invited by', 'Invita'), v: 'Sonia Rosario' }]), ok: true, primary: L('Join Salón Patitas', 'Unirme a Salón Patitas'), busyText: L('Joining', 'Entrando'), links: [link(L('Decline', 'Rechazar'), to('none'), 'var(--red)')] });
+if (a.step === 'none') return Object.assign(view({ title: L('No salon yet', 'Todavía sin salón'), text: L('You declined the invitation from Salón Patitas. If that was a mistake, ask Sonia Rosario to invite you again.', 'Rechazó la invitación de Salón Patitas. Si fue un error, pídale a Sonia Rosario que le invite de nuevo.'), ok: false, links: [link(L('Create a new salon', 'Crear un salón nuevo'), to('create')), link(L('Sign out', 'Cerrar sesión'), to('email'))] }), { showPrimary: false });
+return view({ title: L('Create a new salon', 'Crear un salón nuevo'), text: L('You become its owner. If your salon already uses VELANI, ask its owner to invite you, so you do not end up with two salons.', 'Usted queda como dueño. Si su salón ya usa VELANI, pídale una invitación al dueño para no terminar con dos salones.'), hasField: true, fieldLabel: L('Name', 'Nombre'), value: a.salon, set: edit('salon'), hint: 'Salón Patitas', ok: a.salon.trim().length > 1, primary: L('Create salon', 'Crear salón'), busyText: L('Creating the salon', 'Creando el salón'), links: [link(L('Back', 'Atrás'), to('none'))] });
+})();
+const seg = (on) => ({ on, weight: on ? 600 : 400, bg: on ? 'var(--card)' : 'transparent', shadow: on ? '0 1px 3px rgba(0,0,0,.18)' : 'none' });
+const option = (text, on, pick, t) => Object.assign({ label: text, pick, t }, seg(on));
+const icons = ['M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4', 'M11.25 16.25h1.5L12 17zM16 14v.5M4.42 11.247A13.152 13.152 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444a11.702 11.702 0 0 0-.493-3.309M8 14v.5M8.5 8.5c-.384 1.05-1.083 2.028-2.344 2.5-1.931.722-3.576-.297-3.656-1-.113-.994 1.177-6.53 4-7 1.923-.321 3.651.845 3.651 2.235A7.497 7.497 0 0 1 14 5.277c0-1.39 1.844-2.598 3.767-2.277 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5', 'M5 12h.01M12 12h.01M19 12h.01'];
+const ids = ['today', 'calendar', 'clients', 'more'];
+const tabNames = [L('Today', 'Hoy'), L('Calendar', 'Calendario'), L('Clients', 'Clientes'), L('More', 'Más')];
+const ring = (on) => (on ? '3px solid var(--text)' : 'none');
+const inUse = L('In use. ', 'En uso. ');
+return {
+theme: dark ? 'dark' : 'light', onToday: !out && m.tab === 'today' && !open, onVisit: !out && (!!open || !!appt || !!cur || !!moreV), onCalendar: !out && m.tab === 'calendar' && !open && !appt, onClients: !out && m.tab === 'clients' && !cur, onMore: !out && m.tab === 'more' && !moreV, onAuth: out, showNav: !out, au, mo, cal, cl, backLabel: m.cpet && cur ? cur.name : moreV ? moreBack : tabNames[ids.indexOf(m.tab)],
+title: tabNames[0], dateLine: L('Thursday, December 24', 'Jueves, 24 de diciembre'),
+offline: m.conn === 'offline', offlineText: L('No connection. Changes stay on this phone and send when it reconnects.', 'Sin conexión. Los cambios quedan en este teléfono y se envían al reconectar.'),
+sections, savingText: L('Saving', 'Guardando'), savedText: L('Saved', 'Guardado'),
+v: appt ? apptView : petV || clientV || moreV || visit, back: () => (m.cpet ? this.put({ cpet: null, sheet: null }) : moreV ? this.put({ more: m.more.startsWith('svc:') ? 'services' : m.more.startsWith('member:') ? 'staff' : null, sheet: null }) : this.put({ visit: null, appt: null, client: null, sheet: null })),
+tabs: ids.map((id, i) => ({ label: tabNames[i], icon: icons[i], pick: () => this.put({ tab: id, visit: null, appt: null, client: null, cpet: null, more: null, sheet: null }), current: m.tab === id ? 'page' : null, color: m.tab === id ? 'var(--accT)' : 'var(--sub)' })),
+navLabel: L('Sections', 'Secciones'),
+sheetOpen: !!sheet, sheet: sheetView, closeSheet: () => this.put({ sheet: null }), cancelLabel: L('Cancel', 'Cancelar'), labelColor: label === 'white' ? '#FFFFFF' : '#000000',
+ctlTitle: L('Prototype controls', 'Controles del prototipo'), ctlNote: L('Not part of the app. Use them to test each state.', 'No son parte de la aplicación. Úselos para probar cada estado.'),
+controls: [
+{ label: L('Language', 'Idioma'), options: [option('English', !es, () => this.put({ lang: 'en' }), 'en'), option('Español', es, () => this.put({ lang: 'es' }), 'es')] },
+{ label: L('Appearance', 'Apariencia'), options: [option(L('Light', 'Claro'), !dark, () => this.put({ dark: false }), 'light'), option(L('Dark', 'Oscuro'), dark, () => this.put({ dark: true }), 'dark')] },
+{ label: L('Signed in as', 'Sesión como'), options: [option(L('Owner', 'Dueño'), role === 'owner', () => this.put({ role: 'owner' }), 'owner'), option(L('Front desk', 'Recepción'), role === 'front', () => this.put({ role: 'front' }), 'front'), option('Groomer', role === 'groomer', () => this.put({ role: 'groomer' }), 'groomer')] },
+{ label: L('Connection', 'Conexión'), options: [option(L('Online', 'En línea'), m.conn === 'online', () => this.setConn('online'), 'online'), option(L('Offline', 'Sin conexión'), m.conn === 'offline', () => this.setConn('offline'), 'offline'), option(L('Failing', 'Con fallas'), m.conn === 'failing', () => this.setConn('failing'), 'failing')] }
+],
+labelTitle: L('Main button label', 'Texto del botón principal'),
+labelOptions: [
+{ sample: acts.checkin, color: '#000000', on: label === 'black', ring: ring(label === 'black'), caption: (label === 'black' ? inUse : '') + L('Black: 6.7 to 1, passes', 'Negro: 6.7 a 1, cumple'), pick: () => this.put({ label: 'black' }) },
+{ sample: acts.checkin, color: '#FFFFFF', on: label === 'white', ring: ring(label === 'white'), caption: (label === 'white' ? inUse : '') + L('White: 3.2 to 1, below 4.5', 'Blanco: 3.2 a 1, menos de 4.5'), pick: () => this.put({ label: 'white' }) }
+],
+reset: () => { this.m = null; this.setState({ rev: 0 }); }, resetLabel: L('Start over', 'Empezar de nuevo')
+};
+}
+}
+</script>
+</body>
+</html>
