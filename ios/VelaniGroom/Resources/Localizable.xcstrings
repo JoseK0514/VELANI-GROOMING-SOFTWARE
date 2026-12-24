@@ -5,12 +5,42 @@
       "comment" : "Joins a status title to what it is about. Nothing to translate.",
       "shouldTranslate" : false
     },
+    "%@ invited you. Accept only if you work there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ le envió una invitación. Acepte solo si trabaja ahí."
+          }
+        }
+      }
+    },
+    "8 digits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8 dígitos"
+          }
+        }
+      }
+    },
     "Add a client" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir un cliente"
+          }
+        }
+      }
+    },
+    "Answering an invitation needs a connection." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para responder una invitación hace falta conexión."
           }
         }
       }
@@ -35,12 +65,182 @@
         }
       }
     },
+    "Check for an invitation" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar una invitación"
+          }
+        }
+      }
+    },
     "Check in" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registrar llegada"
+          }
+        }
+      }
+    },
+    "Check it and send again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revíselo y envíe de nuevo."
+          }
+        }
+      }
+    },
+    "Check the email and try again. A code stops working after three wrong tries." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revise el correo e intente de nuevo. Un código deja de servir después de tres intentos incorrectos."
+          }
+        }
+      }
+    },
+    "Checking" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando"
+          }
+        }
+      }
+    },
+    "Checking needs a connection." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para buscar hace falta conexión."
+          }
+        }
+      }
+    },
+    "Checking the code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando el código"
+          }
+        }
+      }
+    },
+    "Choose a salon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija un salón"
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código"
+          }
+        }
+      }
+    },
+    "Create a new salon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un salón nuevo"
+          }
+        }
+      }
+    },
+    "Create salon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear salón"
+          }
+        }
+      }
+    },
+    "Creating a salon needs a connection." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para crear un salón hace falta conexión."
+          }
+        }
+      }
+    },
+    "Creating the salon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando el salón"
+          }
+        }
+      }
+    },
+    "Decline" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechazar"
+          }
+        }
+      }
+    },
+    "Declining" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechazando"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo"
+          }
+        }
+      }
+    },
+    "Enter your code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba su código"
+          }
+        }
+      }
+    },
+    "Enter your email. We send you an eight-digit code, so there is no password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba su correo electrónico. Le enviamos un código de ocho dígitos, así que no hay contraseña."
           }
         }
       }
@@ -55,12 +255,92 @@
         }
       }
     },
+    "First and last name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre y apellido"
+          }
+        }
+      }
+    },
+    "Front desk" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recepción"
+          }
+        }
+      }
+    },
     "Full groom" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Corte completo"
+          }
+        }
+      }
+    },
+    "Groomer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groomer"
+          }
+        }
+      }
+    },
+    "How many pets the salon can hold at once. You can change it later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuántas mascotas caben en el salón a la vez. Puede cambiarlo después."
+          }
+        }
+      }
+    },
+    "Invited by" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invita"
+          }
+        }
+      }
+    },
+    "Join %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unirme a %@"
+          }
+        }
+      }
+    },
+    "Join %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Unirse a %@?"
+          }
+        }
+      }
+    },
+    "Joining" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrando"
           }
         }
       }
@@ -81,6 +361,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marcar ausencia"
+          }
+        }
+      }
+    },
+    "Member" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miembro"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre"
+          }
+        }
+      }
+    },
+    "name@salon.com" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nombre@salon.com"
           }
         }
       }
@@ -115,12 +425,142 @@
         }
       }
     },
+    "No connection" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión"
+          }
+        }
+      }
+    },
+    "No invitation for this email yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay invitación para este correo."
+          }
+        }
+      }
+    },
+    "No salon has invited %@. If your salon already uses VELANI, ask its owner to invite this email." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún salón ha invitado a %@. Si su salón ya usa VELANI, pida que inviten este correo."
+          }
+        }
+      }
+    },
+    "No salon yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía sin salón"
+          }
+        }
+      }
+    },
+    "Not checked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se buscó."
+          }
+        }
+      }
+    },
+    "Not created." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se creó."
+          }
+        }
+      }
+    },
+    "Not declined." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se rechazó."
+          }
+        }
+      }
+    },
+    "Not joined." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se unió."
+          }
+        }
+      }
+    },
     "Not saved." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se guardó."
+          }
+        }
+      }
+    },
+    "Not sent." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió."
+          }
+        }
+      }
+    },
+    "Not signed in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se inició sesión."
+          }
+        }
+      }
+    },
+    "Opening VELANI" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abriendo VELANI"
+          }
+        }
+      }
+    },
+    "Owner" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dueño"
+          }
+        }
+      }
+    },
+    "Pets at one time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mascotas a la vez"
           }
         }
       }
@@ -141,6 +581,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para recoger desde las %@"
+          }
+        }
+      }
+    },
+    "Salon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salón"
+          }
+        }
+      }
+    },
+    "Salon name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre del salón"
           }
         }
       }
@@ -185,12 +645,192 @@
         }
       }
     },
+    "Send a new code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un código nuevo"
+          }
+        }
+      }
+    },
+    "Send a new code to keep going." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envíe un código nuevo para continuar."
+          }
+        }
+      }
+    },
+    "Send code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar código"
+          }
+        }
+      }
+    },
+    "Sending the code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando el código"
+          }
+        }
+      }
+    },
     "Service" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Servicio"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión"
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión"
+          }
+        }
+      }
+    },
+    "Sign out?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión?"
+          }
+        }
+      }
+    },
+    "Signing in needs a connection." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para iniciar sesión hace falta conexión."
+          }
+        }
+      }
+    },
+    "Switch salon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar de salón"
+          }
+        }
+      }
+    },
+    "That code is not right." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código no es correcto."
+          }
+        }
+      }
+    },
+    "That email does not look right." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese correo no parece correcto."
+          }
+        }
+      }
+    },
+    "That invitation is no longer open." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa invitación ya no está abierta."
+          }
+        }
+      }
+    },
+    "The server did not accept those names. Check them and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no aceptó esos nombres. Revíselos e intente de nuevo."
+          }
+        }
+      }
+    },
+    "The server did not answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no respondió"
+          }
+        }
+      }
+    },
+    "The server did not answer. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no respondió. Intente de nuevo."
+          }
+        }
+      }
+    },
+    "Today, Calendar and Clients are not built yet. This screen shows that sign-in works." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy, Calendario y Clientes todavía no están listos. Esta pantalla muestra que el inicio de sesión funciona."
+          }
+        }
+      }
+    },
+    "Too many requests." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiadas solicitudes."
+          }
+        }
+      }
+    },
+    "Too many tries." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados intentos."
           }
         }
       }
@@ -205,12 +845,172 @@
         }
       }
     },
+    "Try again in %lld minutes." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Try again in %lld minute."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Try again in %lld minutes."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Intente de nuevo en %lld minuto."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Intente de nuevo en %lld minutos."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Use a different email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar otro correo"
+          }
+        }
+      }
+    },
+    "VELANI needs a connection to open your salon. You are still signed in on this phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VELANI necesita conexión para abrir su salón. Su sesión sigue iniciada en este teléfono."
+          }
+        }
+      }
+    },
     "Visit" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Visita"
+          }
+        }
+      }
+    },
+    "Wait a few minutes and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espere unos minutos e intente de nuevo."
+          }
+        }
+      }
+    },
+    "We sent a new code to %@. The earlier one no longer works." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviamos un código nuevo a %@. El anterior ya no sirve."
+          }
+        }
+      }
+    },
+    "We sent eight digits to %@. The code works for 5 minutes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviamos ocho dígitos a %@. El código sirve por 5 minutos."
+          }
+        }
+      }
+    },
+    "You are still signed in on this phone. Try again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su sesión sigue iniciada en este teléfono. Intente de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "You become its owner. If your salon already uses VELANI, ask its owner to invite you, so you do not end up with two salons." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El salón queda a su nombre. Si su salón ya usa VELANI, pida que le inviten, para no terminar con dos salones."
+          }
+        }
+      }
+    },
+    "You declined the invitation from %@. If that was a mistake, ask %@ to invite you again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechazó la invitación de %1$@. Si fue un error, pídale a %2$@ que le invite de nuevo."
+          }
+        }
+      }
+    },
+    "You need a new code to sign in again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para volver a entrar necesita un código nuevo."
+          }
+        }
+      }
+    },
+    "Your account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su cuenta"
+          }
+        }
+      }
+    },
+    "Your name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su nombre"
+          }
+        }
+      }
+    },
+    "Your role" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su función"
           }
         }
       }

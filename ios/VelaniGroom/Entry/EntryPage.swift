@@ -1,0 +1,217 @@
+import SwiftUI
+
+/// The layout of every screen a person passes on the way into a salon: the
+/// name, one question, one or two lines that explain it, and what to do.
+struct EntryPage<Content: View>: View {
+    let title: Text
+    let text: Text
+    let showsWordmark: Bool
+    let content: Content
+
+    init(title: Text, text: Text, showsWordmark: Bool = true, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.text = text
+        self.showsWordmark = showsWordmark
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.space24) {
+                if showsWordmark {
+                    Wordmark()
+                        .padding(.bottom, Metrics.space8)
+                }
+                VStack(alignment: .leading, spacing: Metrics.space8) {
+                    title
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                        .foregroundStyle(Palette.text.color)
+                        .accessibilityAddTraits(.isHeader)
+                    text
+                        .font(.body)
+                        .foregroundStyle(Palette.secondaryText.color)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                content
+            }
+            .frame(maxWidth: 520, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.top, showsWordmark ? Metrics.space24 : Metrics.space8)
+            .padding(.bottom, Metrics.space24)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Palette.screen.color)
+    }
+}
+
+/// One text field with its label above it.
+struct EntryField: View {
+    let label: LocalizedStringKey
+    var prompt: LocalizedStringKey?
+    @Binding var text: String
+    /// Opens the keyboard as soon as the field appears.
+    var focusesOnAppear = false
+    /// Spreads the characters apart, for a code read digit by digit.
+    var isSpaced = false
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            Text(label)
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundStyle(Palette.secondaryText.color)
+                .accessibilityHidden(true)
+            TextField(label, text: $text, prompt: prompt.map { Text($0) })
+                .font(isSpaced ? .title3 : .body)
+                .monospacedDigit()
+                .tracking(isSpaced && !text.isEmpty ? 4 : 0)
+                .foregroundStyle(Palette.text.color)
+                .focused($isFocused)
+                .padding(.horizontal, Metrics.space16)
+                .frame(minHeight: Metrics.controlHeight)
+                .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                .contentShape(Rectangle())
+                .onTapGesture { isFocused = true }
+        }
+        .onAppear {
+            if focusesOnAppear { isFocused = true }
+        }
+    }
+}
+
+/// Stands where the main button was while the server works on what it started.
+struct WorkingLine: View {
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) {
+        self.title = title
+    }
+
+    var body: some View {
+        HStack(spacing: Metrics.space8) {
+            PawProgress(size: 22)
+            Text(title)
+                .font(.body)
+        }
+        .foregroundStyle(Palette.secondaryText.color)
+        .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A second choice under the main button, as plain text.
+struct LinkButton: View {
+    let title: LocalizedStringKey
+    var isDestructive = false
+    let action: () -> Void
+
+    init(_ title: LocalizedStringKey, isDestructive: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.isDestructive = isDestructive
+        self.action = action
+    }
+
+    var body: some View {
+        Button(title, action: action)
+            .font(.body)
+            .tint(isDestructive ? Palette.danger.color : Palette.accentText.color)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget)
+    }
+}
+
+/// A label and its value inside a card, outside a list.
+struct EntryRow: View {
+    let label: LocalizedStringKey
+    let value: String
+    /// A second, quieter line under the value.
+    var note: String?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                name
+                Spacer(minLength: 0)
+                values(.trailing)
+            }
+            VStack(alignment: .leading, spacing: Metrics.space4) {
+                name
+                values(.leading)
+            }
+        }
+        .padding(.horizontal, Metrics.space16)
+        .padding(.vertical, Metrics.space12)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        Text(label)
+            .foregroundStyle(Palette.secondaryText.color)
+    }
+
+    private func values(_ alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: Metrics.space4) {
+            Text(verbatim: value)
+                .foregroundStyle(Palette.text.color)
+            if let note {
+                Text(verbatim: note)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText.color)
+            }
+        }
+        .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
+    }
+}
+
+/// The white card that holds rows on an entry page.
+struct EntryCard<Content: View>: View {
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+        }
+        .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+    }
+}
+
+/// The thin line between two rows of a card.
+struct EntryDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(Palette.separator.color)
+            .frame(height: 1)
+            .padding(.leading, Metrics.space16)
+    }
+}
+
+extension View {
+    /// Reads a new problem aloud for a person using VoiceOver.
+    func announces(_ notice: Notice?) -> some View {
+        onChange(of: notice) { _, notice in
+            if let notice {
+                AccessibilityNotification.Announcement(notice.spoken).post()
+            }
+        }
+    }
+}
+
+extension Roles {
+    /// The roles as one phrase, such as "Front desk and groomer".
+    var text: String {
+        var names: [String] = []
+        if owner { names.append(String(localized: "Owner")) }
+        if frontDesk { names.append(String(localized: "Front desk")) }
+        if groomer { names.append(String(localized: "Groomer")) }
+        guard let first = names.first else { return String(localized: "Member") }
+        return ListFormatter.localizedString(byJoining: [first] + names.dropFirst().map { $0.lowercased() })
+    }
+}

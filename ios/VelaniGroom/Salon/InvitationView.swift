@@ -1,0 +1,61 @@
+import SwiftUI
+
+/// A salon invited this email. The person joins or declines.
+struct InvitationView: View {
+    let invitation: Invitation
+    @State private var model: InvitationModel
+
+    init(session: Session, invitation: Invitation) {
+        self.invitation = invitation
+        _model = State(initialValue: InvitationModel(session: session))
+    }
+
+    init(model: InvitationModel, invitation: Invitation) {
+        self.invitation = invitation
+        _model = State(initialValue: model)
+    }
+
+    var body: some View {
+        EntryPage(
+            title: Text("Join \(invitation.businessName)?"),
+            text: Text("\(invitation.inviterName) invited you. Accept only if you work there.")
+        ) {
+            EntryCard {
+                EntryRow(label: "Salon", value: invitation.businessName)
+                EntryDivider()
+                EntryRow(label: "Your role", value: invitation.roles.text)
+                EntryDivider()
+                EntryRow(label: "Invited by", value: invitation.inviterName, note: invitation.inviterEmail)
+            }
+            if let notice {
+                StatusNote(.failed, notice: notice)
+            }
+            VStack(spacing: Metrics.space8) {
+                switch model.work {
+                case .joining?:
+                    WorkingLine("Joining")
+                case .declining?:
+                    WorkingLine("Declining")
+                case .none:
+                    Button("Join \(invitation.businessName)") { Task { await model.accept(invitation) } }
+                        .buttonStyle(.primary)
+                    LinkButton("Decline", isDestructive: true) { Task { await model.decline(invitation) } }
+                }
+            }
+        }
+        .announces(notice)
+    }
+
+    private var notice: Notice? {
+        guard let problem = model.problem else { return nil }
+        let head = model.failed == .declining ? String(localized: "Not declined.") : String(localized: "Not joined.")
+        switch problem {
+        case .offline:
+            return Notice(head: head, detail: String(localized: "Answering an invitation needs a connection."))
+        case .noAnswer:
+            return Notice(head: head, detail: String(localized: "The server did not answer. Try again."))
+        case .closed:
+            return Notice(head: head, detail: String(localized: "That invitation is no longer open."))
+        }
+    }
+}

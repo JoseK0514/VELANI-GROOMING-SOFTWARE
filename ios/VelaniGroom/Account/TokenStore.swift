@@ -1,0 +1,73 @@
+import Foundation
+#if canImport(Security)
+import Security
+#endif
+
+/// Where the session token lives between launches.
+protocol TokenStore: Sendable {
+    func read() -> String?
+    func save(_ token: String)
+    func delete()
+}
+
+#if canImport(Security)
+/// The Keychain. The token can be read after the phone's first unlock, so the
+/// app works when it wakes in the background, and it never leaves this device
+/// in a backup or a transfer.
+struct KeychainTokenStore: TokenStore {
+    var service = "com.velanigroom.session"
+
+    private var item: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "token",
+        ]
+    }
+
+    func read() -> String? {
+        var query = item
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data else {
+            return nil
+        }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func save(_ token: String) {
+        SecItemDelete(item as CFDictionary)
+        var new = item
+        new[kSecValueData as String] = Data(token.utf8)
+        new[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(new as CFDictionary, nil)
+    }
+
+    func delete() {
+        SecItemDelete(item as CFDictionary)
+    }
+}
+#endif
+
+/// Keeps the token in memory only. For tests and the debug scenes.
+final class MemoryTokenStore: TokenStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var token: String?
+
+    init(token: String? = nil) {
+        self.token = token
+    }
+
+    func read() -> String? {
+        lock.withLock { token }
+    }
+
+    func save(_ token: String) {
+        lock.withLock { self.token = token }
+    }
+
+    func delete() {
+        lock.withLock { token = nil }
+    }
+}

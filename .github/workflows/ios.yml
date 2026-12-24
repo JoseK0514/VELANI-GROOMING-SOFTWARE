@@ -60,25 +60,11 @@ jobs:
             | tee build.log | grep -E "error|warning:|Test Suite|Test run|✔|✘|passed|failed|BUILD|TEST" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" build.log
 
-      - name: Collect the generated API client
-        if: always()
-        run: |
-          mkdir -p generated
-          find build -path "*GeneratedSources*" -name "*.swift" -exec cp {} generated/ \; || true
-
-      - name: Keep the generated API client
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-api-client
-          path: ios/generated
-          if-no-files-found: warn
-
       - name: Show the package versions
         run: cat VelaniGroom.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved || true
 
-      - name: Take pictures of the gallery
-        timeout-minutes: 10
+      - name: Take pictures of the gallery and of every sign-in state
+        timeout-minutes: 20
         run: scripts/screenshots.sh "$SIMULATOR" build/Build/Products/Debug-iphonesimulator/VelaniGroom.app screenshots
 
       - name: Keep the pictures
@@ -88,6 +74,11 @@ jobs:
           name: gallery-screenshots
           path: ios/screenshots
           if-no-files-found: warn
+
+      - name: Check that every string in the code has Spanish
+        run: |
+          xcodebuild -exportLocalizations -project VelaniGroom.xcodeproj -localizationPath build/strings -exportLanguage es -skipPackagePluginValidation > export.log 2>&1 || { tail -40 export.log; exit 1; }
+          python3 scripts/check_export.py build/strings
 
       - name: Keep the build log
         if: always()

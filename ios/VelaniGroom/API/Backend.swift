@@ -26,7 +26,7 @@ enum Backend {
             // The server writes times with milliseconds.
             configuration: Configuration(dateTranscoder: .iso8601WithFractionalSeconds),
             transport: transport,
-            middlewares: [SessionTokenMiddleware(token: token)]
+            middlewares: [SessionTokenMiddleware(token: token), RateLimitMiddleware()]
         )
     }
 }
@@ -47,5 +47,29 @@ struct SessionTokenMiddleware: ClientMiddleware {
             request.headerFields[.authorization] = "Bearer \(token)"
         }
         return try await next(request, body, baseURL)
+    }
+}
+
+/// The server asked the app to slow down.
+struct RateLimited: Error, Equatable {
+    /// How long the server said to wait, when it said.
+    let seconds: Int?
+}
+
+/// Reads how long to wait from a "too many requests" answer, which the
+/// generated client would otherwise drop with the rest of the headers.
+struct RateLimitMiddleware: ClientMiddleware {
+    func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, responseBody) = try await next(request, body, baseURL)
+        if response.status.code == 429 {
+            throw RateLimited(seconds: response.headerFields[.retryAfter].flatMap { Int($0) })
+        }
+        return (response, responseBody)
     }
 }

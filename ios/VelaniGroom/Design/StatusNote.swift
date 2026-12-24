@@ -18,7 +18,7 @@ struct StatusNote: View {
     }
 
     let kind: Kind
-    let title: LocalizedStringKey
+    let title: Text
     /// What the title is about, already in the person's language.
     var detail: String?
     var actionTitle: LocalizedStringKey?
@@ -32,10 +32,17 @@ struct StatusNote: View {
         action: (() -> Void)? = nil
     ) {
         self.kind = kind
-        self.title = title
+        self.title = Text(title)
         self.detail = detail
         self.actionTitle = actionTitle
         self.action = action
+    }
+
+    /// For words that are already in the person's language.
+    init(_ kind: Kind, notice: Notice) {
+        self.kind = kind
+        self.title = Text(verbatim: notice.head)
+        self.detail = notice.detail
     }
 
     var body: some View {
@@ -88,7 +95,7 @@ struct StatusNote: View {
     }
 
     private var text: Text {
-        let head = Text(title).fontWeight(kind == .working ? .regular : .semibold).foregroundStyle(titleColor)
+        let head = title.fontWeight(kind == .working ? .regular : .semibold).foregroundStyle(titleColor)
         guard let detail else { return head }
         return Text("\(head) \(Text(verbatim: detail).foregroundStyle(Palette.text.color))")
     }
@@ -109,4 +116,14 @@ struct StatusNote: View {
                 .frame(minHeight: Metrics.minimumTarget)
         }
     }
+}
+
+/// What went wrong and what to do about it, already in the person's language,
+/// so the same words can be shown and read aloud.
+struct Notice: Equatable, Sendable {
+    /// The short statement in front, such as "Not sent."
+    let head: String
+    let detail: String
+
+    var spoken: String { "\(head) \(detail)" }
 }

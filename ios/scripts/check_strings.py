@@ -8,6 +8,14 @@ import sys
 
 CATALOG = "VelaniGroom/Resources/Localizable.xcstrings"
 
+
+def finished(localization):
+    """True when every form of this translation is written and marked done."""
+    plural = localization.get("variations", {}).get("plural")
+    units = [form.get("stringUnit", {}) for form in plural.values()] if plural else [localization.get("stringUnit", {})]
+    return bool(units) and all(unit.get("state") == "translated" and unit.get("value", "").strip() for unit in units)
+
+
 with open(CATALOG, encoding="utf-8") as handle:
     catalog = json.load(handle)
 
@@ -15,8 +23,7 @@ missing = []
 for key, entry in catalog["strings"].items():
     if entry.get("shouldTranslate") is False:
         continue
-    unit = entry.get("localizations", {}).get("es", {}).get("stringUnit", {})
-    if unit.get("state") != "translated" or not unit.get("value", "").strip():
+    if not finished(entry.get("localizations", {}).get("es", {})):
         missing.append(key)
 
 if missing:

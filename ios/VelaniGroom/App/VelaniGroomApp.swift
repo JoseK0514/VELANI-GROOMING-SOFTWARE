@@ -10,16 +10,33 @@ struct VelaniGroomApp: App {
     }
 }
 
-/// The first screen. Until sign-in exists, a debug build opens the design
-/// gallery and a release build shows the name alone.
+/// The first screen. A debug build can open the design gallery or one scene
+/// instead, with the launch arguments `-galleryPage` and `-scene`.
 struct RootView: View {
+    @State private var session = Session.live()
+
     var body: some View {
         #if DEBUG
-        DesignGallery()
+        if let scene = DebugScene.requested {
+            scene.view
+        } else if UserDefaults.standard.object(forKey: "galleryPage") != nil {
+            DesignGallery()
+        } else {
+            SessionView(session: session)
+        }
         #else
-        Text(verbatim: "VELANI")
-            .font(.headline)
-            .tracking(3)
+        SessionView(session: session)
         #endif
+    }
+}
+
+extension Session {
+    /// The session of the real app: the staging server and the Keychain.
+    static func live() -> Session {
+        let tokens = KeychainTokenStore()
+        return Session(
+            account: LiveAccount(client: Backend.client(token: { tokens.read() })),
+            tokens: tokens
+        )
     }
 }
