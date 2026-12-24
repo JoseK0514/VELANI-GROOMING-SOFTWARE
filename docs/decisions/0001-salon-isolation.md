@@ -24,3 +24,6 @@ this product cannot have, so the guarantee sits at the lowest layer.
   tables get `SELECT` and `INSERT`, never `UPDATE` or `DELETE`.
 - `backend/tests/isolation.test.ts` proves the pattern on a scratch table.
   From milestone 1, the same checks run against every real table.
+- `users` is the one table that belongs to no salon. A person reads only
+  their own row. Before a salon is chosen, `withUser` lets a signed-in person
+  read their own memberships and the salons they belong to, and nothing else.

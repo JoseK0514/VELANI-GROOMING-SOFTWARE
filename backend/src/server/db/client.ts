@@ -17,7 +17,7 @@ function db(): NodePgDatabase {
 
 export type Transaction = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 
-const businessIdSchema = z.uuid();
+const idSchema = z.uuid();
 
 /**
  * Runs `work` in one transaction scoped to a single business.
@@ -25,14 +25,36 @@ const businessIdSchema = z.uuid();
  * The business id is set for the transaction only, and every table's
  * row-level security policy compares against it. Queries that touch
  * business data must go through this function; outside it they see no rows.
+ * Pass `userId` as well when the work reads or writes the person's own
+ * user row.
  */
 export async function withBusiness<T>(
   businessId: string,
   work: (tx: Transaction) => Promise<T>,
+  userId?: string,
 ): Promise<T> {
-  const id = businessIdSchema.parse(businessId);
+  const business = idSchema.parse(businessId);
+  const user = userId === undefined ? "" : idSchema.parse(userId);
   return db().transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.business_id', ${id}, true)`);
+    await tx.execute(
+      sql`select set_config('app.business_id', ${business}, true), set_config('app.user_id', ${user}, true)`,
+    );
+    return work(tx);
+  });
+}
+
+/**
+ * Runs `work` scoped to a signed-in person who has not chosen a salon yet.
+ * It can read that person's user row, their memberships and the salons they
+ * belong to, and nothing inside any salon.
+ */
+export async function withUser<T>(
+  userId: string,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  const user = idSchema.parse(userId);
+  return db().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${user}, true)`);
     return work(tx);
   });
 }

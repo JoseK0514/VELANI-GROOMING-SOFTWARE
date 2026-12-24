@@ -8,6 +8,20 @@
       "when": 1798085068831,
       "tag": "0000_security_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798086174372,
+      "tag": "0001_core_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798086175048,
+      "tag": "0002_row_security",
+      "breakpoints": true
     }
   ]
 }
