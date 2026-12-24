@@ -149,7 +149,7 @@ export const petServicePriceSchema = z
   .object({
     serviceId: idSchema,
     priceCents: centsSchema.nullable(),
-    durationMinutes: z.int().min(1).nullable(),
+    durationMinutes: z.int().min(1).max(1440).nullable(),
   })
   .openapi("PetServicePrice", { description: "At least one of the two values is set." });
 

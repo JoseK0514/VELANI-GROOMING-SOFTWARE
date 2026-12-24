@@ -65,7 +65,7 @@ export function registerPetPaths({ op }: Api): void {
     operationId: "addPetAlert",
     tag: "pets",
     summary: "Adds a behavior or medical alert that shows wherever the pet does.",
-    description: groomerLimit,
+    description: `A pet carries each alert of the list once: a second one with the same code is refused with the field code \`taken\`. Only \`other\` can be added several times. ${groomerLimit}`,
     roles: everyone,
     params: ids("petId"),
     body: addPetAlertBodySchema,

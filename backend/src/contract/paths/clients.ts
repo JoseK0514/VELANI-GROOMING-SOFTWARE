@@ -17,7 +17,10 @@ import {
 } from "../schemas";
 import { type Api, everyone, ids, office } from "./api";
 
-const groomerLimit = "A groomer may read only the households of pets on their own assignments.";
+const groomerLimit =
+  "A groomer may read only the households of pets on their own assignments, and sees only those pets in them.";
+const mergedLimit =
+  "A household that was merged into another takes no more changes: the request is refused with `validation_failed`, the field `customerId` and the code `merged`.";
 
 export function registerClientPaths({ op }: Api): void {
   op({
@@ -67,6 +70,7 @@ export function registerClientPaths({ op }: Api): void {
     operationId: "updateCustomer",
     tag: "clients",
     summary: "Renames a household, or archives it and brings it back.",
+    description: mergedLimit,
     roles: office,
     params: ids("customerId"),
     body: updateCustomerBodySchema,
@@ -80,7 +84,7 @@ export function registerClientPaths({ op }: Api): void {
     tag: "clients",
     summary: "Folds a duplicate household into the one that stays.",
     description:
-      "The household in the path is merged into `intoCustomerId`: its contacts, pets and history are then found under that household. Nothing is deleted, and the merged household keeps a pointer to where it went.",
+      "The household in the path is merged into `intoCustomerId`: its contacts, pets and history are then found under that household. Nothing is deleted, and the merged household keeps a pointer to where it went. Consents, signatures and no-shows recorded for it count for the household that stays, which keeps its own primary contact. A household cannot be merged into itself, into one that was merged away (`merged`) or into an archived one (`archived`): the field is `intoCustomerId`.",
     roles: office,
     params: ids("customerId"),
     body: mergeCustomersBodySchema,
@@ -96,6 +100,7 @@ export function registerClientPaths({ op }: Api): void {
     operationId: "createContact",
     tag: "clients",
     summary: "Adds a person to a household.",
+    description: mergedLimit,
     roles: office,
     params: ids("customerId"),
     body: createContactBodySchema,
@@ -108,7 +113,8 @@ export function registerClientPaths({ op }: Api): void {
     operationId: "updateContact",
     tag: "clients",
     summary: "Changes a contact's details, or archives the contact.",
-    description: "A household always keeps one primary contact that is not archived.",
+    description:
+      "A household always keeps one primary contact that is not archived. Making another contact primary takes the mark off the current one. Taking the mark off the primary contact, or archiving it, is refused with `validation_failed` and the code `last_primary`: make another contact primary first.",
     roles: office,
     params: ids("customerId", "contactId"),
     body: updateContactBodySchema,
@@ -122,7 +128,7 @@ export function registerClientPaths({ op }: Api): void {
     tag: "clients",
     summary: "Records a customer's yes or no to messages or photos.",
     description:
-      "Answers are added and never changed. The latest answer for a kind and its subject is the one in force.",
+      "Answers are added and never changed. The latest answer for a kind and its subject is the one in force. A `contactId` or `petId` must belong to this household.",
     roles: office,
     params: ids("customerId"),
     body: recordConsentBodySchema,
