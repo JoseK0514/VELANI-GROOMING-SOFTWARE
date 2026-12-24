@@ -194,10 +194,10 @@ export const createCustomerBodySchema = z
   .object({
     id: idSchema,
     name: nameSchema,
-    contacts: z.array(newContactSchema).min(1).openapi({
+    contacts: z.array(newContactSchema).min(1).max(20).openapi({
       description: "The first contact becomes the primary one.",
     }),
-    pets: z.array(createPetBodySchema).optional(),
+    pets: z.array(createPetBodySchema).max(20).optional(),
   })
   .openapi("CreateCustomerBody");
 

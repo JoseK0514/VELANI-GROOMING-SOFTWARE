@@ -1174,6 +1174,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ServicePrice"
+          maxItems: 10
           description: One entry for each pet size the service applies to. Always the full
             list.
       required:
@@ -1250,6 +1251,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ServicePrice"
+          maxItems: 10
           description: One entry for each pet size the service applies to. Always the full
             list.
       required:
@@ -1297,6 +1299,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ServicePrice"
+          maxItems: 10
           description: One entry for each pet size the service applies to. Always the full
             list.
         retired:
@@ -1826,11 +1829,13 @@ components:
           items:
             $ref: "#/components/schemas/NewContact"
           minItems: 1
+          maxItems: 20
           description: The first contact becomes the primary one.
         pets:
           type: array
           items:
             $ref: "#/components/schemas/NewPet"
+          maxItems: 20
       required:
         - id
         - name
@@ -2553,6 +2558,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PetServicePrice"
+          maxItems: 200
           description: The full list. A service that is not sent goes back to the catalog.
       required:
         - prices

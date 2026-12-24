@@ -506,6 +506,10 @@ describe("agreements", () => {
     expect(listed.find((agreement) => agreement.id === body.id)!.currentVersion.number).toBe(2);
 
     await field(await publish(body.id, next), "id", "taken");
+    // The numbering has an end, and reaching it is refused, not an error.
+    await owner.query("UPDATE agreement_versions SET number = 32767 WHERE id = $1", [next.id]);
+    await field(await publish(body.id, { ...next, id: randomUUID() }), "agreementId", "too_long");
+    await owner.query("UPDATE agreement_versions SET number = 2 WHERE id = $1", [next.id]);
     await field(await publish(body.id, { ...next, id: randomUUID(), textEs: " " }), "textEs", "too_short");
     await refusal(await publish(randomUUID(), { ...next, id: randomUUID() }), 404, "not_found");
     await field(
@@ -579,6 +583,11 @@ describe("households", () => {
     await field(await create(newCustomer({ pets: [newPet({ preferredGroomerId: other.groomer })] })), "pets.0.preferredGroomerId");
     await field(await create(newCustomer({ pets: [newPet({ id: salon.pet })] })), "pets.0.id", "taken");
     await field(await create(newCustomer({ id: salon.customer })), "id", "taken");
+    // Lists have an end, and a value of the wrong kind is not a missing one.
+    await field(await create(newCustomer({ contacts: Array.from({ length: 21 }, () => newContact()) })), "contacts", "too_long");
+    await field(await create(newCustomer({ pets: Array.from({ length: 21 }, () => newPet()) })), "pets", "too_long");
+    await field(await create(newCustomer({ name: 5 })), "name");
+    await field(await create(newCustomer({ name: undefined })), "name", "required");
     const after = (await owner.query("SELECT count(*)::int AS n FROM customers WHERE business_id = $1", [salon.business])).rows[0].n;
     expect(after).toBe(before);
   });
@@ -889,6 +898,7 @@ describe("prices agreed for one pet", () => {
     await field(await replace([{ serviceId: other.bath, priceCents: 1, durationMinutes: null }]), "prices.0.serviceId");
     await field(await replace([{ serviceId: salon.bath, priceCents: null, durationMinutes: null }]), "prices.0.priceCents", "required");
     await field(await replace([{ serviceId: salon.bath, priceCents: null, durationMinutes: 40000 }]), "prices.0.durationMinutes", "too_long");
+    await field(await replace(Array.from({ length: 201 }, () => both[0])), "prices", "too_long");
     expect((await ok(await replace([]), 200, petServicePriceListSchema)).items).toEqual([]);
   });
 });
@@ -909,7 +919,28 @@ describe("a groomer", () => {
     expect((await find("?search=hermano", groomer)).items).toEqual([]);
     expect((await find("?search=coco", groomer)).items.map((item) => item.id)).toEqual([salon.customer]);
 
+    // What is recorded about the pet they do not groom stays out of their view.
+    const consent = (petId: string) => ({ id: randomUUID(), kind: "report_card_photos", granted: true, source: "in_person", petId });
+    for (const petId of [sibling.id, salon.pet]) {
+      const { path, params } = customerPath(salon.customer, "/consents");
+      await ok(await at(consentsRoutes.POST, "POST", path, as("owner", { params, body: consent(petId) })), 201, consentSchema);
+    }
+    await owner.query(
+      `INSERT INTO appointments (business_id, id, location_id, customer_id, pet_id, groomer_id, service_date, status,
+         drop_off_from, drop_off_to, expected_pickup_at, quoted_from_cents, quoted_to_cents, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, '2027-08-03', 'no_show', '2027-08-03T12:00Z', '2027-08-03T12:00Z', '2027-08-03T15:00Z', 0, 0, $6)`,
+      [salon.business, randomUUID(), salon.location, salon.customer, sibling.id, salon.owner],
+    );
+    const full = await customer(salon.customer);
+    expect(full.noShowCount).toBe(1);
+    expect(full.consents.map((entry) => entry.petId)).toContain(sibling.id);
+
     const household = await customer(salon.customer, groomer);
+    expect(household.noShowCount).toBe(0);
+    const about = household.consents.map((entry) => entry.petId);
+    expect(about).toContain(salon.pet);
+    expect(about).not.toContain(sibling.id);
+    expect(household.consents).toHaveLength(full.consents.length - 1);
     expect(household.pets.map((pet) => pet.name)).toEqual(["Coco"]);
     expect(household.contacts.map((contact) => contact.id)).toContain(salon.contact);
     expect((await profile(salon.pet, groomer)).pet.name).toBe("Coco");
@@ -1026,5 +1057,13 @@ describe("merging households", () => {
     const [a, b] = [await addCustomer({}, mine()), await addCustomer({}, mine())];
     const crossed = await Promise.all([merge(a.body.id, b.body.id), merge(b.body.id, a.body.id)]);
     expect(crossed.map((answer) => answer.status).sort()).toEqual([200, 422]);
+    // A merge sent at the same moment as a late one for a household that was already merged away.
+    for (let round = 0; round < 4; round += 1) {
+      const [early, middle, last] = [await addCustomer({}, mine()), await addCustomer({}, mine()), await addCustomer({}, mine())];
+      await ok(await merge(early.body.id, middle.body.id), 200, customerSchema);
+      const together = await Promise.all([merge(middle.body.id, last.body.id), merge(early.body.id, middle.body.id), merge(early.body.id, last.body.id)]);
+      expect(together.map((answer) => answer.status)).toEqual([200, 422, 422]);
+      expect([await stored(early.body.id), await stored(middle.body.id)]).toEqual([last.body.id, last.body.id]);
+    }
   });
 });

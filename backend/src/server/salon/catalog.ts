@@ -378,6 +378,7 @@ export const publishAgreementVersion = salonRoute(
       .orderBy(desc(s.agreementVersions.number))
       .limit(1);
     const number = (latest?.number ?? 0) + 1;
+    if (number > 32767) throw invalid("agreementId", "too_long");
     await tx.insert(s.agreementVersions).values({
       businessId,
       id: body.id,

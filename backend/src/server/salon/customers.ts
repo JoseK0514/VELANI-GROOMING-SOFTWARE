@@ -123,6 +123,10 @@ async function household(tx: Transaction, businessId: string, caller: Caller, ro
     .from(s.customerContacts)
     .where(contactsOf(businessId, row.id))
     .orderBy(desc(s.customerContacts.isPrimary), asc(s.customerContacts.name), asc(s.customerContacts.id));
+  const pets = (await petSummaries(tx, businessId, caller, [row.id])).get(row.id)!;
+  // A groomer learns nothing about the household's other pets: not their
+  // no-shows, and not the consents recorded for them.
+  const shown = pets.map((pet) => pet.id);
   const [noShows] = await tx
     .select({ count: sql<number>`count(*)::int` })
     .from(s.appointments)
@@ -131,12 +135,21 @@ async function household(tx: Transaction, businessId: string, caller: Caller, ro
         eq(s.appointments.businessId, businessId),
         inArray(s.appointments.customerId, family),
         eq(s.appointments.status, "no_show"),
+        caller.isOffice ? undefined : shown.length ? inArray(s.appointments.petId, shown) : sql`false`,
       ),
     );
   const consents = await tx
     .selectDistinctOn([s.consents.kind, s.consents.contactId, s.consents.petId])
     .from(s.consents)
-    .where(and(eq(s.consents.businessId, businessId), inArray(s.consents.customerId, family)))
+    .where(
+      and(
+        eq(s.consents.businessId, businessId),
+        inArray(s.consents.customerId, family),
+        caller.isOffice
+          ? undefined
+          : or(isNull(s.consents.petId), shown.length ? inArray(s.consents.petId, shown) : sql`false`),
+      ),
+    )
     .orderBy(s.consents.kind, s.consents.contactId, s.consents.petId, desc(s.consents.recordedAt), desc(s.consents.id));
   return {
     id: row.id,
@@ -145,7 +158,7 @@ async function household(tx: Transaction, businessId: string, caller: Caller, ro
     mergedIntoId: row.mergedIntoId,
     version: row.version,
     contacts: contacts.map(shownContact),
-    pets: (await petSummaries(tx, businessId, caller, [row.id])).get(row.id)!,
+    pets,
     noShowCount: noShows?.count ?? 0,
     consents: consents.map(shownConsent),
   };
@@ -366,8 +379,10 @@ export const mergeCustomers = salonRoute(
   { ids: ["customerId"], body: mergeCustomersBodySchema },
   async ({ tx, businessId, caller, ids, body, audit }) => {
     if (body.intoCustomerId === ids.customerId) throw invalid("intoCustomerId");
-    // Both households are held, always in the same order, so two merges
-    // that involve the same pair cannot wait on each other.
+    // A merge also changes the households merged earlier into the one that
+    // goes away, so a salon's merges run one at a time: two of them can then
+    // never wait on each other. Both households are held against other changes.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${businessId}:merge`}, 0))`);
     const held = await tx
       .select()
       .from(s.customers)

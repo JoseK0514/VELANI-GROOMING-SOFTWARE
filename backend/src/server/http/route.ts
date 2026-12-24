@@ -58,7 +58,7 @@ const fieldCodes: Record<string, string> = {
 export function checked<S extends z.ZodType>(value: unknown, schema: S): z.infer<S> {
   const bad = unstorable(value);
   if (bad !== undefined) throw new Refusal(422, "validation_failed", { fields: [{ path: bad, code: "invalid" }] });
-  const parsed = schema.safeParse(value);
+  const parsed = schema.safeParse(value, { reportInput: true });
   if (parsed.success) return parsed.data;
   throw new Refusal(422, "validation_failed", {
     fields: parsed.error.issues.map((issue) => ({

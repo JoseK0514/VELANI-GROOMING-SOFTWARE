@@ -157,7 +157,7 @@ export const petServicePriceListSchema = listOf("PetServicePriceList", petServic
 
 export const replacePetServicePricesBodySchema = z
   .object({
-    prices: z.array(petServicePriceSchema).openapi({
+    prices: z.array(petServicePriceSchema).max(200).openapi({
       description: "The full list. A service that is not sent goes back to the catalog.",
     }),
   })

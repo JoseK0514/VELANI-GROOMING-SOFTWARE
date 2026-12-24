@@ -27,7 +27,7 @@ const finishMinutesSchema = z.int().min(0).max(1440);
 const positionSchema = z.int().min(0).max(1000).openapi({
   description: "Where it sits in the salon's list.",
 });
-const pricesSchema = z.array(servicePriceSchema).openapi({
+const pricesSchema = z.array(servicePriceSchema).max(10).openapi({
   description: "One entry for each pet size the service applies to. Always the full list.",
 });
 

@@ -36,6 +36,20 @@ compares each answer with the contract file.
   `validation_failed` when the database could not store them. A 500 means
   "try again" to the app, so it is kept for real failures.
 
+- **Merging households.** A merge moves the people and the pets, and each
+  pet's appointments in the same statement, because an appointment must
+  name its pet's household. Consents and no-shows stay where they were
+  recorded and are read through the pointer the merged household keeps.
+  A salon's merges run one at a time, since a merge also repoints the
+  households merged earlier into the one that goes away.
+- **What a groomer sees of a household.** Only the pets on their own
+  assignments, and nothing recorded about the others: their consents and
+  their no-shows are left out too. A household or pet that exists but is
+  not theirs answers `forbidden`, so the app can say why. Ids are random,
+  so that answer cannot be used to find one.
+- **Lists.** Lists in a request have a maximum, so a request that passes
+  the checks always fits in one statement.
+
 ## What it does not do
 
 A request already running at the instant its sender is removed or loses a
