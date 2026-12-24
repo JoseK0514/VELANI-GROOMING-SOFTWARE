@@ -873,10 +873,11 @@ describe("prices agreed for one pet", () => {
     const pet = await addPet(body.id);
     const replace = (prices: unknown[]) =>
       at(petPricesRoutes.PUT, "PUT", `/pets/${pet.id}/service-prices`, as("owner", { params: { petId: pet.id }, body: { prices } }));
+    // The two seeded services sit at the same place in the list, so their order is by id.
     const both = [
       { serviceId: salon.bath, priceCents: 5500, durationMinutes: null },
       { serviceId: salon.nails, priceCents: null, durationMinutes: 20 },
-    ];
+    ].sort((a, b) => a.serviceId.localeCompare(b.serviceId));
     expect((await ok(await replace(both), 200, petServicePriceListSchema)).items).toEqual(both);
     expect((await profile(pet.id)).servicePrices).toEqual(both);
     expect((await ok(await replace([both[1]]), 200, petServicePriceListSchema)).items).toEqual([both[1]]);
