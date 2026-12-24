@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { operationRule } from "@/contract/paths/all";
 import type { Role } from "@/contract/paths/api";
-import { calendarDaySchema } from "@/contract/schemas";
+import { calendarDaySchema, type Problem, type ProblemCode } from "@/contract/schemas";
 import { signedIn } from "@/server/auth/auth";
 import { type Transaction, withBusiness } from "@/server/db/client";
 import * as s from "@/server/db/schema";
@@ -53,6 +53,34 @@ interface Options<I extends string, B, Q> {
   days?: readonly I[];
   /** Query parameters that may be repeated, read as lists. */
   lists?: readonly string[];
+  /** A step of a visit. The work may refuse with `Flagged`, and the refusal is then kept. */
+  flags?: boolean;
+}
+
+/**
+ * A refused step that the salon keeps for a person to look at. The step is
+ * not applied and the app is told so, and the record of it stays, so that
+ * work done on a device without a connection never vanishes without a trace.
+ */
+export class Flagged extends Refusal {
+  constructor(
+    refusal: Refusal,
+    /** When the step was taken on the device. */
+    readonly deviceTime: Date,
+  ) {
+    super(refusal.status, refusal.code, refusal.extra);
+  }
+}
+
+/** What is stored of a kept refusal, and sent again when the app repeats the request. */
+interface KeptProblem {
+  status: number;
+  code: ProblemCode;
+  data?: Problem["data"];
+}
+/** Carries a kept refusal out of the transaction, so that its record is written and not undone. */
+class Kept {
+  constructor(readonly problem: KeptProblem) {}
 }
 
 type Context = { params: Promise<Record<string, string | undefined>> };
@@ -125,7 +153,9 @@ export function salonRoute<
               mine.some((row) => row.id === earlier.membershipId) &&
               earlier.operation === operationId &&
               canonical(earlier.request) === canonical(request);
-            return same ? { answer: earlier.response } : "other";
+            if (!same) return "other";
+            // A change that was refused and kept is refused the same way again.
+            return { answer: earlier.outcome === "applied" ? earlier.response : new Kept(earlier.response as KeptProblem) };
           };
 
           if (!caller || !rolesOf(caller).some((role) => rule.roles.includes(role))) {
@@ -190,8 +220,8 @@ export function salonRoute<
             response,
             outcome: "applied" as const,
           });
-          const answer = await work({
-            tx,
+          const call = (within: Transaction): SalonCall<I, B, Q> => ({
+            tx: within,
             businessId,
             caller,
             ids,
@@ -214,6 +244,26 @@ export function salonRoute<
               return key;
             },
           });
+          let answer: unknown;
+          if (options.flags && key) {
+            try {
+              // Inside a savepoint, so that nothing the step wrote before it was refused is left behind.
+              answer = await tx.transaction((step) => work(call(step)));
+            } catch (error) {
+              if (!(error instanceof Flagged)) throw error;
+              const kept: KeptProblem = {
+                status: error.status,
+                code: error.code,
+                ...(error.extra.data ? { data: error.extra.data } : {}),
+              };
+              await tx
+                .insert(s.clientChanges)
+                .values({ ...record(kept), outcome: "flagged", flagReason: error.code, deviceTime: error.deviceTime });
+              return new Kept(kept);
+            }
+          } else {
+            answer = await work(call(tx));
+          }
 
           if (key && recorded) {
             await tx
@@ -236,6 +286,9 @@ export function salonRoute<
       // runs again and is told the id is taken.
       if (rule.changes && (error as { cause?: { code?: string } }).cause?.code === "23505") answer = await run();
       else throw error;
+    }
+    if (answer instanceof Kept) {
+      throw new Refusal(answer.problem.status, answer.problem.code, answer.problem.data ? { data: answer.problem.data } : {});
     }
     return rule.status === 204 ? new Response(null, { status: 204 }) : Response.json(answer, { status: rule.status });
   });

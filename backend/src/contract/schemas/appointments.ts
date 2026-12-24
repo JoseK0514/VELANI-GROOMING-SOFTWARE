@@ -86,10 +86,13 @@ export const recordPaymentBodySchema = z
       description: "For a tip, and only for a tip: the staff member it belongs to.",
     }),
     answersId: idSchema.optional().openapi({
-      description: "The entry a refund or a reversal answers. Required for a reversal.",
+      description:
+        "The entry a refund or a reversal answers, on the same appointment. Required for a reversal. Not allowed for any other kind.",
     }),
     note: shortTextSchema.optional(),
-    receivedAt: instantSchema.openapi({ description: "When the money changed hands." }),
+    receivedAt: instantSchema.openapi({
+      description: "When the money changed hands. Never stored later than the moment the server received it.",
+    }),
   })
   .openapi("RecordPaymentBody");
 
@@ -142,7 +145,7 @@ export const newPriceLineSchema = z
     serviceId: idSchema.optional().openapi({ description: "Required for a `service` line." }),
     surchargeId: idSchema.optional().openapi({ description: "Required for a `surcharge` line." }),
     amountCents: z.int().min(-2_000_000_000).max(2_000_000_000).openapi({
-      description: "Negative for a discount. Zero or more for a service or a surcharge.",
+      description: "Negative for a discount. Zero or more for a service or a surcharge. Never zero for an adjustment.",
     }),
     reason: shortTextSchema.optional().openapi({
       description: "Required for every line that is not a `service`.",
@@ -153,14 +156,14 @@ export const newPriceLineSchema = z
 export const acceptPriceBodySchema = z
   .object({
     id: idSchema,
-    lines: z.array(newPriceLineSchema).min(1).openapi({
-      description: "The whole price, line by line, in the order to show them.",
+    lines: z.array(newPriceLineSchema).min(1).max(50).openapi({
+      description: "The whole price, line by line, in the order to show them. A service or a surcharge appears once.",
     }),
     acceptedByContactId: idSchema.optional(),
     acceptedByName: nameSchema,
     method: acceptanceMethodSchema,
     acceptedAt: instantSchema.openapi({
-      description: "When the customer accepted, on the device.",
+      description: "When the customer accepted, on the device. Never stored later than the moment the server received it.",
     }),
   })
   .openapi("AcceptPriceBody");
@@ -558,7 +561,8 @@ export const daySchema = z
 // ── Day workflow ──────────────────────────────────────────────────────────
 
 const occurredAtSchema = instantSchema.openapi({
-  description: "When it happened on the device, which can be before the server received it.",
+  description:
+    "When it happened on the device, which can be before the server received it. A time later than the server's clock is a device clock running fast, and is stored as the moment the server received it.",
 });
 
 export const checkInBodySchema = z.object({ occurredAt: occurredAtSchema }).openapi("CheckInBody");
@@ -618,7 +622,7 @@ export const completePickupBodySchema = z
     releasedToName: nameSchema,
     releaseAuthorizedBy: nameSchema.optional().openapi({
       description:
-        "Who authorized the release. Required when the pet goes to someone who is not a contact marked `mayPickUp`.",
+        "Who authorized the release. Required when the pet goes to someone who is not a contact marked `mayPickUp`, or to a contact the household has since removed.",
     }),
   })
   .openapi("CompletePickupBody");

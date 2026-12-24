@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, ne, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
   type availabilitySchema,
@@ -17,6 +17,7 @@ import { Refusal } from "@/server/http/problem";
 import {
   type AppointmentRecord,
   appointmentFor,
+  awayFromMerges,
   catalogOrder,
   freed,
   inCatalog,
@@ -25,6 +26,7 @@ import {
   wrongStatus,
 } from "./appointments";
 import { type Limits, type Load, parts, pickupOf, room } from "./capacity";
+import { queueMessage } from "./messages";
 import { clock, invalid, salonRoute, taken } from "./scope";
 import { clockNow, dayAfter, instantsAt, localTimes, nowAt, weekdayOf } from "./zone";
 
@@ -67,15 +69,6 @@ async function hold(tx: Transaction, businessId: string, serviceDate: string, pe
   for (const name of [`day:${serviceDate}`, `day:${dayAfter(serviceDate)}`, `pet:${petId}`].sort()) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${businessId}:${name}`}, 0))`);
   }
-}
-
-/**
- * Waits for a merge of households to finish and keeps the next one out. A
- * change to an appointment asks for this before it holds the appointment,
- * because a merge holds the same two things in that order.
- */
-async function awayFromMerges(tx: Transaction, businessId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${`${businessId}:merge`}, 0))`);
 }
 
 async function businessOf(tx: Transaction, businessId: string): Promise<Business> {
@@ -122,12 +115,14 @@ function once(serviceIds: string[]): void {
  * a time agreed for this pet comes first. Services in `kept` are already on
  * the appointment and keep what was quoted then.
  */
-async function quote(
+export async function quote(
   tx: Transaction,
   businessId: string,
   pet: Pick<typeof s.pets.$inferSelect, "id" | "size">,
   serviceIds: string[],
   kept: Quoted[] = [],
+  /** Where a service at fault sits in the request. */
+  path = (index: number) => `serviceIds.${index}`,
 ): Promise<Quoted[]> {
   once(serviceIds);
   const fresh = serviceIds.filter((id) => !kept.some((service) => service.serviceId === id));
@@ -138,7 +133,7 @@ async function quote(
         .where(and(eq(s.services.businessId, businessId), inArray(s.services.id, fresh)))
     : [];
   serviceIds.forEach((id, index) => {
-    if (fresh.includes(id) && !catalog.some((service) => service.id === id)) throw invalid(`serviceIds.${index}`);
+    if (fresh.includes(id) && !catalog.some((service) => service.id === id)) throw invalid(path(index));
   });
   if (catalog.some((service) => service.retiredAt)) throw new Refusal(409, "service_retired");
   const prices = fresh.length
@@ -172,7 +167,7 @@ async function quote(
     const own = agreed.find((entry) => entry.serviceId === id);
     const listed = prices.find((entry) => entry.serviceId === id);
     // A service with no price for this size, and none agreed for this pet, is not offered for it.
-    if (own?.priceCents == null && !listed) throw invalid(`serviceIds.${index}`, "no_price");
+    if (own?.priceCents == null && !listed) throw invalid(path(index), "no_price");
     // A time agreed for this pet is split between bath and finish as the service splits its own.
     const minutes = service.bathMinutes + service.finishMinutes;
     const bath =
@@ -189,7 +184,7 @@ async function quote(
   });
 }
 
-const storedServices = async (tx: Transaction, businessId: string, appointmentId: string): Promise<Quoted[]> =>
+export const storedServices = async (tx: Transaction, businessId: string, appointmentId: string): Promise<Quoted[]> =>
   tx
     .select({
       serviceId: s.appointmentServices.serviceId,
@@ -760,54 +755,10 @@ const loadOf = (record: AppointmentRecord, services: Quoted[]): Load => ({
 
 const sameMoment = (a: Date, b: Date) => a.getTime() === b.getTime();
 
-/**
- * Queues the message that tells the customer about a move. It goes to the
- * household's primary contact, when that contact has a channel and has
- * agreed to appointment messages.
- */
-async function announceMove(tx: Transaction, businessId: string, record: AppointmentRecord, changeId: string): Promise<void> {
-  const [contact] = await tx
-    .select()
-    .from(s.customerContacts)
-    .where(
-      and(
-        eq(s.customerContacts.businessId, businessId),
-        eq(s.customerContacts.customerId, record.customerId),
-        eq(s.customerContacts.isPrimary, true),
-        sql`${s.customerContacts.archivedAt} is null`,
-      ),
-    );
-  if (!contact?.channel) return;
-  const [answer] = await tx
-    .select({ granted: s.consents.granted })
-    .from(s.consents)
-    .where(
-      and(
-        eq(s.consents.businessId, businessId),
-        eq(s.consents.kind, "appointment_messages"),
-        eq(s.consents.contactId, contact.id),
-      ),
-    )
-    .orderBy(desc(s.consents.recordedAt), desc(s.consents.id))
-    .limit(1);
-  if (!answer?.granted) return;
-  await tx.insert(s.messageLog).values({
-    businessId,
-    customerId: record.customerId,
-    contactId: contact.id,
-    appointmentId: record.id,
-    clientChangeId: changeId,
-    event: "reschedule",
-    channel: contact.channel,
-    language: contact.language,
-  });
-}
-
 export const rescheduleAppointment = salonRoute(
   "rescheduleAppointment",
   { ids: ["appointmentId"], body: rescheduleAppointmentBodySchema },
   async ({ tx, businessId, caller, ids, body, audit, change }) => {
-    await awayFromMerges(tx, businessId);
     const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     if (before.status !== "scheduled") throw await wrongStatus(tx, businessId, before);
     await hold(tx, businessId, body.serviceDate, before.petId);
@@ -851,7 +802,7 @@ export const rescheduleAppointment = salonRoute(
       })
       .where(and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, before.id)))
       .returning();
-    if (moved) await announceMove(tx, businessId, after!, await change());
+    if (moved) await queueMessage(tx, businessId, after!, { event: "reschedule", clientChangeId: await change() });
     await audit({
       action: moved ? "rescheduled" : "reassigned",
       entity: "appointment",
@@ -876,7 +827,6 @@ export const reassignAppointment = salonRoute(
   "reassignAppointment",
   { ids: ["appointmentId"], body: reassignAppointmentBodySchema },
   async ({ tx, businessId, caller, ids, body, audit }) => {
-    await awayFromMerges(tx, businessId);
     const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     if (!["scheduled", "checked_in", "in_progress"].includes(before.status)) throw await wrongStatus(tx, businessId, before);
     const batherId = body.batherId === undefined ? before.batherId : body.batherId;
@@ -937,7 +887,6 @@ export const replaceAppointmentServices = salonRoute(
   "replaceAppointmentServices",
   { ids: ["appointmentId"], body: replaceAppointmentServicesBodySchema },
   async ({ tx, businessId, caller, ids, body, audit }) => {
-    await awayFromMerges(tx, businessId);
     const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     if (before.status !== "scheduled") throw await wrongStatus(tx, businessId, before);
     once(body.serviceIds);

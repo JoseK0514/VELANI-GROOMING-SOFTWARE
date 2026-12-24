@@ -1,0 +1,268 @@
+import { and, desc, eq, inArray } from "drizzle-orm";
+import {
+  checkInBodySchema,
+  completePickupBodySchema,
+  markReadyBodySchema,
+  returnToGroomingBodySchema,
+  sendReadyMessageBodySchema,
+  startGroomingBodySchema,
+  undoCheckInBodySchema,
+} from "@/contract/schemas";
+import type { Transaction } from "@/server/db/client";
+import * as s from "@/server/db/schema";
+import { Refusal } from "@/server/http/problem";
+import {
+  type AppointmentRecord,
+  appointmentFor,
+  hasAcceptedPrice,
+  householdContact,
+  requirementsOf,
+  shownAppointment,
+  wrongStatus,
+} from "./appointments";
+import { queueMessage } from "./messages";
+import { Flagged, invalid, salonRoute } from "./scope";
+import { clockNow, noLater } from "./zone";
+
+type Status = AppointmentRecord["status"];
+
+/** The statuses of a visit that goes as planned, in order. */
+const visit: Status[] = ["scheduled", "checked_in", "in_progress", "ready", "completed"];
+
+/**
+ * The refusal for a step taken out of turn. When the visit is already at or
+ * past the status the step leads to, the work was done and the step is only
+ * refused. Any other step out of turn is also kept for a person to look at:
+ * someone did it on a device, and it must not vanish.
+ */
+async function outOfTurn(
+  tx: Transaction,
+  businessId: string,
+  record: AppointmentRecord,
+  leadsTo: Status | null,
+  deviceTime: Date,
+): Promise<Refusal> {
+  const refusal = await wrongStatus(tx, businessId, record);
+  const done = leadsTo !== null && visit.includes(record.status) && visit.indexOf(record.status) >= visit.indexOf(leadsTo);
+  return done ? refusal : new Flagged(refusal, deviceTime);
+}
+
+/** Changes the status and writes the history entry the database asks for. Returns the appointment and the entry's id. */
+async function move(
+  tx: Transaction,
+  businessId: string,
+  actorId: string,
+  before: AppointmentRecord,
+  to: Status,
+  occurredAt: Date,
+  fields: Partial<typeof s.appointments.$inferInsert> = {},
+  reasons: { exceptionReason?: string; correctionReason?: string } = {},
+): Promise<{ after: AppointmentRecord; eventId: string }> {
+  const [event] = await tx
+    .insert(s.appointmentEvents)
+    .values({ businessId, appointmentId: before.id, fromStatus: before.status, toStatus: to, actorId, occurredAt, ...reasons })
+    .returning({ id: s.appointmentEvents.id });
+  const [after] = await tx
+    .update(s.appointments)
+    .set({ ...fields, status: to })
+    .where(and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, before.id)))
+    .returning();
+  return { after: after!, eventId: event!.id };
+}
+
+/** The entry that made the pet ready this time, and the message that told the customer, if one was asked for. */
+async function readyNotice(tx: Transaction, businessId: string, appointmentId: string) {
+  const [became] = await tx
+    .select({ id: s.appointmentEvents.id })
+    .from(s.appointmentEvents)
+    .where(
+      and(
+        eq(s.appointmentEvents.businessId, businessId),
+        eq(s.appointmentEvents.appointmentId, appointmentId),
+        eq(s.appointmentEvents.toStatus, "ready"),
+      ),
+    )
+    .orderBy(desc(s.appointmentEvents.recordedAt), desc(s.appointmentEvents.id))
+    .limit(1);
+  if (!became) return { eventId: undefined, message: undefined };
+  const [message] = await tx
+    .select({ id: s.messageLog.id, status: s.messageLog.status })
+    .from(s.messageLog)
+    .where(and(eq(s.messageLog.businessId, businessId), eq(s.messageLog.appointmentEventId, became.id)));
+  return { eventId: became.id, message };
+}
+
+const withdraw = (tx: Transaction, businessId: string, messageIds: string[]) =>
+  tx
+    .update(s.messageLog)
+    .set({ status: "cancelled" })
+    .where(and(eq(s.messageLog.businessId, businessId), inArray(s.messageLog.id, messageIds)));
+
+// ── The steps of a visit ────────────────────────────────────────────────────
+
+export const checkIn = salonRoute(
+  "checkIn",
+  { ids: ["appointmentId"], body: checkInBodySchema, flags: true },
+  async ({ tx, businessId, caller, ids, body }) => {
+    const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
+    const at = noLater(body.occurredAt, await clockNow(tx));
+    if (before.status !== "scheduled") throw await outOfTurn(tx, businessId, before, "checked_in", at);
+    const { after } = await move(tx, businessId, caller.id, before, "checked_in", at);
+    return shownAppointment(tx, businessId, caller, after);
+  },
+);
+
+export const startGrooming = salonRoute(
+  "startGrooming",
+  { ids: ["appointmentId"], body: startGroomingBodySchema, flags: true },
+  async ({ tx, businessId, caller, ids, body, audit }) => {
+    const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
+    const at = noLater(body.occurredAt, await clockNow(tx));
+    if (before.status !== "checked_in") throw await outOfTurn(tx, businessId, before, "in_progress", at);
+    const needs = await requirementsOf(tx, businessId, before);
+    const missing = !needs.priceAccepted
+      ? "price_not_accepted"
+      : needs.missingAgreements.length
+        ? "agreement_missing"
+        : needs.missingDocuments.length
+          ? "document_missing"
+          : undefined;
+    // Only an owner starts without them, and says why. The reason stays with the status change.
+    const reason = missing && caller.isOwner ? body.exceptionReason : undefined;
+    if (missing && !reason) throw new Refusal(409, missing);
+    const { after } = await move(tx, businessId, caller.id, before, "in_progress", at, {}, reason ? { exceptionReason: reason } : {});
+    if (reason) {
+      await audit({
+        action: "started_with_exception",
+        entity: "appointment",
+        entityId: before.id,
+        changes: {
+          reason,
+          priceAccepted: needs.priceAccepted,
+          missingAgreements: needs.missingAgreements.map((agreement) => agreement.agreementId),
+          missingDocuments: needs.missingDocuments,
+        },
+      });
+    }
+    return shownAppointment(tx, businessId, caller, after);
+  },
+);
+
+export const markReady = salonRoute(
+  "markReady",
+  { ids: ["appointmentId"], body: markReadyBodySchema, flags: true },
+  async ({ tx, businessId, caller, ids, body }) => {
+    const reason = body.outcome === "complete" ? null : body.outcomeReason;
+    if (reason === undefined) throw invalid("outcomeReason", "required");
+    const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
+    const at = noLater(body.occurredAt, await clockNow(tx));
+    // Straight from check-in only when the service could not start.
+    const inTurn = before.status === "in_progress" || (before.status === "checked_in" && body.outcome === "not_performed");
+    if (!inTurn) throw await outOfTurn(tx, businessId, before, "ready", at);
+    const { after, eventId } = await move(tx, businessId, caller.id, before, "ready", at, {
+      outcome: body.outcome,
+      outcomeReason: reason,
+    });
+    if (body.notifyCustomer) await queueMessage(tx, businessId, after, { event: "ready", appointmentEventId: eventId });
+    return shownAppointment(tx, businessId, caller, after);
+  },
+);
+
+export const completePickup = salonRoute(
+  "completePickup",
+  { ids: ["appointmentId"], body: completePickupBodySchema, flags: true },
+  async ({ tx, businessId, caller, ids, body }) => {
+    const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
+    const at = noLater(body.occurredAt, await clockNow(tx));
+    if (before.status !== "ready") throw await outOfTurn(tx, businessId, before, "completed", at);
+    const contact = body.releasedToContactId
+      ? await householdContact(tx, businessId, before.customerId, body.releasedToContactId)
+      : undefined;
+    if (body.releasedToContactId && !contact) throw invalid("releasedToContactId");
+    // Anyone the household has not listed to pick up, or no longer lists, needs someone to have said yes.
+    const listed = contact !== undefined && contact.archivedAt === null && contact.mayPickUp;
+    if (!listed && !body.releaseAuthorizedBy) throw invalid("releaseAuthorizedBy", "required");
+    const [groomer] = await tx
+      .select({ commissionBps: s.memberships.commissionBps })
+      .from(s.memberships)
+      .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.id, before.groomerId)));
+    // The customer is here, so a ready message still waiting to go out has nothing left to say.
+    const { message } = await readyNotice(tx, businessId, before.id);
+    if (message?.status === "queued") await withdraw(tx, businessId, [message.id]);
+    const { after } = await move(tx, businessId, caller.id, before, "completed", at, {
+      releasedToContactId: contact?.id ?? null,
+      releasedToName: body.releasedToName,
+      releaseAuthorizedBy: body.releaseAuthorizedBy ?? null,
+      releasedAt: at,
+      commissionBps: groomer?.commissionBps ?? null,
+    });
+    return shownAppointment(tx, businessId, caller, after);
+  },
+);
+
+export const sendReadyMessage = salonRoute(
+  "sendReadyMessage",
+  { ids: ["appointmentId"], body: sendReadyMessageBodySchema },
+  async ({ tx, businessId, caller, ids }) => {
+    const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
+    const { eventId, message } = await readyNotice(tx, businessId, before.id);
+    if (before.status !== "ready" || !eventId) throw await wrongStatus(tx, businessId, before);
+    if (message) throw new Refusal(409, "message_already_sent");
+    await queueMessage(tx, businessId, before, { event: "ready", appointmentEventId: eventId });
+    return shownAppointment(tx, businessId, caller, before);
+  },
+);
+
+// ── Corrections ─────────────────────────────────────────────────────────────
+
+export const undoCheckIn = salonRoute(
+  "undoCheckIn",
+  { ids: ["appointmentId"], body: undoCheckInBodySchema },
+  async ({ tx, businessId, caller, ids, body, audit }) => {
+    const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
+    // Once grooming has begun the check-in stands.
+    if (["in_progress", "ready", "completed"].includes(before.status)) {
+      throw await wrongStatus(tx, businessId, before, "correction_not_allowed");
+    }
+    if (before.status !== "checked_in") throw await wrongStatus(tx, businessId, before);
+    // So does it once the customer has accepted a price.
+    if (await hasAcceptedPrice(tx, businessId, before.id)) {
+      throw await wrongStatus(tx, businessId, before, "correction_not_allowed");
+    }
+    const at = noLater(body.occurredAt, await clockNow(tx));
+    const { after } = await move(tx, businessId, caller.id, before, "scheduled", at, {}, { correctionReason: body.reason });
+    await audit({ action: "check_in_undone", entity: "appointment", entityId: before.id, changes: { reason: body.reason } });
+    return shownAppointment(tx, businessId, caller, after);
+  },
+);
+
+export const returnToGrooming = salonRoute(
+  "returnToGrooming",
+  { ids: ["appointmentId"], body: returnToGroomingBodySchema },
+  async ({ tx, businessId, caller, ids, body, audit }) => {
+    const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
+    if (before.status === "completed") throw await wrongStatus(tx, businessId, before, "correction_not_allowed");
+    if (before.status !== "ready") throw await wrongStatus(tx, businessId, before);
+    const at = noLater(body.occurredAt, await clockNow(tx));
+    const { message } = await readyNotice(tx, businessId, before.id);
+    const { after, eventId } = await move(
+      tx,
+      businessId,
+      caller.id,
+      before,
+      "in_progress",
+      at,
+      { outcome: null, outcomeReason: null },
+      { correctionReason: body.reason },
+    );
+    // A ready message that never reached the customer is withdrawn, and the customer hears nothing.
+    if (message?.status === "queued" || message?.status === "failed") await withdraw(tx, businessId, [message.id]);
+    // One that did reach them is answered only if staff choose to.
+    const told = message?.status === "sent" || message?.status === "delivered";
+    if (told && body.notifyCustomer) {
+      await queueMessage(tx, businessId, after, { event: "ready_withdrawn", appointmentEventId: eventId });
+    }
+    await audit({ action: "returned_to_grooming", entity: "appointment", entityId: before.id, changes: { reason: body.reason } });
+    return shownAppointment(tx, businessId, caller, after);
+  },
+);

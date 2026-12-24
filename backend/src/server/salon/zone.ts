@@ -54,3 +54,10 @@ export const dayAfter = (day: string): string =>
 
 /** 0 is Sunday, 6 is Saturday. */
 export const weekdayOf = (day: string): number => new Date(`${day}T00:00:00Z`).getUTCDay();
+
+/**
+ * A device's time for something that happened. A device can be late telling
+ * the server, never early, so a time ahead of the server's clock is the
+ * device's clock running fast and is read as now.
+ */
+export const noLater = (deviceTime: string, now: Date): Date => new Date(Math.min(Date.parse(deviceTime), now.getTime()));

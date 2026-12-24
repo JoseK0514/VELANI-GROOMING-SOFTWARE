@@ -24,7 +24,7 @@ export function registerPaymentPaths({ op }: Api): void {
     tag: "payments",
     summary: "Records money received or returned for an appointment.",
     description:
-      "The app records payments; it does not process them. Entries are added and never changed: a mistake is corrected with a `reversal` that names the entry it answers. A `refund` may be recorded only by an owner. A groomer may record entries only on their own assignments.",
+      "The app records payments; it does not process them, and an entry can be recorded at any status of the appointment. Entries are added and never changed: a mistake is corrected with a `reversal` that names the entry it answers. A reversal takes back one whole entry, for the same amount, once, and a reversal is not itself reversed. A `refund` may be recorded only by an owner, as may the reversal of a refund. A refund is never more than the money still on the books, and one that names an entry is never more than what is left of that entry. A `tip` names the staff member it belongs to. A groomer may record entries only on their own assignments.",
     roles: everyone,
     params: ids("appointmentId"),
     body: recordPaymentBodySchema,

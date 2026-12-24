@@ -111,7 +111,12 @@ function nextActions(record: AppointmentRecord, caller: Caller, now: Date): Next
 }
 
 /** The refusal for a step the appointment's status does not allow, with who changed it last. */
-export async function wrongStatus(tx: Transaction, businessId: string, record: AppointmentRecord): Promise<Refusal> {
+export async function wrongStatus(
+  tx: Transaction,
+  businessId: string,
+  record: AppointmentRecord,
+  code: "invalid_transition" | "correction_not_allowed" = "invalid_transition",
+): Promise<Refusal> {
   const [last] = await tx
     .select({ actorId: s.appointmentEvents.actorId, name: s.memberships.name, at: s.appointmentEvents.occurredAt })
     .from(s.appointmentEvents)
@@ -127,7 +132,7 @@ export async function wrongStatus(tx: Transaction, businessId: string, record: A
     changedBy: last ? { id: last.actorId, name: last.name } : null,
     changedAt: last?.at.toISOString() ?? null,
   };
-  return new Refusal(409, "invalid_transition", { data });
+  return new Refusal(409, code, { data });
 }
 
 // ── Rows ────────────────────────────────────────────────────────────────────
@@ -245,6 +250,112 @@ export async function shownRows(
   return records.map((record) => shownRow(record, caller, all));
 }
 
+// ── What grooming waits for ─────────────────────────────────────────────────
+
+/** The customer has accepted a price for this appointment at least once. */
+export async function hasAcceptedPrice(tx: Transaction, businessId: string, appointmentId: string): Promise<boolean> {
+  const [accepted] = await tx
+    .select({ id: s.priceAcceptances.id })
+    .from(s.priceAcceptances)
+    .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.appointmentId, appointmentId)))
+    .limit(1);
+  return accepted !== undefined;
+}
+
+/**
+ * What must be in place before grooming starts: an accepted price, the
+ * required agreements signed and the required documents on file.
+ */
+export async function requirementsOf(
+  tx: Transaction,
+  businessId: string,
+  record: AppointmentRecord,
+  priceAccepted?: boolean,
+): Promise<Appointment["requirements"]> {
+  priceAccepted ??= await hasAcceptedPrice(tx, businessId, record.id);
+  // A required agreement is missing until this household signs the text now in force.
+  const { rows: unsigned } = await tx.execute<{ id: string; name_en: string; name_es: string }>(sql`
+    select a.id, a.name_en, a.name_es
+    from ${s.agreements} a
+    where a.business_id = ${businessId} and a.required and a.retired_at is null
+      and not exists (
+        select 1 from ${s.agreementSignatures} g
+        where g.business_id = a.business_id
+          and g.agreement_version_id = (
+            select v.id from ${s.agreementVersions} v
+            where v.business_id = a.business_id and v.agreement_id = a.id
+            order by v.number desc limit 1
+          )
+          and (g.pet_id is null or g.pet_id = ${record.petId})
+          and g.customer_id in (
+            select c.id from ${s.customers} c
+            where c.business_id = a.business_id and (c.id = ${record.customerId} or c.merged_into_id = ${record.customerId})
+          )
+      )
+    order by a.created_at, a.id
+  `);
+  const { requiredDocuments } = await documentsOf(tx, businessId, record.petId);
+  return {
+    priceAccepted,
+    missingAgreements: unsigned.map((agreement) => ({
+      agreementId: agreement.id,
+      nameEn: agreement.name_en,
+      nameEs: agreement.name_es,
+    })),
+    missingDocuments: requiredDocuments.filter((required) => required.state !== "accepted").map((required) => required.kind),
+  };
+}
+
+// ── Money as it is shown ────────────────────────────────────────────────────
+
+export const shownAcceptance = (
+  acceptance: typeof s.priceAcceptances.$inferSelect,
+  lines: (typeof s.priceAcceptanceLines.$inferSelect)[],
+): Appointment["priceAcceptances"][number] => ({
+  id: acceptance.id,
+  appointmentId: acceptance.appointmentId,
+  quotedFromCents: acceptance.quotedFromCents,
+  quotedToCents: acceptance.quotedToCents,
+  subtotalCents: acceptance.subtotalCents,
+  discountCents: acceptance.discountCents,
+  totalCents: acceptance.totalCents,
+  acceptedByContactId: acceptance.acceptedByContactId,
+  acceptedByName: acceptance.acceptedByName,
+  method: acceptance.method,
+  acceptedAt: acceptance.acceptedAt.toISOString(),
+  recordedBy: acceptance.recordedBy,
+  recordedAt: acceptance.recordedAt.toISOString(),
+  lines: lines
+    .filter((line) => line.acceptanceId === acceptance.id)
+    .map((line) => ({
+      id: line.id,
+      kind: line.kind,
+      serviceId: line.serviceId,
+      surchargeId: line.surchargeId,
+      labelEn: line.labelEn,
+      labelEs: line.labelEs,
+      amountCents: line.amountCents,
+      reason: line.reason,
+      approvedBy: line.approvedBy,
+      position: line.position,
+    })),
+});
+
+export const shownPayment = (payment: PaymentRecord): Appointment["payments"][number] => ({
+  id: payment.id,
+  appointmentId: payment.appointmentId,
+  kind: payment.kind,
+  amountCents: payment.amountCents,
+  method: payment.method,
+  reference: payment.reference,
+  tipForId: payment.tipForId,
+  answersId: payment.answersId,
+  note: payment.note,
+  recordedBy: payment.recordedBy,
+  receivedAt: payment.receivedAt.toISOString(),
+  recordedAt: payment.recordedAt.toISOString(),
+});
+
 // ── One appointment in full ─────────────────────────────────────────────────
 
 export async function shownAppointment(
@@ -307,28 +418,7 @@ export async function shownAppointment(
   const notes = await tx.select().from(s.notes).where(and(eq(s.notes.businessId, businessId), eq(s.notes.appointmentId, record.id))).orderBy(asc(s.notes.writtenAt), asc(s.notes.id));
   const photos = await tx.select().from(s.photos).where(and(eq(s.photos.businessId, businessId), eq(s.photos.appointmentId, record.id))).orderBy(asc(s.photos.takenAt), asc(s.photos.id));
 
-  // A required agreement is missing until this household signs the text now in force.
-  const { rows: unsigned } = await tx.execute<{ id: string; name_en: string; name_es: string }>(sql`
-    select a.id, a.name_en, a.name_es
-    from ${s.agreements} a
-    where a.business_id = ${businessId} and a.required and a.retired_at is null
-      and not exists (
-        select 1 from ${s.agreementSignatures} g
-        where g.business_id = a.business_id
-          and g.agreement_version_id = (
-            select v.id from ${s.agreementVersions} v
-            where v.business_id = a.business_id and v.agreement_id = a.id
-            order by v.number desc limit 1
-          )
-          and (g.pet_id is null or g.pet_id = ${record.petId})
-          and g.customer_id in (
-            select c.id from ${s.customers} c
-            where c.business_id = a.business_id and (c.id = ${record.customerId} or c.merged_into_id = ${record.customerId})
-          )
-      )
-    order by a.created_at, a.id
-  `);
-  const { requiredDocuments } = await documentsOf(tx, businessId, record.petId);
+  const requirements = await requirementsOf(tx, businessId, record, all.acceptances.length > 0);
   const row = shownRow(record, caller, all);
   const iso = (value: Date | null) => value?.toISOString() ?? null;
 
@@ -380,35 +470,7 @@ export async function shownAppointment(
       createdAt: message.createdAt.toISOString(),
       sentAt: iso(message.sentAt),
     })),
-    priceAcceptances: all.acceptances.map((acceptance) => ({
-      id: acceptance.id,
-      appointmentId: acceptance.appointmentId,
-      quotedFromCents: acceptance.quotedFromCents,
-      quotedToCents: acceptance.quotedToCents,
-      subtotalCents: acceptance.subtotalCents,
-      discountCents: acceptance.discountCents,
-      totalCents: acceptance.totalCents,
-      acceptedByContactId: acceptance.acceptedByContactId,
-      acceptedByName: acceptance.acceptedByName,
-      method: acceptance.method,
-      acceptedAt: acceptance.acceptedAt.toISOString(),
-      recordedBy: acceptance.recordedBy,
-      recordedAt: acceptance.recordedAt.toISOString(),
-      lines: lines
-        .filter((line) => line.acceptanceId === acceptance.id)
-        .map((line) => ({
-          id: line.id,
-          kind: line.kind,
-          serviceId: line.serviceId,
-          surchargeId: line.surchargeId,
-          labelEn: line.labelEn,
-          labelEs: line.labelEs,
-          amountCents: line.amountCents,
-          reason: line.reason,
-          approvedBy: line.approvedBy,
-          position: line.position,
-        })),
-    })),
+    priceAcceptances: all.acceptances.map((acceptance) => shownAcceptance(acceptance, lines)),
     signatures: signatures.map(({ signature, agreementId, number }) => ({
       id: signature.id,
       agreementId,
@@ -447,34 +509,40 @@ export async function shownAppointment(
       takenAt: photo.takenAt.toISOString(),
       recordedAt: photo.recordedAt.toISOString(),
     })),
-    payments: all.payments.map((payment) => ({
-      id: payment.id,
-      appointmentId: payment.appointmentId,
-      kind: payment.kind,
-      amountCents: payment.amountCents,
-      method: payment.method,
-      reference: payment.reference,
-      tipForId: payment.tipForId,
-      answersId: payment.answersId,
-      note: payment.note,
-      recordedBy: payment.recordedBy,
-      receivedAt: payment.receivedAt.toISOString(),
-      recordedAt: payment.recordedAt.toISOString(),
-    })),
+    payments: all.payments.map(shownPayment),
     balance: balanceOf(all.acceptances.at(-1)?.totalCents ?? 0, all.payments),
-    requirements: {
-      priceAccepted: all.acceptances.length > 0,
-      missingAgreements: unsigned.map((agreement) => ({
-        agreementId: agreement.id,
-        nameEn: agreement.name_en,
-        nameEs: agreement.name_es,
-      })),
-      missingDocuments: requiredDocuments.filter((required) => required.state !== "accepted").map((required) => required.kind),
-    },
+    requirements,
   };
 }
 
-/** One appointment, or the refusal that fits: unknown, or not on a groomer's assignments. */
+/**
+ * Waits for a merge of households to finish and keeps the next one out. A
+ * change to an appointment asks for this before it holds the appointment,
+ * because a merge holds the same two things in that order.
+ */
+export async function awayFromMerges(tx: Transaction, businessId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${`${businessId}:merge`}, 0))`);
+}
+
+/** A contact of the appointment's household, listed or archived. */
+export async function householdContact(tx: Transaction, businessId: string, customerId: string, contactId: string) {
+  const [contact] = await tx
+    .select()
+    .from(s.customerContacts)
+    .where(
+      and(
+        eq(s.customerContacts.businessId, businessId),
+        eq(s.customerContacts.customerId, customerId),
+        eq(s.customerContacts.id, contactId),
+      ),
+    );
+  return contact;
+}
+
+/**
+ * One appointment, or the refusal that fits: unknown, or not on a groomer's
+ * assignments. With `hold`, nobody else changes it until this change ends.
+ */
 export async function appointmentFor(
   tx: Transaction,
   businessId: string,
@@ -482,6 +550,7 @@ export async function appointmentFor(
   id: string,
   hold = false,
 ): Promise<AppointmentRecord> {
+  if (hold) await awayFromMerges(tx, businessId);
   const query = tx.select().from(s.appointments).where(oneAppointment(businessId, id));
   const [record] = await (hold ? query.for("no key update") : query);
   if (!record) throw notFound();

@@ -1,0 +1,303 @@
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import type { z } from "zod";
+import { acceptPriceBodySchema, type newPriceLineSchema, recordPaymentBodySchema } from "@/contract/schemas";
+import type { Transaction } from "@/server/db/client";
+import * as s from "@/server/db/schema";
+import { Refusal } from "@/server/http/problem";
+import {
+  type AppointmentRecord,
+  appointmentFor,
+  balanceOf,
+  householdContact,
+  shownAcceptance,
+  shownPayment,
+  wrongStatus,
+} from "./appointments";
+import { quote, storedServices } from "./booking";
+import { type Caller, Flagged, invalid, salonRoute, taken } from "./scope";
+import { clockNow, noLater } from "./zone";
+
+type NewLine = z.infer<typeof newPriceLineSchema>;
+
+/** The most money one appointment can carry, in cents. Totals stay inside what the database holds. */
+const most = 2_000_000_000;
+
+// ── The accepted price ──────────────────────────────────────────────────────
+
+interface Line {
+  kind: NewLine["kind"];
+  serviceId: string | null;
+  surchargeId: string | null;
+  labelEn: string;
+  labelEs: string;
+  amountCents: number;
+  reason: string | null;
+  /** Outside the catalog rules, so an owner has to stand behind it. */
+  outside: boolean;
+}
+
+/** What each kind of line must and must not carry. */
+function shape(lines: NewLine[]): void {
+  lines.forEach((line, index) => {
+    const at = (field: string) => `lines.${index}.${field}`;
+    if ((line.kind === "service") !== (line.serviceId !== undefined)) {
+      throw invalid(at("serviceId"), line.kind === "service" ? "required" : "invalid");
+    }
+    if ((line.kind === "surcharge") !== (line.surchargeId !== undefined)) {
+      throw invalid(at("surchargeId"), line.kind === "surcharge" ? "required" : "invalid");
+    }
+    if (line.kind !== "service" && line.reason === undefined) throw invalid(at("reason"), "required");
+    const amount =
+      line.kind === "discount" ? line.amountCents < 0 : line.kind === "adjustment" ? line.amountCents !== 0 : line.amountCents >= 0;
+    if (!amount) throw invalid(at("amountCents"));
+    // A service or a surcharge is on the price once.
+    const id = line.serviceId ?? line.surchargeId;
+    if (id !== undefined && lines.findIndex((other) => (other.serviceId ?? other.surchargeId) === id) < index) {
+      throw taken(at(line.kind === "service" ? "serviceId" : "surchargeId"));
+    }
+  });
+}
+
+/**
+ * Works out each line's label and whether it follows the catalog. A service
+ * booked on the appointment is held to the range quoted then. A service
+ * added during the visit is held to the catalog as it is now for this pet. A
+ * surcharge costs what the catalog says. A discount or an adjustment follows
+ * no rule, so it always needs an owner.
+ */
+async function priced(tx: Transaction, businessId: string, appointment: AppointmentRecord, lines: NewLine[]): Promise<Line[]> {
+  shape(lines);
+  const booked = await storedServices(tx, businessId, appointment.id);
+  const added = lines.flatMap((line, index) =>
+    line.serviceId !== undefined && !booked.some((service) => service.serviceId === line.serviceId)
+      ? [{ id: line.serviceId, index }]
+      : [],
+  );
+  const [pet] = await tx
+    .select({ id: s.pets.id, size: s.pets.size })
+    .from(s.pets)
+    .where(and(eq(s.pets.businessId, businessId), eq(s.pets.id, appointment.petId)));
+  const fresh = added.length
+    ? await quote(
+        tx,
+        businessId,
+        pet!,
+        added.map((service) => service.id),
+        [],
+        (index) => `lines.${added[index]!.index}.serviceId`,
+      )
+    : [];
+  const surchargeIds = lines.flatMap((line) => (line.surchargeId === undefined ? [] : [line.surchargeId]));
+  const surcharges = surchargeIds.length
+    ? await tx
+        .select()
+        .from(s.surcharges)
+        .where(and(eq(s.surcharges.businessId, businessId), inArray(s.surcharges.id, surchargeIds)))
+    : [];
+
+  return lines.map((line, index) => {
+    const base = { kind: line.kind, serviceId: null, surchargeId: null, amountCents: line.amountCents, reason: line.reason ?? null };
+    if (line.serviceId !== undefined) {
+      const service = [...booked, ...fresh].find((entry) => entry.serviceId === line.serviceId)!;
+      return {
+        ...base,
+        serviceId: line.serviceId,
+        labelEn: service.nameEn,
+        labelEs: service.nameEs,
+        outside: line.amountCents < service.quotedFromCents || line.amountCents > service.quotedToCents,
+      };
+    }
+    if (line.surchargeId !== undefined) {
+      const surcharge = surcharges.find((entry) => entry.id === line.surchargeId);
+      if (!surcharge) throw invalid(`lines.${index}.surchargeId`);
+      if (surcharge.retiredAt) throw invalid(`lines.${index}.surchargeId`, "retired");
+      return {
+        ...base,
+        surchargeId: line.surchargeId,
+        labelEn: surcharge.nameEn,
+        labelEs: surcharge.nameEs,
+        outside: line.amountCents !== surcharge.amountCents,
+      };
+    }
+    return line.kind === "discount"
+      ? { ...base, labelEn: "Discount", labelEs: "Descuento", outside: true }
+      : { ...base, labelEn: "Adjustment", labelEs: "Ajuste", outside: true };
+  });
+}
+
+export const acceptPrice = salonRoute(
+  "acceptPrice",
+  { ids: ["appointmentId"], body: acceptPriceBodySchema, flags: true },
+  async ({ tx, businessId, caller, ids, body, audit }) => {
+    const appointment = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
+    const acceptedAt = noLater(body.acceptedAt, await clockNow(tx));
+    // A customer's yes to a price is never let go of quietly, whatever the visit's status.
+    if (appointment.status !== "checked_in" && appointment.status !== "in_progress") {
+      throw new Flagged(await wrongStatus(tx, businessId, appointment), acceptedAt);
+    }
+    const [existing] = await tx
+      .select({ id: s.priceAcceptances.id })
+      .from(s.priceAcceptances)
+      .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.id, body.id)));
+    if (existing) throw taken("id");
+    if (
+      body.acceptedByContactId &&
+      !(await householdContact(tx, businessId, appointment.customerId, body.acceptedByContactId))
+    ) {
+      throw invalid("acceptedByContactId");
+    }
+
+    const lines = await priced(tx, businessId, appointment, body.lines);
+    if (!caller.isOwner && lines.some((line) => line.outside)) throw new Refusal(403, "owner_approval_required");
+    const sum = (kinds: NewLine["kind"][]) =>
+      lines.filter((line) => kinds.includes(line.kind)).reduce((total, line) => total + line.amountCents, 0);
+    const subtotalCents = sum(["service", "surcharge", "adjustment"]);
+    const discountCents = -sum(["discount"]);
+    if (subtotalCents < 0 || subtotalCents > most || discountCents > subtotalCents) throw invalid("lines");
+
+    const [acceptance] = await tx
+      .insert(s.priceAcceptances)
+      .values({
+        businessId,
+        id: body.id,
+        appointmentId: appointment.id,
+        quotedFromCents: appointment.quotedFromCents,
+        quotedToCents: appointment.quotedToCents,
+        subtotalCents,
+        discountCents,
+        totalCents: subtotalCents - discountCents,
+        acceptedByContactId: body.acceptedByContactId ?? null,
+        acceptedByName: body.acceptedByName,
+        method: body.method,
+        acceptedAt,
+        recordedBy: caller.id,
+      })
+      .returning();
+    const stored = await tx
+      .insert(s.priceAcceptanceLines)
+      .values(
+        lines.map(({ outside, ...line }, position) => ({
+          ...line,
+          businessId,
+          acceptanceId: body.id,
+          approvedBy: outside ? caller.id : null,
+          position,
+        })),
+      )
+      .returning();
+    await audit({
+      action: "price_accepted",
+      entity: "appointment",
+      entityId: appointment.id,
+      changes: {
+        acceptanceId: body.id,
+        totalCents: subtotalCents - discountCents,
+        approvedLines: lines.filter((line) => line.outside).length,
+      },
+    });
+    return shownAcceptance(acceptance!, stored.sort((a, b) => a.position - b.position));
+  },
+);
+
+// ── Money received and returned ─────────────────────────────────────────────
+
+type PaymentRecord = typeof s.payments.$inferSelect;
+type NewPayment = z.infer<typeof recordPaymentBodySchema>;
+
+/** The entry a refund or a reversal answers, checked against what is already recorded. */
+function answered(body: NewPayment, entries: PaymentRecord[], caller: Caller): void {
+  const entry = entries.find((candidate) => candidate.id === body.answersId);
+  if (!entry) throw invalid("answersId");
+  const reversed = entries.some((other) => other.kind === "reversal" && other.answersId === entry.id);
+  if (body.kind === "reversal") {
+    // A reversal takes one whole entry back, once, and is not itself taken back.
+    if (entry.kind === "reversal") throw invalid("answersId");
+    if (reversed) throw taken("answersId");
+    if (body.amountCents !== entry.amountCents) throw invalid("amountCents");
+    // Taking back a refund puts money back on the books, which is as much the owner's call as the refund was.
+    if (entry.kind === "refund" && !caller.isOwner) throw new Refusal(403, "forbidden");
+    return;
+  }
+  // A refund answers money that came in and is still on the books.
+  if ((entry.kind !== "payment" && entry.kind !== "deposit") || reversed) throw invalid("answersId");
+  const returned = entries
+    .filter((other) => other.kind === "refund" && other.answersId === entry.id)
+    .filter((refund) => !entries.some((other) => other.kind === "reversal" && other.answersId === refund.id))
+    .reduce((total, refund) => total + refund.amountCents, 0);
+  if (body.amountCents > entry.amountCents - returned) throw invalid("amountCents");
+}
+
+export const recordPayment = salonRoute(
+  "recordPayment",
+  { ids: ["appointmentId"], body: recordPaymentBodySchema },
+  async ({ tx, businessId, caller, ids, body, audit }) => {
+    // Held, so that two entries for one appointment are checked one after the other.
+    const appointment = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
+    if (body.kind === "refund" && !caller.isOwner) throw new Refusal(403, "forbidden");
+    if ((body.kind === "tip") !== (body.tipForId !== undefined)) {
+      throw invalid("tipForId", body.kind === "tip" ? "required" : "invalid");
+    }
+    const answers = body.kind === "refund" || body.kind === "reversal";
+    if (body.kind === "reversal" && body.answersId === undefined) throw invalid("answersId", "required");
+    if (!answers && body.answersId !== undefined) throw invalid("answersId");
+
+    const entries = await tx
+      .select()
+      .from(s.payments)
+      .where(and(eq(s.payments.businessId, businessId), eq(s.payments.appointmentId, appointment.id)))
+      .orderBy(asc(s.payments.recordedAt), asc(s.payments.id));
+    const [existing] = await tx
+      .select({ id: s.payments.id })
+      .from(s.payments)
+      .where(and(eq(s.payments.businessId, businessId), eq(s.payments.id, body.id)));
+    if (existing) throw taken("id");
+    if (body.tipForId !== undefined) {
+      const [member] = await tx
+        .select({ status: s.memberships.status })
+        .from(s.memberships)
+        .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.id, body.tipForId)));
+      if (!member || member.status === "removed") throw invalid("tipForId");
+    }
+    if (body.answersId !== undefined) answered(body, entries, caller);
+
+    const [latest] = await tx
+      .select({ totalCents: s.priceAcceptances.totalCents })
+      .from(s.priceAcceptances)
+      .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.appointmentId, appointment.id)))
+      .orderBy(desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id))
+      .limit(1);
+    const charge = latest?.totalCents ?? 0;
+    if (body.kind === "refund") {
+      // No more goes back than came in.
+      const before = balanceOf(charge, entries);
+      if (body.amountCents > before.paidCents - before.refundedCents) throw invalid("amountCents");
+    }
+
+    const [payment] = await tx
+      .insert(s.payments)
+      .values({
+        businessId,
+        id: body.id,
+        appointmentId: appointment.id,
+        kind: body.kind,
+        amountCents: body.amountCents,
+        method: body.method,
+        reference: body.reference ?? null,
+        tipForId: body.tipForId ?? null,
+        answersId: body.answersId ?? null,
+        note: body.note ?? null,
+        recordedBy: caller.id,
+        receivedAt: noLater(body.receivedAt, await clockNow(tx)),
+      })
+      .returning();
+    if (answers) {
+      await audit({
+        action: body.kind === "refund" ? "refund_recorded" : "payment_reversed",
+        entity: "appointment",
+        entityId: appointment.id,
+        changes: { paymentId: body.id, amountCents: body.amountCents, answersId: body.answersId ?? null },
+      });
+    }
+    return { payment: shownPayment(payment!), balance: balanceOf(charge, [...entries, payment!]) };
+  },
+);
