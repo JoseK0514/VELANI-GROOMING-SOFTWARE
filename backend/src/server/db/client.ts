@@ -1,0 +1,50 @@
+import { sql } from "drizzle-orm";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { z } from "zod";
+import { env } from "@/server/env";
+
+let pool: Pool | undefined;
+let database: NodePgDatabase | undefined;
+
+function db(): NodePgDatabase {
+  if (!database) {
+    pool = new Pool({ connectionString: env().DATABASE_URL, max: 5 });
+    database = drizzle(pool);
+  }
+  return database;
+}
+
+export type Transaction = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
+
+const businessIdSchema = z.uuid();
+
+/**
+ * Runs `work` in one transaction scoped to a single business.
+ *
+ * The business id is set for the transaction only, and every table's
+ * row-level security policy compares against it. Queries that touch
+ * business data must go through this function; outside it they see no rows.
+ */
+export async function withBusiness<T>(
+  businessId: string,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  const id = businessIdSchema.parse(businessId);
+  return db().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.business_id', ${id}, true)`);
+    return work(tx);
+  });
+}
+
+/** Confirms the database answers. Reads no business data. */
+export async function pingDatabase(): Promise<void> {
+  await db().execute(sql`select 1`);
+}
+
+/** Closes the pool. Used by tests and scripts so the process can exit. */
+export async function closeDatabase(): Promise<void> {
+  await pool?.end();
+  pool = undefined;
+  database = undefined;
+}

@@ -1,0 +1,16 @@
+# Dependencies and build output
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets. Only the example file is committed.
+.env
+.env.*
+!.env.example
+
+# macOS and Xcode
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
