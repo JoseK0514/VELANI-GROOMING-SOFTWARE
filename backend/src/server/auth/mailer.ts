@@ -17,12 +17,22 @@ const copy: Record<Language, { subject: (code: string) => string; lead: string; 
   },
 };
 
-/** Emails a sign-in code through Resend, in the language it was asked for in. */
-export async function sendSignInCode(to: string, code: string, language: Language): Promise<void> {
+function sender(): { key: string; from: string } {
   const { RESEND_API_KEY: key, SIGN_IN_EMAIL_FROM: from } = env();
   if (!key || !from) {
     throw new Refusal(503, "service_unavailable", { detail: "the sign-in email sender is not configured" });
   }
+  return { key, from };
+}
+
+/** Refuses before a code is created or counted when no email could be sent. */
+export function requireSender(): void {
+  sender();
+}
+
+/** Emails a sign-in code through Resend, in the language it was asked for in. */
+export async function sendSignInCode(to: string, code: string, language: Language): Promise<void> {
+  const { key, from } = sender();
   const words = copy[language];
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -40,6 +50,9 @@ export async function sendSignInCode(to: string, code: string, language: Languag
 </div>`,
     }),
     signal: AbortSignal.timeout(10_000),
+  }).catch((error: unknown) => {
+    console.error("sign-in email could not be sent", error instanceof Error ? error.name : "unknown");
+    throw new Refusal(503, "service_unavailable");
   });
   if (!response.ok) {
     // The body names the reason and never the code.

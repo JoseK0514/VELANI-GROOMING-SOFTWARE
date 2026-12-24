@@ -44,11 +44,11 @@ CREATE ROLE velani_api LOGIN PASSWORD '<generated>'
 
 CREATE ROLE velani_auth LOGIN PASSWORD '<generated>'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS IN ROLE app_auth;
-ALTER ROLE velani_auth SET search_path = auth;
+ALTER ROLE velani_auth SET search_path = sign_in;
 ```
 
-`velani_api` reads and writes salon data and cannot reach the `auth` schema.
-`velani_auth` reaches the `auth` schema and nothing else. Its search path is
+`velani_api` reads and writes salon data and cannot reach the `sign_in` schema.
+`velani_auth` reaches the `sign_in` schema and nothing else. Its search path is
 set on the role, not in the connection string, because a pooled connection
 ignores connection options.
 

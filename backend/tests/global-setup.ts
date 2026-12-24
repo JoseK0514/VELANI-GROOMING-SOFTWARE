@@ -26,7 +26,7 @@ export default async function setup(): Promise<void> {
           CREATE ROLE velani_auth LOGIN PASSWORD 'velani_auth' IN ROLE app_auth;
         END IF;
         -- Set on the role, not the connection, so it also holds behind a pooler.
-        ALTER ROLE velani_auth SET search_path = auth;
+        ALTER ROLE velani_auth SET search_path = sign_in;
       END
       $$;
     `);

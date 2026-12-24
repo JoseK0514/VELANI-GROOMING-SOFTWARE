@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { Business, CreateBusinessBody } from "@/contract/schemas";
-import { type Transaction, withBusiness } from "@/server/db/client";
+import { type Transaction, withBusiness, withUser } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
 
@@ -67,6 +67,20 @@ async function answerForExisting(
  * again returns the same salon.
  */
 export async function createBusiness(userId: string, key: string, body: CreateBusinessBody): Promise<Business> {
+  // A key this person already used for another salon must not create a second one.
+  const elsewhere = await withUser(userId, (tx) =>
+    tx
+      .select({ businessId: s.clientChanges.businessId })
+      .from(s.clientChanges)
+      .where(
+        and(
+          eq(s.clientChanges.id, key),
+          eq(s.clientChanges.operation, operation),
+          ne(s.clientChanges.businessId, body.id),
+        ),
+      ),
+  );
+  if (elsewhere.length > 0) throw new Refusal(409, "idempotency_key_reused");
   try {
     return await create(userId, key, body);
   } catch (error) {

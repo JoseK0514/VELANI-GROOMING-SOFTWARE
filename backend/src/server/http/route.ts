@@ -13,10 +13,36 @@ export function route<A extends unknown[]>(
       return await work(request, ...rest);
     } catch (error) {
       if (error instanceof Refusal) return problem(error.status, error.code, error.extra);
-      console.error(`${request.method} ${new URL(request.url).pathname} failed`, error);
+      console.error(`${request.method} ${new URL(request.url).pathname} failed`, loggable(error));
       return problem(500, "internal_error");
     }
   };
+}
+
+/**
+ * What is safe to log about a failure. A failed query carries its parameters,
+ * which hold names, emails and whole request bodies, so only the database's
+ * own code and the object it names are kept.
+ */
+function loggable(error: unknown): unknown {
+  const cause = (error as { cause?: unknown }).cause;
+  const pg = (cause ?? error) as { code?: unknown; table?: unknown; constraint?: unknown; routine?: unknown };
+  if (typeof pg.code === "string" && /^[0-9A-Z]{5}$/.test(pg.code)) {
+    return { database: pg.code, table: pg.table, constraint: pg.constraint, routine: pg.routine };
+  }
+  return error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error;
+}
+
+/** The path of the first string holding a character PostgreSQL cannot store. */
+function unstorable(value: unknown, path = ""): string | undefined {
+  if (typeof value === "string") return value.includes("\u0000") ? path : undefined;
+  if (value && typeof value === "object") {
+    for (const [key, part] of Object.entries(value)) {
+      const found = unstorable(part, path ? `${path}.${key}` : key);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
 }
 
 const fieldCodes: Record<string, string> = {
@@ -33,6 +59,8 @@ export async function readBody<S extends z.ZodType>(request: Request, schema: S)
   } catch {
     throw new Refusal(422, "validation_failed", { fields: [{ path: "", code: "invalid_json" }] });
   }
+  const bad = unstorable(json);
+  if (bad !== undefined) throw new Refusal(422, "validation_failed", { fields: [{ path: bad, code: "invalid" }] });
   const parsed = schema.safeParse(json);
   if (parsed.success) return parsed.data;
   throw new Refusal(422, "validation_failed", {

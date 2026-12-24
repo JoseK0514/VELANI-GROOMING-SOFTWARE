@@ -1,6 +1,6 @@
 import { requestSignInCodeBodySchema } from "@/contract/schemas";
 import { auth } from "@/server/auth/auth";
-import { sendSignInCode } from "@/server/auth/mailer";
+import { requireSender, sendSignInCode } from "@/server/auth/mailer";
 import { count, limits, prune } from "@/server/auth/throttle";
 import { callerAddress, readBody, route } from "@/server/http/route";
 
@@ -12,6 +12,7 @@ export const POST = route(async (request) => {
   const email = body.email.toLowerCase();
   const language = body.language ?? "en";
 
+  requireSender();
   await prune();
   const address = callerAddress(request);
   if (address) await count("code:address", address, limits.codesPerAddress);

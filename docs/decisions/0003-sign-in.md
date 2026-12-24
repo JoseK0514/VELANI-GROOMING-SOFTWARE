@@ -13,9 +13,9 @@ so `/api/v1/auth` is the only way in.
 
 - **Limits.** Five codes an hour for each email, three tries for each code,
   and hourly limits for each caller address. The counters live in
-  `auth.throttle`, keyed by a hash, so no email or address is stored there.
+  `sign_in.throttle`, keyed by a hash, so no email or address is stored there.
 - **Separate tables, separate role.** The library's four tables and the
-  counters sit in the `auth` schema. The API's ordinary role cannot read
+  counters sit in the `sign_in` schema. The API's ordinary role cannot read
   them, and the sign-in role cannot read salon data.
 - **Who a person is, and nothing more.** A token names the person. Roles and
   membership are read from the database on every request, so removing someone
@@ -44,6 +44,13 @@ indexed read, and the app has no renewal to get wrong.
 - Session tokens are stored as the library stores them, in plain text. The
   protection is that only the sign-in role can read that table.
 - The limit for each email means a stranger who knows someone's email can use
-  up that person's five codes for an hour. Codes already sent keep working,
-  and the caller-address limit slows the stranger down. Without the limit,
-  codes could be guessed.
+  up that person's five codes for an hour and spoil the newest one with three
+  wrong tries, which keeps the person from signing in on a new device for that
+  hour. Devices already signed in are not affected. Without the limit, codes
+  could be guessed.
+- Guessing stays possible in principle: 15 tries an hour against a million
+  codes is about a 12% chance in a year for one email attacked without pause,
+  during which its owner receives 120 emails a day. A longer code lowers this
+  a hundredfold for each two digits and locks nobody out.
+- An invitation is accepted without the invited person agreeing to it. Before
+  invitations are built, decide whether a person must confirm a new salon.

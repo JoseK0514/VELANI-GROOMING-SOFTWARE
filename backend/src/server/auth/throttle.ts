@@ -5,7 +5,11 @@ import { authPool } from "./auth";
 
 /** How many times an hour each thing may happen. */
 export const limits = {
-  /** Codes sent to one email. With three tries a code, guessing one takes years. */
+  /**
+   * Codes sent to one email. With three tries a code that is 15 guesses an
+   * hour: someone attacking one email without pause has about a 12% chance in
+   * a year, while its owner receives 120 emails a day.
+   */
   codesPerEmail: 5,
   /** Codes requested from one address, whatever the emails. */
   codesPerAddress: 20,

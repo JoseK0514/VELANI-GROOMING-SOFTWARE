@@ -14,6 +14,7 @@ import { seedSalon } from "./fixtures/salon";
 
 const sent = vi.hoisted(() => [] as { to: string; code: string; language: string }[]);
 vi.mock("@/server/auth/mailer", () => ({
+  requireSender: () => undefined,
   sendSignInCode: vi.fn(async (to: string, code: string, language: string) => {
     sent.push({ to, code, language });
   }),
@@ -72,11 +73,11 @@ const address = () => `${randomUUID()}@sign-in.example`;
 
 beforeAll(async () => {
   await owner.connect();
-  await owner.query('TRUNCATE businesses, users, auth."user", auth.verification CASCADE');
+  await owner.query('TRUNCATE businesses, users, sign_in."user", sign_in.verification CASCADE');
 });
 beforeEach(async () => {
   sent.length = 0;
-  await owner.query("TRUNCATE auth.throttle");
+  await owner.query("TRUNCATE sign_in.throttle");
 });
 afterAll(async () => {
   await owner.end();
@@ -103,10 +104,10 @@ describe("requestSignInCode", () => {
   it("keeps neither the code nor the email in the clear", async () => {
     const email = address();
     await askForCode(email);
-    const { rows: codes } = await owner.query("SELECT value FROM auth.verification WHERE identifier LIKE $1", [`%${email}`]);
+    const { rows: codes } = await owner.query("SELECT value FROM sign_in.verification WHERE identifier LIKE $1", [`%${email}`]);
     expect(codes).toHaveLength(1);
     expect(codes[0].value).not.toContain(sent[0]!.code);
-    const { rows: counters } = await owner.query("SELECT key FROM auth.throttle");
+    const { rows: counters } = await owner.query("SELECT key FROM sign_in.throttle");
     expect(counters.map((row) => row.key).join()).not.toContain(email);
   });
 
@@ -123,7 +124,7 @@ describe("requestSignInCode", () => {
   it("allows the email again once its hour has passed", async () => {
     const email = address();
     for (let i = 0; i <= limits.codesPerEmail; i++) await askForCode(email);
-    await owner.query("UPDATE auth.throttle SET window_started_at = now() - interval '61 minutes'");
+    await owner.query("UPDATE sign_in.throttle SET window_started_at = now() - interval '61 minutes'");
     expect((await askForCode(email)).status).toBe(202);
   });
 
@@ -176,7 +177,7 @@ describe("signIn", () => {
   it("refuses a code after its five minutes", async () => {
     const email = address();
     await askForCode(email);
-    await owner.query(`UPDATE auth.verification SET "expiresAt" = now() - interval '1 second'`);
+    await owner.query(`UPDATE sign_in.verification SET "expiresAt" = now() - interval '1 second'`);
     await refusal(await trySignIn(email, sent[0]!.code), 401, "invalid_code");
   });
 
@@ -264,11 +265,11 @@ describe("a session", () => {
   it("lasts 30 days and is renewed by use", async () => {
     const { token, me: person } = await signInAs(address());
     const daysLeft = async () =>
-      (await owner.query(`SELECT extract(epoch FROM "expiresAt" - now()) / 86400 AS days FROM auth.session WHERE "userId" = $1`, [person.id]))
+      (await owner.query(`SELECT extract(epoch FROM "expiresAt" - now()) / 86400 AS days FROM sign_in.session WHERE "userId" = $1`, [person.id]))
         .rows[0].days as number;
     expect(Number(await daysLeft())).toBeCloseTo(30, 1);
     await owner.query(
-      `UPDATE auth.session SET "expiresAt" = now() + interval '20 days', "updatedAt" = now() - interval '10 days' WHERE "userId" = $1`,
+      `UPDATE sign_in.session SET "expiresAt" = now() + interval '20 days', "updatedAt" = now() - interval '10 days' WHERE "userId" = $1`,
       [person.id],
     );
     expect((await me(token)).status).toBe(200);
@@ -277,7 +278,7 @@ describe("a session", () => {
 
   it("is refused once it has ended", async () => {
     const { token, me: person } = await signInAs(address());
-    await owner.query(`UPDATE auth.session SET "expiresAt" = now() - interval '1 second' WHERE "userId" = $1`, [person.id]);
+    await owner.query(`UPDATE sign_in.session SET "expiresAt" = now() - interval '1 second' WHERE "userId" = $1`, [person.id]);
     await refusal(await me(token), 401, "unauthorized");
   });
 
@@ -402,6 +403,27 @@ describe("createBusiness", () => {
     await refusal(await create(person.token, { ...body, name: "Otro nombre" }, key), 409, "idempotency_key_reused");
   });
 
+  it("refuses a key that already created another salon", async () => {
+    const person = await namedOwner();
+    const key = randomUUID();
+    expect((await create(person.token, salonBody(), key)).status).toBe(201);
+    await refusal(await create(person.token, salonBody(), key), 409, "idempotency_key_reused");
+    expect(meSchema.parse(await (await me(person.token)).json()).memberships).toHaveLength(1);
+  });
+
+  it("refuses a time zone that does not exist and text the database cannot store", async () => {
+    const person = await namedOwner();
+    const body = salonBody();
+    const zone = await refusal(
+      await create(person.token, { ...body, location: { ...body.location, timeZone: "Not/AZone" } }),
+      422,
+      "validation_failed",
+    );
+    expect(zone.fields).toEqual([{ path: "location.timeZone", code: "invalid" }]);
+    const text = await refusal(await create(person.token, { ...body, name: "a\u0000b" }), 422, "validation_failed");
+    expect(text.fields).toEqual([{ path: "name", code: "invalid" }]);
+  });
+
   it("refuses an id that is already someone's salon, and shows them nothing of it", async () => {
     const first = await namedOwner();
     const body = salonBody();
@@ -442,10 +464,29 @@ describe("what the database itself refuses", () => {
   const authUrl = process.env.AUTH_DATABASE_URL!;
 
   it("keeps the sign-in tables from the API's role and salon data from the sign-in role", async () => {
-    await expect(as(api, null, (c) => c.query("SELECT token FROM auth.session"))).rejects.toThrow(/permission denied/);
-    await expect(as(api, null, (c) => c.query("SELECT value FROM auth.verification"))).rejects.toThrow(/permission denied/);
+    await expect(as(api, null, (c) => c.query("SELECT token FROM sign_in.session"))).rejects.toThrow(/permission denied/);
+    await expect(as(api, null, (c) => c.query("SELECT value FROM sign_in.verification"))).rejects.toThrow(/permission denied/);
     await expect(as(authUrl, null, (c) => c.query("SELECT email FROM public.users"))).rejects.toThrow(/permission denied/);
     await expect(as(authUrl, null, (c) => c.query("SELECT name FROM public.businesses"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("shows a person only the chosen salon while one is chosen", async () => {
+    const [home, other] = [await seedSalon("home", "en"), await seedSalon("away", "en")];
+    const { me: person } = await signInAs(address());
+    await owner.query(
+      "INSERT INTO memberships (business_id, id, user_id, email, name, status, is_groomer) VALUES ($1, $2, $3, $4, 'Two salons', 'active', true), ($5, $6, $3, $4, 'Two salons', 'active', true)",
+      [home.business, randomUUID(), person.id, person.email, other.business, randomUUID()],
+    );
+    const seen = (business: string | null) =>
+      as(api, person.id, async (c) => {
+        if (business) await c.query("SELECT set_config('app.business_id', $1, true)", [business]);
+        const memberships = await c.query("SELECT DISTINCT business_id FROM memberships");
+        const salons = await c.query("SELECT id FROM businesses");
+        return { memberships: memberships.rows.map((r) => r.business_id).sort(), salons: salons.rows.map((r) => r.id).sort() };
+      });
+    const both = [home.business, other.business].sort();
+    expect(await seen(null)).toEqual({ memberships: both, salons: both });
+    expect(await seen(home.business)).toEqual({ memberships: [home.business], salons: [home.business] });
   });
 
   it("does not let the API's role change a person's email", async () => {
@@ -468,6 +509,13 @@ describe("what the database itself refuses", () => {
     await expect(
       as(api, person.id, (c) => c.query(`UPDATE memberships SET ${accept}, is_owner = true WHERE id = $2`, [person.id, mine])),
     ).rejects.toThrow(/only be edited inside its salon/);
+    // Nor from inside another salon's scope, where the invitation is not theirs to see.
+    const elsewhere = await seedSalon("elsewhere", "en");
+    const moved = await as(api, person.id, async (c) => {
+      await c.query("SELECT set_config('app.business_id', $1, true)", [elsewhere.business]);
+      return c.query("UPDATE memberships SET business_id = $1, is_owner = true WHERE id = $2", [elsewhere.business, mine]);
+    });
+    expect(moved.rowCount).toBe(0);
     const other = await as(api, person.id, (c) => c.query(`UPDATE memberships SET ${accept} WHERE id = $2`, [person.id, theirs]));
     expect(other.rowCount).toBe(0);
     const own = await as(api, person.id, (c) => c.query(`UPDATE memberships SET ${accept} WHERE id = $2`, [person.id, mine]));
