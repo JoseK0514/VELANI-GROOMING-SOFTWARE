@@ -51,6 +51,24 @@ struct SignInModelTests {
         #expect(model.problem == nil)
     }
 
+    @Test("A field that reports the same text again leaves the problem on screen")
+    func unchangedTextKeepsProblem() async {
+        let (model, account, _, _) = make()
+        account.fail(.sendCode, with: .offline)
+        model.type(email: "kiara@patitas.example")
+        await model.sendCode()
+        model.type(email: "kiara@patitas.example")
+        #expect(model.problem == .offline)
+
+        account.succeed(.sendCode)
+        account.fail(.signIn, with: .wrongCode)
+        await model.sendCode()
+        model.type(code: "00000000")
+        await model.signIn()
+        model.type(code: "")
+        #expect(model.problem == .wrongCode)
+    }
+
     @Test("The code field keeps eight digits and nothing else")
     func codeTyping() {
         let (model, _, _, _) = make()

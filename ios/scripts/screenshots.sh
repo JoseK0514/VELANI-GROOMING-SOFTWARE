@@ -28,14 +28,19 @@ shot() {
 }
 
 # look <light|dark> <text size>
+# The first launch after the look changes can still be drawing when the
+# picture is taken, so one launch is spent on nothing.
 look() {
   xcrun simctl ui "$SIMULATOR" appearance "$1"
   xcrun simctl ui "$SIMULATOR" content_size "$2"
+  xcrun simctl terminate "$SIMULATOR" "$BUNDLE" >/dev/null 2>&1 || true
+  xcrun simctl launch "$SIMULATOR" "$BUNDLE" -scene starting >/dev/null
+  sleep 6
 }
 
 look light large
-for page in 0 1 2; do shot "gallery$page-en-light" en en_US -galleryPage "$page"; done
 for scene in $SCENES; do shot "$scene-en-light" en en_US -scene "$scene"; done
+for page in 0 1 2; do shot "gallery$page-en-light" en en_US -galleryPage "$page"; done
 
 look dark large
 for page in 0 1 2; do shot "gallery$page-es-dark" es es_PR -galleryPage "$page"; done

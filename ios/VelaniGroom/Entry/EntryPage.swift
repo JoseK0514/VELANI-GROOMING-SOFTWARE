@@ -46,7 +46,8 @@ struct EntryPage<Content: View>: View {
     }
 }
 
-/// One text field with its label above it.
+/// One text field with its label above it. With no prompt the field starts
+/// empty, instead of repeating the label inside it.
 struct EntryField: View {
     let label: LocalizedStringKey
     var prompt: LocalizedStringKey?
@@ -65,7 +66,7 @@ struct EntryField: View {
                 .fontWeight(.medium)
                 .foregroundStyle(Palette.secondaryText.color)
                 .accessibilityHidden(true)
-            TextField(label, text: $text, prompt: prompt.map { Text($0) })
+            TextField(label, text: $text, prompt: prompt.map { Text($0) } ?? Text(verbatim: ""))
                 .font(isSpaced ? .title3 : .body)
                 .monospacedDigit()
                 .tracking(isSpaced && !text.isEmpty ? 4 : 0)

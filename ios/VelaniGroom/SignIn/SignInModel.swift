@@ -74,14 +74,19 @@ final class SignInModel {
         work == nil && code.count == Self.codeLength && problem != .tooManyTries
     }
 
+    /// A text field also reports its text when it gains focus, with nothing
+    /// changed. Only a real edit takes the problem off the screen.
     func type(email text: String) {
+        guard text != email else { return }
         email = text
         if problem != nil { problem = nil }
     }
 
     /// Keeps digits only, and no more than the code holds.
     func type(code text: String) {
-        code = String(text.filter { $0.isASCII && $0.isNumber }.prefix(Self.codeLength))
+        let digits = String(text.filter { $0.isASCII && $0.isNumber }.prefix(Self.codeLength))
+        guard digits != code else { return }
+        code = digits
         if problem == .wrongCode { problem = nil }
     }
 

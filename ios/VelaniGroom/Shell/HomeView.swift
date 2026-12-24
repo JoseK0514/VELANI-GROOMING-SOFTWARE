@@ -43,7 +43,9 @@ struct SignOutButton: View {
     @State private var isAsking = false
 
     var body: some View {
-        Button("Sign out", role: .destructive) { isAsking = true }
+        // The app's own red, which stays readable on white. The system's is too light there.
+        Button("Sign out") { isAsking = true }
+            .foregroundStyle(Palette.danger.color)
             .confirmationDialog("Sign out?", isPresented: $isAsking, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) { Task { await session.signOut() } }
                 Button("Cancel", role: .cancel) {}
