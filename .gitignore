@@ -14,3 +14,7 @@ next-env.d.ts
 xcuserdata/
 DerivedData/
 *.xcuserstate
+
+# The Xcode project is generated from ios/project.yml
+ios/*.xcodeproj
+ios/build/

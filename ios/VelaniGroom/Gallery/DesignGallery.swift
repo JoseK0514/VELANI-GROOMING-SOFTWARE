@@ -1,0 +1,158 @@
+#if DEBUG
+import SwiftUI
+
+/// A debug-only catalog of the design system: each part in each of its states.
+/// It is how a change to a shared part gets looked at before any screen uses it.
+///
+/// Launch with `-galleryPage 1` or `-galleryPage 2` to open another page.
+struct DesignGallery: View {
+    @State private var page = UserDefaults.standard.integer(forKey: "galleryPage")
+
+    var body: some View {
+        TabView(selection: $page) {
+            Tab(value: 0) {
+                NavigationStack { ControlsPage() }
+            } label: {
+                Label { Text(verbatim: "Controls") } icon: { Image(systemName: "hand.tap") }
+            }
+            Tab(value: 1) {
+                NavigationStack { RowsPage() }
+            } label: {
+                Label { Text(verbatim: "Rows") } icon: { Image(systemName: "list.bullet") }
+            }
+            Tab(value: 2) {
+                NavigationStack { EmptyPage() }
+            } label: {
+                Label { Text(verbatim: "Empty") } icon: { Image(systemName: "dog") }
+            }
+        }
+    }
+}
+
+private struct ControlsPage: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.space24) {
+                GalleryGroup(name: "Primary action") {
+                    Button("Check in") {}
+                        .buttonStyle(.primary)
+                    Button("Check in") {}
+                        .buttonStyle(.primary)
+                        .disabled(true)
+                    Button("Mark as no-show") {}
+                        .buttonStyle(.primaryDestructive)
+                    Button("Cancel") {}
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget)
+                }
+                GalleryGroup(name: "After a change") {
+                    StatusNote(.working, title: "Saving")
+                    StatusNote(.done, title: "Saved")
+                    StatusNote(
+                        .failed,
+                        title: "Not saved.",
+                        detail: String(localized: "Check in"),
+                        actionTitle: "Try again",
+                        action: {}
+                    )
+                    StatusNote(
+                        .review,
+                        title: "Needs review.",
+                        detail: String(localized: "Kiara already marked Max ready at 10:42 AM."),
+                        actionTitle: "See change",
+                        action: {}
+                    )
+                }
+            }
+            .padding(Metrics.space16)
+        }
+        .background(Palette.screen.color)
+        .navigationTitle(Text(verbatim: "Controls"))
+    }
+}
+
+private struct RowsPage: View {
+    private let readySince = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 10, minute: 15)) ?? .now
+
+    var body: some View {
+        List {
+            Section {
+                NavigationLink {
+                    Text(verbatim: "Kiwi")
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "Kiwi")
+                            .font(.headline)
+                        Text(verbatim: "Pedro Santos")
+                            .foregroundStyle(Palette.secondaryText.color)
+                        Text("Ready since \(readySince.formatted(date: .omitted, time: .shortened))")
+                            .foregroundStyle(Palette.positive.color)
+                    }
+                    .font(.subheadline)
+                }
+            } header: {
+                Text("Ready for pickup")
+            }
+            .headerProminence(.increased)
+
+            Section {
+                Label {
+                    Text("Nervous around the dryer")
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(Palette.caution.color)
+                }
+            }
+
+            Section {
+                FactRow(label: "Breed", value: "Goldendoodle")
+                FactRow(label: "Service", value: String(localized: "Full groom"))
+                FactRow(label: "Estimate", value: "$85–$110")
+            } header: {
+                Text("Visit")
+            }
+            .headerProminence(.increased)
+        }
+        .navigationTitle(Text(verbatim: "Rows"))
+    }
+}
+
+private struct EmptyPage: View {
+    private let query = "zzz"
+
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text("No client matches “\(query)”")
+            } icon: {
+                Image(systemName: "dog")
+            }
+        } description: {
+            Text("Search by owner, pet or phone.")
+        } actions: {
+            Button("Add a client") {}
+                .frame(minHeight: Metrics.minimumTarget)
+        }
+        .background(Palette.screen.color)
+        .navigationTitle(Text(verbatim: "Empty"))
+    }
+}
+
+private struct GalleryGroup<Content: View>: View {
+    let name: String
+    let content: Content
+
+    init(name: String, @ViewBuilder content: () -> Content) {
+        self.name = name
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.space12) {
+            Text(verbatim: name)
+                .font(.footnote)
+                .foregroundStyle(Palette.secondaryText.color)
+            content
+        }
+    }
+}
+#endif

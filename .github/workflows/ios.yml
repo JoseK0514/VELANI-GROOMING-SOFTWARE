@@ -1,0 +1,77 @@
+name: iPhone app
+
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build, test and take pictures
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show the tools
+        run: |
+          sw_vers
+          xcodebuild -version
+
+      - name: Check the Spanish translations
+        run: python3 scripts/check_strings.py
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Pick a simulator
+        run: echo "SIMULATOR=$(python3 scripts/pick_simulator.py)" >> "$GITHUB_ENV"
+
+      - name: Build and test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project VelaniGroom.xcodeproj \
+            -scheme VelaniGroom \
+            -destination "id=$SIMULATOR" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build.log | grep -E "error|warning:|Test Suite|Test run|✔|✘|passed|failed|BUILD|TEST" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" build.log
+
+      - name: Take pictures of the gallery
+        run: scripts/screenshots.sh "$SIMULATOR" build/Build/Products/Debug-iphonesimulator/VelaniGroom.app screenshots
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-screenshots
+          path: ios/screenshots
+          if-no-files-found: warn
+
+      - name: Keep the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ios/build.log
+          if-no-files-found: warn
