@@ -157,7 +157,31 @@ async function walk() {
   await page.getByText(/Ready since/).first().waitFor();
   await page.waitForLoadState("networkidle");
   await picture("4-ready.png");
-  log("ok   Mark ready: confirmed. The list shows: " + (await page.getByRole("button", { name: /^Coco/ }).innerText()).replace(/\n/g, " | "));
+  log("ok   Mark ready: confirmed. The list shows: " + (await page.locator("button.row", { hasText: "Coco" }).innerText()).replace(/\n/g, " | "));
+
+  // The owner lowers the price of a ready pet, sends it back to grooming, and marks it ready again.
+  await page.getByRole("button", { name: "Lower the price" }).click();
+  await dialog.getByLabel("Take off").fill("5");
+  await dialog.getByLabel("Reason").fill("Waited too long");
+  await dialog.getByRole("button", { name: "Lower to $45.00" }).click();
+  await dialog.waitFor({ state: "detached" });
+  await page.locator(".visit-body, main").getByText("$45.00").first().waitFor();
+  log("ok   Lower the price: $45.00 saved after the pet was ready");
+  await page.getByRole("button", { name: "Return to grooming" }).click();
+  await dialog.getByRole("radio", { name: "Needs more work" }).click();
+  await dialog.getByRole("button", { name: "Return to grooming" }).click();
+  await dialog.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Mark ready" }).click();
+  await dialog.getByRole("button", { name: "Mark ready" }).click();
+  await dialog.waitFor({ state: "detached" });
+  await page.getByText(/Ready since/).first().waitFor();
+  log("ok   Return to grooming: saved with its reason, and marked ready again");
+  await page.locator(".name-link", { hasText: "Coco" }).click();
+  await page.waitForURL(/\/clients\/.+\/pets\//);
+  await page.getByRole("heading", { level: 1, name: "Coco" }).waitFor();
+  await page.goBack();
+  await page.getByText(/Ready since/).first().waitFor();
+  log("ok   the pet's name opens its page, and Back returns to the visit");
 
   // 6. A reload keeps the person signed in, on the same visit, with what the server holds.
   await page.reload({ waitUntil: "networkidle" });

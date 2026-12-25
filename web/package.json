@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "contract": "npx --yes -p typescript@5.9.3 -p openapi-typescript@7.13.0 openapi-typescript ../contract/openapi.yaml -o src/api/schema.d.ts",
     "contract:check": "npx --yes -p typescript@5.9.3 -p openapi-typescript@7.13.0 openapi-typescript ../contract/openapi.yaml -o .contract-check.d.ts && cmp .contract-check.d.ts src/api/schema.d.ts && rm .contract-check.d.ts",

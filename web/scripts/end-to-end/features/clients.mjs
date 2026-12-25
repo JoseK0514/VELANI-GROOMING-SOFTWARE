@@ -209,7 +209,7 @@ async function walk() {
   await main.getByRole("button", { name: /Max, Full groom/ }).click();
   await page.getByRole("heading", { level: 1, name: "Max" }).waitFor();
   await main.getByText("History").waitFor();
-  await main.getByRole("button", { name: "María Santiago" }).click();
+  await main.locator(".name-link", { hasText: "María Santiago" }).click();
   await page.getByRole("heading", { level: 1, name: "María Santiago" }).waitFor();
   log("ok   a photo was kept with the visit, and the visit opened from the client's page");
 
