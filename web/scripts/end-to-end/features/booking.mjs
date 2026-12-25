@@ -70,7 +70,7 @@ await page.getByRole("button", { name: /^Coco/ }).click();
 await page.getByRole("heading", { level: 1, name: "Coco" }).waitFor();
 await page.getByRole("button", { name: "Mark as confirmed" }).click();
 await says("Marked as confirmed.");
-await page.getByRole("button", { name: "Move", exact: true }).click();
+await page.getByRole("button", { name: /^Move/ }).click();
 await dialog.locator(".time-choice:not(:disabled)").filter({ hasText: "4:00 PM" }).first().click();
 await dialog.getByRole("button", { name: "Move", exact: true }).click();
 await says("Moved.");

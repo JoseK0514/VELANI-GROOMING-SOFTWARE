@@ -86,6 +86,10 @@ struct ReviewView: View {
             // Coming back from a visit keeps the list where it was.
             guard model.entries == nil else { return }
             await model.load()
+        }
+        .onChange(of: model.entries == nil) { _, isWaiting in
+            // A debug scene opens its sheet or its visit once the list is read.
+            guard !isWaiting else { return }
             open = model.entries?.first { $0.id == start.opens }
             visitId = start.visitId
         }

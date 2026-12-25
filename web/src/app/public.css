@@ -32,7 +32,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-8);
-  padding: var(--space-12);
+  padding: var(--space-12) min(var(--space-12), 5vw);
 }
 .public-draft strong {
   border: 0;
