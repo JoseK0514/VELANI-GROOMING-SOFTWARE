@@ -116,8 +116,10 @@
 
 .stand {
   padding: 0 var(--space-4);
-  color: var(--secondary);
   font: var(--sub);
+}
+.stand > .swaps {
+  color: var(--secondary);
 }
 
 /* A switch, for a rule that is on or off. */
@@ -239,10 +241,14 @@
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
   margin-left: auto;
 }
+/* At the largest text the second time goes under the first. */
 .time-span {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
 }
@@ -361,13 +367,16 @@
   width: 100%;
   min-height: var(--control);
 }
-/* A label with its value on the same line. A long value wraps under its own start. */
+/* A label with its value on the same line. A long value wraps under its own start.
+   At the largest text the value goes under its label. */
 .line-field {
   display: flex;
+  flex-wrap: wrap;
+  align-content: center;
   align-items: center;
-  gap: var(--space-12);
+  gap: 0 var(--space-12);
   min-height: var(--control);
-  padding: 0 var(--space-16);
+  padding: var(--space-4) var(--space-16);
 }
 .line-field > span:first-child {
   flex: 0 0 5rem;
@@ -379,7 +388,7 @@
 }
 .line-field textarea,
 .line-field input {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
   min-height: var(--target);
   padding: calc((var(--target) - 1.35em) / 2) 0;

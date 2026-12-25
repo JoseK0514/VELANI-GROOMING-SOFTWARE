@@ -7,7 +7,7 @@ setupWaiting
 setupNoAnswer
 setupSalon keyboard=3
 setupHoursNone
-setupOpening small
+setupOpening large small
 setupHours large
 setupArrival
 setupHoursOutside large
