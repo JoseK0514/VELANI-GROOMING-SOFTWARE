@@ -414,6 +414,9 @@ describe("checking a pet in", () => {
     const after = await ok(await checkIn(id, as("groomer"), { occurredAt }), 200, appointmentSchema);
     expect(after).toMatchObject({ status: "checked_in", version: before.version + 1 });
     expect(after.nextActions).toEqual(["accept_price", "start", "mark_ready"]);
+    // Until someone moved it, the appointment had its status since it was booked. Now it has it since the arrival.
+    expect(before.statusSince).toBe(before.events[0]!.occurredAt);
+    expect(after.statusSince).toBe(occurredAt);
     expect(after.events.at(-1)).toMatchObject({
       fromStatus: "scheduled",
       toStatus: "checked_in",
@@ -1004,6 +1007,7 @@ describe("undoing a check-in", () => {
       ["checked_in", "scheduled", "Checked in the wrong Luna"],
     ]);
     expect(after.events.at(-1)).toMatchObject({ actorId: people.front_desk.memberId, occurredAt });
+    expect(after.statusSince).toBe(occurredAt);
     expect(await audits(id)).toContain("check_in_undone");
     await ok(await checkIn(id), 200, appointmentSchema);
   });

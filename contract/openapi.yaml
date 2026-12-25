@@ -3106,6 +3106,12 @@ components:
             an older one is refused with `version_conflict`.
         status:
           $ref: "#/components/schemas/AppointmentStatus"
+        statusSince:
+          type: string
+          format: date-time
+          description: "When the latest status change happened: the check-in, the moment
+            it was marked ready, the pickup. For an appointment nobody has moved
+            yet, when it was booked."
         locationId:
           type: string
           format: uuid
@@ -3161,6 +3167,7 @@ components:
         - id
         - version
         - status
+        - statusSince
         - locationId
         - serviceDate
         - dropOffFrom

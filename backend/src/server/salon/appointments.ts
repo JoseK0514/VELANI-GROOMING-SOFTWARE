@@ -193,7 +193,16 @@ async function related(tx: Transaction, businessId: string, records: Appointment
     .from(s.payments)
     .where(and(eq(s.payments.businessId, businessId), among(s.payments.appointmentId, ids)))
     .orderBy(asc(s.payments.recordedAt), asc(s.payments.id));
-  return { pets, alerts, customers, staff, services, acceptances, payments, now: await clockNow(tx) };
+  // The latest history entry of each appointment says when it reached the status it has now.
+  const latest = await tx
+    .selectDistinctOn([s.appointmentEvents.appointmentId], {
+      appointmentId: s.appointmentEvents.appointmentId,
+      at: s.appointmentEvents.occurredAt,
+    })
+    .from(s.appointmentEvents)
+    .where(and(eq(s.appointmentEvents.businessId, businessId), among(s.appointmentEvents.appointmentId, ids)))
+    .orderBy(s.appointmentEvents.appointmentId, desc(s.appointmentEvents.recordedAt), desc(s.appointmentEvents.id));
+  return { pets, alerts, customers, staff, services, acceptances, payments, latest, now: await clockNow(tx) };
 }
 
 type Related = Awaited<ReturnType<typeof related>>;
@@ -210,6 +219,8 @@ function shownRow(record: AppointmentRecord, caller: Caller, all: Related): Appo
     id: record.id,
     version: record.version,
     status: record.status,
+    // Every booking writes a history entry. A record without one has had its status since it was created.
+    statusSince: (all.latest.find((event) => event.appointmentId === record.id)?.at ?? record.createdAt).toISOString(),
     locationId: record.locationId,
     serviceDate: record.serviceDate,
     dropOffFrom: record.dropOffFrom.toISOString(),

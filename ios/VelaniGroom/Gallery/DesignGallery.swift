@@ -96,7 +96,7 @@ private struct RowsPage: View {
                             .font(.headline)
                         Text(verbatim: "Pedro Santos")
                             .foregroundStyle(Palette.secondaryText.color)
-                        Text("Ready since \(readySince.formatted(date: .omitted, time: .shortened))")
+                        Text("Ready since \(DayWords.clock(readySince, in: .current))")
                             .foregroundStyle(Palette.positive.color)
                     }
                     .font(.subheadline)

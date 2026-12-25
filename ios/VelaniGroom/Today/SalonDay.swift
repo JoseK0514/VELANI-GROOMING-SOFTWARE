@@ -72,6 +72,8 @@ struct PetAlert: Equatable, Sendable {
 struct DayVisit: Equatable, Identifiable, Sendable {
     let id: String
     var status: VisitStatus
+    /// When the latest status change happened. For a visit nobody has moved yet, when it was booked.
+    var statusSince: Date
     var dropOffFrom: Date
     /// The same as `dropOffFrom` for an exact time; later for a window.
     var dropOffTo: Date

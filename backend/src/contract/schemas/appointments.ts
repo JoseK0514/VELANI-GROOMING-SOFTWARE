@@ -204,6 +204,10 @@ export const appointmentRowSchema = z
     id: idSchema,
     version: versionSchema,
     status: appointmentStatusSchema,
+    statusSince: instantSchema.openapi({
+      description:
+        "When the latest status change happened: the check-in, the moment it was marked ready, the pickup. For an appointment nobody has moved yet, when it was booked.",
+    }),
     locationId: idSchema,
     serviceDate: calendarDaySchema,
     dropOffFrom: instantSchema,

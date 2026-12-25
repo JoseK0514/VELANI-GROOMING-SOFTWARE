@@ -56,10 +56,29 @@ struct DayWordsTests {
 
     @Test("A row says what the pet comes for until it arrives, then where it stands")
     func rowLine() {
-        #expect(Fixture.visit("a", .scheduled).rowLine.tone == .quiet)
-        #expect(Fixture.visit("a", .ready).rowLine.tone == .good)
-        #expect(Fixture.visit("a", .completed, dueCents: 5500).rowLine.tone == .bad)
-        #expect(Fixture.visit("a", .completed).rowLine.tone == .quiet)
+        #expect(Fixture.visit("a", .scheduled).rowLine(in: sanJuan).text == "Full groom")
+        #expect(Fixture.visit("a", .ready).rowLine(in: sanJuan).tone == .good)
+        #expect(Fixture.visit("a", .completed).rowLine(in: sanJuan).tone == .quiet)
+    }
+
+    @Test("What is owed shows for a pet that is ready, and stands out once the pet has left")
+    func owedLine() {
+        #expect(Fixture.visit("a", .ready, dueCents: 5500).owedLine?.tone == .quiet)
+        #expect(Fixture.visit("a", .completed, dueCents: 5500).owedLine?.tone == .bad)
+        #expect(Fixture.visit("a", .ready).owedLine == nil)
+        #expect(Fixture.visit("a", .inProgress, dueCents: 5500).owedLine == nil)
+    }
+
+    @Test("A time after a word takes the Spanish article, which is la for one o'clock")
+    func clock() {
+        let nine = DayWords.clock(Fixture.morning, in: sanJuan, language: .es, locale: spanish)
+        #expect(nine.hasPrefix("las 9:00"))
+        let one = DayWords.clock(Fixture.morning.addingTimeInterval(4 * 3600 + 300), in: sanJuan, language: .es, locale: spanish)
+        #expect(one.hasPrefix("la 1:05"))
+        let eleven = DayWords.clock(Fixture.morning.addingTimeInterval(2 * 3600), in: sanJuan, language: .es, locale: spanish)
+        #expect(eleven.hasPrefix("las 11:00"))
+        let english = DayWords.clock(Fixture.morning, in: sanJuan, language: .en, locale: english)
+        #expect(english.hasPrefix("9:00"))
     }
 
     @Test("An alert note reads in the phone's language, with the original under a translation")

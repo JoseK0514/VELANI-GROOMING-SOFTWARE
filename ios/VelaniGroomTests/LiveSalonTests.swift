@@ -8,7 +8,7 @@ import Testing
 @Suite("Salon calls")
 struct LiveSalonTests {
     private static let row = #"""
-    {"id":"a-1","version":4,"status":"in_progress","locationId":"l-1","serviceDate":"2026-12-24",
+    {"id":"a-1","version":4,"status":"in_progress","statusSince":"2026-12-24T13:40:00.000Z","locationId":"l-1","serviceDate":"2026-12-24",
      "dropOffFrom":"2026-12-24T13:00:00.000Z","dropOffTo":"2026-12-24T13:30:00.000Z","expectedPickupAt":"2026-12-24T17:00:00.000Z",
      "pet":{"id":"p-1","name":"Max","species":"dog","size":"large","alerts":[
         {"code":"bites","detail":"Muerde al cortar uñas","detailLanguage":"es","detailTranslation":"Bites during nail trims"},
@@ -84,6 +84,7 @@ struct LiveSalonTests {
 
         let visit = try #require(day.visits.first)
         #expect(visit.status == .inProgress)
+        #expect(visit.statusSince.timeIntervalSince(visit.dropOffFrom) == 2400)
         #expect(visit.petName == "Max")
         #expect(visit.customerName == "Ana Rivera")
         #expect(visit.groomer == PersonRef(id: "m-1", name: "Kiara Vega"))

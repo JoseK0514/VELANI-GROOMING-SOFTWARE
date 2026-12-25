@@ -42,13 +42,25 @@ The app decides these:
   say they are not built. More holds the account, switching salon and
   signing out.
 
-## What the row cannot show yet
+## The time on a row
 
 The approved prototype shows "Checked in 9:12" and "Ready since 10:42". The
-day's rows carry no time of the latest status change, so a row says
-"Checked in" or "Ready" without one. The visit screen shows every time, in
-its history. Adding the time to the row is a change to the contract and
-waits for the owner.
+day's rows first carried no time of the latest status change. The owner asked
+for it on 2026-12-25, so the contract gained one field on every appointment
+row, `statusSince`.
+
+- `statusSince` is when the latest status change happened, as the device
+  reported it. For an appointment nobody has moved yet, it is when the
+  appointment was booked.
+- The server reads it from the appointment's history, the same entries the
+  visit screen lists. Nothing new is stored and the database did not change.
+- A row reads "Checked in 9:12 AM", "Grooming since 8:35 AM",
+  "Ready since 10:42 AM" or "Picked up 10:05 AM". Accepting the price does
+  not change the status, so "Price accepted" carries no time.
+- What the client owes moved off that line. A pet that is ready or picked up
+  shows "Owes $55.00" at the trailing edge, in red once the pet has left.
+- Spanish puts the article before the time: "desde las 10:42 a. m.", and
+  "la" for one o'clock.
 
 ## How it is checked
 

@@ -275,6 +275,16 @@
         }
       }
     },
+    "Checked in %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegó a %@"
+          }
+        }
+      }
+    },
     "Checking" : {
       "localizations" : {
         "es" : {
@@ -565,22 +575,22 @@
         }
       }
     },
-    "Grooming" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En grooming"
-          }
-        }
-      }
-    },
     "Grooming cannot start until the salon has these." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El grooming no puede empezar hasta que el salón los tenga."
+          }
+        }
+      }
+    },
+    "Grooming since %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En grooming desde %@"
           }
         }
       }
@@ -1185,12 +1195,12 @@
         }
       }
     },
-    "Picked up, owes %@" : {
+    "Picked up %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se entregó, debe %@"
+            "value" : "Se entregó a %@"
           }
         }
       }
@@ -1245,16 +1255,6 @@
         }
       }
     },
-    "Ready" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para recoger"
-          }
-        }
-      }
-    },
     "Ready for pickup" : {
       "localizations" : {
         "es" : {
@@ -1270,17 +1270,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para recoger desde las %@"
-          }
-        }
-      }
-    },
-    "Ready, owes %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para recoger, debe %@"
+            "value" : "Para recoger desde %@"
           }
         }
       }

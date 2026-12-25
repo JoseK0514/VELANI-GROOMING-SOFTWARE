@@ -1249,6 +1249,12 @@ describe("one day at a location", () => {
     const seen = await ok(await dayAt(day, as("front_desk")), 200, daySchema);
     expect(seen).toMatchObject({ locationId: salon.location, serviceDate: day });
     expect(seen.appointments.map((row) => row.id)).toEqual([a.id, b.id, c.id, cancelled.id]);
+    // Each row says when its latest status change happened: the booking, or for the last one the cancellation.
+    for (const row of seen.appointments) {
+      const { events } = await read(row.id);
+      expect(events).toHaveLength(row.id === cancelled.id ? 2 : 1);
+      expect(row.statusSince).toBe(events.at(-1)!.occurredAt);
+    }
     // Two pets overlap in the morning. One of them is in the salon now.
     expect(seen.occupancy).toEqual({ holdingPlaces: 6, plannedPeakPlaces: 2, occupiedPlaces: 1 });
     expect(seen.groomers).toHaveLength(2);
@@ -1274,6 +1280,8 @@ describe("one day at a location", () => {
       [stayed],
     );
     const seen = await ok(await dayAt(day), 200, daySchema);
+    // These two were put in the table with no history. Each has had its status since it was created.
+    expect(seen.appointments.every((row) => Date.parse(row.statusSince) <= Date.now())).toBe(true);
     expect(seen.attention.map((item) => [item.kind, item.appointmentId, item.messageId !== null])).toEqual([
       ["failed_message", stayed, true],
       ["pet_on_site_after_closing", stayed, false],

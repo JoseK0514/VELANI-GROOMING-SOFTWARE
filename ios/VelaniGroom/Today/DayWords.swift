@@ -10,6 +10,19 @@ enum DayWords {
         return date.formatted(style)
     }
 
+    /// A time that follows a word, such as "since 9:12 AM". Spanish needs its
+    /// article, "las 9:12 a. m.", which is "la" for one o'clock.
+    static func clock(
+        _ date: Date,
+        in zone: TimeZone,
+        language: AppLanguage = .current,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        let text = time(date, in: zone, locale: locale)
+        guard language == .es else { return text }
+        return (text.hasPrefix("1:") ? "la " : "las ") + text
+    }
+
     /// "9:00 – 9:30 AM", or one time when the salon gave an exact one.
     static func window(from: Date, to: Date, in zone: TimeZone, locale: Locale = .autoupdatingCurrent) -> String {
         guard to > from else { return time(from, in: zone, locale: locale) }
@@ -98,21 +111,21 @@ extension AttentionItem.Kind {
 }
 
 extension DayVisit {
-    /// Where the visit stands, in a few words, for its row and its screen.
-    var statusLine: (text: String, tone: LineTone) {
+    /// Where the visit stands and since when, for its row and its screen.
+    func statusLine(in zone: TimeZone) -> (text: String, tone: LineTone) {
+        let since = DayWords.clock(statusSince, in: zone)
         switch status {
         case .scheduled:
             return (String(localized: "Arriving"), .quiet)
         case .checkedIn:
-            return (isPriceAccepted ? String(localized: "Price accepted") : String(localized: "Checked in"), .quiet)
+            // Accepting the price does not change the status, so no time goes with it.
+            return (isPriceAccepted ? String(localized: "Price accepted") : String(localized: "Checked in \(since)"), .quiet)
         case .inProgress:
-            return (String(localized: "Grooming"), .quiet)
+            return (String(localized: "Grooming since \(since)"), .quiet)
         case .ready:
-            guard dueCents > 0 else { return (String(localized: "Ready"), .good) }
-            return (String(localized: "Ready, owes \(DayWords.money(dueCents))"), .good)
+            return (String(localized: "Ready since \(since)"), .good)
         case .completed:
-            guard dueCents > 0 else { return (String(localized: "Picked up"), .quiet) }
-            return (String(localized: "Picked up, owes \(DayWords.money(dueCents))"), .bad)
+            return (String(localized: "Picked up \(since)"), .quiet)
         case .noShow:
             return (String(localized: "Did not come"), .quiet)
         case .cancelled:
@@ -121,8 +134,18 @@ extension DayVisit {
     }
 
     /// The third line of a row on Today. A pet that has not arrived shows what it comes for.
-    var rowLine: (text: String, tone: LineTone) {
-        status == .scheduled ? (DayWords.services(services), .quiet) : statusLine
+    func rowLine(in zone: TimeZone) -> (text: String, tone: LineTone) {
+        status == .scheduled ? (DayWords.services(services), .quiet) : statusLine(in: zone)
+    }
+
+    /// What the client still owes, for a pet that is ready or already gone.
+    var owedLine: (text: String, tone: LineTone)? {
+        guard dueCents > 0 else { return nil }
+        switch status {
+        case .ready: return (String(localized: "Owes \(DayWords.money(dueCents))"), .quiet)
+        case .completed: return (String(localized: "Owes \(DayWords.money(dueCents))"), .bad)
+        default: return nil
+        }
     }
 }
 

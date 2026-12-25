@@ -87,6 +87,7 @@ enum Fixture {
         DayVisit(
             id: id,
             status: status,
+            statusSince: morning.addingTimeInterval(Double(minutes + 12) * 60),
             dropOffFrom: morning.addingTimeInterval(Double(minutes) * 60),
             dropOffTo: morning.addingTimeInterval(Double(minutes + 30) * 60),
             expectedPickupAt: morning.addingTimeInterval(Double(minutes + 240) * 60),

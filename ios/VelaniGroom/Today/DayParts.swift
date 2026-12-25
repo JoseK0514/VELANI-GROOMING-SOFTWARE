@@ -67,9 +67,10 @@ struct RowArrow: View {
     }
 }
 
-/// One pet's visit as a row: the pet, the client, and where the visit stands.
-/// A pet that has not arrived shows its drop-off time. With several groomers,
-/// owners and front desk also see whose pet it is.
+/// One pet's visit as a row: the pet, the client, and where the visit stands
+/// and since when. A pet that has not arrived shows its drop-off time, a pet
+/// that is ready shows what the client owes. With several groomers, owners
+/// and front desk also see whose pet it is.
 struct DayRow: View {
     let visit: DayVisit
     let zone: TimeZone
@@ -100,7 +101,7 @@ struct DayRow: View {
     }
 
     private var names: some View {
-        let line = visit.rowLine
+        let line = visit.rowLine(in: zone)
         return VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: visit.petName)
                 .font(.headline)
@@ -119,8 +120,17 @@ struct DayRow: View {
     @ViewBuilder
     private func side(_ alignment: HorizontalAlignment) -> some View {
         let arriving = visit.status == .scheduled
-        if arriving || showsGroomer {
+        let owed = visit.owedLine
+        if arriving || owed != nil || showsGroomer {
             VStack(alignment: alignment, spacing: 2) {
+                if let owed {
+                    Text(verbatim: owed.text)
+                        .font(.subheadline)
+                        .fontWeight(owed.tone == .quiet ? .regular : .medium)
+                        .monospacedDigit()
+                        .foregroundStyle(owed.tone == .quiet ? Palette.text.color : owed.tone.color)
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+                }
                 if arriving {
                     // The time is never cut short. A long groomer name gives way first.
                     Text(verbatim: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))

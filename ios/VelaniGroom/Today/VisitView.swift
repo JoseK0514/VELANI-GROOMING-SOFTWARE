@@ -67,7 +67,7 @@ struct VisitView: View {
     // MARK: Who and where it stands
 
     private func top(_ visit: DayVisit) -> some View {
-        let line = visit.statusLine
+        let line = visit.statusLine(in: zone)
         return VStack(alignment: .leading, spacing: Metrics.space4) {
             Text(verbatim: visit.petName)
                 .font(.largeTitle)

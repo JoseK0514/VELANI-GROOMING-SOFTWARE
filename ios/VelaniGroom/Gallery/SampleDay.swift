@@ -34,11 +34,13 @@ enum SampleDay {
         confirmed: Bool = true,
         priceAccepted: Bool? = nil,
         dueCents: Int = 0,
+        since: Date? = nil,
         alerts: [PetAlert] = []
     ) -> DayVisit {
         DayVisit(
             id: "scene-\(pet.lowercased())",
             status: status,
+            statusSince: since ?? from.addingTimeInterval(12 * 60),
             dropOffFrom: from,
             dropOffTo: from.addingTimeInterval(Double(window) * 60),
             expectedPickupAt: from.addingTimeInterval(4 * 3600),
@@ -56,7 +58,7 @@ enum SampleDay {
     }
 
     static let max = visit(
-        "Max", "María Santiago", .checkedIn, from: at(9),
+        "Max", "María Santiago", .checkedIn, from: at(9), since: at(9, 12),
         alerts: [
             PetAlert(code: .bites, detail: "Muerde al cortar las uñas", detailLanguage: .es, translation: "Bites during nail trims"),
             PetAlert(code: .senior),
@@ -71,9 +73,13 @@ enum SampleDay {
     private static let luna = visit(
         "Luna", "Javier Rivera", .checkedIn, from: at(8, 30), groomer: sonia, priceAccepted: true, dueCents: 4800
     )
-    private static let toby = visit("Toby", "Elena Cruz", .inProgress, from: at(8), dueCents: 5500)
-    static let bella = visit("Bella", "Pedro Morales", .ready, from: at(8), groomer: sonia, dueCents: 5500)
-    private static let simba = visit("Simba", "Rosa Vélez", .completed, from: at(8), services: [bath])
+    private static let toby = visit("Toby", "Elena Cruz", .inProgress, from: at(8), dueCents: 5500, since: at(8, 35))
+    static let bella = visit(
+        "Bella", "Pedro Morales", .ready, from: at(8), groomer: sonia, dueCents: 5500, since: at(10, 42)
+    )
+    private static let simba = visit(
+        "Simba", "Rosa Vélez", .completed, from: at(8), services: [bath], since: at(10, 5)
+    )
     private static let kira = visit("Kira", "Ángel Torres", .noShow, from: at(8, 30), groomer: sonia)
 
     /// What owners and front desk see on a normal morning.

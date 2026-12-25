@@ -105,6 +105,7 @@ extension DayVisit {
         self.init(
             id: row.id,
             status: VisitStatus(row.status),
+            statusSince: row.statusSince,
             dropOffFrom: row.dropOffFrom,
             dropOffTo: row.dropOffTo,
             expectedPickupAt: row.expectedPickupAt,
