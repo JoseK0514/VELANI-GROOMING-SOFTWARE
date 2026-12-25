@@ -197,6 +197,34 @@ struct TodayModelTests {
         #expect(again.location == Fixture.bayamon)
     }
 
+    @Test("A visit that moved is in the list at once, and the day is read again for the count and the list of what needs attention")
+    func took() async {
+        let late = AttentionItem(kind: .notConfirmed, visitId: "a-2")
+        let salon = ScriptedSalon(
+            locations: [Fixture.sanJuan],
+            day: Fixture.day([Fixture.visit("a-1"), Fixture.visit("a-2")], taken: 0, attention: [late])
+        )
+        let (model, _, _) = make(salon)
+        await model.load()
+        #expect(model.day?.attention == [late])
+
+        // The salon's own answer after the check-in: one place taken, nothing left to confirm.
+        salon.set(Fixture.day([Fixture.visit("a-1"), Fixture.visit("a-2", .checkedIn)], taken: 1))
+        model.took(Fixture.visit("a-2", .checkedIn))
+        #expect(model.sections.map(\.group) == [.arriving, .inSalon])
+        #expect(model.day?.occupancy.occupiedPlaces == 0)
+
+        await model.reading?.value
+        #expect(model.day?.occupancy.occupiedPlaces == 1)
+        #expect(model.day?.attention == [])
+        #expect(salon.calls.filter { $0 == .day }.count == 2)
+
+        // A visit that is not on this day changes nothing and reads nothing.
+        model.took(Fixture.visit("z-9", .ready))
+        #expect(model.day?.visits.count == 2)
+        #expect(salon.calls.filter { $0 == .day }.count == 2)
+    }
+
     @Test("How full the salon is has three levels")
     func occupancy() {
         #expect(Occupancy(holdingPlaces: 8, occupiedPlaces: 7).level == .room)

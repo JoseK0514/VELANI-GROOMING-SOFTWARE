@@ -107,10 +107,21 @@ final class TodayModel {
         }
     }
 
-    /// Puts a visit that just moved into the list, so the list is right before the next read confirms it.
+    /// Puts a visit that just moved into the list at once, then reads the day
+    /// again: the places taken and what needs attention are the server's to say.
     func took(_ visit: DayVisit) {
         guard let index = day?.visits.firstIndex(where: { $0.id == visit.id }) else { return }
         day?.visits[index] = visit
+        reading = Task { await readAfterChange() }
+    }
+
+    /// The read that follows the last change. A test waits for it.
+    @ObservationIgnored private(set) var reading: Task<Void, Never>?
+
+    /// A read already on its way may have left before the change, so this one starts after it.
+    private func readAfterChange() async {
+        while isLoading { await Task.yield() }
+        await load()
     }
 
     /// Shows another location's day. The phone remembers the choice for this salon.

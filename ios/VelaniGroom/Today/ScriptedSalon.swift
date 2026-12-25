@@ -32,6 +32,8 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     private var allSurcharges: [Surcharge] = []
     private var got: [Received] = []
     private var applied: Set<String> = []
+    /// The visits a step changed here.
+    private var moved: Set<String> = []
     private var lostAnswers = 0
 
     init(
@@ -106,6 +108,8 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
             asked.append("\(locationId)/\(serviceDate)")
             guard var day = days[locationId] ?? anyDay else { return nil }
             day.serviceDate = serviceDate
+            // A visit that was moved here shows as moved in the day too, as it would at a real salon.
+            day.visits = day.visits.map { visit in moved.contains(visit.id) ? details[visit.id]?.visit ?? visit : visit }
             return day
         }
     }
@@ -131,6 +135,7 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
                 }
                 detail = moved
                 details[visitId] = detail
+                self.moved.insert(visitId)
             }
             if lostAnswers > 0 {
                 lostAnswers -= 1
@@ -160,6 +165,7 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
                 detail.visit.dueCents = total
                 detail.acceptedTotalCents = total
                 details[visitId] = detail
+                moved.insert(visitId)
             }
             if lostAnswers > 0 {
                 lostAnswers -= 1

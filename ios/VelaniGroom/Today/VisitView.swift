@@ -418,7 +418,7 @@ struct ContactRow: View {
             let digits = number.filter { $0.isNumber || $0 == "+" }
             if let link = URL(string: "tel:\(digits)") {
                 Link(destination: link) {
-                    Text(verbatim: number)
+                    Text(verbatim: DayWords.phone(number))
                         .font(.body)
                         .monospacedDigit()
                         .frame(minHeight: Metrics.minimumTarget)

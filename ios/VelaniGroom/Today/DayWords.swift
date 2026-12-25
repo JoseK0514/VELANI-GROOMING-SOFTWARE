@@ -67,6 +67,14 @@ enum DayWords {
         names.map { $0.text(in: language) }.joined(separator: ", ")
     }
 
+    /// A phone number as people in Puerto Rico and the mainland write it. Any other number shows as it was saved.
+    static func phone(_ number: String) -> String {
+        let digits = number.filter(\.isNumber)
+        guard number.hasPrefix("+1"), digits.count == 11 else { return number }
+        let local = Array(digits.dropFirst())
+        return "(\(String(local[0..<3]))) \(String(local[3..<6]))-\(String(local[6..<10]))"
+    }
+
     static func places(_ occupancy: Occupancy) -> String {
         let taken = occupancy.occupiedPlaces
         let places = occupancy.holdingPlaces

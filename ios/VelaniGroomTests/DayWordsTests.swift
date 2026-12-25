@@ -47,6 +47,15 @@ struct DayWordsTests {
         #expect(DayWords.money(0, locale: english) == "$0.00")
     }
 
+    @Test("A phone number from Puerto Rico or the mainland reads the usual way, and any other stays as saved")
+    func phone() {
+        #expect(DayWords.phone("+17875550163") == "(787) 555-0163")
+        #expect(DayWords.phone("+13055550142") == "(305) 555-0142")
+        #expect(DayWords.phone("(787) 555-0163") == "(787) 555-0163")
+        #expect(DayWords.phone("+34911234567") == "+34911234567")
+        #expect(DayWords.phone("555-0163") == "555-0163")
+    }
+
     @Test("Services are named in the language of the phone")
     func services() {
         let names = [TwoNames(en: "Full groom", es: "Corte completo"), TwoNames(en: "Nail trim", es: "Corte de uñas")]
