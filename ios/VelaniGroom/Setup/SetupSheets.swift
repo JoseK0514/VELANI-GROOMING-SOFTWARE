@@ -195,7 +195,7 @@ private struct ArrivalSheet: View {
             plan: model.book.map(draft.plan) ?? [],
             work: .arrival
         ) {
-            ArrivalFields(draft: $draft, hours: location.hours, tried: tried)
+            ArrivalFields(draft: $draft, hours: location.hours, tried: tried, isNamed: false)
         }
     }
 }
@@ -204,11 +204,15 @@ private struct ArrivalFields: View {
     @Binding var draft: ArrivalDraft
     let hours: [DayHours]
     let tried: Bool
+    /// The sheet that is only about this has the name as its title.
+    var isNamed = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space24) {
-            FormGroup(title: "How clients arrive") {
-                PickCard(options: ArrivalWay.allCases.map { ($0, $0.name) }, chosen: draft.way) { draft.way = $0 }
+            if isNamed {
+                FormGroup(title: "How clients arrive") { ways }
+            } else {
+                ways
             }
             if draft.way != .exact {
                 FormGroup(title: draft.isSuggestion ? "Suggested windows" : "Windows") {
@@ -238,6 +242,10 @@ private struct ArrivalFields: View {
         }
         .animation(.easeInOut(duration: 0.2), value: draft.way)
         .animation(.easeInOut(duration: 0.2), value: draft.windows.map(\.id))
+    }
+
+    private var ways: some View {
+        PickCard(options: ArrivalWay.allCases.map { ($0, $0.name) }, chosen: draft.way) { draft.way = $0 }
     }
 
     private func row(_ window: DropOffWindow, _ name: String, number: Int) -> some View {

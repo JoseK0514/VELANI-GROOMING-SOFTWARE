@@ -569,7 +569,7 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
             </LinkButton>
           )}
           {model.trouble?.work === "removal" && !props.isSheetOpen ? (
-            <div className="stale enters" ref={(element) => element?.scrollIntoView({ block: "nearest" })}>
+            <div className="stale enters clears-bar" ref={(element) => element?.scrollIntoView({ block: "nearest" })}>
               <StatusNote kind={model.trouble.visits ? "review" : "failed"} notice={words.setupNotice(model.trouble)} />
             </div>
           ) : null}

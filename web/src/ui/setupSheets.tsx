@@ -145,7 +145,9 @@ function ArrivalSheet({ model, location, onClose }: SheetProps) {
       work="arrival"
       onClose={onClose}
     >
-      <ArrivalFields draft={draft} hours={location.hours} tried={tried} onChange={setDraft} />
+      <div className="titled-above">
+        <ArrivalFields draft={draft} hours={location.hours} tried={tried} onChange={setDraft} />
+      </div>
     </SetupSheet>
   );
 }

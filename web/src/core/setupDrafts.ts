@@ -1,4 +1,5 @@
 import type { Roles } from "./account";
+import { phone as phoneLine } from "./dayWords";
 import type { TwoNames } from "./salon";
 import {
   type AgreementKind,
@@ -325,7 +326,7 @@ export function salonForm(book: SetupBook, location: SetupLocation): SalonForm {
     locationId: location.id,
     locationName: location.name,
     address: location.address ?? "",
-    phone: location.phone ?? "",
+    phone: location.phone ? phoneLine(location.phone) : "",
     places: location.places,
     namesFollow: isOnly && location.name === book.salon.name,
   };

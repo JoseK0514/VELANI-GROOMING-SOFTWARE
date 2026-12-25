@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { openSalon } from "../salon.mjs";
 
 const [web, folder] = process.argv.slice(2);
-const { page, api, must, log, base, location, member, finish } = await openSalon({ web, mail: process.env.CAPTURE_FILE, viewport: { width: 390, height: 844 } });
+const { page, context, api, must, log, base, location, member, finish } = await openSalon({ web, mail: process.env.CAPTURE_FILE, viewport: { width: 390, height: 844 } });
 
 const picture = async (name) => folder && page.screenshot({ path: `${folder}/setup-${name}.png` });
 const saved = (text) => page.getByRole("status").filter({ hasText: text }).waitFor();
@@ -32,7 +32,7 @@ await dialog.getByRole("button", { name: "Save hours" }).click();
 await saved("These are the salon's hours now.");
 await dialog.waitFor({ state: "detached" });
 const place = (await must("GET locations", api("GET", `${base}/locations`))).items[0];
-expect("the hours were not saved", place.hours.length === 5);
+expect("the hours were not saved", place.hours.length === 6);
 expect("the windows were not saved", place.dropOffWindows.length > 0);
 log("ok   one save sets the hours and the windows the owner confirmed");
 
@@ -90,7 +90,7 @@ log("ok   another pet is booked at an exact time");
 
 // ── Changing it later ───────────────────────────────────────────────────────
 const more = async (row) => {
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: row }).click();
 };
 await more(/^Rules/);
@@ -113,7 +113,7 @@ await dialog.getByRole("button", { name: "Invite", exact: true }).click();
 await saved("Ask Kiara Vega to sign in and accept.");
 await dialog.waitFor({ state: "detached" });
 const kiara = (await must("GET members", api("GET", `${base}/members`))).items.find((one) => one.name === "Kiara Vega");
-expect("the invited groomer has no shifts", kiara.shifts.length === 5);
+expect("the invited groomer has no shifts", kiara.shifts.length === 6);
 expect("the invited groomer does no service", kiara.serviceIds.includes(serviceId));
 await must("POST customer", api("POST", `${base}/customers`, {
   id: randomUUID(),
@@ -126,11 +126,18 @@ await must("POST appointment", api("POST", `${base}/appointments`, {
 }));
 log("ok   a groomer who was invited can be booked before they sign in");
 
-await page.getByRole("button", { name: /^Kiara Vega/ }).click();
-await page.getByRole("button", { name: "Remove from the team" }).click();
-await dialog.getByRole("button", { name: "Remove", exact: true }).click();
-await page.getByRole("status").filter({ hasText: "Not removed." }).waitFor();
-await picture("coming-visits");
+// The refusal is a 409, which the browser logs. This tab expects that one and no other error.
+const tab = await context.newPage();
+const surprises = [];
+tab.on("console", (m) => m.type() === "error" && !m.text().includes("status of 409") && surprises.push(m.text()));
+tab.on("pageerror", (e) => surprises.push(e.message));
+await tab.goto(page.url(), { waitUntil: "networkidle" });
+await tab.getByRole("button", { name: /^Kiara Vega/ }).click();
+await tab.getByRole("button", { name: "Remove from the team" }).click();
+await tab.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+await tab.getByRole("status").filter({ hasText: "Not removed." }).waitFor();
+if (folder) await tab.screenshot({ path: `${folder}/setup-coming-visits.png`, animations: "disabled" });
+expect(`the browser reported: ${surprises.join(" | ")}`, surprises.length === 0);
 expect("a groomer with coming visits was removed", (await must("GET member", api("GET", `${base}/members/${kiara.id}`))).status === "invited");
 log("ok   a groomer with coming visits stays, and the page says so");
 

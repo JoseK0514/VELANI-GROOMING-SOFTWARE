@@ -59,7 +59,23 @@ struct Missing: View {
     }
 }
 
+/// Something a screen brings into view when it appears. It is read aloud by whoever shows it.
+private struct IntoView: ViewModifier {
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .id(id)
+            .preference(key: MissingMarks.self, value: [MissingMark(id: id, text: "")])
+    }
+}
+
 extension View {
+    /// Scrolls to this once it appears, on a page that `showsMissing`.
+    func comesIntoView() -> some View {
+        modifier(IntoView())
+    }
+
     /// Brings the first thing that is missing into view after each try, and reads it aloud.
     func showsMissing(after tries: Int) -> some View {
         ScrollViewReader { proxy in
@@ -79,7 +95,7 @@ extension View {
     private func show(_ mark: MissingMark?, _ proxy: ScrollViewProxy) {
         guard let mark else { return }
         withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(mark.id, anchor: .center) }
-        AccessibilityNotification.Announcement(mark.text).post()
+        if !mark.text.isEmpty { AccessibilityNotification.Announcement(mark.text).post() }
     }
 }
 

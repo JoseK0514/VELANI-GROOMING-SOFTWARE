@@ -485,3 +485,16 @@
     grid-template-rows: 1fr;
   }
 }
+
+/* The sheet's own title already names its first choice. */
+.titled-above {
+  display: contents;
+}
+.titled-above > .group:first-child > .field-label {
+  display: none;
+}
+
+/* Scrolled to above the tab bar, not under it. */
+.clears-bar {
+  scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+}

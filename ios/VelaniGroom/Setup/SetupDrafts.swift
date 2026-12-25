@@ -170,7 +170,7 @@ struct SalonForm: Equatable, Sendable {
         locationId = location.id
         locationName = location.name
         address = location.address ?? ""
-        phone = location.phone ?? ""
+        phone = location.phone.map(DayWords.phone) ?? ""
         places = location.places
         namesFollow = book.locations.filter { !$0.isArchived }.count == 1 && location.name == book.salon.name
     }

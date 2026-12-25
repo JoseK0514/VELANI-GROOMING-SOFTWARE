@@ -271,6 +271,10 @@ describe("the salon", () => {
       { kind: "salon", salon: { name: "Patitas Felices" } },
       { kind: "location", location: { name: "Patitas Felices", phone: "+17875550142" } },
     ]);
+    const called = { ...place, phone: "+17875550142" };
+    const shown = drafts.salonForm({ ...fresh, locations: [called] }, called);
+    expect(shown.phone).toBe("(787) 555-0142");
+    expect(drafts.salonFormPlan(shown, { ...fresh, locations: [called] })).toEqual([]);
     expect(drafts.salonForm({ ...fresh, locations: [place, { ...place, id: "l-2" }] }, place).namesFollow).toBe(false);
   });
 

@@ -284,6 +284,7 @@ struct MemberPage: View {
             if let trouble = model.trouble, trouble.work == .removal, !trouble.isOvertaken, sheet == nil {
                 StatusNote(trouble.visits == nil ? .failed : .review, notice: trouble.notice)
                     .padding(.horizontal, Metrics.space4)
+                    .comesIntoView()
                     .transition(.opacity)
             }
         }

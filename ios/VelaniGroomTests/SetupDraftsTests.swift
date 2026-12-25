@@ -405,6 +405,10 @@ struct SalonFormTests {
         }
         #expect([salon.name, location.name] == ["Patitas Felices", "Patitas Felices"])
         #expect(location.phone == "+17875550142")
+        let kept = Fx.changed(Fx.fresh) { $0.locations[0].phone = "+17875550142" }
+        let shown = SalonForm(kept, at: kept.locations[0])
+        #expect(shown.phone == "(787) 555-0142")
+        #expect(shown.plan(kept).isEmpty)
         let second = SetupLocation(id: "l-2", name: "Salón Patitas", timeZoneId: "America/Puerto_Rico", places: 8, version: 1)
         #expect(!SalonForm(Fx.changed(Fx.fresh) { $0.locations.append(second) }, at: Fx.place).namesFollow)
     }
