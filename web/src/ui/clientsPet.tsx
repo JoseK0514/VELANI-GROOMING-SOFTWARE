@@ -54,6 +54,7 @@ export type PetSheet =
   | { kind: "prices" }
   | { kind: "document"; file?: FileModel }
   | { kind: "review"; document: PetDocument }
+  | { kind: "paper"; document: PetDocument }
   | { kind: "photo"; file?: FileModel }
   | { kind: "picture"; photo: PetPhoto }
   | { kind: "status"; status: PetStatus };
@@ -129,7 +130,6 @@ export function PetPage({
               info={{
                 title: t("About this page"),
                 items: [
-                  { head: t("Photos"), text: t("A photo belongs to a visit. The first one can be added once the pet checks in.") },
                   { head: t("Prices"), text: t("A service with no price here has the salon's price for the pet's size.") },
                 ],
               }}
@@ -203,34 +203,37 @@ export function PetPage({
         ) : null}
 
         {detail ? (
-          <Part title={t("Photos")} action={model.latestVisit ? t("Add a photo") : undefined} onAct={open({ kind: "photo" })}>
-            {model.latestVisit && zone ? (
-              <>
-                <p className="group-note">{t("From the visit on %@", dayOf(model.latestVisit.at, zone))}</p>
-                {model.latestVisit.photos.length > 0 ? (
-                  <ul className="photos">
-                    {model.latestVisit.photos.map((photo) => (
-                      <li key={photo.id} className="arriving">
-                        <StoredPicture
-                          clients={model.session.desk.clients}
-                          businessId={model.salon.businessId}
-                          file={{ kind: "photo", id: photo.id }}
-                          label={`${photoName(photo.kind)}, ${words.time(photo.at, zone)}`}
-                          onOpen={() => setSheet({ kind: "picture", photo })}
-                        />
-                        <span>{photoName(photo.kind)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="group-note">{t("No photos of this visit yet.")}</p>
-                )}
-              </>
-            ) : model.hasReadVisits ? (
-              <p className="group-note">{t("No photos yet.")}</p>
+          <Part title={t("Photos")} action={model.photos ? t("Add a photo") : undefined} onAct={open({ kind: "photo" })}>
+            {model.photos && zone ? (
+              model.photos.length > 0 ? (
+                <ul className="photos">
+                  {model.photos.map((photo) => (
+                    <li key={photo.id} className="arriving">
+                      <StoredPicture
+                        clients={model.session.desk.clients}
+                        businessId={model.salon.businessId}
+                        file={{ kind: "photo", id: photo.id }}
+                        label={`${photoName(photo.kind)}, ${dayOf(photo.at, zone)}, ${words.time(photo.at, zone)}`}
+                        onOpen={() => setSheet({ kind: "picture", photo })}
+                      />
+                      <span>
+                        {photoName(photo.kind)}
+                        <small>{dayOf(photo.at, zone)}</small>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="group-note">{t("No photos yet.")}</p>
+              )
             ) : model.restFailure ? null : (
               <HeldRows count={1} label={t("Getting the photos")} />
             )}
+            {model.hasMorePhotos ? (
+              <LinkButton className="under-card" disabled={model.isLoadingPhotos} onClick={() => void model.loadMorePhotos()}>
+                {model.isLoadingPhotos ? t("Getting older photos") : t("Show older photos")}
+              </LinkButton>
+            ) : null}
           </Part>
         ) : null}
 
@@ -245,7 +248,7 @@ export function PetPage({
             ) : null}
             {detail.documents.length > 0 ? (
               <MovingRows items={detail.documents} keyOf={(document) => document.id}>
-                {(document) => <DocumentRow document={document} onOpen={edit({ kind: "review", document })} />}
+                {(document) => <DocumentRow document={document} onOpen={edit({ kind: "review", document }) ?? open({ kind: "paper", document })} />}
               </MovingRows>
             ) : missing.length === 0 ? (
               <p className="group-note">{t("No documents yet.")}</p>
@@ -301,7 +304,12 @@ export function PetPage({
       {sheet?.kind === "prices" && model.services ? <PricesSheet model={model} done={done} onClose={close} /> : null}
       {sheet?.kind === "document" ? <DocumentSheet model={model} file={sheet.file} done={done} onClose={close} /> : null}
       {sheet?.kind === "review" ? <ReviewSheet model={model} document={sheet.document} done={done} onClose={close} /> : null}
-      {sheet?.kind === "photo" && model.latestVisit ? <PhotoSheet model={model} file={sheet.file} done={done} onClose={close} /> : null}
+      {sheet?.kind === "paper" ? (
+        <ClientsSheet title={documentTitle(sheet.document)} text={documentLine(sheet.document.state, sheet.document.expiresOn).text} onClose={close}>
+          <StoredPicture whole clients={model.session.desk.clients} businessId={model.salon.businessId} file={{ kind: "document", id: sheet.document.id }} label={documentTitle(sheet.document)} />
+        </ClientsSheet>
+      ) : null}
+      {sheet?.kind === "photo" ? <PhotoSheet model={model} file={sheet.file} done={done} onClose={close} /> : null}
       {sheet?.kind === "picture" ? (
         <ClientsSheet title={photoName(sheet.photo.kind)} text={zone ? `${dayOf(sheet.photo.at, zone)}, ${words.time(sheet.photo.at, zone)}` : undefined} onClose={close}>
           <StoredPicture whole clients={model.session.desk.clients} businessId={model.salon.businessId} file={{ kind: "photo", id: sheet.photo.id }} label={photoName(sheet.photo.kind)} />
@@ -700,8 +708,7 @@ function PhotoSheet({ model, file: given, done: givenDone, onClose }: SheetProps
   const [done, setDone] = useState(givenDone);
   const zone = model.facts.zone;
   const save = async () => {
-    if (!visit) return;
-    if (!(await file.send((uploadId) => ({ kind: "addPhoto", petId: model.petId, photo: kind, uploadId, visitId: visit.visitId })))) return;
+    if (!(await file.send((uploadId) => ({ kind: "addPhoto", petId: model.petId, photo: kind, uploadId, visitId: visit?.visitId })))) return;
     setDone(t("Photo saved"));
     model.tookFile();
   };
@@ -710,7 +717,7 @@ function PhotoSheet({ model, file: given, done: givenDone, onClose }: SheetProps
       title={t("Add a photo")}
       text={visit && zone ? t("For the visit on %@", dayOf(visit.at, zone)) : undefined}
       action={t("Save the photo")}
-      canAct={visit !== undefined && file.file !== undefined && !file.isBusy}
+      canAct={file.file !== undefined && !file.isBusy}
       {...fileProgress(file, "addingPhoto")}
       done={done}
       onAct={() => void save()}

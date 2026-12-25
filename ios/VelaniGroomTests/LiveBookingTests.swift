@@ -166,4 +166,14 @@ struct LiveBookingTests {
             _ = try await booking(server).book(Self.newVisit(), of: "b-1", attempt: Self.attempt)
         }
     }
+
+    @Test("A window that no longer fits the hours means another time has to be picked")
+    func windowOutsideHours() async {
+        let server = BookingServer(status: 422) { _ in
+            #"{"code":"validation_failed","status":422,"fields":[{"path":"dropOff.windowId","code":"outside_hours"}]}"#
+        }
+        await #expect(throws: APIFailure.booking(.wayNotOffered)) {
+            _ = try await booking(server).book(Self.newVisit(), of: "b-1", attempt: Self.attempt)
+        }
+    }
 }

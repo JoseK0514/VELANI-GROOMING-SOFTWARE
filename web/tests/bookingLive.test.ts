@@ -158,4 +158,14 @@ describe("booking against the server's contract", () => {
     expect(error).toBeInstanceOf(APIError);
     expect((error as APIError).failure).toEqual({ kind: "booking", reason });
   });
+
+  it("a window that no longer fits the hours means another time has to be picked", async () => {
+    server({ "/appointments": () => Response.json({ code: "validation_failed", status: 422, fields: [{ path: "dropOff.windowId", code: "outside_hours" }] }, { status: 422 }) });
+    const work = liveBooking.book(
+      { id: "a-9", locationId: "l-1", petId: "p-max", serviceIds: ["s-1"], groomerId: "m-1", serviceDate: thursday, dropOff: { kind: "window", id: "w-1", from: at(thursday, 9), to: at(thursday, 11) } },
+      "b-1",
+      attempt,
+    );
+    await expect(work).rejects.toMatchObject({ failure: { kind: "booking", reason: "wayNotOffered" } });
+  });
 });

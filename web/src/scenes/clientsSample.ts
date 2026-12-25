@@ -1,4 +1,4 @@
-import type { ClientContact, ClientDetail, GroomCard, PetDetail, PetNote, PetPhoto, PetRow, SalonAgreement, SalonService } from "@/core/clients";
+import type { AgreementSignature, ClientContact, ClientDetail, GroomCard, PetDetail, PetNote, PetPhoto, PetRow, SalonAgreement, SalonService } from "@/core/clients";
 import type { ClientsScript } from "@/core/clientsScripted";
 import type { DayVisit, VisitStatus } from "@/core/salon";
 import * as sample from "./sample";
@@ -102,7 +102,8 @@ export const waiver: SalonAgreement = {
   id: "scene-waiver",
   name: { en: "Grooming agreement", es: "Acuerdo de grooming" },
   isRequired: true,
-  versionId: "scene-waiver-1",
+  isRetired: false,
+  versionId: "scene-waiver-2",
   text: {
     en: "The salon will call me before it changes the price or stops the groom.\n\nI told the salon about every health condition and past bite I know of.\n\nIf my pet needs a veterinarian, the salon may take my pet to the nearest one and I will pay for the visit.",
     es: "El salón me llamará antes de cambiar el precio o detener el grooming.\n\nLe informé al salón de toda condición de salud y mordida anterior que conozco.\n\nSi mi mascota necesita un veterinario, el salón puede llevarla al más cercano y yo pagaré la visita.",
@@ -110,7 +111,15 @@ export const waiver: SalonAgreement = {
 };
 const agreements: SalonAgreement[] = [
   waiver,
-  { id: "scene-pickup", name: { en: "Late pickup policy", es: "Política de recogida tarde" }, isRequired: false, versionId: "scene-pickup-1", text: { en: "Pets are picked up before closing.", es: "Las mascotas se recogen antes del cierre." } },
+  { id: "scene-photo-policy", name: { en: "Photo policy", es: "Política de fotos" }, isRequired: false, isRetired: true, versionId: "scene-photo-policy-1", text: { en: "The salon asks before it takes a photo.", es: "El salón pregunta antes de tomar una foto." } },
+  { id: "scene-pickup", name: { en: "Late pickup policy", es: "Política de recogida tarde" }, isRequired: false, isRetired: false, versionId: "scene-pickup-1", text: { en: "Pets are picked up before closing.", es: "Las mascotas se recogen antes del cierre." } },
+];
+
+const signature = (id: string, agreementId: string, versionId: string, name: string, daysFromNow: number): AgreementSignature => ({ id, agreementId, versionId, name, at: day(daysFromNow, 9) });
+const signatures: AgreementSignature[] = [
+  signature("scene-signature-3", "scene-waiver", "scene-waiver-2", "María Santiago", -56),
+  signature("scene-signature-2", "scene-photo-policy", "scene-photo-policy-1", "Carlos Santiago", -98),
+  signature("scene-signature-1", "scene-waiver", "scene-waiver-1", "María Santiago", -196),
 ];
 
 const note = (id: string, kind: PetNote["kind"], text: string, translation: string | undefined, daysFromNow: number): PetNote => ({
@@ -123,8 +132,9 @@ const note = (id: string, kind: PetNote["kind"], text: string, translation: stri
   at: day(daysFromNow, 13),
 });
 export const photos: PetPhoto[] = [
-  { id: "scene-photo-before", kind: "condition", at: sample.at(9, 15) },
   { id: "scene-photo-after", kind: "report_card", at: sample.at(10, 40) },
+  { id: "scene-photo-before", kind: "condition", at: sample.at(9, 15) },
+  { id: "scene-photo-older", kind: "report_card", at: day(-56, 11) },
 ];
 const maxNotes = [
   note("scene-note-1", "instructions", "Dejar la cola larga y las orejas redondas.", "Keep the tail long and the ears round.", -56),
@@ -197,8 +207,9 @@ export const script: ClientsScript = {
   visits: { [maria.id]: mariaVisits, [long.id]: [{ ...visit("scene-v8", longRow.name, "completed", -30), customerName: long.name }] },
   cards: { [maxRow.id]: maxCard },
   notes: { [maxRow.id]: maxNotes },
-  photos: { [sample.max.id]: photos },
+  photos: { [maxRow.id]: photos },
+  signatures: { [maria.id]: signatures, [long.id]: [{ ...signatures[2]!, id: "scene-signature-long", name: long.name }] },
   agreements,
   services,
-  addresses: { "scene-photo-before": drawing("#b98a5a", "#93683d"), "scene-photo-after": drawing("#c99a69", "#a5764a"), "scene-document": paper, "scene-document-2": paper, "scene-document-3": paper },
+  addresses: { "scene-photo-before": drawing("#b98a5a", "#93683d"), "scene-photo-after": drawing("#c99a69", "#a5764a"), "scene-photo-older": drawing("#b98a5a", "#93683d"), "scene-document": paper, "scene-document-2": paper, "scene-document-3": paper },
 };

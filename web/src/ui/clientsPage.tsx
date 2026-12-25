@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { type ClientContact, type ClientRow, type ConsentKind, consentKinds, type ConsentSource, consentSources, contactChannels, type PetRow, type SalonAgreement } from "@/core/clients";
+import { type AgreementSignature, type ClientContact, type ClientRow, type ConsentKind, consentKinds, type ConsentSource, consentSources, contactChannels, type PetRow, type SalonAgreement } from "@/core/clients";
 import { contactDraft, contactFields, contactProblems } from "@/core/clientsForms";
 import type { ClientModel } from "@/core/clientsPage";
 import {
@@ -41,6 +41,7 @@ export type ClientSheet =
 
 /** How many past visits show before the person asks for the rest. */
 const fewVisits = 5;
+const fewSignatures = 3;
 
 /** One household: how to reach it, its pets, what it said yes to, and its visits. */
 export function ClientPage({
@@ -119,7 +120,6 @@ export function ClientPage({
                 title: t("About this page"),
                 items: [
                   { head: t("Main contact"), text: t("The main contact gets the salon's messages. A client has one.") },
-                  { head: t("Agreements"), text: t("Earlier signatures cannot be listed here yet. A visit says which agreement is still missing.") },
                 ],
               }}
             />
@@ -175,14 +175,14 @@ export function ClientPage({
           </Part>
         ) : null}
 
-        {client ? (
+        {client && model.canEdit ? (
           <Part title={t("Agreements")}>
             {model.agreements ? (
-              model.agreements.length > 0 ? (
+              model.toSign.length > 0 ? (
                 <ul className="card">
-                  {model.agreements.map((agreement) => (
+                  {model.toSign.map((agreement) => (
                     <li key={agreement.id}>
-                      <AgreementRow agreement={agreement} signedBy={model.signed.get(agreement.id)} onOpen={edit({ kind: "sign", agreement })} />
+                      <AgreementRow agreement={agreement} signature={model.signature(agreement)} zone={zone} onOpen={edit({ kind: "sign", agreement })} />
                     </li>
                   ))}
                 </ul>
@@ -194,6 +194,8 @@ export function ClientPage({
             )}
           </Part>
         ) : null}
+
+        {client && zone && model.earlierSignatures.length > 0 ? <EarlierSignatures model={model} zone={zone} /> : null}
 
         {client && model.restFailure ? <Unread failure={model.restFailure} onAgain={() => void model.load()} /> : null}
 
@@ -343,11 +345,11 @@ function ConsentRow({ model, kind, zone, onOpen }: { model: ClientModel; kind: C
   );
 }
 
-function AgreementRow({ agreement, signedBy, onOpen }: { agreement: SalonAgreement; signedBy?: string; onOpen?: () => void }) {
+function AgreementRow({ agreement, signature, zone, onOpen }: { agreement: SalonAgreement; signature?: AgreementSignature; zone?: string; onOpen?: () => void }) {
   const inside = (
     <span className="row-main">
       <span className="plain-name">{nameIn(agreement.name, currentLanguage())}</span>
-      {signedBy ? <span className="good arriving">{t("Signed by %@", signedBy)}</span> : agreement.isRequired ? <span className="quiet">{t("Required before grooming")}</span> : null}
+      {signature && zone ? <span className="good arriving">{t("Signed by %@, %@", signature.name, dayOf(signature.at, zone))}</span> : agreement.isRequired ? <span className="quiet">{t("Required before grooming")}</span> : null}
     </span>
   );
   return onOpen ? (
@@ -357,6 +359,36 @@ function AgreementRow({ agreement, signedBy, onOpen }: { agreement: SalonAgreeme
     </button>
   ) : (
     <div className="row">{inside}</div>
+  );
+}
+
+/** What was signed before: under an earlier text, more than once, or under an agreement no longer in use. */
+function EarlierSignatures({ model, zone }: { model: ClientModel; zone: string }) {
+  const [showsAll, setShowsAll] = useState(false);
+  const all = model.earlierSignatures;
+  const rows = showsAll ? all : all.slice(0, fewSignatures);
+  return (
+    <Part title={t("Earlier signatures")}>
+      <ul className="card">
+        {rows.map((signature) => {
+          const agreement = model.agreements?.find((one) => one.id === signature.agreementId);
+          return (
+            <li key={signature.id} className="row">
+              <span className="row-main">
+                <span className="plain-name">{agreement ? nameIn(agreement.name, currentLanguage()) : t("Agreement")}</span>
+                <span className="quiet">{t("Signed by %@, %@", signature.name, dayOf(signature.at, zone))}</span>
+                {agreement && agreement.versionId !== signature.versionId ? <span className="quiet">{t("The text has changed since")}</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {rows.length < all.length ? (
+        <LinkButton className="under-card" onClick={() => setShowsAll(true)}>
+          {t("Show all %lld earlier signatures", all.length)}
+        </LinkButton>
+      ) : null}
+    </Part>
   );
 }
 

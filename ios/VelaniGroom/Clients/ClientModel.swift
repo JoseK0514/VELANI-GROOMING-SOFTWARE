@@ -9,11 +9,12 @@ final class ClientModel {
     private(set) var failure: APIFailure?
     private(set) var isLoading = false
     private(set) var visits: [DayVisit]?
+    /// Every agreement of the salon, with the ones that are no longer signed.
     private(set) var agreements: [AgreementToSign]?
+    /// What this household signed, the newest first. Empty for a groomer, who has nothing to sign or to read here.
+    private(set) var signatures: [AgreementSignature] = []
     /// Why the visits or the agreements could not be read, while the client could.
     private(set) var restFailure: APIFailure?
-    /// Who signed which agreement on this screen. The server has no list of earlier signatures.
-    private(set) var signed: [String: String] = [:]
 
     let session: Session
     let salon: Membership
@@ -76,7 +77,11 @@ final class ClientModel {
         do {
             try await facts.read()
             let visits = try await clients.everyVisit(.client(clientId), of: salon.businessId)
-            agreements = try await clients.agreements(of: salon.businessId)
+            if canEdit {
+                let agreements = try await clients.agreements(of: salon.businessId)
+                signatures = try await clients.everySignature(clientId, of: salon.businessId)
+                self.agreements = agreements
+            }
             self.visits = visits
             restFailure = nil
         } catch {
@@ -102,6 +107,20 @@ final class ClientModel {
         case .checkedIn, .inProgress, .ready: true
         case .completed, .cancelled, .noShow: false
         }
+    }
+
+    /// The agreements a client can sign now.
+    var toSign: [AgreementToSign] { (agreements ?? []).filter { !$0.isRetired } }
+
+    /// The latest signature under the text in force, for the whole household.
+    func signature(_ agreement: AgreementToSign) -> AgreementSignature? {
+        signatures.first { $0.versionId == agreement.versionId && $0.petId == nil }
+    }
+
+    /// Every signature that does not stand beside an agreement above: earlier ones, earlier texts and agreements no longer in use.
+    var earlierSignatures: [AgreementSignature] {
+        let shown = Set(toSign.compactMap { signature($0)?.id })
+        return signatures.filter { !shown.contains($0.id) }
     }
 
     var contacts: [ClientContact] {
@@ -170,8 +189,9 @@ final class ClientModel {
         rows.filter { $0.id != clientId && !$0.isArchived }
     }
 
-    func noteSigned(_ agreementId: String, by name: String) {
-        signed[agreementId] = name
+    /// A signature was saved. The page reads itself again to show it.
+    func tookSignature() {
+        reader.again()
     }
 
     private func change(_ work: ClientsWork, _ make: (ClientDetail) -> ClientsChange) async -> Bool {

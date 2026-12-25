@@ -202,9 +202,22 @@ export interface SalonAgreement {
   id: string;
   name: TwoNames;
   isRequired: boolean;
+  /** Nobody is asked to sign it any more. */
+  isRetired: boolean;
   /** Names the text the client reads. A signature is for this text. */
   versionId: string;
   text: TwoNames;
+}
+
+/** Somebody's signature under one text of an agreement. */
+export interface AgreementSignature {
+  id: string;
+  agreementId: string;
+  versionId: string;
+  /** Set when it covers one pet and not the whole household. */
+  petId?: string;
+  name: string;
+  at: Date;
 }
 
 export interface SalonService {
@@ -287,7 +300,7 @@ export type ClientsChange =
   | { kind: "removeAlert"; petId: string; alertId: string }
   | { kind: "setPrices"; petId: string; prices: PetPrice[] }
   | { kind: "addNote"; petId: string; note: NoteKind; text: string; language: Language }
-  | { kind: "addPhoto"; petId: string; photo: PhotoKind; uploadId: string; visitId: string }
+  | { kind: "addPhoto"; petId: string; photo: PhotoKind; uploadId: string; visitId?: string }
   | { kind: "addDocument"; petId: string; document: DocumentKind; uploadId: string; label?: string; expiresOn?: string }
   | { kind: "acceptDocument"; documentId: string; expiresOn?: string }
   | { kind: "refuseDocument"; documentId: string; reason: string };
@@ -307,12 +320,16 @@ export interface ClientsAPI {
   client(clientId: string, businessId: string): Promise<ClientDetail>;
   /** Every visit of a client or a pet, in drop-off order. */
   visits(of: { clientId: string } | { petId: string }, cursor: string | undefined, businessId: string): Promise<ListPage<DayVisit>>;
+  /** Every agreement, with the ones that are no longer signed. */
   agreements(businessId: string): Promise<SalonAgreement[]>;
+  /** What a household signed, the newest first. Only the office reads it. */
+  signatures(clientId: string, cursor: string | undefined, businessId: string): Promise<ListPage<AgreementSignature>>;
   services(businessId: string): Promise<SalonService[]>;
   pet(petId: string, businessId: string): Promise<PetDetail>;
   groomCard(petId: string, businessId: string): Promise<GroomCard>;
   notes(petId: string, cursor: string | undefined, businessId: string): Promise<ListPage<PetNote>>;
-  visitPhotos(visitId: string, businessId: string): Promise<PetPhoto[]>;
+  /** A pet's photos, the newest first. */
+  photos(petId: string, cursor: string | undefined, businessId: string): Promise<ListPage<PetPhoto>>;
   /** A private address that opens one file for a few minutes. */
   fileAddress(file: FileRef, businessId: string): Promise<string>;
   createClient(client: NewClient, businessId: string, attempt: Attempt): Promise<CreatedClient>;
@@ -638,15 +655,28 @@ export const liveClients: ClientsAPI = {
   },
   async agreements(businessId) {
     const answer = await call<Schemas["AgreementList"]>("GET", `/businesses/${businessId}/agreements`);
-    return answer.body.items
-      .filter((agreement) => agreement.retiredAt === null)
-      .map((agreement) => ({
-        id: agreement.id,
-        name: { en: agreement.nameEn, es: agreement.nameEs },
-        isRequired: agreement.required,
-        versionId: agreement.currentVersion.id,
-        text: { en: agreement.currentVersion.textEn, es: agreement.currentVersion.textEs },
-      }));
+    return answer.body.items.map((agreement) => ({
+      id: agreement.id,
+      name: { en: agreement.nameEn, es: agreement.nameEs },
+      isRequired: agreement.required,
+      isRetired: agreement.retiredAt !== null,
+      versionId: agreement.currentVersion.id,
+      text: { en: agreement.currentVersion.textEn, es: agreement.currentVersion.textEs },
+    }));
+  },
+  async signatures(clientId, cursor, businessId) {
+    const answer = await call<Schemas["AgreementSignaturePage"]>("GET", `/businesses/${businessId}/customers/${clientId}/signatures${query({ cursor, limit: "100" })}`);
+    return {
+      items: answer.body.items.map((signature) => ({
+        id: signature.id,
+        agreementId: signature.agreementId,
+        versionId: signature.agreementVersionId,
+        petId: signature.petId ?? undefined,
+        name: signature.signedName,
+        at: new Date(signature.signedAt),
+      })),
+      next: answer.body.nextCursor ?? undefined,
+    };
   },
   async services(businessId) {
     const answer = await call<Schemas["ServiceList"]>("GET", `/businesses/${businessId}/services`);
@@ -672,8 +702,9 @@ export const liveClients: ClientsAPI = {
     const answer = await call<Schemas["NotePage"]>("GET", `/businesses/${businessId}/pets/${petId}/notes${query({ cursor, limit: "20" })}`);
     return { items: answer.body.items.map(note), next: answer.body.nextCursor ?? undefined };
   },
-  async visitPhotos(visitId, businessId) {
-    return (await call<Schemas["Appointment"]>("GET", `/businesses/${businessId}/appointments/${visitId}`)).body.photos.map(photo);
+  async photos(petId, cursor, businessId) {
+    const answer = await call<Schemas["PhotoPage"]>("GET", `/businesses/${businessId}/pets/${petId}/photos${query({ cursor, limit: "12" })}`);
+    return { items: answer.body.items.map(photo), next: answer.body.nextCursor ?? undefined };
   },
   async fileAddress(file, businessId) {
     return (await call<Schemas["FileUrl"]>("GET", `/businesses/${businessId}/${file.kind}s/${file.id}/url`)).body.url;

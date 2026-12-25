@@ -7,7 +7,7 @@ import Foundation
 final class ScriptedClients: ClientsAPI, @unchecked Sendable {
     enum Call: Hashable, Sendable {
         case clients, client, visits, agreements, services
-        case pet, groomCard, notes, visitPhotos, fileAddress
+        case pet, groomCard, notes, signatures, photos, fileAddress
         case createClient, addPet, apply, openUpload, sendFile
     }
 
@@ -18,12 +18,15 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
         var visits: [String: [DayVisit]] = [:]
         var cards: [String: GroomCard] = [:]
         var notes: [String: [PetNote]] = [:]
+        /// Photos by pet, the newest first.
         var photos: [String: [PetPhoto]] = [:]
+        /// Signatures by client, the newest first.
+        var signatures: [String: [AgreementSignature]] = [:]
         var agreements: [AgreementToSign] = []
         var services: [PricedService] = []
         /// The address each file opens at.
         var addresses: [String: URL] = [:]
-        /// How many clients one page of the list holds.
+        /// How many clients, notes, photos or signatures one page holds.
         var pageSize = 50
     }
 
@@ -132,12 +135,23 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
         )
     }
 
+    /// A name the way the server compares it: without capitals or accents.
+    private static func plain(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+    }
+
+    private func page<Item: Equatable & Sendable>(_ all: [Item], after cursor: String?) -> ListPage<Item> {
+        let from = cursor.flatMap(Int.init) ?? 0
+        let to = min(from + script.pageSize, all.count)
+        return ListPage(items: Array(all[min(from, to)..<to]), next: all.count > to ? String(to) : nil)
+    }
+
     // MARK: Reading
 
     func clients(matching search: String, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<ClientRow> {
         try await run(.clients) {
             asked.append(search)
-            let text = search.lowercased()
+            let text = Self.plain(search)
             let isPhone = search.range(of: #"^[\d\s()+.-]+$"#, options: .regularExpression) != nil
             let digits = isPhone ? search.filter(\.isNumber) : ""
             let found = byId.values
@@ -145,13 +159,11 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
                 .filter { client in
                     let names = [client.name] + client.contacts.map(\.name) + client.pets.map(\.name)
                     return text.isEmpty
-                        || names.contains { $0.lowercased().contains(text) }
+                        || names.contains { Self.plain($0).contains(text) }
                         || (digits.count >= 3 && client.contacts.contains { $0.phone?.contains(digits) ?? false })
                 }
                 .sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
-            let from = cursor.flatMap(Int.init) ?? 0
-            let to = min(from + script.pageSize, found.count)
-            return ListPage(items: found[min(from, to)..<to].map(Self.row), next: found.count > to ? String(to) : nil)
+            return page(found.map(Self.row), after: cursor)
         }
     }
 
@@ -175,6 +187,10 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
         try await run(.agreements) { script.agreements }
     }
 
+    func signatures(_ clientId: String, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<AgreementSignature> {
+        try await run(.signatures) { page(script.signatures[clientId] ?? [], after: cursor) }
+    }
+
     func services(of businessId: String) async throws(APIFailure) -> [PricedService] {
         try await run(.services) { script.services }
     }
@@ -188,11 +204,11 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
     }
 
     func notes(_ petId: String, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<PetNote> {
-        try await run(.notes) { ListPage(items: script.notes[petId] ?? []) }
+        try await run(.notes) { page(script.notes[petId] ?? [], after: cursor) }
     }
 
-    func visitPhotos(_ visitId: String, of businessId: String) async throws(APIFailure) -> [PetPhoto] {
-        try await run(.visitPhotos) { script.photos[visitId] ?? [] }
+    func photos(_ petId: String, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<PetPhoto> {
+        try await run(.photos) { page(script.photos[petId] ?? [], after: cursor) }
     }
 
     func fileAddress(_ file: FileRef, of businessId: String) async throws(APIFailure) -> URL {
@@ -372,8 +388,15 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
             try edit(client: id) { client throws(APIFailure) in
                 client.consents.append(Consent(kind: kind, granted: granted, source: source, at: attempt.at, contactId: contactId))
             }
-        case .sign(_, _, _, _, _, _, let uploadId):
+        case .sign(let clientId, let versionId, _, let name, _, _, let uploadId):
             try keep(uploadId)
+            guard let agreement = script.agreements.first(where: { $0.versionId == versionId }) else {
+                throw .invalid(fields: ["agreementVersionId"])
+            }
+            script.signatures[clientId, default: []].insert(
+                AgreementSignature(id: attempt.key, agreementId: agreement.id, versionId: versionId, name: name, at: attempt.at),
+                at: 0
+            )
         case .editPet(let id, let version, let fields):
             try edit(pet: id) { detail throws(APIFailure) in
                 if detail.pet.version != version { throw .conflict }
@@ -400,9 +423,9 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
         case .addNote(let id, let kind, let text, let language):
             let note = PetNote(id: attempt.key, kind: kind, text: text, language: language, authorId: "", at: attempt.at)
             script.notes[id, default: []].insert(note, at: 0)
-        case .addPhoto(_, let kind, let uploadId, let visitId):
+        case .addPhoto(let id, let kind, let uploadId, _):
             try keep(uploadId)
-            script.photos[visitId, default: []].append(PetPhoto(id: attempt.key, kind: kind, at: attempt.at))
+            script.photos[id, default: []].insert(PetPhoto(id: attempt.key, kind: kind, at: attempt.at), at: 0)
         case .addDocument(let id, let kind, let uploadId, let label, let expiresOn):
             try keep(uploadId)
             try edit(pet: id) { detail throws(APIFailure) in

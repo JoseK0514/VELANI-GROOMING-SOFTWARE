@@ -370,7 +370,7 @@ struct AddPhotoSheet: View {
     let model: PetModel
     @State private var file: FileModel
     /// The visit the photo belongs to, as it was when the sheet opened.
-    @State private var visit: PetModel.VisitPhotos?
+    @State private var visit: PetModel.LatestVisit?
     @State private var kind = PhotoKind.condition
     @State private var done: String?
 
@@ -387,7 +387,7 @@ struct AddPhotoSheet: View {
             title: String(localized: "Add a photo"),
             text: day.map { String(localized: "For the visit on \($0)") },
             action: String(localized: "Save the photo"),
-            canAct: visit != nil && file.file != nil && !file.isBusy,
+            canAct: file.file != nil && !file.isBusy,
             progress: file.progress(.addingPhoto),
             done: done,
             onAct: save
@@ -407,8 +407,7 @@ struct AddPhotoSheet: View {
     }
 
     private func save() async {
-        guard let visit else { return }
-        let saved = await file.send { .addPhoto(petId: model.petId, photo: kind, uploadId: $0, visitId: visit.visitId) }
+        let saved = await file.send { .addPhoto(petId: model.petId, photo: kind, uploadId: $0, visitId: visit?.visitId) }
         guard saved else { return }
         done = String(localized: "Photo saved")
         model.tookFile()

@@ -30,6 +30,7 @@ enum ClientSheet: Identifiable {
 struct ClientPage: View {
     /// How many past visits show before the person asks for the rest.
     private static let fewVisits = 5
+    private static let fewSignatures = 3
 
     let model: ClientModel
     /// What the list knew, shown until the rest is read.
@@ -40,6 +41,7 @@ struct ClientPage: View {
     @State private var opening: ClientSheet?
     @State private var sheet: ClientSheet?
     @State private var showsAll = false
+    @State private var showsAllSignatures = false
 
     /// - Parameters:
     ///   - opening: A sheet that opens once the page is read, for a debug scene.
@@ -72,7 +74,8 @@ struct ClientPage: View {
                 petList
                 if let client = model.client {
                     consents
-                    agreements
+                    if model.canEdit { agreements }
+                    if !model.earlierSignatures.isEmpty, let zone = model.facts.zone { earlierSignatures(zone) }
                     if let failure = model.restFailure {
                         ClientsUnread(failure: failure, again: model.load)
                     } else {
@@ -105,10 +108,6 @@ struct ClientPage: View {
     private var info: ScreenInfo {
         ScreenInfo(title: String(localized: "About this page"), items: [
             .init(head: String(localized: "Main contact"), text: String(localized: "The main contact gets the salon's messages. A client has one.")),
-            .init(
-                head: String(localized: "Agreements"),
-                text: String(localized: "Earlier signatures cannot be listed here yet. A visit says which agreement is still missing.")
-            ),
         ])
     }
 
@@ -193,29 +192,55 @@ struct ClientPage: View {
     }
 
     @ViewBuilder private var agreements: some View {
-        if let agreements = model.agreements {
+        if model.agreements != nil {
             ClientsPart(title: String(localized: "Agreements")) {
-                if agreements.isEmpty {
+                if model.toSign.isEmpty {
                     ClientsLine("The salon has no agreements yet.")
                 } else {
                     RowCard {
-                        ForEach(Array(agreements.enumerated()), id: \.element.id) { index, agreement in
+                        ForEach(Array(model.toSign.enumerated()), id: \.element.id) { index, agreement in
                             if index > 0 { EntryDivider() }
-                            let signer = model.signed[agreement.id]
+                            let signed = model.signature(agreement).flatMap(signedLine)
                             ClientsRow(onOpen: edit(.sign(agreement))) {
                                 ClientsLines(title: agreement.name.text(in: .current), isStrong: false, lines: [
-                                    signer.map { .init(text: String(localized: "Signed by \($0)"), tone: .good) },
-                                    signer == nil && agreement.isRequired ? .init(text: String(localized: "Required before grooming")) : nil,
+                                    signed.map { .init(text: $0, tone: .good) },
+                                    signed == nil && agreement.isRequired ? .init(text: String(localized: "Required before grooming")) : nil,
                                 ])
                             }
                         }
                     }
-                    .animation(.easeOut(duration: 0.2), value: model.signed)
+                    .animation(.easeOut(duration: 0.2), value: model.signatures)
                 }
             }
         } else if model.restFailure == nil {
             ClientsPart(title: String(localized: "Agreements")) {
                 ClientsHeldRows(count: 1, label: "Getting the agreements")
+            }
+        }
+    }
+
+    /// Who signed and when. Nil until the salon's clock is known.
+    private func signedLine(_ signature: AgreementSignature) -> String? {
+        model.facts.zone.map { String(localized: "Signed by \(signature.name), \(ClientWords.date(signature.at, in: $0))") }
+    }
+
+    /// What was signed before: under an earlier text, more than once, or under an agreement no longer in use.
+    private func earlierSignatures(_ zone: TimeZone) -> some View {
+        let all = model.earlierSignatures
+        return ClientsPart(title: String(localized: "Earlier signatures")) {
+            ClientsRows(showsAllSignatures ? all : Array(all.prefix(Self.fewSignatures))) { signature in
+                let agreement = model.agreements?.first { $0.id == signature.agreementId }
+                ClientsRow {
+                    ClientsLines(title: agreement?.name.text(in: .current) ?? String(localized: "Agreement"), isStrong: false, lines: [
+                        signedLine(signature).map { .init(text: $0) },
+                        agreement.flatMap {
+                            $0.versionId == signature.versionId ? nil : .init(text: String(localized: "The text has changed since"))
+                        },
+                    ])
+                }
+            }
+            if !showsAllSignatures, all.count > Self.fewSignatures {
+                ClientsLink("Show all \(all.count) earlier signatures") { showsAllSignatures = true }
             }
         }
     }

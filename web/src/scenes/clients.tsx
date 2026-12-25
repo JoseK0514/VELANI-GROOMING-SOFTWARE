@@ -115,6 +115,7 @@ export const clientsScenes: Record<string, () => ReactNode> = {
   clientsAlertRemoved: () => clients(max, { petSheet: { kind: "removeAlert", alert: some.maxInFull.alerts[0]! }, done: t("Alert removed") }),
   clientsPrices: () => clients(max, { petSheet: { kind: "prices" } }),
   clientsReview: () => clients(max, { petSheet: { kind: "review", document: some.submitted } }),
+  clientsPaper: () => clients(max, { as: sample.groomer, petSheet: { kind: "paper", document: some.submitted } }),
   // Files
   clientsDocument: () => clients(max, { file: { purpose: "document", start: { file: record() } } }),
   clientsDocumentSending: () => clients(max, { file: { purpose: "document", start: { file: record(), step: "sending", progress: 0.6 } } }),

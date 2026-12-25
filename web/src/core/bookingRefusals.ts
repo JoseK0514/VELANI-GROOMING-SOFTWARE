@@ -40,6 +40,8 @@ export function bookingRefusal(problem: Problem | undefined): BookingRefusal | u
   for (const field of problem.fields ?? []) {
     if (field.path === "serviceDate" && (field.code === "past" || field.code === "closed")) return field.code;
     if (field.path.startsWith("serviceIds") && field.code === "no_price") return "noPrice";
+    // The hours changed since the window was shown, and it no longer fits that day.
+    if (field.path === "dropOff.windowId" && field.code === "outside_hours") return "wayNotOffered";
   }
   return undefined;
 }

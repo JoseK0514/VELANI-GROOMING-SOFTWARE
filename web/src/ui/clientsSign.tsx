@@ -48,7 +48,7 @@ export function SignSheet({
     }));
     if (!saved) return;
     setDone(t("Signed by %@", contact.name));
-    model.noteSigned(agreement.id, contact.name);
+    model.tookSignature();
   };
   return (
     <ClientsSheet

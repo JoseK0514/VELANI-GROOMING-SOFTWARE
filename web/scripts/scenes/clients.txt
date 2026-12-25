@@ -31,6 +31,7 @@ clientsAlertRemoving
 clientsAlertRemoved
 clientsPrices
 clientsReview
+clientsPaper
 clientsDocument
 clientsDocumentSending
 clientsDocumentFailed

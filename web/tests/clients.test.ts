@@ -60,8 +60,14 @@ const named = (id: string, name: string, phone = "+17875550100"): ClientDetail =
   pets: [],
 });
 
+const waiver = { id: "g-1", name: { en: "Grooming agreement", es: "Acuerdo de grooming" }, isRequired: true, isRetired: false, versionId: "v-2", text: { en: "Words.", es: "Palabras." } };
+const signed = (id: string, versionId: string, day: number, some = {}) => ({ id, agreementId: "g-1", versionId, name: "María Santiago", at: fx.after(-day * 24 * 60), ...some });
+
 function setup(membership: Membership = fx.salon, clients: ClientDetail[] = [maria], pageSize?: number) {
   const api = new ScriptedClients({
+    agreements: [waiver, { ...waiver, id: "g-2", isRetired: true, versionId: "w-1" }],
+    signatures: { "c-1": [signed("n-3", "v-2", 5), signed("n-2", "w-1", 50, { agreementId: "g-2" }), signed("n-1", "v-1", 90)] },
+    photos: { "p-1": [1, 2, 3].map((day) => ({ id: `f-${day}`, kind: "condition" as const, at: fx.after(-day * 24 * 60) })) },
     clients,
     pets: [maxInFull],
     pageSize,
@@ -178,6 +184,16 @@ describe("The list of clients", () => {
     expect(model.hasMore).toBe(false);
     await model.loadMore();
     expect(api.searches).toHaveLength(3);
+  });
+
+  test("A name is found with or without its accents", async () => {
+    const { session, membership } = setup(fx.salon, [maria, named("2", "Rosa Muñoz")]);
+    const model = new ClientListModel(session, membership);
+    for (const [search, name] of [["Maria", "María Santiago"], ["munoz", "Rosa Muñoz"], ["muñoz", "Rosa Muñoz"], ["santiágo", "María Santiago"]] as const) {
+      model.setSearch(search);
+      await model.load();
+      expect([search, model.rows?.map((row) => row.name)]).toEqual([search, [name]]);
+    }
   });
 
   test("An answer to an older search never replaces a newer one", async () => {
@@ -319,6 +335,36 @@ describe("A client's page", () => {
     expect(model.canEdit).toBe(false);
   });
 
+  test("Who signed what is there when the page opens again", async () => {
+    const { model } = await open(fx.salon);
+    expect(model.toSign.map((agreement) => agreement.id)).toEqual(["g-1"]);
+    expect(model.signature(waiver)?.id).toBe("n-3");
+    // An agreement no longer in use, and a text that has changed since.
+    expect(model.earlierSignatures.map((one) => one.id)).toEqual(["n-2", "n-1"]);
+  });
+
+  test("A signature under an earlier text does not count for the one in force", async () => {
+    const { model, api } = await open(fx.salon);
+    api.stored.add("u-1");
+    const sign = { kind: "sign", clientId: "c-1", versionId: "v-2", name: "Carlos Santiago", language: "es", method: "on_device", uploadId: "u-1" } as const;
+    await api.apply(sign, "b-1", { key: "n-4", at: fx.morning });
+    model.tookSignature();
+    await model.afterChange;
+    expect(model.signature(waiver)?.name).toBe("Carlos Santiago");
+    expect(model.signature({ ...waiver, versionId: "v-3" })).toBeUndefined();
+    expect(model.earlierSignatures.map((one) => one.id)).toEqual(["n-3", "n-2", "n-1"]);
+  });
+
+  test("Every signature is read, page after page, and a groomer asks for none", async () => {
+    const office = setup(fx.salon, [maria], 1);
+    const model = new ClientModel(office.session, office.membership, "c-1", office.facts, { now: office.clock.read });
+    await model.load();
+    expect(model.signatures).toHaveLength(3);
+    const { model: theirs, api } = await open(fx.groomer);
+    expect(api.calls).not.toContain("signatures");
+    expect([theirs.signatures, theirs.restFailure]).toEqual([[], undefined]);
+  });
+
   test("A contact that somebody else changed first is not overwritten", async () => {
     const { model, api } = await open();
     const carlos = model.contacts[1]!;
@@ -387,6 +433,25 @@ describe("A pet's page", () => {
   test("New photos belong to the latest visit that has begun", async () => {
     const { model } = await open();
     expect(model.latestVisit?.visitId).toBe("a-3");
+  });
+
+  test("Every photo of the pet is listed, the newest first, page after page", async () => {
+    const s = setup(fx.salon, [maria], 2);
+    const model = new PetModel(s.session, s.membership, "p-1", s.facts, { now: s.clock.read });
+    await model.load();
+    expect(model.photos?.map((one) => one.id)).toEqual(["f-1", "f-2"]);
+    await model.loadMorePhotos();
+    expect(model.photos?.map((one) => one.id)).toEqual(["f-1", "f-2", "f-3"]);
+    expect(model.hasMorePhotos).toBe(false);
+  });
+
+  test("A photo added without a visit is on the page", async () => {
+    const { model, api } = await open();
+    api.stored.add("u-1");
+    await api.apply({ kind: "addPhoto", petId: "p-1", photo: "report_card", uploadId: "u-1" }, "b-1", { key: "f-0", at: fx.morning });
+    model.tookFile();
+    await model.afterChange;
+    expect(model.photos?.[0]).toMatchObject({ id: "f-0", kind: "report_card" });
   });
 
   test("An alert is offered once, except one the salon writes itself", async () => {

@@ -1,5 +1,5 @@
 import type { Membership } from "./account";
-import type { ClientContact, ClientDetail, ClientRow, ClientsChange, Consent, ConsentKind, ConsentSource, ContactFields, SalonAgreement } from "./clients";
+import type { AgreementSignature, ClientContact, ClientDetail, ClientRow, ClientsChange, Consent, ConsentKind, ConsentSource, ContactFields, ListPage, SalonAgreement } from "./clients";
 import { isOffice, type SalonFacts, samePhone } from "./clientsList";
 import { ClientsSender, type ClientsWork, PageReader } from "./clientsSend";
 import { type Failure, failureOf } from "./failure";
@@ -7,17 +7,21 @@ import { Model } from "./model";
 import type { DayVisit } from "./salon";
 import type { Session } from "./session";
 
-/** Every visit of a client or a pet, read page by page. The server lists them oldest first and in no other order. */
-export async function everyVisit(session: Session, businessId: string, of: { clientId: string } | { petId: string }): Promise<DayVisit[]> {
-  const all: DayVisit[] = [];
+/** Every item of a list the server hands out page by page. */
+async function everyPage<T>(read: (cursor: string | undefined) => Promise<ListPage<T>>): Promise<T[]> {
+  const all: T[] = [];
   let cursor: string | undefined;
   do {
-    const page = await session.desk.clients.visits(of, cursor, businessId);
+    const page = await read(cursor);
     all.push(...page.items);
     cursor = page.next;
   } while (cursor !== undefined);
   return all;
 }
+
+/** Every visit of a client or a pet. The server lists them oldest first and in no other order. */
+export const everyVisit = (session: Session, businessId: string, of: { clientId: string } | { petId: string }): Promise<DayVisit[]> =>
+  everyPage((cursor) => session.desk.clients.visits(of, cursor, businessId));
 
 export interface ClientStart {
   /** For scenes: a change that is on its way. */
@@ -35,11 +39,12 @@ export class ClientModel extends Model {
   failure: Failure | undefined;
   isLoading = false;
   visits: DayVisit[] | undefined;
+  /** Every agreement of the salon, with the ones that are no longer signed. */
   agreements: SalonAgreement[] | undefined;
+  /** What this household signed, the newest first. Empty for a groomer, who has nothing to sign or to read here. */
+  signatures: AgreementSignature[] = [];
   /** Why the visits or the agreements could not be read, while the client could. */
   restFailure: Failure | undefined;
-  /** Who signed which agreement on this screen. The server has no list of earlier signatures. */
-  readonly signed = new Map<string, string>();
   readonly sender: ClientsSender;
 
   private readonly reader = new PageReader(() => this.read());
@@ -99,12 +104,16 @@ export class ClientModel extends Model {
   private async readRest(): Promise<void> {
     try {
       await this.facts.read();
-      const [visits, agreements] = await Promise.all([
-        everyVisit(this.session, this.salon.businessId, { clientId: this.clientId }),
-        this.session.desk.clients.agreements(this.salon.businessId),
+      const { businessId } = this.salon;
+      const { clients } = this.session.desk;
+      const [visits, agreements, signatures] = await Promise.all([
+        everyVisit(this.session, businessId, { clientId: this.clientId }),
+        this.canEdit ? clients.agreements(businessId) : [],
+        this.canEdit ? everyPage((cursor) => clients.signatures(this.clientId, cursor, businessId)) : [],
       ]);
       this.visits = visits;
       this.agreements = agreements;
+      this.signatures = signatures;
       this.restFailure = undefined;
     } catch (error) {
       this.restFailure = this.fell(error);
@@ -139,6 +148,22 @@ export class ClientModel extends Model {
       default:
         return false;
     }
+  }
+
+  /** The agreements a client can sign now. */
+  get toSign(): SalonAgreement[] {
+    return (this.agreements ?? []).filter((agreement) => !agreement.isRetired);
+  }
+
+  /** The latest signature under the text in force, for the whole household. */
+  signature(agreement: SalonAgreement): AgreementSignature | undefined {
+    return this.signatures.find((one) => one.versionId === agreement.versionId && one.petId === undefined);
+  }
+
+  /** Every signature that does not stand beside an agreement above: earlier ones, earlier texts and agreements no longer in use. */
+  get earlierSignatures(): AgreementSignature[] {
+    const shown = new Set(this.toSign.map((agreement) => this.signature(agreement)?.id));
+    return this.signatures.filter((one) => !shown.has(one.id));
   }
 
   get contacts(): ClientContact[] {
@@ -210,9 +235,9 @@ export class ClientModel extends Model {
     return rows.filter((row) => row.id !== this.clientId && !row.isArchived);
   }
 
-  noteSigned(agreementId: string, name: string): void {
-    this.signed.set(agreementId, name);
-    this.changed();
+  /** A signature was saved. The page reads itself again to show it. */
+  tookSignature(): void {
+    void this.reader.again();
   }
 
   private async change(work: ClientsWork, make: (client: ClientDetail) => ClientsChange): Promise<boolean> {

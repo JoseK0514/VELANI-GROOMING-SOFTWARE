@@ -28,6 +28,24 @@ private enum Sample {
         required: [RequiredPaper(kind: .vaccinationRecord, state: .submitted)]
     )
 
+    static let waiver = AgreementToSign(
+        id: "g-1",
+        name: TwoNames(en: "Grooming agreement", es: "Acuerdo de grooming"),
+        isRequired: true,
+        versionId: "v-2",
+        text: TwoNames(en: "Words.", es: "Palabras.")
+    )
+    static let retired = AgreementToSign(
+        id: "g-2", name: waiver.name, isRequired: true, isRetired: true, versionId: "w-1", text: waiver.text
+    )
+
+    static func signed(_ id: String, _ agreementId: String, _ versionId: String, daysAgo: Double) -> AgreementSignature {
+        AgreementSignature(
+            id: id, agreementId: agreementId, versionId: versionId, name: "María Santiago",
+            at: Fixture.morning.addingTimeInterval(-daysAgo * 86_400)
+        )
+    }
+
     static func contact(_ id: String, _ name: String, phone: String) -> ClientContact {
         ClientContact(
             id: id, name: name, phone: phone, channel: .sms, language: .es,
@@ -59,6 +77,15 @@ private struct Setup {
                 Fixture.visit("a-3", .inProgress),
                 Fixture.visit("a-4", .scheduled, minutes: 60 * 24 * 7),
             ]],
+            photos: ["p-1": [1, 2, 3].map {
+                PetPhoto(id: "f-\($0)", kind: .condition, at: Fixture.morning.addingTimeInterval(Double(-$0) * 86_400))
+            }],
+            signatures: ["c-1": [
+                Sample.signed("n-3", "g-1", "v-2", daysAgo: 5),
+                Sample.signed("n-2", "g-2", "w-1", daysAgo: 50),
+                Sample.signed("n-1", "g-1", "v-1", daysAgo: 90),
+            ]],
+            agreements: [Sample.waiver, Sample.retired],
             pageSize: pageSize
         ))
         let account = ScriptedAccount(person: Fixture.person(salons: [membership]))
@@ -231,6 +258,16 @@ struct ClientListTests {
         #expect(setup.api.searches.count == 3)
     }
 
+    @Test("A name is found with or without its accents", arguments: [
+        ("Maria", "María Santiago"), ("munoz", "Rosa Muñoz"), ("muñoz", "Rosa Muñoz"), ("santiágo", "María Santiago"),
+    ])
+    func accents(search: String, name: String) async {
+        let setup = Setup(clients: [Sample.maria, Sample.named("2", "Rosa Muñoz")])
+        let model = ClientListModel(session: setup.session, salon: setup.membership, search: search)
+        await model.load()
+        #expect(model.rows?.map(\.name) == [name])
+    }
+
     @Test("An answer to an older search never replaces a newer one")
     func older() async {
         let setup = Setup(clients: [Sample.maria, Sample.named("2", "Rosa Vélez")])
@@ -395,6 +432,45 @@ struct ClientPageTests {
         #expect(!model.canEdit)
     }
 
+    @Test("Who signed what is there when the page opens again")
+    func signatures() async {
+        let model = await Setup().client()
+        #expect(model.toSign.map(\.id) == ["g-1"])
+        #expect(model.signature(Sample.waiver)?.id == "n-3")
+        // An agreement no longer in use, and a text that has changed since.
+        #expect(model.earlierSignatures.map(\.id) == ["n-2", "n-1"])
+    }
+
+    @Test("A signature under an earlier text does not count for the one in force")
+    func inForce() async throws {
+        let setup = Setup()
+        let model = await setup.client()
+        let ticket = try await setup.api.openUpload("u-1", for: .signature, type: .png, size: 10, of: "b-1")
+        try await setup.api.sendFile(Data(count: 10), to: ticket) { _ in }
+        let sign = ClientsChange.sign(
+            clientId: "c-1", versionId: "v-2", contactId: nil, name: "Carlos Santiago", language: .es, method: .onDevice, uploadId: "u-1"
+        )
+        try await setup.api.apply(sign, of: "b-1", attempt: Attempt(key: "n-4", at: Fixture.morning))
+        model.tookSignature()
+        await model.afterChange?.value
+        #expect(model.signature(Sample.waiver)?.name == "Carlos Santiago")
+        var next = Sample.waiver
+        next.versionId = "v-3"
+        #expect(model.signature(next) == nil)
+        #expect(model.earlierSignatures.map(\.id) == ["n-3", "n-2", "n-1"])
+    }
+
+    @Test("Every signature is read, page after page, and a groomer asks for none")
+    func everySignature() async {
+        let model = await Setup(pageSize: 1).client()
+        #expect(model.signatures.count == 3)
+        let groomer = Setup(roles: Roles(groomer: true))
+        let theirs = await groomer.client()
+        #expect(!groomer.api.calls.contains(.signatures))
+        #expect(theirs.signatures.isEmpty)
+        #expect(theirs.restFailure == nil)
+    }
+
     @Test("A contact that somebody else changed first is not overwritten")
     func conflict() async throws {
         let setup = Setup()
@@ -483,6 +559,28 @@ struct PetPageTests {
     func photos() async {
         let model = await Setup().pet()
         #expect(model.latestVisit?.visitId == "a-3")
+    }
+
+    @Test("Every photo of the pet is listed, the newest first, page after page")
+    func everyPhoto() async {
+        let model = await Setup(pageSize: 2).pet()
+        #expect(model.photos?.map(\.id) == ["f-1", "f-2"])
+        await model.loadMorePhotos()
+        #expect(model.photos?.map(\.id) == ["f-1", "f-2", "f-3"])
+        #expect(!model.hasMorePhotos)
+    }
+
+    @Test("A photo added without a visit is on the page")
+    func withoutVisit() async throws {
+        let setup = Setup()
+        let model = await setup.pet()
+        let ticket = try await setup.api.openUpload("u-1", for: .photo, type: .jpeg, size: 10, of: "b-1")
+        try await setup.api.sendFile(Data(count: 10), to: ticket) { _ in }
+        let photo = ClientsChange.addPhoto(petId: "p-1", photo: .reportCard, uploadId: "u-1", visitId: nil)
+        try await setup.api.apply(photo, of: "b-1", attempt: Attempt(key: "f-0", at: Fixture.morning))
+        model.tookFile()
+        await model.afterChange?.value
+        #expect(model.photos?.first == PetPhoto(id: "f-0", kind: .reportCard, at: Fixture.morning))
     }
 
     @Test("An alert is offered once, except one the salon writes itself")

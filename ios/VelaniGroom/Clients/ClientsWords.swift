@@ -185,7 +185,7 @@ enum ClientWords {
     /// Why a list or a page could not be read.
     static func unread(_ failure: APIFailure) -> Notice {
         failure == .offline
-            ? Notice(head: String(localized: "No connection."), detail: String(localized: "This part needs a connection."))
+            ? Notice(head: String(localized: "No connection."), detail: String(localized: "This part opens once the connection is back."))
             : Notice(head: String(localized: "The server did not answer."), detail: String(localized: "Try again in a moment."))
     }
 }

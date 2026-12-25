@@ -155,7 +155,7 @@ enum SampleClients {
         id: "scene-waiver",
         name: TwoNames(en: "Grooming agreement", es: "Acuerdo de grooming"),
         isRequired: true,
-        versionId: "scene-waiver-1",
+        versionId: "scene-waiver-2",
         text: TwoNames(
             en: "The salon will call me before it changes the price or stops the groom.\n\nI told the salon about every health condition and past bite I know of.\n\nIf my pet needs a veterinarian, the salon may take my pet to the nearest one and I will pay for the visit.",
             es: "El salón me llamará antes de cambiar el precio o detener el grooming.\n\nLe informé al salón de toda condición de salud y mordida anterior que conozco.\n\nSi mi mascota necesita un veterinario, el salón puede llevarla al más cercano y yo pagaré la visita."
@@ -169,6 +169,25 @@ enum SampleClients {
         versionId: "scene-pickup-1",
         text: TwoNames(en: "Pets are picked up before closing.", es: "Las mascotas se recogen antes del cierre.")
     )
+
+    private static let photoPolicy = AgreementToSign(
+        id: "scene-photo-policy",
+        name: TwoNames(en: "Photo policy", es: "Política de fotos"),
+        isRequired: false,
+        isRetired: true,
+        versionId: "scene-photo-policy-1",
+        text: TwoNames(en: "The salon asks before it takes a photo.", es: "El salón pregunta antes de tomar una foto.")
+    )
+
+    private static func signature(_ id: String, _ agreementId: String, _ versionId: String, _ name: String, _ fromNow: Int) -> AgreementSignature {
+        AgreementSignature(id: id, agreementId: agreementId, versionId: versionId, name: name, at: day(fromNow))
+    }
+
+    private static let signatures = [
+        signature("scene-signature-3", waiver.id, "scene-waiver-2", maria.name, -56),
+        signature("scene-signature-2", photoPolicy.id, photoPolicy.versionId, carlos.name, -98),
+        signature("scene-signature-1", waiver.id, "scene-waiver-1", maria.name, -196),
+    ]
 
     // MARK: Pets in full
 
@@ -285,16 +304,22 @@ enum SampleClients {
         cards: [max.id: maxCard],
         notes: [max.id: maxNotes],
         photos: [
-            SampleDay.max.id: [
-                PetPhoto(id: "scene-photo-before", kind: .condition, at: SampleDay.at(9, 15)),
+            max.id: [
                 PetPhoto(id: "scene-photo-after", kind: .reportCard, at: SampleDay.at(10, 40)),
+                PetPhoto(id: "scene-photo-before", kind: .condition, at: SampleDay.at(9, 15)),
+                PetPhoto(id: "scene-photo-older", kind: .reportCard, at: day(-56, 11)),
             ],
         ],
-        agreements: [waiver, latePickup],
+        signatures: [
+            maria.id: signatures,
+            long.id: [signature("scene-signature-long", waiver.id, "scene-waiver-1", long.name, -196)],
+        ],
+        agreements: [waiver, photoPolicy, latePickup],
         services: services,
         addresses: [
             "scene-photo-before": stored("before", dog(fur: 0xB98A5A, ears: 0x93683D)),
             "scene-photo-after": stored("after", dog(fur: 0xC99A69, ears: 0xA5764A)),
+            "scene-photo-older": stored("older", dog(fur: 0xB98A5A, ears: 0x93683D)),
             "scene-document": stored("record", paper),
             "scene-document-2": stored("record", paper),
             "scene-document-3": stored("record", paper),

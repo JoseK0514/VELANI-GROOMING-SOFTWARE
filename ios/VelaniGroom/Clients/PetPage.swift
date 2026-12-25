@@ -8,6 +8,8 @@ enum PetSheet: Identifiable {
     case prices
     case document(FileModel? = nil)
     case review(PetDocument)
+    /// The document to look at, for a person who does not decide about it.
+    case paper(PetDocument)
     case photo(FileModel? = nil)
     case picture(PetPhoto)
     case status(PetStatus)
@@ -21,6 +23,7 @@ enum PetSheet: Identifiable {
         case .prices: "prices"
         case .document: "document"
         case .review(let document): "review-\(document.id)"
+        case .paper(let document): "paper-\(document.id)"
         case .photo: "photo"
         case .picture(let photo): "picture-\(photo.id)"
         case .status(let status): "status-\(status.rawValue)"
@@ -97,7 +100,6 @@ struct PetPage: View {
 
     private var info: ScreenInfo {
         ScreenInfo(title: String(localized: "About this page"), items: [
-            .init(head: String(localized: "Photos"), text: String(localized: "A photo belongs to a visit. The first one can be added once the pet checks in.")),
             .init(head: String(localized: "Prices"), text: String(localized: "A service with no price here has the salon's price for the pet's size.")),
         ])
     }
@@ -211,39 +213,45 @@ struct PetPage: View {
     // MARK: Photos
 
     private var photos: some View {
-        ClientsPart(title: String(localized: "Photos"), action: "Add a photo", onAct: model.latestVisit == nil ? nil : open(.photo())) {
-            if let visit = model.latestVisit, let zone = model.facts.zone {
-                VStack(alignment: .leading, spacing: Metrics.space12) {
-                    ClientsLine("From the visit on \(ClientWords.date(visit.at, in: zone))")
-                    if visit.photos.isEmpty {
-                        ClientsLine("No photos of this visit yet.")
-                    } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Metrics.space12, alignment: .top)], spacing: Metrics.space12) {
-                            ForEach(visit.photos) { photo in
-                                VStack(alignment: .leading, spacing: Metrics.space4) {
-                                    ClientsPicture(
-                                        session: model.session,
-                                        salon: model.salon,
-                                        file: .photo(photo.id),
-                                        label: "\(photo.kind.name), \(DayWords.time(photo.at, in: zone))",
-                                        onOpen: { sheet = .picture(photo) }
-                                    )
+        ClientsPart(title: String(localized: "Photos"), action: "Add a photo", onAct: model.photos == nil ? nil : open(.photo())) {
+            if let photos = model.photos, let zone = model.facts.zone {
+                if photos.isEmpty {
+                    ClientsLine("No photos yet.")
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Metrics.space12, alignment: .top)], spacing: Metrics.space12) {
+                        ForEach(photos) { photo in
+                            let day = ClientWords.date(photo.at, in: zone)
+                            VStack(alignment: .leading, spacing: Metrics.space4) {
+                                ClientsPicture(
+                                    session: model.session,
+                                    salon: model.salon,
+                                    file: .photo(photo.id),
+                                    label: "\(photo.kind.name), \(day), \(DayWords.time(photo.at, in: zone))",
+                                    onOpen: { sheet = .picture(photo) }
+                                )
+                                VStack(alignment: .leading, spacing: 0) {
                                     Text(verbatim: photo.kind.name)
                                         .font(.subheadline)
-                                        .foregroundStyle(Palette.secondaryText.color)
-                                        .padding(.horizontal, Metrics.space4)
-                                        .accessibilityHidden(true)
+                                    Text(verbatim: day)
+                                        .font(.footnote)
                                 }
-                                .transition(.opacity)
+                                .foregroundStyle(Palette.secondaryText.color)
+                                .padding(.horizontal, Metrics.space4)
+                                .accessibilityHidden(true)
                             }
+                            .transition(.opacity)
                         }
-                        .animation(.easeOut(duration: 0.24), value: visit.photos.map(\.id))
                     }
+                    .animation(.easeOut(duration: 0.24), value: photos.map(\.id))
                 }
-            } else if model.hasReadVisits {
-                ClientsLine("No photos yet.")
             } else if model.restFailure == nil {
                 ClientsHeldRows(count: 1, label: "Getting the photos")
+            }
+            if model.hasMorePhotos {
+                ClientsLink(model.isLoadingPhotos ? "Getting older photos" : "Show older photos") {
+                    Task { await model.loadMorePhotos() }
+                }
+                .disabled(model.isLoadingPhotos)
             }
         }
     }
@@ -269,7 +277,7 @@ struct PetPage: View {
                 if !detail.documents.isEmpty {
                     ClientsRows(detail.documents) { document in
                         let line = document.state.line(expiresOn: document.expiresOn)
-                        ClientsRow(onOpen: edit(.review(document))) {
+                        ClientsRow(onOpen: edit(.review(document)) ?? open(.paper(document))) {
                             ClientsLines(title: document.title, isStrong: false, lines: [
                                 .init(text: line.text, tone: line.tone),
                                 document.state == .rejected ? document.rejectionReason.map { .init(text: $0) } : nil,
@@ -358,6 +366,10 @@ struct PetPage: View {
         case .prices: PetPricesSheet(model: model, done: done)
         case .document(let file): AddDocumentSheet(model: model, file: file, done: done)
         case .review(let document): ReviewDocumentSheet(model: model, document: document, done: done)
+        case .paper(let document):
+            ClientsSheet(title: document.title, text: document.state.line(expiresOn: document.expiresOn).text) {
+                ClientsPicture(session: model.session, salon: model.salon, file: .document(document.id), label: document.title, isWhole: true)
+            }
         case .photo(let file): AddPhotoSheet(model: model, file: file, done: done)
         case .picture(let photo):
             ClientsSheet(

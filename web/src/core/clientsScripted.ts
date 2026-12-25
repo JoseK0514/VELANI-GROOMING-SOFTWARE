@@ -1,4 +1,5 @@
 import type {
+  AgreementSignature,
   ClientContact,
   ClientDetail,
   ClientRow,
@@ -38,7 +39,8 @@ export type ClientsCall =
   | "pet"
   | "groomCard"
   | "notes"
-  | "visitPhotos"
+  | "signatures"
+  | "photos"
   | "fileAddress"
   | "createClient"
   | "addPet"
@@ -53,14 +55,20 @@ export interface ClientsScript {
   visits?: Record<string, DayVisit[]>;
   cards?: Record<string, GroomCard>;
   notes?: Record<string, PetNote[]>;
+  /** Photos by pet, the newest first. */
   photos?: Record<string, PetPhoto[]>;
+  /** Signatures by client, the newest first. */
+  signatures?: Record<string, AgreementSignature[]>;
   agreements?: SalonAgreement[];
   services?: SalonService[];
   /** The address each file opens at. */
   addresses?: Record<string, string>;
-  /** How many clients one page of the list holds. */
+  /** How many clients, notes, photos or signatures one page holds. */
   pageSize?: number;
 }
+
+/** A name the way the server compares it: without capitals or accents. */
+const plain = (text: string): string => text.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
 
 export class ScriptedClients implements ClientsAPI {
   readonly calls: ClientsCall[] = [];
@@ -75,7 +83,8 @@ export class ScriptedClients implements ClientsAPI {
   readonly allPets: Map<string, PetDetail>;
   private readonly script: ClientsScript;
   private readonly notesByPet: Map<string, PetNote[]>;
-  private readonly photosByVisit: Map<string, PetPhoto[]>;
+  private readonly photosByPet: Map<string, PetPhoto[]>;
+  private readonly signaturesByClient: Map<string, AgreementSignature[]>;
   private readonly failures = new Map<ClientsCall, Failure>();
   private readonly holds = new Map<ClientsCall, Promise<void>>();
   private readonly applied = new Set<string>();
@@ -86,7 +95,8 @@ export class ScriptedClients implements ClientsAPI {
     this.allClients = new Map((script.clients ?? []).map((client) => [client.id, client]));
     this.allPets = new Map((script.pets ?? []).map((pet) => [pet.pet.id, pet]));
     this.notesByPet = new Map(Object.entries(script.notes ?? {}));
-    this.photosByVisit = new Map(Object.entries(script.photos ?? {}));
+    this.photosByPet = new Map(Object.entries(script.photos ?? {}));
+    this.signaturesByClient = new Map(Object.entries(script.signatures ?? {}));
   }
 
   /** Makes every later call of this kind fail, until `succeed` undoes it. */
@@ -133,23 +143,27 @@ export class ScriptedClients implements ClientsAPI {
     return { id: client.id, name: client.name, isArchived: client.isArchived, phone: client.contacts.find((one) => one.isPrimary)?.phone, pets: client.pets };
   }
 
+  private page<T>(all: T[], cursor: string | undefined): ListPage<T> {
+    const from = Number(cursor ?? 0);
+    const to = from + (this.script.pageSize ?? 50);
+    return { items: all.slice(from, to), next: all.length > to ? String(to) : undefined };
+  }
+
   clients(search: string, cursor: string | undefined): Promise<ListPage<ClientRow>> {
     return this.run("clients", () => {
       this.searches.push(search);
-      const text = search.toLowerCase();
+      const text = plain(search);
       const digits = /^[\d\s()+.-]+$/.test(search) ? search.replace(/\D/g, "") : "";
       const found = [...this.allClients.values()]
         .filter((client) => client.mergedInto === undefined)
         .filter(
           (client) =>
             text === "" ||
-            [client.name, ...client.contacts.map((one) => one.name), ...client.pets.map((pet) => pet.name)].some((name) => name.toLowerCase().includes(text)) ||
+            [client.name, ...client.contacts.map((one) => one.name), ...client.pets.map((pet) => pet.name)].some((name) => plain(name).includes(text)) ||
             (digits.length >= 3 && client.contacts.some((one) => one.phone?.includes(digits))),
         )
         .sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
-      const from = Number(cursor ?? 0);
-      const size = this.script.pageSize ?? 50;
-      return { items: found.slice(from, from + size).map((client) => this.row(client)), next: found.length > from + size ? String(from + size) : undefined };
+      return this.page(found.map((client) => this.row(client)), cursor);
     });
   }
 
@@ -169,6 +183,10 @@ export class ScriptedClients implements ClientsAPI {
     return this.run("agreements", () => this.script.agreements ?? []);
   }
 
+  signatures(clientId: string, cursor: string | undefined): Promise<ListPage<AgreementSignature>> {
+    return this.run("signatures", () => this.page(this.signaturesByClient.get(clientId) ?? [], cursor));
+  }
+
   services(): Promise<SalonService[]> {
     return this.run("services", () => this.script.services ?? []);
   }
@@ -181,12 +199,12 @@ export class ScriptedClients implements ClientsAPI {
     return this.run("groomCard", () => this.script.cards?.[petId] ?? { earlier: [] });
   }
 
-  notes(petId: string): Promise<ListPage<PetNote>> {
-    return this.run("notes", () => ({ items: this.notesByPet.get(petId) ?? [] }));
+  notes(petId: string, cursor: string | undefined): Promise<ListPage<PetNote>> {
+    return this.run("notes", () => this.page(this.notesByPet.get(petId) ?? [], cursor));
   }
 
-  visitPhotos(visitId: string): Promise<PetPhoto[]> {
-    return this.run("visitPhotos", () => this.photosByVisit.get(visitId) ?? []);
+  photos(petId: string, cursor: string | undefined): Promise<ListPage<PetPhoto>> {
+    return this.run("photos", () => this.page(this.photosByPet.get(petId) ?? [], cursor));
   }
 
   fileAddress(file: FileRef): Promise<string> {
@@ -355,9 +373,14 @@ export class ScriptedClients implements ClientsAPI {
           ...client,
           consents: [...client.consents, { kind: change.consent, granted: change.granted, source: change.source, at: attempt.at, contactId: change.contactId }],
         }));
-      case "sign":
+      case "sign": {
         this.keep(change.uploadId);
+        const agreement = this.script.agreements?.find((one) => one.versionId === change.versionId);
+        if (!agreement) throw fail({ kind: "invalid", fields: ["agreementVersionId"] });
+        const signature: AgreementSignature = { id: attempt.key, agreementId: agreement.id, versionId: change.versionId, name: change.name, at: attempt.at };
+        this.signaturesByClient.set(change.clientId, [signature, ...(this.signaturesByClient.get(change.clientId) ?? [])]);
         return;
+      }
       case "editPet":
       case "setPetStatus":
         return this.editPet(change.petId, (detail) => {
@@ -382,7 +405,7 @@ export class ScriptedClients implements ClientsAPI {
       }
       case "addPhoto": {
         this.keep(change.uploadId);
-        this.photosByVisit.set(change.visitId, [...(this.photosByVisit.get(change.visitId) ?? []), { id: attempt.key, kind: change.photo, at: attempt.at }]);
+        this.photosByPet.set(change.petId, [{ id: attempt.key, kind: change.photo, at: attempt.at }, ...(this.photosByPet.get(change.petId) ?? [])]);
         return;
       }
       case "addDocument":

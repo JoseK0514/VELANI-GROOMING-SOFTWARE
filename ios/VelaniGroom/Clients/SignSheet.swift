@@ -116,7 +116,7 @@ struct SignSheet: View {
         }
         guard saved else { return }
         done = String(localized: "Signed by \(contact.name)")
-        model.noteSigned(agreement.id, by: contact.name)
+        model.tookSignature()
     }
 }
 

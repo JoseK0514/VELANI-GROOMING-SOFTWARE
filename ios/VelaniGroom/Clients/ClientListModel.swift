@@ -156,12 +156,28 @@ extension ClientsAPI {
         try await clients(matching: ClientEntry.phoneDigits(phone), after: nil, of: businessId).items
     }
 
-    /// Every visit of a client or a pet, read page by page. The server lists them oldest first and in no other order.
+    /// Every visit of a client or a pet. The server lists them oldest first and in no other order.
     func everyVisit(_ whose: VisitsOf, of businessId: String) async throws(APIFailure) -> [DayVisit] {
-        var all: [DayVisit] = []
+        try await everyPage { cursor async throws(APIFailure) -> ListPage<DayVisit> in
+            try await visits(whose, after: cursor, of: businessId)
+        }
+    }
+
+    /// Everything a household signed, the newest first.
+    func everySignature(_ clientId: String, of businessId: String) async throws(APIFailure) -> [AgreementSignature] {
+        try await everyPage { cursor async throws(APIFailure) -> ListPage<AgreementSignature> in
+            try await signatures(clientId, after: cursor, of: businessId)
+        }
+    }
+
+    /// Every item of a list the server hands out page by page.
+    private func everyPage<Item: Equatable & Sendable>(
+        _ read: @Sendable (String?) async throws(APIFailure) -> ListPage<Item>
+    ) async throws(APIFailure) -> [Item] {
+        var all: [Item] = []
         var cursor: String?
         repeat {
-            let page = try await visits(whose, after: cursor, of: businessId)
+            let page = try await read(cursor)
             all += page.items
             cursor = page.next
         } while cursor != nil

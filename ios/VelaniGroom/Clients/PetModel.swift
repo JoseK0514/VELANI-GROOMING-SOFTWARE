@@ -5,11 +5,10 @@ import Observation
 @MainActor
 @Observable
 final class PetModel {
-    /// The photos of one visit.
-    struct VisitPhotos: Equatable {
+    /// The visit a new photo belongs to.
+    struct LatestVisit: Equatable {
         var visitId: String
         var at: Date
-        var photos: [PetPhoto]
     }
 
     /// What the row on the client's page knew, shown until the rest is read.
@@ -21,13 +20,15 @@ final class PetModel {
     private(set) var card: GroomCard?
     private(set) var notes: [PetNote]?
     private(set) var services: [PricedService]?
+    /// The newest first.
+    private(set) var photos: [PetPhoto]?
     /// The latest visit that has begun. New photos belong to it. Nil when there is none.
-    private(set) var latestVisit: VisitPhotos?
-    /// Whether that visit was looked for, so the page can say that there are no photos.
-    private(set) var hasReadVisits = false
+    private(set) var latestVisit: LatestVisit?
     private(set) var restFailure: APIFailure?
     private(set) var isLoadingNotes = false
+    private(set) var isLoadingPhotos = false
     private var nextNotes: String?
+    private var nextPhotos: String?
 
     let session: Session
     let salon: Membership
@@ -100,16 +101,10 @@ final class PetModel {
             nextNotes = notes.next
             services = try await clients.services(of: businessId)
             let begun = try await clients.everyVisit(.pet(pet.id), of: businessId).last(where: \.hasBegun)
-            if let begun {
-                latestVisit = VisitPhotos(
-                    visitId: begun.id,
-                    at: begun.dropOffFrom,
-                    photos: try await clients.visitPhotos(begun.id, of: businessId)
-                )
-            } else {
-                latestVisit = nil
-            }
-            hasReadVisits = true
+            latestVisit = begun.map { LatestVisit(visitId: $0.id, at: $0.dropOffFrom) }
+            let photos = try await clients.photos(pet.id, after: nil, of: businessId)
+            self.photos = photos.items
+            nextPhotos = photos.next
             restFailure = nil
         } catch {
             restFailure = fell(error)
@@ -136,6 +131,22 @@ final class PetModel {
             restFailure = fell(error)
         }
         isLoadingNotes = false
+    }
+
+    var hasMorePhotos: Bool { nextPhotos != nil }
+
+    func loadMorePhotos() async {
+        guard let nextPhotos, !isLoadingPhotos, !isLoading else { return }
+        isLoadingPhotos = true
+        do {
+            let page = try await session.desk.clients.photos(petId, after: nextPhotos, of: salon.businessId)
+            photos = (photos ?? []) + page.items
+            self.nextPhotos = page.next
+            restFailure = nil
+        } catch {
+            restFailure = fell(error)
+        }
+        isLoadingPhotos = false
     }
 
     /// Whether the client said yes to photos of this pet for this use. A later answer about this pet counts over one for all.

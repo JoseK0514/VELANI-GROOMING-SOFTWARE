@@ -10,6 +10,7 @@ clientsNewSaving
 clientsNewSaved
 clientsNewAnswersLeft
 clientsClient
+clientsClientEnd large
 clientsClientLoading
 clientsClientGroomer
 clientsLongNames large
@@ -21,6 +22,7 @@ clientsSign
 clientsSigned
 clientsMerge
 clientsPet large
+clientsPetEnd large
 clientsPetLoading
 clientsPetNew
 clientsPetGroomer
@@ -31,6 +33,7 @@ clientsAlertRemoving
 clientsAlertRemoved
 clientsPrices
 clientsReview large
+clientsPaper
 clientsDocument
 clientsDocumentSending
 clientsDocumentFailed

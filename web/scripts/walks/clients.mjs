@@ -110,7 +110,18 @@ export default async function add({ walk, open, desktop, phone }) {
     await save.click();
     await says(page, "Signed by María Santiago");
     await gone(page);
-    await page.getByText("Signed by María Santiago").waitFor();
+    await page.locator("section, .part").filter({ has: page.getByRole("heading", { name: "Earlier signatures" }) }).getByRole("listitem").nth(2).waitFor();
+  });
+
+  await walk("clients: a groomer opens a document to read it only, and a photo needs no visit", desktop, async (page) => {
+    await open(page, "clientsPetGroomer");
+    await page.getByRole("button", { name: /^Vaccination record/ }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("img", { name: /Vaccination record/ }).waitFor();
+    if (await dialog.getByRole("button", { name: "Accept the document" }).isVisible()) throw new Error("a groomer is asked to accept it");
+    await open(page, "clientsPetNew");
+    await page.getByRole("button", { name: "Add a photo" }).click();
+    await dialog.getByRole("button", { name: "Save the photo" }).waitFor();
   });
 
   await walk("clients: a groomer gets no action the server refuses", desktop, async (page) => {
@@ -147,7 +158,7 @@ export default async function add({ walk, open, desktop, phone }) {
 
   for (const [name, width] of [["390", 390], ["320", 320]]) {
     await walk(`clients: nothing is wider than a ${name} px screen, or cut`, { width, height: 720 }, async (page) => {
-      for (const scene of ["clients", "clientsLongNames", "clientsPetLongNames", "clientsClient", "clientsPet", "clientsNewSamePhone", "clientsPrices", "clientsSign", "clientsDocumentFailed", "clientsContactSaved"]) {
+      for (const scene of ["clients", "clientsLongNames", "clientsPetLongNames", "clientsClient", "clientsPet", "clientsPaper", "clientsNewSamePhone", "clientsPrices", "clientsSign", "clientsDocumentFailed", "clientsContactSaved"]) {
         for (const language of ["en", "es"]) {
           await page.goto(page.url().startsWith("http") ? new URL(`/scenes/${scene}?lang=${language}`, page.url()).href : "about:blank");
           if (page.url() === "about:blank") await open(page, scene);

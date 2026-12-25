@@ -154,20 +154,22 @@ struct ClientsFileField: View {
     }
 
     private var ways: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // The picker draws its words away from the main actor, so they are read here.
+        let isFirst = model.file == nil
+        return VStack(alignment: .leading, spacing: 0) {
             // A simulator has no camera.
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 ClientsLink("Take a photo") { openCamera() }
             }
             PhotosPicker(selection: $picked, matching: .images, preferredItemEncoding: .current) {
-                Text(model.file == nil ? "Choose a photo" : "Choose another photo")
+                Text(isFirst ? "Choose a photo" : "Choose another photo")
                     .font(.body)
                     .padding(.horizontal, Metrics.space4)
                     .frame(minHeight: Metrics.minimumTarget)
                     .contentShape(Rectangle())
             }
             .tint(Palette.accentText.color)
-            ClientsLink(model.file == nil ? "Choose a file" : "Choose another file") { isChoosingFile = true }
+            ClientsLink(isFirst ? "Choose a file" : "Choose another file") { isChoosingFile = true }
         }
         .padding(.leading, -Metrics.space4)
     }

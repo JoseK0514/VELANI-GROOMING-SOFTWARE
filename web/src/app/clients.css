@@ -298,6 +298,10 @@
   font: var(--sub);
   color: var(--secondary);
 }
+.photos small {
+  display: block;
+  font: var(--foot);
+}
 .picture {
   display: flex;
   flex-direction: column;

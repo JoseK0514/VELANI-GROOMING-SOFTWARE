@@ -20,6 +20,7 @@ enum ClientsScenes {
         "clientsNewAnswersLeft": { scene(form: elena(), answersLeft: true) },
         // A client's page
         "clientsClient": { scene(maria) },
+        "clientsClientEnd": { atPart(scene(maria), 0.62) },
         "clientsClientLoading": { scene(maria, waiting: [.client]) },
         "clientsClientGroomer": { scene(maria, as: DebugScene.groomerOnly) },
         "clientsLongNames": { scene([.client(SampleClients.long.id)]) },
@@ -34,6 +35,7 @@ enum ClientsScenes {
         "clientsMerge": { scene([.client(SampleClients.twin.id)], client: .merge) },
         // A pet's page
         "clientsPet": { scene(max) },
+        "clientsPetEnd": { atPart(scene(max), 0.55) },
         "clientsPetLoading": { scene(max, waiting: [.pet]) },
         "clientsPetNew": { scene(maria + [.pet(client: SampleClients.maria.id, pet: SampleClients.lola.id)]) },
         "clientsPetGroomer": { scene(max, as: DebugScene.groomerOnly) },
@@ -46,6 +48,7 @@ enum ClientsScenes {
         "clientsAlertRemoved": { scene(max, pet: .removeAlert(SampleClients.bites), done: String(localized: "Alert removed")) },
         "clientsPrices": { scene(max, pet: .prices) },
         "clientsReview": { scene(max, pet: .review(SampleClients.submitted)) },
+        "clientsPaper": { scene(max, as: DebugScene.groomerOnly, pet: .paper(SampleClients.submitted)) },
         // Files
         "clientsDocument": { scene(max, file: .document) { file($0, .document, record) } },
         "clientsDocumentSending": { scene(max, file: .document) { file($0, .document, record, step: .sending, progress: 0.6) } },
@@ -89,6 +92,11 @@ enum ClientsScenes {
             session: session, salon: DebugScene.ownerSalon, purpose: purpose, redraw: { _, _ in nil },
             file: file, step: step, progress: progress, problem: problem, failure: failure
         )
+    }
+
+    /// The same screen further down, for what does not fit in one picture.
+    private static func atPart(_ screen: AnyView, _ share: CGFloat) -> AnyView {
+        AnyView(screen.defaultScrollAnchor(UnitPoint(x: 0.5, y: share)))
     }
 
     /// The four tabs with Clients in front.

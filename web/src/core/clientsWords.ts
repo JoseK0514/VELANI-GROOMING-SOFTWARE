@@ -327,6 +327,6 @@ export function fileNotice(failure: Failure, work: ClientsWork): Notice {
 /** Why a list or a page could not be read. */
 export function unreadNotice(failure: Failure): Notice {
   return failure.kind === "offline"
-    ? { head: t("No connection."), detail: t("This part needs a connection.") }
+    ? { head: t("No connection."), detail: t("This part opens once the connection is back.") }
     : { head: t("The server did not answer."), detail: t("Try again in a moment.") };
 }

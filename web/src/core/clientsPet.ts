@@ -20,13 +20,6 @@ export interface PetStart {
   onChange?: () => void;
 }
 
-/** The photos of one visit. */
-export interface VisitPhotos {
-  visitId: string;
-  at: Date;
-  photos: PetPhoto[];
-}
-
 /** One pet: what staff must know, how the last grooms went, and its papers. */
 export class PetModel extends Model {
   /** What the row on the client's page knew, shown until the rest is read. */
@@ -38,15 +31,17 @@ export class PetModel extends Model {
   card: GroomCard | undefined;
   notes: PetNote[] | undefined;
   services: SalonService[] | undefined;
+  /** The newest first. */
+  photos: PetPhoto[] | undefined;
   /** The latest visit that has begun. New photos belong to it. Undefined when there is none. */
-  latestVisit: VisitPhotos | undefined;
-  /** Whether that visit was looked for, so the page can say that there are no photos. */
-  hasReadVisits = false;
+  latestVisit: { visitId: string; at: Date } | undefined;
   restFailure: Failure | undefined;
   isLoadingNotes = false;
+  isLoadingPhotos = false;
   readonly sender: ClientsSender;
 
   private nextNotes: string | undefined;
+  private nextPhotos: string | undefined;
   private readonly reader = new PageReader(() => this.read());
   private readonly now: () => Date;
   private readonly onChange: () => void;
@@ -111,10 +106,11 @@ export class PetModel extends Model {
     const { clients } = this.session.desk;
     try {
       await this.facts.read();
-      const [client, card, notes, services, visits] = await Promise.all([
+      const [client, card, notes, photos, services, visits] = await Promise.all([
         clients.client(pet.clientId, businessId),
         clients.groomCard(pet.id, businessId),
         clients.notes(pet.id, undefined, businessId),
+        clients.photos(pet.id, undefined, businessId),
         clients.services(businessId),
         everyVisit(this.session, businessId, { petId: pet.id }),
       ]);
@@ -122,10 +118,11 @@ export class PetModel extends Model {
       this.card = card;
       this.notes = notes.items;
       this.nextNotes = notes.next;
+      this.photos = photos.items;
+      this.nextPhotos = photos.next;
       this.services = services;
       const begun = visits.filter(hasBegun).at(-1);
-      this.latestVisit = begun ? { visitId: begun.id, at: begun.dropOffFrom, photos: await clients.visitPhotos(begun.id, businessId) } : undefined;
-      this.hasReadVisits = true;
+      this.latestVisit = begun ? { visitId: begun.id, at: begun.dropOffFrom } : undefined;
       this.restFailure = undefined;
     } catch (error) {
       this.restFailure = this.fell(error);
@@ -156,6 +153,26 @@ export class PetModel extends Model {
       this.restFailure = this.fell(error);
     }
     this.isLoadingNotes = false;
+    this.changed();
+  }
+
+  get hasMorePhotos(): boolean {
+    return this.nextPhotos !== undefined;
+  }
+
+  async loadMorePhotos(): Promise<void> {
+    if (!this.nextPhotos || this.isLoadingPhotos || this.isLoading) return;
+    this.isLoadingPhotos = true;
+    this.changed();
+    try {
+      const page = await this.session.desk.clients.photos(this.petId, this.nextPhotos, this.salon.businessId);
+      this.photos = [...(this.photos ?? []), ...page.items];
+      this.nextPhotos = page.next;
+      this.restFailure = undefined;
+    } catch (error) {
+      this.restFailure = this.fell(error);
+    }
+    this.isLoadingPhotos = false;
     this.changed();
   }
 

@@ -46,6 +46,8 @@ extension BookingRefusal {
                 if field.path == "serviceDate", field.code == "past" { self = .past; return }
                 if field.path == "serviceDate", field.code == "closed" { self = .closed; return }
                 if field.path.hasPrefix("serviceIds"), field.code == "no_price" { self = .noPrice; return }
+                // The hours changed since the window was shown, and it no longer fits that day.
+                if field.path == "dropOff.windowId", field.code == "outside_hours" { self = .wayNotOffered; return }
             }
             return nil
         default: return nil
