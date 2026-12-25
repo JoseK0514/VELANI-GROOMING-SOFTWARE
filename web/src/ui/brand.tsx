@@ -5,14 +5,15 @@ import logo from "@/brand/PomBop-Espresso.svg";
 import logoOnDark from "@/brand/PomBop-Ivory.svg";
 import velo from "@/brand/Velo-Espresso.svg";
 import veloOnDark from "@/brand/Velo-Ivory.svg";
-import { type Artwork, brandName, logoArt, nameTop, startingWidth, veloArt } from "@/core/brand";
+import { type Artwork, brandName, logoArt, veloArt } from "@/core/brand";
 import * as motion from "@/core/motion";
 import type { Step } from "@/core/motion";
 import { type Playing, run, useLessMotion } from "./motion";
 
 /**
  * The official artwork: espresso on a light page, ivory on a dark one. Every
- * place that shows PomBop or Velo takes it from here.
+ * place that shows PomBop or Velo takes it from here. Where a file lies in its
+ * box is in globals.css: the page from the server may carry no style of its own.
  */
 
 const files = {
@@ -21,11 +22,6 @@ const files = {
 } as const;
 
 const percent = (part: number, whole: number) => `${(part / whole) * 100}%`;
-
-/** Lays the file so that what is drawn fills the box, and the file's empty border takes no room. */
-function inPlace({ file, drawn: [left, top, width, height] }: Artwork): CSSProperties {
-  return { left: percent(-left, width), top: percent(-top, height), width: percent(file[0], width), height: percent(file[1], height) };
-}
 
 /** Moves the picture so that Velo is where the step says. */
 function moved({ file, velo: [left, top, width, height] }: Artwork, step: Step): CSSProperties {
@@ -47,7 +43,7 @@ function Picture({ of, alt = "", style, className, ref }: { of: keyof typeof fil
 }
 
 /** A picture whose Velo moves for a moment, then stands still. With less motion it fades in at rest. */
-function Moving({ of, seconds, step, play = true, at, clip }: Playing & { of: keyof typeof files; seconds: number; step: (time: number) => Step; clip?: string }) {
+function Moving({ of, seconds, step, play = true, at, part }: Playing & { of: keyof typeof files; seconds: number; step: (time: number) => Step; part?: string }) {
   const less = useLessMotion();
   const [isOver, setIsOver] = useState(false);
   const picture = useRef<HTMLElement>(null);
@@ -60,24 +56,20 @@ function Moving({ of, seconds, step, play = true, at, clip }: Playing & { of: ke
     return run(element.parentElement, seconds, (time) => Object.assign(element.style, moved(art, step(time))), () => setIsOver(true));
   }, [plays, seconds, step, art]);
   const fades = at === undefined && play && less;
-  return <Picture ref={picture} of={of} className={fades ? "motion-fades" : undefined} style={{ ...inPlace(art), ...moved(art, step(at ?? (plays ? 0 : seconds))), clipPath: clip }} />;
+  return <Picture ref={picture} of={of} className={[part, fades ? "motion-fades" : ""].filter(Boolean).join(" ") || undefined} style={moved(art, step(at ?? (plays ? 0 : seconds)))} />;
 }
-
-const shape = ({ drawn }: Artwork): CSSProperties => ({ aspectRatio: `${drawn[2]} / ${drawn[3]}` });
 
 /** The logo, Velo over the lettering. When it `arrives`, Velo trots onto the name, which is there from the start. */
 export function Wordmark({ arrives = false, at }: { arrives?: boolean; at?: number }) {
-  const art = logoArt;
-  const feet = percent(art.file[1] - nameTop, art.file[1]);
   return (
-    <span className="brand-art wordmark" style={shape(art)}>
+    <span className="brand-art logo-art wordmark">
       {arrives || at !== undefined ? (
         <>
-          <Picture of="logo" alt={brandName} style={{ ...inPlace(art), clipPath: `inset(${percent(nameTop, art.file[1])} 0 0 0)` }} />
-          <Moving of="logo" seconds={motion.lengths.veloArrives} step={motion.veloArrives} at={at} clip={`inset(0 0 ${feet} 0)`} />
+          <Picture of="logo" alt={brandName} className="logo-name" />
+          <Moving of="logo" seconds={motion.lengths.veloArrives} step={motion.veloArrives} at={at} part="logo-velo" />
         </>
       ) : (
-        <Picture of="logo" alt={brandName} style={inPlace(art)} />
+        <Picture of="logo" alt={brandName} />
       )}
     </span>
   );
@@ -86,21 +78,21 @@ export function Wordmark({ arrives = false, at }: { arrives?: boolean; at?: numb
 /** Velo alone, for a place too narrow for the logo. */
 export function BrandSymbol() {
   return (
-    <span className="brand-art brand-symbol" style={shape(veloArt)}>
-      <Picture of="velo" alt={brandName} style={inPlace(veloArt)} />
+    <span className="brand-art velo-art brand-symbol">
+      <Picture of="velo" alt={brandName} />
     </span>
   );
 }
 
 /** The logo in the middle of the starting screen, as large as on the iPhone's launch screen. */
 export function StartingLogo() {
-  return <Picture of="logo" className="starting-logo" style={{ width: startingWidth }} />;
+  return <Picture of="logo" className="starting-logo" />;
 }
 
 /** The day is empty: Velo trots in and stands. */
 export function VeloArrives({ play, at }: Playing) {
   return (
-    <span className="brand-art velo-arrives" style={shape(veloArt)} aria-hidden="true">
+    <span className="brand-art velo-art velo-arrives" aria-hidden="true">
       <Moving of="velo" seconds={motion.lengths.veloArrives} step={motion.veloArrives} play={play} at={at} />
     </span>
   );
@@ -110,7 +102,7 @@ export function VeloArrives({ play, at }: Playing) {
 export function VeloLeaves({ play, at }: Playing) {
   return (
     <span className="velo-leaves" aria-hidden="true">
-      <span className="brand-art" style={shape(veloArt)}>
+      <span className="brand-art velo-art">
         <Moving of="velo" seconds={motion.lengths.veloLeaves} step={motion.veloLeaves} play={play} at={at} />
       </span>
     </span>

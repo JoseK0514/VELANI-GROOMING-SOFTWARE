@@ -247,9 +247,38 @@ a {
   position: relative;
   display: block;
   flex: none;
+  aspect-ratio: var(--w) / var(--h);
 }
 .brand-art picture {
   position: absolute;
+  top: calc(var(--y) / var(--h) * -100%);
+  left: calc(var(--x) / var(--w) * -100%);
+  width: calc(var(--file-w) / var(--w) * 100%);
+  height: calc(var(--file-h) / var(--h) * 100%);
+}
+/* Where the drawing is in each file, in the file's own units, as in core/brand.ts. */
+.logo-art {
+  --file-w: 1322;
+  --file-h: 1200;
+  --x: 77;
+  --y: 177;
+  --w: 1169;
+  --h: 922;
+}
+.velo-art {
+  --file-w: 1440;
+  --file-h: 1280;
+  --x: 66;
+  --y: 80;
+  --w: 1309;
+  --h: 1120;
+}
+/* Nothing is drawn on the line at 767, between Velo's feet and the lettering. */
+.logo-name {
+  clip-path: inset(calc(767 / 1200 * 100%) 0 0 0);
+}
+.logo-velo {
+  clip-path: inset(0 0 calc((1 - 767 / 1200) * 100%) 0);
 }
 .brand-art img,
 .starting-logo img {
@@ -288,7 +317,9 @@ a {
   justify-content: center;
   min-height: 100dvh;
 }
+/* The lettering is then as wide as in the approved picture, 69 percent of a phone's screen. */
 .starting-logo {
+  width: 314px;
   max-width: 100%;
 }
 .starting p {

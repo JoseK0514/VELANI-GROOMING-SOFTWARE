@@ -56,7 +56,7 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 if [ -z "${ready:-}" ]; then
-  echo "The two servers did not start. Their logs:"; tail -20 "$work/api.log" "$work/web.log"; exit 1
+  echo "The two servers did not start. Their logs:"; tail -n 20 "$work/api.log" "$work/web.log"; exit 1
 fi
 
 # The visit first, then each feature's own walk. WALKS picks some, such as "clients".
@@ -65,6 +65,6 @@ for walk in ${WALKS:-walk $(cd "$here/features" 2>/dev/null && ls *.mjs 2>/dev/n
   [ "$walk" = walk ] || file="$here/features/$walk.mjs"
   echo "== $walk"
   CAPTURE_FILE="$work/mail.json" node "$file" "http://localhost:$web_port" "${1:-}" || {
-    echo "The server's log:"; tail -20 "$work/api.log"; exit 1
+    echo "The server's log:"; tail -n 20 "$work/api.log"; exit 1
   }
 done

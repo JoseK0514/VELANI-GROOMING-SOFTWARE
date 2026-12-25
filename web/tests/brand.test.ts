@@ -34,10 +34,16 @@ describe("the brand", () => {
       expect(area(name, "drawn")).toEqual(art.drawn);
       expect(area(name, "velo")).toEqual(art.velo);
     }
-    expect(swift).toContain(`static let nameTop = ${brand.nameTop}.0`);
-    const launch = read("../ios/VelaniGroom/Resources/Assets.xcassets/LaunchLogo.imageset/PomBop-Espresso.svg");
-    expect(launch).toContain(`width="${brand.startingWidth}"`);
     const css = read("src/app/globals.css");
+    for (const [name, art] of [["logo", brand.logoArt], ["velo", brand.veloArt]] as const) {
+      const rule = new RegExp(`\\.${name}-art \\{([^}]*)\\}`).exec(css)?.[1]?.match(/\d+/g)?.map(Number);
+      expect(rule).toEqual([...art.file, ...art.drawn]);
+    }
+    expect(swift).toContain("static let nameTop = 767.0");
+    expect(css.match(/767 \/ 1200/g)).toHaveLength(2);
+    const launch = read("../ios/VelaniGroom/Resources/Assets.xcassets/LaunchLogo.imageset/PomBop-Espresso.svg");
+    expect(launch).toContain('width="314"');
+    expect(css).toMatch(/\.starting-logo \{\s*width: 314px;/);
     expect(css).toContain("--espresso: #321b11;");
     expect(css).toContain("--ivory: #fff5e7;");
     const palette = read("../ios/VelaniGroom/Design/Palette.swift");
