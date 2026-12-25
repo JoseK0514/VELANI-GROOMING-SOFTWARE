@@ -44,6 +44,9 @@ describe("the brand", () => {
     const launch = read("../ios/VelaniGroom/Resources/Assets.xcassets/LaunchLogo.imageset/PomBop-Espresso.svg");
     expect(launch).toContain('width="314"');
     expect(css).toMatch(/\.starting-logo \{\s*width: 314px;/);
+    // The browser's own bars, one color for the light page and one for the dark.
+    const bars = [...read("src/app/layout.tsx").matchAll(/color: "(#[0-9a-f]{6})"/g)].map((one) => one[1]);
+    expect(bars).toEqual([...css.matchAll(/^\s+--screen: (#[0-9a-f]{6});/gm)].map((one) => one[1]));
     expect(css).toContain("--espresso: #321b11;");
     expect(css).toContain("--ivory: #fff5e7;");
     const palette = read("../ios/VelaniGroom/Design/Palette.swift");

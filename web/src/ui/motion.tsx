@@ -197,6 +197,12 @@ export function Arriving({ children }: { children: ReactNode }) {
 
 const identifier = (name = "") => name.replace(/[^\w-]/g, "_");
 
+/** Where the latest press began. It can begin before the rows move. */
+let pressedAt: { x: number; y: number } | undefined;
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", ({ clientX, clientY }) => (pressedAt = { x: clientX, y: clientY }), { capture: true, passive: true });
+}
+
 /**
  * Makes a change that moves rows, and shows where each one went. Every row
  * carries `data-moves` with the pet's own name for it, such as the visit's
@@ -278,7 +284,9 @@ export function moveRows(change: () => void): void {
     button.click();
   };
   const listen = (event: MouseEvent) => {
-    if (event.isTrusted) press(event);
+    // A press that began elsewhere was dragged here, and it opens nothing.
+    const wasDragged = pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > 10;
+    if (event.isTrusted && !wasDragged) press(event);
   };
   document.addEventListener("click", listen, true);
   const tidy = () => {

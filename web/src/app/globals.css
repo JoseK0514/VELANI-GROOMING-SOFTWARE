@@ -523,6 +523,11 @@ a {
 .center p {
   max-width: 26rem;
 }
+.center-words {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-12);
+}
 
 /* Fields */
 

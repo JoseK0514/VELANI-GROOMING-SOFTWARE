@@ -24,9 +24,11 @@ export function LoadFailed() {
     <html lang={language}>
       <body>
         <title>PomBop</title>
-        <main className="center full branded" role="alert">
-          <h2>{title}</h2>
-          <p>{text}</p>
+        <main className="center full branded">
+          <div className="center-words" role="alert">
+            <h2>{title}</h2>
+            <p>{text}</p>
+          </div>
           <button type="button" className="primary" onClick={() => window.location.reload()}>
             {again}
           </button>

@@ -171,6 +171,22 @@ export default async function add({ walk, open, desktop, phone }) {
     await page.locator(".pane").getByRole("heading", { level: 1 }).waitFor({ timeout: 1500 });
     await rowIn(page, "Toby", "ready");
   });
+  await walk("desktop: a press that began on one row and ends on another while they move opens neither", desktop, async (page) => {
+    await open(page, "todayBecomesReady");
+    const middle = async (name) => {
+      const box = await page.getByRole("button", { name }).first().boundingBox();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    const luna = await middle(/^Luna/);
+    await page.mouse.move(...(await middle(/^More/)));
+    await page.mouse.down();
+    await page.waitForFunction(() => document.getAnimations().some((one) => one.effect?.pseudoElement?.includes("row-")), undefined, { polling: "raf", timeout: 5000 });
+    await page.mouse.move(...luna);
+    await page.mouse.up();
+    await rowIn(page, "Toby", "ready");
+    await page.waitForTimeout(300);
+    if (await page.locator(".pane").getByRole("heading", { level: 1 }).count()) throw new Error("it opened a visit");
+  });
   await walk("phone: the bar with the places stays over the moving rows, and works", phone, async (page) => {
     await open(page, "todayBecomesReady");
     const more = await page.getByRole("button", { name: "More" }).boundingBox();
