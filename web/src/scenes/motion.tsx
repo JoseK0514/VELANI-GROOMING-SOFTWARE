@@ -6,8 +6,9 @@ import { browserMemory, type Memory, PlainMemory } from "@/core/memory";
 import type { Species } from "@/core/motion";
 import { ScriptedAccount } from "@/core/scripted";
 import { Session } from "@/core/session";
-import { InvitationPage, NoSalon, SalonPicker } from "@/ui/entry";
+import { Screens } from "@/ui/app";
 import { CombedLine, FirstBrush, HomewardPet, moveRows, PawCheck, PetHead, PlayedOnce, SavingLine, SettledPet } from "@/ui/motion";
+import { Router } from "@/ui/router";
 import * as sample from "./sample";
 import { world } from "./stage";
 
@@ -120,21 +121,21 @@ function Moving() {
   );
 }
 
-/** Somebody whose first sign-in this device has not seen, unless `memory` has. */
-const newPerson = (some: Partial<Person>, memory: Memory = new PlainMemory()) => {
+/** The app as somebody meets it whose first sign-in this device has not seen, unless `memory` has. */
+function newPerson(some: Partial<Person>, memory: Memory = new PlainMemory()): ReactNode {
   const person = sample.person(some);
-  return new Session(new ScriptedAccount(person), world(person).salon, memory, { kind: "signedIn", person });
-};
-const invited = (memory?: Memory) => <InvitationPage session={newPerson({ invitations: [sample.invitation] }, memory)} invitation={sample.invitation} />;
+  const session = new Session(new ScriptedAccount(person), world(person).salon, memory, { kind: "signedIn", person });
+  return <Screens session={session} router={new Router("/today")} memory={memory} />;
+}
 
 export const motionScenes: Record<string, () => ReactNode> = {
-  motionFirstPage: () => invited(),
-  motionFirstPageNoSalon: () => <NoSalon session={newPerson({})} />,
-  motionFirstPagePicker: () => <SalonPicker session={newPerson({ salons: sample.twoSalons })} />,
+  motionFirstPage: () => newPerson({ invitations: [sample.invitation] }),
+  motionFirstPageNoSalon: () => newPerson({}),
+  motionFirstPagePicker: () => newPerson({ salons: sample.twoSalons }),
   /** Remembers between visits, so the walk can come back to it. Not photographed. */
   motionOnce: () => (
     <>
-      {invited(browserMemory)}
+      {newPerson({ invitations: [sample.invitation] }, browserMemory)}
       <PlayedOnce memory={browserMemory} moment="settledPet" whose="scene-person.scene-salon" when="2026-12-25">
         {(plays) => <SettledPet play={plays} />}
       </PlayedOnce>
