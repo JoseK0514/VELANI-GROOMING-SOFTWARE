@@ -359,7 +359,7 @@ struct VisitView: View {
         switch failure {
         case .offline:
             title = "No connection."
-            detail = String(localized: "The rest of this visit needs a connection.")
+            detail = String(localized: "The rest of this visit opens once the connection is back.")
         case .notFound:
             title = "Not found."
             detail = String(localized: "This visit is no longer in your list.")

@@ -277,7 +277,7 @@ function RestFailed({ model }: { model: VisitModel }) {
   if (!failure) return null;
   const notice: Notice =
     failure.kind === "offline"
-      ? { head: t("No connection."), detail: t("The rest of this visit needs a connection.") }
+      ? { head: t("No connection."), detail: t("The rest of this visit opens once the connection is back.") }
       : failure.kind === "notFound"
         ? { head: t("Not found."), detail: t("This visit is no longer in your list.") }
         : { head: t("The server did not answer."), detail: t("Try again in a moment.") };
