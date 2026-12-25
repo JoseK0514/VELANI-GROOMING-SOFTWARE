@@ -19,7 +19,7 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.space24) {
-                    header
+                    SetupSteps(session: session, salon: model.salon) { header }
                     content
                 }
                 .frame(maxWidth: 640, alignment: .leading)

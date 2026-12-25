@@ -52,7 +52,7 @@ export async function call<T>(method: string, path: string, options: CallOptions
     }
   }
   if (response.ok) return { status: response.status, body: json as T };
-  throw new APIError(failureFrom(json as Problem | undefined, response.status, response.headers.get("retry-after")));
+  throw new APIError(failureFrom(json as Problem | undefined, response.status, response.headers.get("retry-after")), (json as Problem | undefined)?.data);
 }
 
 /** Turns a refusal into the reason the app works with. */
