@@ -23,6 +23,8 @@ final class PetModel {
     private(set) var services: [SalonService]?
     /// The latest visit that has begun. New photos belong to it. Nil when there is none.
     private(set) var latestVisit: VisitPhotos?
+    /// Whether that visit was looked for, so the page can say that there are no photos.
+    private(set) var hasReadVisits = false
     private(set) var restFailure: APIFailure?
     private(set) var isLoadingNotes = false
     private var nextNotes: String?
@@ -107,6 +109,7 @@ final class PetModel {
             } else {
                 latestVisit = nil
             }
+            hasReadVisits = true
             restFailure = nil
         } catch {
             restFailure = fell(error)

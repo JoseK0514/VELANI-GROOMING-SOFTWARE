@@ -345,42 +345,12 @@
         }
       }
     },
-    "A photo belongs to a visit. The first one can be added once %@ checks in." : {
+    "A photo belongs to a visit. The first one can be added once the pet checks in." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada foto es de una visita. La primera se puede añadir cuando llegue %@."
-          }
-        }
-      }
-    },
-    "A photo of the certificate is enough." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basta con una foto del certificado."
-          }
-        }
-      }
-    },
-    "A photo or a PDF, up to 20 MB." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una foto o un PDF, hasta 20 MB."
-          }
-        }
-      }
-    },
-    "A photo, up to 20 MB." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una foto, hasta 20 MB."
+            "value" : "Cada foto es de una visita. La primera se puede añadir cuando llegue la mascota."
           }
         }
       }
@@ -415,12 +385,72 @@
         }
       }
     },
+    "A service with no price here has the salon's price for the pet's size." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un servicio que no aparece aquí tiene el precio del salón para el tamaño de la mascota."
+          }
+        }
+      }
+    },
     "About %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Datos de %@"
+          }
+        }
+      }
+    },
+    "About a new client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre un cliente nuevo"
+          }
+        }
+      }
+    },
+    "About contacts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre los contactos"
+          }
+        }
+      }
+    },
+    "About signing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre la firma"
+          }
+        }
+      }
+    },
+    "About these prices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre estos precios"
+          }
+        }
+      }
+    },
+    "About this page" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre esta página"
           }
         }
       }
@@ -581,16 +611,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir mascota"
-          }
-        }
-      }
-    },
-    "Add the first one with their phone number and one pet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añada el primero con su teléfono y una mascota."
           }
         }
       }
@@ -841,16 +861,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por llegar"
-          }
-        }
-      }
-    },
-    "Ask %@, who gets the messages." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pregúntele a %@, quien recibe los mensajes."
           }
         }
       }
@@ -1215,6 +1225,16 @@
         }
       }
     },
+    "Choose a date" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir una fecha"
+          }
+        }
+      }
+    },
     "Choose a file" : {
       "localizations" : {
         "es" : {
@@ -1255,12 +1275,22 @@
         }
       }
     },
-    "Choose the duplicate. Everything it has moves to %@." : {
+    "Choose another file" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elija el duplicado. Todo lo que tiene pasa a %@."
+            "value" : "Elegir otro archivo"
+          }
+        }
+      }
+    },
+    "Choose another photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir otra foto"
           }
         }
       }
@@ -1765,26 +1795,6 @@
         }
       }
     },
-    "Every other service has the salon's price for this size." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los demás servicios tienen el precio del salón para este tamaño."
-          }
-        }
-      }
-    },
-    "Everyone at the salon sees it before they touch the pet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos en el salón lo ven antes de tocar a la mascota."
-          }
-        }
-      }
-    },
     "Expired" : {
       "localizations" : {
         "es" : {
@@ -1815,6 +1825,16 @@
         }
       }
     },
+    "Expires on (optional)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vence el (opcional)"
+          }
+        }
+      }
+    },
     "Extra charges" : {
       "localizations" : {
         "es" : {
@@ -1841,16 +1861,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extra grande"
-          }
-        }
-      }
-    },
-    "File" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archivo"
           }
         }
       }
@@ -1891,16 +1901,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para el reporte"
-          }
-        }
-      }
-    },
-    "For the report card and the salon's posts. Each answer can change later on the client's page." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para el reporte y las publicaciones del salón. Cada respuesta se puede cambiar después en la página del cliente."
           }
         }
       }
@@ -2265,16 +2265,6 @@
         }
       }
     },
-    "If the paper says it. It can be added when the document is reviewed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si el papel lo dice. Se puede añadir al revisar el documento."
-          }
-        }
-      }
-    },
     "In person" : {
       "localizations" : {
         "es" : {
@@ -2451,16 +2441,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Local"
-          }
-        }
-      }
-    },
-    "Look at it, then accept it or say what is wrong." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mírelo y acéptelo, o diga qué tiene mal."
           }
         }
       }
@@ -2885,26 +2865,6 @@
         }
       }
     },
-    "New visits can be booked for %@." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se le pueden dar citas a %@."
-          }
-        }
-      }
-    },
-    "New visits can be booked for this client again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se le pueden volver a dar citas a este cliente."
-          }
-        }
-      }
-    },
     "No" : {
       "localizations" : {
         "es" : {
@@ -3085,12 +3045,12 @@
         }
       }
     },
-    "No other client has this phone number. Search for the duplicate." : {
+    "No other client has this phone number." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ningún otro cliente tiene este teléfono. Busque el duplicado."
+            "value" : "Ningún otro cliente tiene este teléfono."
           }
         }
       }
@@ -3121,6 +3081,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todavía no hay fotos de esta visita."
+          }
+        }
+      }
+    },
+    "No photos yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay fotos."
           }
         }
       }
@@ -3475,6 +3445,16 @@
         }
       }
     },
+    "Open Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes"
+          }
+        }
+      }
+    },
     "Open that client" : {
       "localizations" : {
         "es" : {
@@ -3665,6 +3645,16 @@
         }
       }
     },
+    "Photo or PDF" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto o PDF"
+          }
+        }
+      }
+    },
     "Photo saved" : {
       "localizations" : {
         "es" : {
@@ -3821,6 +3811,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se guardó el precio."
+          }
+        }
+      }
+    },
+    "Prices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precios"
           }
         }
       }
@@ -4255,16 +4255,6 @@
         }
       }
     },
-    "Search by owner, pet or phone." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Busque por dueño, mascota o teléfono."
-          }
-        }
-      }
-    },
     "Search clients" : {
       "localizations" : {
         "es" : {
@@ -4655,16 +4645,6 @@
         }
       }
     },
-    "Such as when it happens and what helps." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Por ejemplo, cuándo pasa y qué ayuda."
-          }
-        }
-      }
-    },
     "Switch salon" : {
       "localizations" : {
         "es" : {
@@ -4735,6 +4715,16 @@
         }
       }
     },
+    "The answer about photos covers the report card and the salon's posts. Each answer can change later on the client's page." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La respuesta sobre las fotos vale para el reporte y las publicaciones del salón. Cada respuesta se puede cambiar después en la página del cliente."
+          }
+        }
+      }
+    },
     "The app does not message clients yet. Call %@ once this is saved." : {
       "localizations" : {
         "es" : {
@@ -4761,6 +4751,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La app todavía no envía mensajes a los clientes. Llame para avisar que ya pueden recoger a %@."
+          }
+        }
+      }
+    },
+    "The camera is off for VELANI" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara está desactivada para VELANI"
           }
         }
       }
@@ -4835,22 +4835,12 @@
         }
       }
     },
-    "The main contact has no way to get messages yet. Choose one under the contact." : {
+    "The main contact gets the salon's messages. A client has one. To change it, make another person the main contact." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El contacto principal todavía no tiene cómo recibir mensajes. Elíjalo al editar el contacto."
-          }
-        }
-      }
-    },
-    "The name the salon knows this client by. Each contact has their own." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El nombre con que el salón conoce a este cliente. Cada contacto tiene el suyo."
+            "value" : "El contacto principal recibe los mensajes del salón. Cada cliente tiene uno. Para cambiarlo, haga contacto principal a otra persona."
           }
         }
       }
@@ -4901,16 +4891,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El precio se puede guardar sin ellos."
-          }
-        }
-      }
-    },
-    "The record counts until this day." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El certificado vale hasta ese día."
           }
         }
       }
@@ -5131,16 +5111,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este archivo está vacío o dañado. Elija otro."
-          }
-        }
-      }
-    },
-    "This is the main contact, who gets the salon's messages. To change that, make another person the main contact." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este es el contacto principal, quien recibe los mensajes del salón. Para cambiarlo, haga contacto principal a otra persona."
           }
         }
       }
@@ -5551,6 +5521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qué hay que saber"
+          }
+        }
+      }
+    },
+    "When it happens, what helps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuándo pasa, qué ayuda"
           }
         }
       }
