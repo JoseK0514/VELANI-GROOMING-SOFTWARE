@@ -169,10 +169,6 @@
 .visit-rows {
   container-type: inline-size;
 }
-.visit-rows .row-side .who {
-  overflow: visible;
-  white-space: normal;
-}
 @container (max-width: 19rem) {
   .visit-rows .row {
     display: grid;

@@ -551,10 +551,8 @@ a.row:active {
 }
 .row-side .who {
   color: var(--secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .arrow {
   flex: none;

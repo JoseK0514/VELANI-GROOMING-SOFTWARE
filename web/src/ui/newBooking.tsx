@@ -3,9 +3,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Membership } from "@/core/account";
 import { BookingModel, type BookingPurpose, type PetBooking } from "@/core/bookingModel";
-import { estimate, gapText, petTrouble, readTrouble, sendingLine, sendTitle, timeOf, unread, whenAndWho } from "@/core/bookingWords";
+import { dropOffTime, estimate, gapText, petTrouble, readTrouble, sendingLine, sendTitle, timeOf, unread, whenAndWho } from "@/core/bookingWords";
 import { addDays, weekOf } from "@/core/bookingDates";
-import { dateLine, money, phone, price, timeWindow } from "@/core/dayWords";
+import { dateLine, money, phone, price } from "@/core/dayWords";
 import type { DayVisit } from "@/core/salon";
 import { nameIn } from "@/core/salon";
 import type { Session } from "@/core/session";
@@ -430,7 +430,7 @@ function Confirmed({ model, zone }: { model: BookingModel; zone: string }) {
           <h3>{pet.name}</h3>
           <dl className="card">
             <Fact label={t("Day")} value={dateLine(detail.visit.dropOffFrom, zone)} />
-            <Fact label={t("Drop-off")} value={timeWindow(detail.visit.dropOffFrom, detail.visit.dropOffTo, zone)} />
+            <Fact label={t("Drop-off")} value={dropOffTime(detail.visit.dropOffFrom, detail.visit.dropOffTo, zone)} />
             <Fact label={t("Groomer")} value={detail.visit.groomer?.name ?? t("No groomer")} />
             <Fact label={t("Services")} value={detail.visit.services.map((name) => nameIn(name, currentLanguage())).join(", ")} />
             <Fact label={t("Estimate")} value={price(detail.visit.quotedFromCents, detail.visit.quotedToCents)} />

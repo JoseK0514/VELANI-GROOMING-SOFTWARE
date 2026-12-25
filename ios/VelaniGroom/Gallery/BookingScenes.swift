@@ -114,6 +114,7 @@ enum BookingScenes {
             change(.init(changes: .init(saved: .move))) {
                 $0.dropOffFrom = later.dropOff.start
                 $0.dropOffTo = later.dropOff.end
+                $0.expectedPickupAt = S.at(S.today, 17, 30)
                 $0.groomer = later.groomer
             }
         },

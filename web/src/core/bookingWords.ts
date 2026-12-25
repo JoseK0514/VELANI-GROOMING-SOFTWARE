@@ -32,11 +32,15 @@ export function dayLabel(date: string, count: number | undefined, closed: boolea
 
 // ── Times ───────────────────────────────────────────────────────────────────
 
-export const timeOf = (dropOff: DropOff, zone: string): string => timeWindow(startOf(dropOff), endOf(dropOff), zone);
+/** Spanish writes "a. m." and "p. m." as two words, and a line may not end before them or between them. */
+export const dropOffTime = (from: Date, to: Date, zone: string): string =>
+  timeWindow(from, to, zone).replace(/\s([ap]\.)\s(m\.)/g, "\u00a0$1\u00a0$2");
+
+export const timeOf = (dropOff: DropOff, zone: string): string => dropOffTime(startOf(dropOff), endOf(dropOff), zone);
 
 /** "Thursday, December 24, 9:00 AM with Kiara Vega" */
 export function whenAndWho(visit: DayVisit, zone: string): string {
-  const when = `${dateLine(visit.dropOffFrom, zone)}, ${timeWindow(visit.dropOffFrom, visit.dropOffTo, zone)}`;
+  const when = `${dateLine(visit.dropOffFrom, zone)}, ${dropOffTime(visit.dropOffFrom, visit.dropOffTo, zone)}`;
   return visit.groomer ? t("%@ with %@", when, visit.groomer.name) : when;
 }
 

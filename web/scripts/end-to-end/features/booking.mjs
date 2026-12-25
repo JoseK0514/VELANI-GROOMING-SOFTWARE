@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { openSalon } from "../salon.mjs";
 
-const salon = await openSalon({ web: process.argv[2], mail: process.env.CAPTURE_FILE });
+const salon = await openSalon({ web: process.argv[2], mail: process.env.CAPTURE_FILE, refusals: [409] });
 const { page, api, must, log, base, location } = salon;
 const shot = async (name) => process.argv[3] && (await page.screenshot({ path: `${process.argv[3]}/${name}.png` }));
 const says = (text) => page.getByText(text, { exact: false }).first().waitFor();
@@ -15,6 +15,9 @@ if (await page.getByRole("button", { name: "New appointment" }).count()) throw n
 log("ok   a salon with nothing set up says what is missing");
 
 await salon.makeBookable();
+// One pet at a time, so that two pets at the same hour is one too many.
+const groomer = await must("GET member", api("GET", `${base}/members/${salon.member.id}`));
+await must("limit", api("PATCH", `${base}/members/${salon.member.id}`, { version: groomer.version, maxPetsAtOnce: 1 }));
 await must("windows", api("PUT", `${base}/locations/${location.id}/drop-off-windows`, { windows: [{ id: randomUUID(), opensAt: "09:00", closesAt: "11:00" }] }));
 const household = (name, phone, pets) =>
   must(name, api("POST", `${base}/customers`, {

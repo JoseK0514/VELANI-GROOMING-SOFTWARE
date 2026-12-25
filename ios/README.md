@@ -77,8 +77,7 @@ a real iPhone.
 
 ## Not here yet
 
-Pickup, payment, cancelling, moving and no-shows, Calendar, Clients, settings
-and working offline. A visit goes from arrival to ready on the phone; the
+Pickup, payment, Clients, settings and working offline. A visit goes from arrival to ready on the phone; the
 decisions behind that are in `docs/decisions/0008-iphone-visit-steps.md`. No
 step has been sent to the staging server from a phone.
 

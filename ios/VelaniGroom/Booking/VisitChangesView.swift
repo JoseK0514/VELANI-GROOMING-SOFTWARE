@@ -223,7 +223,7 @@ private struct GroomerSheet: View {
     }
 
     private func about(_ full: [PersonRef]) -> ScreenInfo {
-        let time = DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone)
+        let time = BookingWords.time(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone)
         return ScreenInfo(
             title: String(localized: "Who is not on the list"),
             items: [.init(head: String(localized: "No place at \(time)"), text: full.map(\.name).joined(separator: ", "))]
