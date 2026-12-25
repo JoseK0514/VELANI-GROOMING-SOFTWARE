@@ -24,6 +24,7 @@ struct EntryPage<Content: View>: View {
                 if showsWordmark {
                     Wordmark()
                         .padding(.bottom, Metrics.space8)
+                        .padding(.horizontal, Metrics.space4)
                 }
                 if let welcomes { Welcome(session: welcomes) }
                 VStack(alignment: .leading, spacing: Metrics.space8) {
@@ -37,6 +38,8 @@ struct EntryPage<Content: View>: View {
                         .foregroundStyle(Palette.secondaryText.color)
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                // Words start a little inside the edge of the cards and fields, here as on every page.
+                .padding(.horizontal, Metrics.space4)
                 content
             }
             .frame(maxWidth: 520, alignment: .leading)
@@ -64,7 +67,7 @@ private struct Welcome: View {
     var body: some View {
         if let person = session.person {
             PlayedOnce(.firstBrush, whose: person.id, in: session.defaults) { plays in
-                if plays { FirstBrush(width: 88) }
+                if plays { FirstBrush(width: 88).padding(.horizontal, Metrics.space4) }
             }
         }
     }
@@ -89,6 +92,7 @@ struct EntryField: View {
                 .font(.subheadline)
                 .fontWeight(.medium)
                 .foregroundStyle(Palette.secondaryText.color)
+                .padding(.horizontal, Metrics.space4)
                 .accessibilityHidden(true)
             TextField(label, text: $text, prompt: prompt.map { Text($0) } ?? Text(verbatim: ""))
                 .font(isSpaced ? .title3 : .body)

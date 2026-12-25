@@ -260,7 +260,7 @@ const identifier = (name = "") => name.replace(/[^\w-]/g, "_");
  */
 export function moveRows(change: () => void): void {
   // Behind an open dialog nobody sees it, so it waits until the dialog has gone.
-  if (document.querySelector("dialog[open]")) {
+  if (document.querySelector("dialog[open], dialog.parting")) {
     window.setTimeout(() => moveRows(change), 60);
     return;
   }

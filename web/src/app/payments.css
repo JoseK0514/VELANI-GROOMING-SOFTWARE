@@ -228,51 +228,24 @@
 @media (prefers-reduced-motion: no-preference) {
   .reveal {
     transition:
-      grid-template-rows 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+      grid-template-rows var(--motion-notice-in),
       opacity 0.18s ease-out,
       visibility 0.24s;
   }
   .money-note {
-    animation: money-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: motion-arriving var(--motion-notice-in);
   }
   .arrived {
-    animation: money-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: motion-arriving 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .money-row strong,
   .money-row .money-amount {
     transition: color 0.24s ease-out;
   }
-  .leaving dialog.sheet[open] {
-    animation: money-sheet-out 0.2s ease-in both;
-  }
-  .leaving dialog.sheet[open]::backdrop {
-    animation: money-out 0.2s ease-in both;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .money-note,
   .arrived {
-    animation: fade-in 0.2s ease-out;
-  }
-  .leaving dialog.sheet[open],
-  .leaving dialog.sheet[open]::backdrop {
-    animation: money-out 0.2s ease-in both;
-  }
-}
-@keyframes money-in {
-  from {
-    transform: translateY(0.5rem);
-    opacity: 0;
-  }
-}
-@keyframes money-sheet-out {
-  to {
-    transform: translateY(1.5rem);
-    opacity: 0;
-  }
-}
-@keyframes money-out {
-  to {
-    opacity: 0;
+    animation: fade-in var(--motion-fade);
   }
 }

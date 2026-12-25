@@ -190,7 +190,7 @@
 .window-row .field-note,
 .price-line .field-note {
   flex-basis: 100%;
-  padding-bottom: var(--space-4);
+  padding: 0 0 var(--space-4);
 }
 .field-note.bad {
   color: var(--danger);

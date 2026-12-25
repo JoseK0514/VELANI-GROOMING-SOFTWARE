@@ -27,26 +27,20 @@ struct CreateSalonView: View {
                 .textContentType(.organizationName)
                 .textInputAutocapitalization(.words)
 
-            VStack(alignment: .leading, spacing: Metrics.space8) {
-                Stepper(value: $model.places, in: CreateSalonModel.placesRange) {
-                    HStack(spacing: Metrics.space8) {
-                        Text("Pets at one time")
-                        Spacer(minLength: 0)
-                        Text(model.places, format: .number)
-                            .fontWeight(.semibold)
-                            .monospacedDigit()
-                    }
-                    .foregroundStyle(Palette.text.color)
+            Stepper(value: $model.places, in: CreateSalonModel.placesRange) {
+                HStack(spacing: Metrics.space8) {
+                    Text("Pets at one time")
+                    Spacer(minLength: 0)
+                    Text(model.places, format: .number)
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
                 }
-                .padding(.horizontal, Metrics.space16)
-                .padding(.vertical, Metrics.space8)
-                .frame(minHeight: Metrics.controlHeight)
-                .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-
-                Text("How many pets the salon can hold at once. You can change it later.")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText.color)
+                .foregroundStyle(Palette.text.color)
             }
+            .padding(.horizontal, Metrics.space16)
+            .padding(.vertical, Metrics.space8)
+            .frame(minHeight: Metrics.controlHeight)
+            .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
 
             if let notice {
                 StatusNote(.failed, notice: notice)
@@ -60,6 +54,7 @@ struct CreateSalonView: View {
             }
         }
         .announces(notice)
+        .motion(Motion.noticeIn, value: notice)
     }
 
     private var notice: Notice? {

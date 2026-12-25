@@ -63,6 +63,8 @@
 }
 .info-panel .link {
   align-self: flex-start;
+  /* A text button has room at its sides, for its focus ring. Its word still starts where the text does. */
+  margin-left: calc(-1 * var(--space-4));
 }
 @media (prefers-color-scheme: dark) {
   .info-panel {

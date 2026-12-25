@@ -97,6 +97,49 @@ export default async function add({ walk, open, desktop, phone }) {
       if (await page.locator(".motion-said").count()) throw new Error("it was said twice");
     }
   });
+  await walk("phone: a dialog is seen leaving, and the page behind it works at once", phone, async (page) => {
+    await open(page, "visitGrooming");
+    const step = page.getByRole("button", { name: "Mark ready" });
+    await step.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    await page.waitForTimeout(400);
+    const box = await dialog.boundingBox();
+    await page.evaluate(() => {
+      window.leaving = [];
+      const look = () => {
+        const picture = document.querySelector("dialog.parting");
+        if (picture) window.leaving.push({ y: picture.getBoundingClientRect().y, height: picture.offsetHeight, opacity: Number(getComputedStyle(picture).opacity) });
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    if (!(await step.evaluate((button) => button === document.activeElement))) throw new Error("the keyboard's place was lost");
+    await step.click({ timeout: 1000 });
+    await dialog.waitFor({ timeout: 1000 });
+    await page.waitForTimeout(700);
+    const frames = await page.evaluate(() => window.leaving);
+    if (frames.length < 3) throw new Error("it was gone at once");
+    if (Math.abs(frames[0].height - box.height) > 1 || Math.abs(frames[0].y - box.y) > 8) throw new Error(`it jumped before it left: ${JSON.stringify([box, frames[0]])}`);
+    if (frames.at(-1).opacity > 0.6) throw new Error("it did not fade");
+    if (await page.locator("dialog.parting").count()) throw new Error("it is still there");
+  });
+  await walk("phone: going back shows the list where it was left", { width: 390, height: 480 }, async (page) => {
+    await open(page, "today");
+    const row = page.getByRole("button", { name: /^Simba/ }).first();
+    await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const before = await page.evaluate(() => window.scrollY);
+    if (before < 50) throw new Error("the list is too short for this walk");
+    await row.click();
+    await page.getByRole("heading", { level: 1, name: "Simba" }).waitFor();
+    if (await page.evaluate(() => window.scrollY)) throw new Error("the visit did not open at its top");
+    await page.locator(".back").first().click();
+    await row.waitFor();
+    const after = await page.evaluate(() => window.scrollY);
+    if (Math.abs(after - before) > 2) throw new Error(`the list moved from ${before} to ${after}`);
+  });
   await walk("phone: a pet marked ready moves to its group when the list is seen again, and is combed once", phone, async (page) => {
     await open(page, "visitGrooming");
     await page.getByRole("button", { name: "Mark ready" }).click();

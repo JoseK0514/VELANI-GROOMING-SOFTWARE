@@ -117,7 +117,7 @@ struct MoneySheet: View {
                 .onChange(of: shown.draft?.asks) { _, asks in
                     // Brings what the press found missing into view.
                     guard let asks, asks > 0, let need = shown.draft?.missing else { return }
-                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { scroll.scrollTo(need, anchor: .center) }
+                    withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(need, anchor: .center) }
                 }
         }
         .settles(with: Layout(shown))

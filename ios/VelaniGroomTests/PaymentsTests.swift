@@ -508,6 +508,25 @@ struct PayingInPartsTests {
         #expect(s.visit.visit?.dueCents == 0)
     }
 
+    @Test("A payment the open sheet confirmed is not confirmed again when the sheet closes")
+    func confirmedOnce() async {
+        let s = Pay.setup()
+        s.openPickup { $0.amount = "30" }
+        #expect(await s.model.addAnother() == .saved)
+        #expect(s.model.done?.parts.map(\.kind) == [.payment])
+        await s.model.close()
+        #expect(s.model.sheet == nil)
+        #expect(s.model.done == nil)
+        #expect(s.entries == ["payment 3000"])
+        // What the last press saves is still said, once the sheet has left.
+        s.openPickup { $0.choice = .paid(.cash) }
+        #expect(await s.model.finish() == .saved)
+        #expect(s.model.done?.parts.map(\.kind) == [.payment, .handOver])
+        #expect(s.model.isCovered)
+        s.model.uncover()
+        #expect(!s.model.isCovered)
+    }
+
     @Test("A lost answer on the first part is settled before the next one")
     func lostFirst() async {
         let s = Pay.setup()

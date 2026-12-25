@@ -48,7 +48,9 @@ struct VisitView: View {
                     if !visit.alerts.isEmpty {
                         alerts(visit.alerts)
                     }
-                    if let detail = model.detail, !(detail.missingAgreements.isEmpty && detail.missingDocuments.isEmpty) {
+                    // It matters until grooming starts.
+                    if visit.status == .scheduled || visit.status == .checkedIn,
+                       let detail = model.detail, !(detail.missingAgreements.isEmpty && detail.missingDocuments.isEmpty) {
                         missing(detail)
                     }
                     booked(visit)

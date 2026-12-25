@@ -334,6 +334,11 @@ a {
   width: 100%;
   max-width: 32.5rem;
 }
+/* Words start a little inside the edge of the cards and fields, here as on every page. */
+.entry-column > .wordmark,
+.entry-column > .motion-drawing {
+  margin-left: var(--space-4);
+}
 .entry-column > .wordmark {
   margin-bottom: var(--space-8);
 }
@@ -341,6 +346,7 @@ a {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
+  padding: 0 var(--space-4);
 }
 .entry-head h1 {
   font: var(--large-title);
@@ -401,6 +407,7 @@ a {
   gap: var(--space-8);
 }
 .field-label {
+  padding: 0 var(--space-4);
   font: var(--sub);
   font-weight: 500;
   color: var(--secondary);
@@ -429,6 +436,7 @@ a {
   letter-spacing: 0.22em;
 }
 .field-note {
+  padding: 0 var(--space-4);
   font: var(--foot);
   color: var(--secondary);
 }
@@ -736,12 +744,48 @@ dialog.sheet::backdrop {
     border-radius: 1.25rem;
   }
 }
+/* The timings of a panel that comes and goes are in motion.css. */
+dialog.sheet[open],
+dialog.ask[open] {
+  animation: fade-in var(--motion-fade);
+}
+dialog.sheet[open]::backdrop,
+dialog.ask[open]::backdrop {
+  animation: fade-in var(--motion-fade);
+}
+dialog.parting,
+dialog.parting::backdrop {
+  animation: fade-out var(--motion-fade) both;
+}
+/* The place of a dialog that leaves is the browser's for a popover, so it repeats what a dialog has. */
+dialog.parting:popover-open {
+  overflow: hidden;
+}
+dialog.sheet.parting:popover-open {
+  display: flex;
+  flex-direction: column;
+}
 @media (prefers-reduced-motion: no-preference) {
   dialog.sheet[open] {
-    animation: sheet-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: sheet-in var(--motion-sheet-in);
+  }
+  dialog.ask[open] {
+    animation: ask-in var(--motion-notice-in);
   }
   dialog.sheet[open]::backdrop {
-    animation: fade-in 0.22s ease-out;
+    animation: fade-in var(--motion-sheet-in);
+  }
+  dialog.sheet.parting {
+    animation: sheet-out var(--motion-sheet-out) both;
+  }
+  dialog.ask.parting {
+    animation: fade-out var(--motion-notice-out) both;
+  }
+  dialog.sheet.parting::backdrop {
+    animation: fade-out var(--motion-sheet-out) both;
+  }
+  dialog.ask.parting::backdrop {
+    animation: fade-out var(--motion-notice-out) both;
   }
 }
 @keyframes sheet-in {
@@ -750,8 +794,25 @@ dialog.sheet::backdrop {
     opacity: 0;
   }
 }
+@keyframes sheet-out {
+  to {
+    transform: translateY(1.5rem);
+    opacity: 0;
+  }
+}
+@keyframes ask-in {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+}
 @keyframes fade-in {
   from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
     opacity: 0;
   }
 }
@@ -954,6 +1015,10 @@ dialog.ask .link {
   font-weight: 500;
   color: var(--secondary);
 }
+.page-head .link {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-4));
+}
 .page-head h1 {
   font: var(--large-title);
 }
@@ -1043,7 +1108,6 @@ dialog.ask .link {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 0 var(--space-4);
 }
 .alert {
   display: flex;
@@ -1056,6 +1120,20 @@ dialog.ask .link {
   height: 1.25rem;
   margin-top: 0.15em;
   color: var(--caution);
+}
+.missing {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  min-height: 2.75rem;
+  padding: var(--space-12) var(--space-16);
+}
+.missing > svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.15em;
+  color: var(--danger);
 }
 .alert > div {
   display: flex;

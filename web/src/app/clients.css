@@ -570,12 +570,6 @@
   margin: var(--space-4);
 }
 
-/* The heading of a field and of a group of choices start at the same place. */
-.clients-sheet .field > .field-label,
-.clients-sheet .field > .field-note {
-  padding: 0 var(--space-4);
-}
-
 /* A line shows where the page passes under the button. */
 .clients-sheet .action-bar {
   border-top: 1px solid var(--separator);
