@@ -10,7 +10,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ cambió esta visita a %2$@. Esta pantalla muestra cómo está ahora."
+            "value" : "A %2$@, %1$@ cambió esta visita. Esta pantalla muestra cómo está ahora."
           }
         }
       }
