@@ -22,7 +22,7 @@ struct DoneNote: View {
             }
             .foregroundStyle(Palette.positive.color)
             .frame(width: size, height: size)
-            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - size * 0.2 }
+            .alignmentGuide(.firstTextBaseline) { [size] mark in mark[.bottom] - size * 0.2 }
             .accessibilityHidden(true)
             text
                 .font(.body)

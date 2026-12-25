@@ -126,8 +126,8 @@ struct MoneySheet: View {
             canAct: frame.canAct,
             working: shown.working?.line(pet: pet),
             notice: shown.trouble?.notice(dueCents: payments.dueCents, pet: pet, in: zone),
-            info: frame.info,
             closeTitle: frame.closeTitle,
+            info: frame.info,
             onAct: { act(shown) }
         ) {
             inside(shown)
