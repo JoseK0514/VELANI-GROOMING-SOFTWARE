@@ -363,14 +363,16 @@ export function salonFormPlan(form: SalonForm, book: SetupBook): SetupChange[] {
 // ── Numbers as people write them ────────────────────────────────────────────
 
 /** Digits with at most two after the point, in hundredths. */
-function hundredthsFrom(plain: string): number | undefined {
+function hundredthsFrom(text: string): number | undefined {
+  // Some keyboards write the point as a comma: "45,50". In "1,200" it parts the thousands.
+  const plain = (/^\d+,\d{1,2}$/.test(text) ? text.replace(",", ".") : text).replaceAll(",", "");
   if (!/^\d{1,7}(\.\d{0,2})?$/.test(plain)) return undefined;
   const [whole = "0", part = ""] = plain.split(".");
   return Number(whole) * 100 + Number(part.padEnd(2, "0"));
 }
 
 /** "45", "45.50" or "$1,200" in cents. Undefined when it is not an amount. */
-export const centsFrom = (text: string): number | undefined => hundredthsFrom(text.replace(/[$,\s]/g, ""));
+export const centsFrom = (text: string): number | undefined => hundredthsFrom(text.replace(/[$\s]/g, ""));
 
 /** Cents as a person would type them: "45" or "45.50". */
 export const amountText = (cents: number): string =>

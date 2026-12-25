@@ -126,6 +126,7 @@ export interface SecondSave {
 export function SetupSheet({
   title,
   info,
+  infoIsOpen = false,
   action,
   isReady,
   onMissing,
@@ -139,6 +140,7 @@ export function SetupSheet({
 }: {
   title: string;
   info?: ScreenInfo;
+  infoIsOpen?: boolean;
   action: string;
   /** Whether the form is filled in well enough to send. */
   isReady: boolean;
@@ -224,7 +226,7 @@ export function SetupSheet({
           <LinkButton onClick={cancel} disabled={isBusy}>
             {t("Cancel")}
           </LinkButton>
-          {info ? <InfoButton info={info} /> : null}
+          {info ? <InfoButton info={info} open={infoIsOpen} /> : null}
         </div>
         <div className="sheet-body">
           <fieldset disabled={isBusy}>

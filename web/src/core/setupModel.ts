@@ -288,9 +288,11 @@ const models = new WeakMap<Session, Map<string, SetupModel>>();
 
 /** The one model of a salon's setup in a session, so Today and More show the same and nothing is read twice. */
 export function setupOf(session: Session, salon: Membership, start?: SetupStart): SetupModel {
-  const bySalon = models.get(session) ?? new Map<string, SetupModel>();
-  models.set(session, bySalon);
-  const model = bySalon.get(salon.businessId) ?? new SetupModel(session, salon, start);
-  bySalon.set(salon.businessId, model);
+  const byPlace = models.get(session) ?? new Map<string, SetupModel>();
+  models.set(session, byPlace);
+  // Someone else who signs in later starts from nothing.
+  const key = `${session.person?.id} ${salon.businessId}`;
+  const model = byPlace.get(key) ?? new SetupModel(session, salon, start);
+  byPlace.set(key, model);
   return model;
 }

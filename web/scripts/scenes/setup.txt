@@ -12,6 +12,8 @@ setupArrival
 setupServicesNone
 setupServices
 setupServiceNew
+setupServiceTried
+setupServiceInfo
 setupServiceSaving
 setupServiceSaved
 setupServiceNotSaved

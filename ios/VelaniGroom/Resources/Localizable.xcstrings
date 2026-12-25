@@ -4765,6 +4765,16 @@
         }
       }
     },
+    "Write the location's name." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba el nombre del local."
+          }
+        }
+      }
+    },
     "Write the salon's name." : {
       "localizations" : {
         "es" : {

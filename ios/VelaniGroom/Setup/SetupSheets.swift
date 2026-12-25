@@ -1,0 +1,334 @@
+import SwiftUI
+
+/// How a sheet opens in a picture: after a try that was missing something, or with its (i) open.
+enum SheetStart: Equatable, Sendable {
+    case missing, info
+}
+
+/// The form that is open over a setup page.
+enum SetupSheet: Equatable, Identifiable {
+    case opening(locationId: String)
+    case hours(locationId: String)
+    case arrival(locationId: String)
+    case service(id: String)
+    case newService(ServiceIdea?, start: SheetStart? = nil)
+    case charge(id: String)
+    case newCharge(TwoNames?)
+    case agreement(id: String)
+    case newAgreement
+    case invite
+    case groomer(memberId: String)
+    case roles(memberId: String)
+    case shifts(memberId: String)
+    case performs(memberId: String)
+    case pay(memberId: String)
+    case timeOff(memberId: String)
+
+    var id: String { String(describing: self) }
+}
+
+/// Draws the form that is open.
+struct OpenSheet: View {
+    let sheet: SetupSheet
+    let model: SetupModel
+
+    var body: some View {
+        if let book = model.book {
+            form(book)
+        }
+    }
+
+    @ViewBuilder
+    private func form(_ book: SetupBook) -> some View {
+        switch sheet {
+        case .opening(let id):
+            if let location = model.location(id) { OpeningSheet(model: model, book: book, location: location) }
+        case .hours(let id):
+            if let location = model.location(id) { HoursSheet(model: model, book: book, location: location) }
+        case .arrival(let id):
+            if let location = model.location(id) { ArrivalSheet(model: model, book: book, location: location) }
+        case .service(let id):
+            if let service = book.services.first(where: { $0.id == id }) {
+                ServiceSheet(model: model, book: book, service: service)
+            }
+        case .newService(let idea, let start):
+            ServiceSheet(model: model, book: book, idea: idea, start: start)
+        case .charge(let id):
+            if let charge = book.charges.first(where: { $0.id == id }) { ChargeSheet(model: model, charge: charge) }
+        case .newCharge(let idea):
+            ChargeSheet(model: model, idea: idea)
+        case .agreement(let id):
+            if let agreement = book.agreements.first(where: { $0.id == id }) { AgreementSheet(model: model, agreement: agreement) }
+        case .newAgreement:
+            AgreementSheet(model: model)
+        case .invite:
+            if let location = model.locations.first { InviteSheet(model: model, location: location) }
+        case .groomer(let id):
+            if let member = model.member(id), let location = model.locations.first {
+                GroomerSheet(model: model, book: book, member: member, location: location)
+            }
+        case .roles(let id):
+            if let member = model.member(id) { RolesSheet(model: model, member: member) }
+        case .shifts(let id):
+            if let member = model.member(id), let location = model.locations.first {
+                ShiftsSheet(model: model, book: book, member: member, location: location)
+            }
+        case .performs(let id):
+            if let member = model.member(id), let location = model.locations.first {
+                PerformsSheet(model: model, book: book, member: member, location: location)
+            }
+        case .pay(let id):
+            if let member = model.member(id) { PaySheet(model: model, member: member) }
+        case .timeOff(let id):
+            if let member = model.member(id) { TimeOffSheet(model: model, member: member) }
+        }
+    }
+}
+
+extension SetupModel {
+    func location(_ id: String) -> SetupLocation? { locations.first { $0.id == id } }
+    func member(_ id: String) -> TeamMember? { book?.members.first { $0.id == id } }
+}
+
+// MARK: Hours and arrivals
+
+/// Hours and how clients arrive in one go, for a salon that has said neither.
+private struct OpeningSheet: View {
+    let model: SetupModel
+    @State private var draft: OpeningDraft
+    @State private var tried = false
+
+    init(model: SetupModel, book: SetupBook, location: SetupLocation) {
+        self.model = model
+        _draft = State(initialValue: OpeningDraft(book, at: location, newId: freshId))
+    }
+
+    var body: some View {
+        SetupSheetPage(
+            model: model,
+            title: String(localized: "When are you open?"),
+            info: SetupInfo.arrival,
+            action: String(localized: "Save hours"),
+            isReady: draft.isReady,
+            tried: $tried,
+            plan: model.book.map(draft.plan) ?? [],
+            work: .hours
+        ) {
+            WeekEditor(week: draft.hours.week, off: "Closed", tried: tried) { draft.setWeek($0, newId: freshId) }
+            ArrivalFields(draft: $draft.arrival, hours: draft.hours.week.hours, tried: tried)
+        }
+    }
+}
+
+private struct HoursSheet: View {
+    let model: SetupModel
+    let location: SetupLocation
+    let offersWindows: Bool
+    @State private var draft: HoursDraft
+    @State private var tried = false
+
+    init(model: SetupModel, book: SetupBook, location: SetupLocation) {
+        self.model = model
+        self.location = location
+        offersWindows = book.salon.offersWindows
+        _draft = State(initialValue: HoursDraft(book, at: location, newId: freshId))
+    }
+
+    var body: some View {
+        SetupSheetPage(
+            model: model,
+            title: String(localized: "Opening hours"),
+            info: SetupInfo.hours,
+            action: String(localized: "Save hours"),
+            isReady: draft.week.isReady,
+            tried: $tried,
+            plan: model.book.map(draft.plan) ?? [],
+            work: .hours
+        ) {
+            WeekEditor(week: draft.week, off: "Closed", tried: tried) { draft.week = $0 }
+            if offersWindows {
+                MissedDays(days: ArrivalDraft.daysMissed(by: location.windows, hours: draft.week.hours))
+            }
+            if !draft.followers.isEmpty {
+                EntryCard {
+                    SwitchRow(
+                        title: String(localized: "Change the shifts of \(SetupWords.names(draft.followers.map(\.name))) too"),
+                        isOn: $draft.movesShifts
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// Says on which days clients could choose a window while the salon is closed.
+private struct MissedDays: View {
+    let days: [Int]
+
+    var body: some View {
+        if !days.isEmpty {
+            QuietText(String(localized: "Some windows fall outside the hours on \(SetupWords.days(days))."), tone: .warning)
+        }
+    }
+}
+
+private struct ArrivalSheet: View {
+    let model: SetupModel
+    let location: SetupLocation
+    @State private var draft: ArrivalDraft
+    @State private var tried = false
+
+    init(model: SetupModel, book: SetupBook, location: SetupLocation) {
+        self.model = model
+        self.location = location
+        _draft = State(initialValue: ArrivalDraft(book, at: location, newId: freshId))
+    }
+
+    var body: some View {
+        SetupSheetPage(
+            model: model,
+            title: String(localized: "How clients arrive"),
+            info: SetupInfo.arrival,
+            action: String(localized: "Save"),
+            isReady: draft.isReady,
+            tried: $tried,
+            plan: model.book.map(draft.plan) ?? [],
+            work: .arrival
+        ) {
+            ArrivalFields(draft: $draft, hours: location.hours, tried: tried)
+        }
+    }
+}
+
+private struct ArrivalFields: View {
+    @Binding var draft: ArrivalDraft
+    let hours: [DayHours]
+    let tried: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.space24) {
+            FormGroup(title: "How clients arrive") {
+                PickCard(options: ArrivalWay.allCases.map { ($0, $0.name) }, chosen: draft.way) { draft.way = $0 }
+            }
+            if draft.way != .exact {
+                FormGroup(title: draft.isSuggestion ? "Suggested windows" : "Windows") {
+                    RowCard {
+                        ForEach(Array(draft.windows.enumerated()), id: \.element.id) { index, window in
+                            if index > 0 { EntryDivider() }
+                            row(window, String(localized: "Window \(index + 1)"), number: index + 1)
+                        }
+                        if !draft.windows.isEmpty { EntryDivider() }
+                        Button { draft.addWindow(newId: freshId) } label: {
+                            Text("Add a window")
+                                .font(.body)
+                                .foregroundStyle(Palette.accentText.color)
+                                .padding(.horizontal, Metrics.space16)
+                                .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(RowPressStyle())
+                    }
+                    if tried, draft.windows.isEmpty {
+                        Missing(String(localized: "Add at least one window."))
+                    }
+                    MissedDays(days: ArrivalDraft.daysMissed(by: draft.windows, hours: hours))
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: draft.way)
+        .animation(.easeInOut(duration: 0.2), value: draft.windows.map(\.id))
+    }
+
+    private func row(_ window: DropOffWindow, _ name: String, number: Int) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            HStack(spacing: Metrics.space8) {
+                TimeSpan(name: name, from: window.opensAt, to: window.closesAt) {
+                    draft.set(window.id, opensAt: $0)
+                } onTo: {
+                    draft.set(window.id, closesAt: $0)
+                }
+                Spacer(minLength: 0)
+                Button { draft.remove(window.id) } label: {
+                    Image(systemName: "minus.circle")
+                        .font(.title3)
+                        .foregroundStyle(Palette.danger.color)
+                        .frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove window \(number)")
+            }
+            if tried, window.closesAt <= window.opensAt {
+                Missing(String(localized: "The end must come after the start."))
+            }
+        }
+        .padding(.leading, Metrics.space16)
+        .padding(.trailing, Metrics.space8)
+        .padding(.vertical, Metrics.space8)
+        .transition(.opacity)
+    }
+}
+
+// MARK: Agreements
+
+private struct AgreementSheet: View {
+    let model: SetupModel
+    let agreement: SalonAgreement?
+    @State private var draft: AgreementDraft
+    @State private var tried = false
+
+    init(model: SetupModel, agreement: SalonAgreement? = nil) {
+        self.model = model
+        self.agreement = agreement
+        _draft = State(initialValue: agreement.map { AgreementDraft($0, newId: freshId) } ?? AgreementDraft(newId: freshId))
+    }
+
+    private var action: String {
+        guard agreement != nil else { return String(localized: "Add agreement") }
+        return model.book.map(draft.publishesText) == true ? String(localized: "Publish the new text") : String(localized: "Save")
+    }
+
+    private var second: SecondSave? {
+        agreement.map { agreement in
+            SecondSave(
+                title: agreement.isRetired ? String(localized: "Use it again") : String(localized: "Stop using it"),
+                isDestructive: !agreement.isRetired
+            ) {
+                var now = model.book?.agreements.first { $0.id == agreement.id } ?? agreement
+                now.isRetired = !agreement.isRetired
+                return await model.save([.agreement(now)], as: now.isRetired ? .agreementRetired : .agreementBack, about: agreement.name.text())
+            }
+        }
+    }
+
+    var body: some View {
+        SetupSheetPage(
+            model: model,
+            title: agreement?.name.text() ?? String(localized: "New agreement"),
+            info: SetupInfo.agreement,
+            action: action,
+            isReady: draft.isReady,
+            tried: $tried,
+            plan: model.book.map(draft.plan) ?? [],
+            work: .agreement,
+            about: draft.name.text(),
+            second: second
+        ) {
+            if agreement == nil {
+                FormGroup(title: "What it is about") {
+                    PickCard(options: AgreementKind.allCases.map { ($0, $0.name) }, chosen: draft.kind) { draft.choose($0) }
+                }
+            }
+            NamesCard(en: $draft.nameEn, es: $draft.nameEs, tried: tried)
+            LongField(label: "Text in English", prompt: "Write your own text", text: $draft.textEn)
+            LongField(label: "Text in Spanish", prompt: "Write your own text", text: $draft.textEs)
+            if tried, !draft.hasText {
+                Missing(String(localized: "Write the text in both languages."))
+            }
+            EntryCard {
+                SwitchRow(title: String(localized: "Required before grooming starts"), isOn: $draft.isRequired)
+            }
+        }
+    }
+}

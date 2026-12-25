@@ -16,7 +16,7 @@ import { LineField, LocationPicker, LongField, Missing, NamesCard, type SecondSa
 /** The form that is open over a setup page. */
 export type SetupSheetName =
   | { kind: "opening" | "hours" | "arrival" | "invite" }
-  | { kind: "service"; id?: string; idea?: drafts.ServiceIdea }
+  | { kind: "service"; id?: string; idea?: drafts.ServiceIdea; /** For a picture: after a try that was missing something, or with the (i) open. */ showing?: "missing" | "info" }
   | { kind: "charge"; id?: string; idea?: number }
   | { kind: "agreement"; id?: string }
   | { kind: "groomer" | "roles" | "shifts" | "performs" | "pay" | "timeOff"; memberId: string };
@@ -39,7 +39,7 @@ export function OpenSheet({ sheet, ...props }: SheetProps & { sheet: SetupSheetN
     case "arrival":
       return <ArrivalSheet {...props} />;
     case "service":
-      return <ServiceSheet {...props} id={sheet.id} idea={sheet.idea} />;
+      return <ServiceSheet {...props} id={sheet.id} idea={sheet.idea} showing={sheet.showing} />;
     case "charge":
       return <ChargeSheet {...props} id={sheet.id} idea={sheet.idea} />;
     case "agreement":
@@ -217,11 +217,11 @@ function ArrivalFields({ draft, hours, tried, onChange }: { draft: drafts.Arriva
 
 // ── Services and extra charges ──────────────────────────────────────────────
 
-function ServiceSheet({ model, onClose, id, idea }: SheetProps & { id?: string; idea?: drafts.ServiceIdea }) {
+function ServiceSheet({ model, onClose, id, idea, showing }: SheetProps & { id?: string; idea?: drafts.ServiceIdea; showing?: "missing" | "info" }) {
   const book = model.book!;
   const [service] = useState(() => book.services.find((one) => one.id === id));
   const [draft, setDraft] = useState(() => (service ? drafts.serviceDraft(service, book) : drafts.newServiceDraft(book, idea, newId)));
-  const [tried, setTried] = useState(false);
+  const [tried, setTried] = useState(showing === "missing");
   const gap = drafts.serviceGap(draft);
   const groomers = drafts.groomersOf(book);
   const name = nameIn({ en: draft.nameEn.trim(), es: draft.nameEs.trim() }, currentLanguage());
@@ -240,6 +240,7 @@ function ServiceSheet({ model, onClose, id, idea }: SheetProps & { id?: string; 
       model={model}
       title={service ? nameIn(service.name, currentLanguage()) : idea ? nameIn(idea.name, currentLanguage()) : t("New service")}
       info={info.serviceInfo(service === undefined)}
+      infoIsOpen={showing === "info"}
       action={service ? t("Save") : t("Add service")}
       isReady={gap === undefined}
       onMissing={() => setTried(true)}

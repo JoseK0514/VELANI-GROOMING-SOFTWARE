@@ -274,6 +274,7 @@ function SalonForm({ title, ...props }: PageProps & { title: string }) {
       <Field label={t("Salon name")} value={form.salonName} onChange={(salonName) => setForm({ ...form, salonName })} maxLength={120} />
       {tried && form.salonName.trim() === "" ? <Missing>{t("Write the salon's name.")}</Missing> : null}
       {form.namesFollow ? null : <Field label={t("Location name")} value={form.locationName} onChange={(locationName) => setForm({ ...form, locationName })} maxLength={120} />}
+      {tried && !form.namesFollow && form.locationName.trim() === "" ? <Missing>{t("Write the location's name.")}</Missing> : null}
       <Field label={t("Address")} value={form.address} onChange={(address) => setForm({ ...form, address })} autoComplete="street-address" maxLength={500} />
       <Field label={t("Phone")} value={form.phone} onChange={(phone) => setForm({ ...form, phone })} autoComplete="tel" maxLength={24} />
       {tried && phoneIsOff ? <Missing>{t("Write a phone number with its area code.")}</Missing> : null}

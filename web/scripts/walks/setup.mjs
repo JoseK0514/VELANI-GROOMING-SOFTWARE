@@ -4,7 +4,8 @@ export default async function ({ walk, open, desktop, phone }) {
 
   await walk("setup: the steps lead to hours, and one save sets them with their windows", phone, async (page) => {
     await open(page, "setupSteps");
-    await page.getByRole("button", { name: /^Hours/ }).click();
+    await page.getByRole("button", { name: "Set your hours" }).click();
+    await page.getByRole("heading", { level: 1, name: "Hours" }).waitFor();
     await page.getByRole("button", { name: "Set your hours" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("checkbox", { name: "Saturday" }).click();
@@ -14,7 +15,7 @@ export default async function ({ walk, open, desktop, phone }) {
     await dialog.waitFor({ state: "detached" });
     await page.getByText("Monday to Friday").waitFor();
     await page.getByRole("button", { name: "Today" }).click();
-    await page.getByRole("button", { name: /^Hours.*Done/ }).waitFor();
+    await page.getByRole("button", { name: /^Set your hours.*Done/ }).waitFor();
   });
 
   await walk("setup: a service cannot be added without a price", desktop, async (page) => {
@@ -22,7 +23,10 @@ export default async function ({ walk, open, desktop, phone }) {
     await page.getByRole("button", { name: /^Bath and brush/ }).click();
     const dialog = page.getByRole("dialog");
     const add = dialog.getByRole("button", { name: "Add service" });
-    if (!(await add.isDisabled())) throw new Error("the button is on without a price");
+    const missing = dialog.getByText("Set the price of at least one size.");
+    if (await missing.isVisible()) throw new Error("the reason shows before a try");
+    await add.click();
+    await missing.waitFor();
     await dialog.getByLabel("Small, up to 20 lb, from").fill("30");
     await add.click();
     await saved(page, "Bath and brush is on your list of services.");
@@ -32,7 +36,7 @@ export default async function ({ walk, open, desktop, phone }) {
 
   await walk("setup: the last step says the salon can take bookings, and the steps go away", desktop, async (page) => {
     await open(page, "setupStepsSome");
-    await page.getByRole("button", { name: /^Team/ }).click();
+    await page.getByRole("button", { name: /^Say who grooms/ }).click();
     await page.getByRole("button", { name: "I groom" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
     await saved(page, "The salon can take bookings now.");
@@ -62,6 +66,14 @@ export default async function ({ walk, open, desktop, phone }) {
     if (await page.getByRole("button", { name: /^Kiara Vega/ }).isVisible()) throw new Error("the person is still listed");
   });
 
+  await walk("setup: the explanations of a form are behind its one (i)", desktop, async (page) => {
+    await open(page, "setupServiceNew");
+    const words = page.getByText("Leave a size empty when you do not offer it.");
+    if (await words.isVisible()) throw new Error("the explanation is on the page");
+    await page.getByRole("dialog").getByRole("button", { name: "About services" }).click();
+    await words.waitFor();
+  });
+
   await walk("setup: Escape closes a form", desktop, async (page) => {
     await open(page, "setupServices");
     await page.getByRole("button", { name: /^Full groom/ }).click();
@@ -73,7 +85,7 @@ export default async function ({ walk, open, desktop, phone }) {
   for (const width of [390, 320]) {
     await walk(`setup: nothing is wider than ${width} px or cut, in both languages`, { width, height: 844 }, async (page) => {
       const wrong = [];
-      for (const scene of ["setupSteps", "setupMore", "setupSalon", "setupOpening", "setupHours", "setupArrival", "setupServices", "setupServiceNew", "setupServiceSaved", "setupMember", "setupMemberVisits", "setupInvite", "setupAgreement", "setupRules", "setupLongMember", "setupLongService"]) {
+      for (const scene of ["setupSteps", "setupMore", "setupSalon", "setupOpening", "setupHours", "setupArrival", "setupServices", "setupServiceNew", "setupServiceTried", "setupServiceSaved", "setupMember", "setupMemberVisits", "setupInvite", "setupAgreement", "setupRules", "setupLongMember", "setupLongService"]) {
         await open(page, scene);
         const english = page.url();
         for (const language of ["en", "es"]) {

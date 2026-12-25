@@ -198,6 +198,8 @@ export const setupScenes: Record<string, () => ReactNode> = {
   setupServicesNone: () => page("services", { book: fresh }),
   setupServices: () => page("services"),
   setupServiceNew: () => page("services", { book: { ...fresh, members: working.members }, sheet: { kind: "service", idea: serviceIdeas[0] } }),
+  setupServiceTried: () => page("services", { book: { ...fresh, members: working.members }, sheet: { kind: "service", idea: serviceIdeas[0], showing: "missing" } }),
+  setupServiceInfo: () => page("services", { book: { ...fresh, members: working.members }, sheet: { kind: "service", idea: serviceIdeas[0], showing: "info" } }),
   setupServiceSaving: () => page("services", { sheet: newGroom, start: { working: "service", about: groomName() } }),
   setupServiceSaved: () => page("services", { sheet: newGroom, start: { about: groomName(), saved: { work: "service", about: groomName(), opensBookings: false, count: 1 } } }),
   setupServiceNotSaved: () => page("services", { sheet: newGroom, start: { about: groomName(), trouble: { work: "service", failure: { kind: "noAnswer" }, isPartly: false } } }),

@@ -127,7 +127,7 @@ describe("hours and arrivals", () => {
 
 describe("numbers as people write them", () => {
   it("reads and writes amounts, percents and phone numbers", () => {
-    expect(["45", "45.5", "$1,234.56", " 45.50 "].map(drafts.centsFrom)).toEqual([4500, 4550, 123_456, 4550]);
+    expect(["45", "45.5", "$1,234.56", " 45.50 ", "45,50", "1,200"].map(drafts.centsFrom)).toEqual([4500, 4550, 123_456, 4550, 4550, 120_000]);
     expect(["", "abc", "45.505", "-3", "4 5x"].map(drafts.centsFrom)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect([4500, 4550, 5].map(drafts.amountText)).toEqual(["45", "45.50", "0.05"]);
     expect(["40", "37.5%", "101"].map(drafts.shareFrom)).toEqual([4000, 3750, undefined]);

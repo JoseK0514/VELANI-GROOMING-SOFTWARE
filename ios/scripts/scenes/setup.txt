@@ -1,1 +1,39 @@
 # One scene a line. "large" also takes it at the largest text size.
+setupSteps large
+setupStepsSome
+setupMore
+setupMoreGroomer
+setupWaiting
+setupNoAnswer
+setupSalon
+setupHoursNone
+setupOpening
+setupHours large
+setupArrival
+setupServicesNone
+setupServices
+setupServiceNew
+setupServiceTried large
+setupServiceInfo
+setupServiceSaving
+setupServiceSaved
+setupServiceNotSaved
+setupOvertaken
+setupCharges
+setupChargeNew
+setupTeamAlone
+setupGroomer
+setupBookable
+setupTeam
+setupMember
+setupMemberVisits
+setupInvite
+setupRoles
+setupAgreements
+setupAgreement
+setupRules
+setupRulesSaving
+setupRulesSaved large
+setupDeskHours
+setupLongMember large
+setupLongService large
