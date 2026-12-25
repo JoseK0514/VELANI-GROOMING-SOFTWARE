@@ -93,6 +93,8 @@ export function failureFrom(problem: Problem | undefined, status: number, retryA
       return { kind: "refused", reason: "notAllowed" };
     case "subscription_suspended":
       return { kind: "refused", reason: "salonSuspended" };
+    case "not_today":
+      return { kind: "refused", reason: "notToday" };
     default:
       if (status === 401) return { kind: "signedOut" };
       if (status === 429) return { kind: "wait", seconds: seconds(retryAfter) };

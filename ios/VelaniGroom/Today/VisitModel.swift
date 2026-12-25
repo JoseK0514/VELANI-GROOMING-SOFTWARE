@@ -36,6 +36,8 @@ final class VisitModel {
     struct Trouble: Equatable, Sendable {
         let work: Work
         let failure: APIFailure
+        /// The day the appointment is for, when that is why the pet was not checked in.
+        var day: Date?
     }
 
     private(set) var visit: DayVisit?
@@ -213,6 +215,12 @@ final class VisitModel {
             case .signedOut:
                 session.expire()
                 return .notSaved
+            case .refused(.notToday):
+                // The day passed, or someone moved the appointment, since this screen read it.
+                unsent = nil
+                await loadAfterChange()
+                trouble = Trouble(work: work, failure: error, day: visit?.dropOffFrom)
+                return .overtaken
             case .moved, .conflict, .notFound:
                 // Someone else got there first. Show where the visit stands now.
                 unsent = nil
@@ -244,6 +252,8 @@ final class VisitModel {
             self.unsent = nil
             trouble = nil
         }
+        // Once it is on another day, the note about the old one is wrong too.
+        if let day = trouble?.day, day != fresh.visit.dropOffFrom { trouble = nil }
         if moved { onChange(fresh.visit) }
     }
 
@@ -254,7 +264,9 @@ final class VisitModel {
         guard let visit else { return nil }
         switch visit.status {
         case .scheduled:
-            return visit.steps.contains(.checkIn) ? .checkIn : nil
+            // A check-in that got no answer keeps the time it was made at, so it can still be sent after its day has passed.
+            let isUnsent = trouble?.work == .checkingIn && unsent != nil
+            return visit.steps.contains(.checkIn) || isUnsent ? .checkIn : nil
         case .checkedIn:
             if !visit.isPriceAccepted {
                 return visit.steps.contains(.acceptPrice) && detail != nil ? .confirmPrice : nil

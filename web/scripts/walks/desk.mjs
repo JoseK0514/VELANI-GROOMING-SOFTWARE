@@ -1,5 +1,5 @@
 // The front desk's own work, the way a person does it.
-export default async function desk({ walk, open, phone }) {
+export default async function desk({ walk, open, desktop, phone }) {
   await walk("walk-in: with nobody free, a later time today is booked and the pet is not checked in", phone, async (page) => {
     await open(page, "deskNobodyFree");
     const dialog = page.getByRole("dialog");
@@ -23,5 +23,19 @@ export default async function desk({ walk, open, phone }) {
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
     await dialog.getByRole("heading", { name: "Appointment booked" }).waitFor();
     await dialog.getByText("Friday, December 25").waitFor();
+  });
+
+  await walk("visit: an appointment for another day moves to today, and then the pet can be checked in", desktop, async (page) => {
+    await open(page, "deskOtherDay");
+    const checkIn = page.getByRole("button", { name: "Check in", exact: true });
+    await page.getByText("Only an appointment for today can be checked in.").waitFor();
+    if ((await checkIn.count()) > 0) throw new Error("it offers to check in on another day");
+    await page.getByRole("button", { name: /^Move/ }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: /^Thursday, December 24/ }).click();
+    await dialog.getByRole("button", { name: /^2:30 PM/ }).first().click();
+    await dialog.getByRole("button", { name: "Move", exact: true }).click();
+    await checkIn.waitFor();
+    if ((await page.getByText("Only an appointment for today can be checked in.").count()) > 0) throw new Error("it still says it is not for today");
   });
 }

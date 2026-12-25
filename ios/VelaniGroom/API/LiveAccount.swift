@@ -157,6 +157,7 @@ extension APIFailure {
         case .ownerApprovalRequired: self = .refused(.ownerNeeded)
         case .forbidden: self = .refused(.notAllowed)
         case .subscriptionSuspended: self = .refused(.salonSuspended)
+        case .notToday: self = .refused(.notToday)
         default: self = status == 401 ? .signedOut : .unexpected(status: status)
         }
     }

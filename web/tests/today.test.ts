@@ -437,6 +437,7 @@ describe("The words of a day", () => {
     expect(words.dateLine(fx.morning, zone)).toBe("Thursday, December 24");
     setLanguage("es");
     expect(words.dateLine(fx.morning, zone)).toBe("Jueves, 24 de diciembre");
+    expect(words.dayInSentence(fx.morning, zone)).toBe("jueves, 24 de diciembre");
   });
 
   test("History shows the time for the day of the visit and the date for other days", () => {

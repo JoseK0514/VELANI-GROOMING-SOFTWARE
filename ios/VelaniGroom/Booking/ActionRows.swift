@@ -4,6 +4,8 @@ import SwiftUI
 struct ActionRow: Identifiable {
     let id: String
     let title: LocalizedStringKey
+    /// What the person should know before they choose it.
+    var note: LocalizedStringKey?
     /// Cannot be taken back with one tap.
     var isDestructive = false
     /// What is being saved, in place of the title.
@@ -62,9 +64,16 @@ private struct ActionRowButton: View {
                     .foregroundStyle(Palette.secondaryText.color)
                     .transition(.opacity)
                 } else {
-                    Text(row.title)
-                        .foregroundStyle(color)
-                        .transition(.opacity)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.title)
+                            .foregroundStyle(color)
+                        if let note = row.note {
+                            Text(note)
+                                .font(.subheadline)
+                                .foregroundStyle(Palette.secondaryText.color)
+                        }
+                    }
+                    .transition(.opacity)
                 }
             }
             .font(.body)

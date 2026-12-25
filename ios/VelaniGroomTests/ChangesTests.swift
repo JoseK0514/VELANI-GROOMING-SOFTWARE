@@ -63,6 +63,13 @@ struct ChangesTests {
         #expect(o.visit.visit?.isConfirmed == false)
         #expect(o.model.saved == .move)
         #expect(o.seen.visits.count == 1)
+        // It can be checked in only on its day.
+        #expect(o.visit.mainStep == nil)
+        await o.model.startOver()
+        await o.model.chooseDay(F.thursday)
+        o.model.chooseTime(TimeChoice(groomer: F.sonia, dropOff: F.exact(F.thursday, 13)))
+        #expect(await o.model.move() == .saved)
+        #expect(o.visit.mainStep == .checkIn)
     }
 
     @Test("Does not move a visit to where it already is")

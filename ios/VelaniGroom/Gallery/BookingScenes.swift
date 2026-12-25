@@ -244,7 +244,7 @@ enum BookingScenes {
         visit.statusSince = S.now
     }
 
-    private static func change(
+    static func change(
         _ start: VisitChangesView.Start = .init(),
         entry: BookedVisit = S.booked(S.coco),
         _ edit: (inout DayVisit) -> Void = { _ in }

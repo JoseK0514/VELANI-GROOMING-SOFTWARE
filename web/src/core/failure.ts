@@ -20,7 +20,9 @@ export type Refusal =
   | "ownerNeeded"
   /** This person's role does not include it. */
   | "notAllowed"
-  | "salonSuspended";
+  | "salonSuspended"
+  /** The appointment is for another day. */
+  | "notToday";
 
 /** Why a request did not do what the person asked. */
 export type Failure =

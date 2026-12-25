@@ -1,4 +1,4 @@
-import { clock } from "./dayWords";
+import { clock, dayInSentence } from "./dayWords";
 import type { Failure, Refusal } from "./failure";
 import type { AcceptanceMethod, ServiceOutcome } from "./salon";
 import type { Trouble, Work } from "./visitModel";
@@ -63,7 +63,8 @@ export function notDone(work: Work): string {
  * browser, so the screen asks the person to look and offers no second try.
  */
 export function isOvertaken(trouble: Trouble): boolean {
-  return trouble.failure.kind === "moved" || trouble.failure.kind === "conflict" || trouble.failure.kind === "notFound";
+  const { failure } = trouble;
+  return failure.kind === "moved" || failure.kind === "conflict" || failure.kind === "notFound" || (failure.kind === "refused" && failure.reason === "notToday");
 }
 
 export function troubleNotice(trouble: Trouble, zone: string): Notice {
@@ -96,6 +97,9 @@ export function troubleNotice(trouble: Trouble, zone: string): Notice {
     case "invalid":
       return { head: notDone(trouble.work), detail: t("The server did not accept it. Reload the page, then try.") };
     case "refused":
+      if (failure.reason === "notToday" && trouble.day) {
+        return { head: notDone(trouble.work), detail: t("This appointment is for %@. Move it to today first.", dayInSentence(trouble.day, zone)) };
+      }
       return { head: notDone(trouble.work), detail: refusalText(failure.reason) };
     default:
       return { head: notDone(trouble.work), detail: t("The server did not answer. Trying again cannot save it twice.") };
@@ -116,6 +120,8 @@ export function refusalText(reason: Refusal): string {
       return t("Your role at this salon does not include this step.");
     case "salonSuspended":
       return t("This salon's subscription is paused. Ask an owner.");
+    case "notToday":
+      return t("This appointment is for another day. Move it to today first.");
   }
 }
 

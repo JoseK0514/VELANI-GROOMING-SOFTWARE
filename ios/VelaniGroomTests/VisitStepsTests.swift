@@ -141,6 +141,54 @@ struct VisitStepsTests {
         #expect(s.model.trouble == nil)
     }
 
+    @Test("A pet whose appointment was moved to another day is not checked in, and the screen says which day it is for")
+    func otherDay() async throws {
+        let s = setup(detail(.scheduled))
+        let friday = Fixture.morning.addingTimeInterval(24 * 3600)
+        var moved = detail(.scheduled)
+        moved.visit.dropOffFrom = friday
+        moved.visit.dropOffTo = friday
+        moved.visit.steps = ScriptedSalon.steps(.scheduled, isToday: false)
+        s.salon.set(moved)
+
+        #expect(await s.model.checkIn() == .overtaken)
+        #expect(s.model.visit?.status == .scheduled)
+        #expect(s.model.visit?.dropOffFrom == friday)
+        #expect(s.model.mainStep == nil)
+        let trouble = try #require(s.model.trouble)
+        #expect(trouble.isOvertaken)
+        let zone = Fixture.sanJuan.timeZone
+        #expect(trouble.day == friday)
+        #expect(trouble.notice(in: zone) == Notice(
+            head: String(localized: "Not checked in."),
+            detail: String(localized: "This appointment is for \(DayWords.dayInSentence(friday, in: zone)). Move it to today first.")
+        ))
+        s.model.take(detail(.scheduled))
+        #expect(s.model.trouble == nil)
+        #expect(s.model.mainStep == .checkIn)
+    }
+
+    @Test("A check-in that found no connection keeps its time, and goes through after midnight")
+    func late() async {
+        let s = setup(detail(.scheduled))
+        let late = Fixture.morning.addingTimeInterval((14 * 60 + 50) * 60)
+        s.clock.now = late
+        s.salon.fail(.apply, with: .offline)
+        #expect(await s.model.checkIn() == .notSaved)
+
+        s.clock.now = Fixture.morning.addingTimeInterval((15 * 60 + 10) * 60)
+        var waiting = detail(.scheduled)
+        waiting.visit.steps = ScriptedSalon.steps(.scheduled, isToday: false)
+        s.salon.set(waiting)
+        await s.model.load()
+        #expect(s.model.mainStep == .checkIn)
+
+        s.salon.succeed(.apply)
+        #expect(await s.model.checkIn() == .saved)
+        #expect(s.model.visit?.status == .checkedIn)
+        #expect(s.model.visit?.statusSince == late)
+    }
+
     @Test("A step whose answer is lost is sent again as the same try, so the salon applies it once")
     func lostAnswer() async {
         let s = setup(detail(.scheduled))

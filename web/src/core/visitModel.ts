@@ -31,6 +31,8 @@ export type Outcome =
 export interface Trouble {
   work: Work;
   failure: Failure;
+  /** The day the appointment is for, when that is why the pet was not checked in. */
+  day?: Date;
 }
 
 export type MainStep =
@@ -223,6 +225,13 @@ export class VisitModel extends Model {
       return "saved";
     } catch (error) {
       const failure = failureOf(error);
+      if (failure.kind === "refused" && failure.reason === "notToday") {
+        // The day passed, or someone moved the appointment, since this screen read it.
+        this.unsent = undefined;
+        await this.loadAfterChange();
+        this.trouble = { work, failure, day: this.visit?.dropOffFrom };
+        return "overtaken";
+      }
       switch (failure.kind) {
         case "signedOut":
           this.session.expire();
@@ -269,6 +278,8 @@ export class VisitModel extends Model {
       this.unsent = undefined;
       this.trouble = undefined;
     }
+    // Once it is on another day, the note about the old one is wrong too.
+    if (this.trouble?.day && this.trouble.day.getTime() !== fresh.visit.dropOffFrom.getTime()) this.trouble = undefined;
     if (moved) this.onChange(fresh.visit);
   }
 
@@ -278,7 +289,8 @@ export class VisitModel extends Model {
     if (!visit) return undefined;
     switch (visit.status) {
       case "scheduled":
-        return visit.steps.includes("check_in") ? "checkIn" : undefined;
+        // A check-in that got no answer keeps the time it was made at, so it can still be sent after its day has passed.
+        return visit.steps.includes("check_in") || (this.unsent && this.trouble?.work === "checkingIn") ? "checkIn" : undefined;
       case "checked_in": {
         if (!visit.isPriceAccepted) {
           return visit.steps.includes("accept_price") && this.detail ? "confirmPrice" : undefined;

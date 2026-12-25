@@ -185,6 +185,10 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
             got.append(Received(what: .change(change), visitId: visitId, attempt: attempt))
             guard var detail = details[visitId] else { return .failure(.notFound) }
             // A try the salon has seen before changes nothing: it gets the visit as it stands.
+            let isRepeat = applied.contains(attempt.key)
+            if !isRepeat, change == .checkIn, detail.visit.status == .scheduled, !isSameDay(attempt.at, detail.visit.dropOffFrom) {
+                return .failure(.refused(.notToday))
+            }
             if applied.insert(attempt.key).inserted {
                 guard let moved = Self.moved(detail, by: change, at: attempt.at) else {
                     return .failure(.moved(StatusConflict(status: detail.visit.status, byName: nil, at: detail.visit.statusSince)))
@@ -233,6 +237,12 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
         return try result.get()
     }
 
+    /// The lock is held.
+    private func isSameDay(_ one: Date, _ other: Date) -> Bool {
+        let zone = allLocations.first?.timeZone ?? .current
+        return TodayModel.serviceDate(at: one, in: zone) == TodayModel.serviceDate(at: other, in: zone)
+    }
+
     /// The visit after one step, by the server's own rules. Nil when the step does not start from where the visit stands.
     private static func moved(_ detail: VisitDetail, by change: VisitChange, at moment: Date) -> VisitDetail? {
         var detail = detail
@@ -268,10 +278,10 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
         return detail
     }
 
-    /// The steps the server offers from each status to a person who may take them all.
-    static func steps(_ status: VisitStatus) -> Set<VisitStep> {
+    /// The steps the server offers from each status to a person who may take them all. A pet is checked in only on its day.
+    static func steps(_ status: VisitStatus, isToday: Bool = true) -> Set<VisitStep> {
         switch status {
-        case .scheduled: [.checkIn, .cancel, .markNoShow, .reschedule]
+        case .scheduled: isToday ? [.checkIn, .cancel, .markNoShow, .reschedule] : [.cancel, .reschedule]
         case .checkedIn: [.acceptPrice, .start, .markReady]
         case .inProgress: [.acceptPrice, .markReady]
         case .ready: [.pickUp]

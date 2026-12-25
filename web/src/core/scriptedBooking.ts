@@ -22,6 +22,7 @@ import { weekdayOf } from "./bookingDates";
 import type { BookingRefusal } from "./bookingRefusals";
 import { type Failure, fail } from "./failure";
 import type { Attempt, VisitDetail, VisitStatus } from "./salon";
+import { serviceDate } from "./dayWords";
 import { type ScriptedSalon, stepsFrom } from "./scripted";
 
 export type BookingCall = "rules" | "visits" | "places" | "households" | "household" | "petFile" | "openTimes" | "book" | "booked" | "change";
@@ -261,6 +262,7 @@ export class ScriptedBooking implements BookingAPI {
               dropOffTo: endOf(change.dropOff),
               expectedPickupAt: new Date(from.getTime() + lasts),
               isConfirmed: false,
+              steps: stepsFrom("scheduled", change.serviceDate === this.dayOf(attempt)),
             },
           },
         };
@@ -287,6 +289,10 @@ export class ScriptedBooking implements BookingAPI {
   private keep(entry: BookedVisit): void {
     this.saved.set(entry.detail.visit.id, entry);
     this.script.salon?.setVisit(entry.detail);
+  }
+
+  private dayOf(attempt: Attempt): string {
+    return serviceDate(attempt.at, this.script.rules.locations[0]?.timeZone ?? "UTC");
   }
 
   private groomer(id: string) {
@@ -330,7 +336,7 @@ export class ScriptedBooking implements BookingAPI {
         isConfirmed: false,
         isPriceAccepted: false,
         dueCents: 0,
-        steps: stepsFrom("scheduled"),
+        steps: stepsFrom("scheduled", visit.serviceDate === this.dayOf(attempt)),
       },
       contacts: [],
       events: [{ id: "event-1", status: "scheduled", at: attempt.at, actorId: "" }],

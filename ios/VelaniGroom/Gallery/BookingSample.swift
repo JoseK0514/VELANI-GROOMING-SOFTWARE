@@ -129,7 +129,7 @@ enum BookingSample {
             isConfirmed: confirmed,
             isPriceAccepted: status != .scheduled,
             dueCents: 0,
-            steps: ScriptedSalon.steps(status)
+            steps: ScriptedSalon.steps(status, isToday: from >= at(today, 0) && from < at(today, 24))
         )
     }
 

@@ -3,10 +3,11 @@
 import type { ReactNode } from "react";
 import type { DropOff } from "@/core/booking";
 import type { BookingModel } from "@/core/bookingModel";
-import { booking, type BookingScene, calendar, forMax, maxOnly } from "./booking";
+import { stepsFrom } from "@/core/scripted";
+import { booking, type BookingScene, calendar, change, forMax, maxOnly } from "./booking";
 import * as book from "./bookingSample";
 import * as sample from "./sample";
-import { today } from "./stage";
+import { today, visitPath } from "./stage";
 
 const maxIsHere = { ...forMax, purpose: "walkIn" as const };
 const fullNow = (day: string): DropOff[] => [book.exact(day, 13), book.exact(day, 14, 30), book.exact(day, 15, 30)];
@@ -40,6 +41,14 @@ const biters = {
   ],
 };
 
+/** Coco comes tomorrow. */
+const onFriday = { dropOffFrom: book.at(book.friday, 11), dropOffTo: book.at(book.friday, 11), expectedPickupAt: book.at(book.friday, 14), steps: stepsFrom("scheduled", false) };
+const dayLater = (date: Date) => new Date(date.getTime() + 24 * 3_600_000);
+const tomorrow = {
+  ...sample.cocoInFull,
+  visit: { ...sample.coco, dropOffFrom: dayLater(sample.coco.dropOffFrom), dropOffTo: dayLater(sample.coco.dropOffTo), steps: stepsFrom("scheduled", false) },
+};
+
 /** Pictures of the front desk's own screens. List each name in scripts/scenes/desk.txt too. */
 export const deskScenes: Record<string, () => ReactNode> = {
   deskNobodyFree: () => busy(),
@@ -56,5 +65,7 @@ export const deskScenes: Record<string, () => ReactNode> = {
     calendar({
       script: { visits: book.visits.map((entry) => (["Toby", "Nala"].includes(entry.visit.petName) ? { ...entry, visit: { ...entry.visit, alerts: bites } } : entry)) },
     }),
+  deskOtherDay: () => change({}, onFriday),
+  deskNotToday: () => today({ path: visitPath(tomorrow), visit: tomorrow, visitStart: { detail: tomorrow, trouble: { work: "checkingIn", failure: { kind: "refused", reason: "notToday" }, day: tomorrow.visit.dropOffFrom } } }),
   deskAnotherDay: () => busy((model) => model.chooseAnotherDay(), { script: { dropOffs: (day) => (day === book.today ? [] : book.dropOffs(day)) } }),
 };

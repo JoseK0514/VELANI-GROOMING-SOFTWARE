@@ -7,7 +7,7 @@ import SwiftUI
 enum DeskScenes {
     private typealias S = BookingSample
 
-    static let all = counter.merging(lists) { first, _ in first }
+    static let all = counter.merging(lists) { first, _ in first }.merging(otherDays) { first, _ in first }
 
     // MARK: Max at the counter while nobody can take him
 
@@ -43,6 +43,33 @@ enum DeskScenes {
             await then(model)
         }
     }
+
+    // MARK: An appointment for another day
+
+    private static let otherDays: [String: () -> AnyView] = [
+        "deskOtherDay": {
+            BookingScenes.change {
+                $0.dropOffFrom = S.at(S.friday, 11)
+                $0.dropOffTo = S.at(S.friday, 11)
+                $0.expectedPickupAt = S.at(S.friday, 14)
+                $0.steps = ScriptedSalon.steps(.scheduled, isToday: false)
+            }
+        },
+        "deskNotToday": {
+            var tomorrow = SampleDay.cocoInFull
+            tomorrow.visit.dropOffFrom += 24 * 3600
+            tomorrow.visit.dropOffTo += 24 * 3600
+            tomorrow.visit.steps = ScriptedSalon.steps(.scheduled, isToday: false)
+            let salon = SampleDay.salon()
+            salon.set(tomorrow)
+            return AnyView(DebugScene.visitScreen(
+                tomorrow.visit,
+                salon: salon,
+                detail: tomorrow,
+                trouble: VisitModel.Trouble(work: .checkingIn, failure: .refused(.notToday), day: tomorrow.visit.dropOffFrom)
+            ))
+        },
+    ]
 
     // MARK: Pets that bite
 

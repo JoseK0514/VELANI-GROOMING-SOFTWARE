@@ -30,6 +30,8 @@ struct DayWordsTests {
     func dateLine() {
         #expect(DayWords.dateLine(Fixture.morning, in: sanJuan, locale: english) == "Thursday, December 24")
         #expect(DayWords.dateLine(Fixture.morning, in: sanJuan, locale: spanish) == "Jueves, 24 de diciembre")
+        #expect(DayWords.dayInSentence(Fixture.morning, in: sanJuan, language: .es, locale: spanish) == "jueves, 24 de diciembre")
+        #expect(DayWords.dayInSentence(Fixture.morning, in: sanJuan, language: .en, locale: english) == "Thursday, December 24")
     }
 
     @Test("History shows the time for the day of the visit and the date for other days")

@@ -6,3 +6,5 @@ deskClosedToday
 deskAnotherDay
 deskBites
 deskBitesCalendar
+deskOtherDay
+deskNotToday

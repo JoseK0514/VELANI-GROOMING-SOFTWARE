@@ -106,7 +106,7 @@ export async function maxOnly(model: BookingModel): Promise<void> {
 }
 
 /** Coco's visit open from the calendar, with one of its changes under way. */
-const change = (changes: VisitChangesStart, some: Partial<BookedVisit["detail"]["visit"]> = {}, entry: BookedVisit = book.booked({ ...book.coco, ...some })): ReactNode =>
+export const change = (changes: VisitChangesStart, some: Partial<BookedVisit["detail"]["visit"]> = {}, entry: BookedVisit = book.booked({ ...book.coco, ...some })): ReactNode =>
   calendar({ path: `/calendar/visits/${entry.detail.visit.id}`, script: { details: [entry] }, start: { changes } });
 const ended = (status: VisitStatus) => ({ status, steps: stepsFrom(status), statusSince: book.now() });
 const later = { groomer: { id: sample.sonia.id, name: sample.sonia.name }, dropOff: book.exact(book.today, 14, 30) };

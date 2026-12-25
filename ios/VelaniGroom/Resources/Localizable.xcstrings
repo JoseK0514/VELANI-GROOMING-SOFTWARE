@@ -6325,6 +6325,16 @@
         }
       }
     },
+    "Only an appointment for today can be checked in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se puede registrar la llegada de una cita de hoy."
+          }
+        }
+      }
+    },
     "Only on %@" : {
       "localizations" : {
         "es" : {
@@ -9381,6 +9391,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esto aplica a %@ desde ahora."
+          }
+        }
+      }
+    },
+    "This appointment is for %@. Move it to today first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cita es para el %@. Muévala a hoy primero."
+          }
+        }
+      }
+    },
+    "This appointment is for another day. Move it to today first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cita es para otro día. Muévala a hoy primero."
           }
         }
       }

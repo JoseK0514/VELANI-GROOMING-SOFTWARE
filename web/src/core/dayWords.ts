@@ -54,6 +54,12 @@ export function dateLine(date: Date, zone: string): string {
   return line.charAt(0).toLocaleUpperCase(currentLocale()) + line.slice(1);
 }
 
+/** The same day inside a sentence, where Spanish keeps its lower case. */
+export function dayInSentence(date: Date, zone: string): string {
+  const line = dateLine(date, zone);
+  return currentLanguage() === "es" ? line.charAt(0).toLowerCase() + line.slice(1) : line;
+}
+
 /** The salon's date at this moment, the way the server names dates: "2026-12-24". */
 export function serviceDate(moment: Date, zone: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: zone }).formatToParts(moment);

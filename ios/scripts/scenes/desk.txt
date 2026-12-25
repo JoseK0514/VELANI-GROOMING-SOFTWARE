@@ -7,3 +7,5 @@ deskClosedToday
 deskAnotherDay small
 deskBites large small
 deskBitesCalendar large
+deskOtherDay large small
+deskNotToday small

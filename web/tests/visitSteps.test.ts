@@ -122,6 +122,40 @@ describe("Steps of a visit", () => {
     expect(s.model.trouble).toBeUndefined();
   });
 
+  test("A pet whose appointment was moved to another day is not checked in, and the screen says which day it is for", async () => {
+    const s = setup(detail("scheduled"));
+    const friday = fx.after(24 * 60);
+    const { visit } = detail("scheduled");
+    s.salon.setVisit({ ...detail("scheduled"), visit: { ...visit, dropOffFrom: friday, dropOffTo: friday, steps: stepsFrom("scheduled", false) } });
+    expect(await s.model.checkIn()).toBe("overtaken");
+    expect(s.model.visit).toMatchObject({ status: "scheduled", dropOffFrom: friday });
+    expect(s.model.mainStep).toBeUndefined();
+    expect(isOvertaken(s.model.trouble!)).toBe(true);
+    expect(troubleNotice(s.model.trouble!, fx.sanJuan.timeZone)).toEqual({
+      head: "Not checked in.",
+      detail: "This appointment is for Friday, December 25. Move it to today first.",
+    });
+    s.model.take(detail("scheduled"));
+    expect(s.model.trouble).toBeUndefined();
+    expect(s.model.mainStep).toBe("checkIn");
+  });
+
+  test("A check-in that found no connection keeps its time, and goes through after midnight", async () => {
+    const s = setup(detail("scheduled"));
+    s.clock.now = fx.after(14 * 60 + 50);
+    const late = s.clock.now;
+    s.salon.fail("apply", { kind: "offline" });
+    expect(await s.model.checkIn()).toBe("notSaved");
+    s.clock.now = fx.after(15 * 60 + 10);
+    const { visit } = detail("scheduled");
+    s.salon.setVisit({ ...detail("scheduled"), visit: { ...visit, steps: stepsFrom("scheduled", false) } });
+    await s.model.load();
+    expect(s.model.mainStep).toBe("checkIn");
+    s.salon.succeed("apply");
+    expect(await s.model.checkIn()).toBe("saved");
+    expect(s.model.visit).toMatchObject({ status: "checked_in", statusSince: late });
+  });
+
   test("A step whose answer is lost is sent again as the same try, so the salon applies it once", async () => {
     const s = setup(detail("scheduled"));
     s.salon.loseAnswers(1);
