@@ -28,7 +28,6 @@ enum Backend {
             transport: transport,
             middlewares: [
                 SessionTokenMiddleware(token: token),
-                EmptiedFieldsMiddleware(),
                 ExplicitNullsMiddleware(),
                 RateLimitMiddleware(),
             ]

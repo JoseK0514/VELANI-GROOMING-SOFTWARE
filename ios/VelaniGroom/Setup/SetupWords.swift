@@ -103,6 +103,15 @@ enum SetupWords {
         }
     }
 
+    /// Where in the week a window is offered, when that is not every day the salon opens.
+    static func windowNote(_ window: DropOffWindow, _ hours: [DayHours]) -> String? {
+        let offered = window.days(hours)
+        if offered.isEmpty { return String(localized: "Outside your opening hours") }
+        let missed = Week.order.filter { weekday in hours.contains { $0.weekday == weekday } && !offered.contains(weekday) }
+        if missed.isEmpty { return nil }
+        return offered.count < missed.count ? String(localized: "Only on \(days(offered))") : String(localized: "Not on \(days(missed))")
+    }
+
     static func hours(_ hours: [DayHours]) -> [WeekLine] {
         week(hours.map { ($0.weekday, $0.opensAt, $0.closesAt) })
     }
@@ -141,6 +150,12 @@ enum SetupWords {
 
     static func services(of member: TeamMember, in services: [SalonService]) -> String {
         DayWords.services(services.filter { member.serviceIds.contains($0.id) }.map(\.name))
+    }
+
+    /// Where an invitation stands.
+    static func invitation(_ member: TeamMember, in zone: TimeZone) -> String {
+        guard let sentAt = member.invitationSentAt else { return String(localized: "Invited, but no email was sent") }
+        return String(localized: "Invited on \(dayText(TodayModel.serviceDate(at: sentAt, in: zone))), has not joined yet")
     }
 
     static func pay(_ member: TeamMember) -> [String] {
@@ -233,6 +248,7 @@ extension SetupModel.Work {
         case .serviceRetired, .chargeRetired, .agreementRetired: String(localized: "Taking \(about) off the list")
         case .serviceBack, .chargeBack, .agreementBack: String(localized: "Bringing back \(about)")
         case .invite: String(localized: "Inviting \(about)")
+        case .invitation: String(localized: "Sending the email")
         case .removal: String(localized: "Removing \(about)")
         case .groomer, .roles, .shifts, .performs, .pay, .timeOff, .timeOffEnded: String(localized: "Saving the changes")
         }
@@ -250,7 +266,7 @@ extension SetupModel.Work {
         case .serviceRetired, .chargeRetired: String(localized: "\(about) is no longer offered.")
         case .agreementRetired: String(localized: "Clients are no longer asked to sign \(about).")
         case .serviceBack, .chargeBack: String(localized: "\(about) is offered again.")
-        case .invite: String(localized: "The app sends no email. Ask \(about) to sign in and accept.")
+        case .invite, .invitation: String(localized: "An email tells \(about) how to join.")
         case .groomer: String(localized: "\(about) can take pets once the salon is ready.")
         case .roles: String(localized: "This is what \(about) can do now.")
         case .shifts: String(localized: "\(about) works these shifts now.")
@@ -275,7 +291,7 @@ extension SetupModel.Saved {
     /// What the server confirmed.
     var notice: Notice {
         Notice(
-            head: String(localized: "Saved."),
+            head: work == .invitation ? String(localized: "Sent.") : String(localized: "Saved."),
             detail: opensBookings ? String(localized: "The salon can take bookings now.") : work.saved(about)
         )
     }
@@ -292,9 +308,27 @@ extension SetupModel.Trouble {
         case .invalid(let fields):
             work == .invite && fields.contains("email")
                 ? String(localized: "The server did not accept that email. Check it and try again.")
-                : String(localized: "The server did not accept it. Check what you wrote and try again.")
+                : fields.contains { $0.hasPrefix("windows.") }
+                    ? String(localized: "A window is outside your opening hours.")
+                    : String(localized: "The server did not accept it. Check what you wrote and try again.")
         case .refused(let refusal): refusal.text
         default: String(localized: "The server did not answer. Trying again cannot save it twice.")
+        }
+    }
+
+    /// The email about an invitation did not go out, or nobody knows whether it did. The person is invited all the same.
+    private var emailNotice: Notice {
+        let kept = String(localized: "The invitation is saved.")
+        let notSent = String(localized: "The email was not sent.")
+        return switch failure {
+        case .noAnswer:
+            Notice(
+                head: String(localized: "Not confirmed."),
+                detail: "\(kept) \(String(localized: "The server did not say if the email went out. Trying again cannot send it twice."))"
+            )
+        case .wait: Notice(head: notSent, detail: "\(kept) \(String(localized: "Several emails went out this hour, so try again later."))")
+        case .offline, .refused: Notice(head: notSent, detail: "\(kept) \(reason)")
+        default: Notice(head: notSent, detail: "\(kept) \(String(localized: "Try again in a moment."))")
         }
     }
 
@@ -311,6 +345,7 @@ extension SetupModel.Trouble {
                 detail: String(localized: "Someone else changed this first. This screen shows what the salon has now.")
             )
         }
+        if work == .invitation { return emailNotice }
         if isPartly {
             return Notice(head: String(localized: "Partly saved."), detail: "\(reason) \(String(localized: "Save again to send the rest."))")
         }

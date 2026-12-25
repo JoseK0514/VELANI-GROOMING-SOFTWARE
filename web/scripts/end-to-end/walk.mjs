@@ -98,7 +98,7 @@ async function walk() {
   const member = (members.items ?? members.members ?? members)[0];
   const key = () => ({ "idempotency-key": randomUUID() });
   const week = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opensAt: "00:00", closesAt: "23:59" }));
-  must("PUT hours", await api("PUT", `/businesses/${b}/locations/${location.id}/hours`, { hours: week }, { "if-match": String(location.version), ...key() }), 200, 204);
+  must("PUT hours", await api("PUT", `/businesses/${b}/locations/${location.id}/hours`, { version: location.version, hours: week }, key()), 200, 204);
   const service = randomUUID(), customer = randomUUID(), contact = randomUUID(), pet = randomUUID(), appointment = randomUUID();
   must("POST service", await api("POST", `/businesses/${b}/services`, {
     id: service, nameEn: "Full groom", nameEs: "Grooming completo", kind: "main", bathMinutes: 30, finishMinutes: 60,
@@ -111,11 +111,12 @@ async function walk() {
   }, key()), 200, 201);
   const full = must("GET member", await api("GET", `/businesses/${b}/members/${member.id}`), 200);
   log("     member: " + JSON.stringify(full).slice(0, 300));
-  must("PATCH member to groomer", await api("PATCH", `/businesses/${b}/members/${member.id}`, { version: full.version, isGroomer: true }, key()), 200);
-  must("PUT shifts", await api("PUT", `/businesses/${b}/members/${member.id}/shifts`, {
+  const groomer = must("PATCH member to groomer", await api("PATCH", `/businesses/${b}/members/${member.id}`, { version: full.version, isGroomer: true }, key()), 200);
+  const working = must("PUT shifts", await api("PUT", `/businesses/${b}/members/${member.id}/shifts`, {
+    version: groomer.version,
     shifts: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ id: randomUUID(), locationId: location.id, weekday, startsAt: "00:00", endsAt: "23:59" })),
   }, key()), 200, 204);
-  must("PUT services performed", await api("PUT", `/businesses/${b}/members/${member.id}/services`, { serviceIds: [service] }, key()), 200, 204);
+  must("PUT services performed", await api("PUT", `/businesses/${b}/members/${member.id}/services`, { version: working.version, serviceIds: [service] }, key()), 200, 204);
   const zone = location.timeZone;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date());
   const soon = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 5 * 60_000).toISOString();
@@ -184,6 +185,31 @@ async function walk() {
   const after = await api("GET", "/me");
   if (after.status !== 401) throw new Error("still signed in after signing out");
   log("ok   Sign out: the cookie is gone and the server no longer knows the session");
+
+  // 9. A file of the app that does not arrive. The page keeps its policy, speaks the person's language and loads again.
+  for (const [locale, title, again, signIn] of [
+    ["en-US", "The app did not load", "Try again", "Sign in"],
+    ["es-PR", "La app no cargó", "Intentar de nuevo", "Iniciar sesión"],
+  ]) {
+    const broken = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale });
+    const tab = await broken.newPage();
+    const blocked = [];
+    tab.on("console", (m) => /Content Security Policy/i.test(m.text()) && blocked.push(m.text()));
+    // The page names the files it starts with. The app itself comes after them.
+    const first = await (await broken.request.get(web + "/")).text();
+    const isLater = (url) => url.pathname.endsWith(".js") && !first.includes(url.pathname);
+    await tab.route(isLater, (route) => route.abort());
+    await tab.goto(web + "/");
+    await tab.getByRole("heading", { name: title }).waitFor();
+    if ((await tab.locator("html").getAttribute("lang")) !== locale.slice(0, 2)) throw new Error("the page that did not load has another language");
+    if (shots) await tab.screenshot({ path: `${shots}/5-not-loaded-${locale}.png` });
+    await tab.unroute(isLater);
+    await tab.getByRole("button", { name: again }).click();
+    await tab.getByRole("heading", { name: signIn, exact: true }).waitFor();
+    if (blocked.length) throw new Error("the policy blocked: " + blocked.join(" | "));
+    await broken.close();
+  }
+  log("ok   when a file does not load, the page says so in the person's language and loads again");
 
   await browser.close();
   if (errors.length) throw new Error("the browser reported: " + errors.join(" | "));

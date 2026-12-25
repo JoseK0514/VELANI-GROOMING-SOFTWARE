@@ -1,5 +1,4 @@
 import Foundation
-import HTTPTypes
 import OpenAPIRuntime
 
 /// The salon's settings, services and staff, through the generated client.
@@ -30,14 +29,14 @@ struct LiveSetup: SetupAPI {
         }
     }
 
-    func apply(_ change: SetupChange, of businessId: String, attempt: Attempt) async throws(APIFailure) {
+    func apply(_ change: SetupChange, of businessId: String, attempt: Attempt) async throws(APIFailure) -> Int? {
         let answer = try await APIFailure.guarding {
-            try await EmptiedFields.$names.withValue(change.emptied) {
+            try await ExplicitNulls.$now.withValue(.init(change.emptied)) {
                 try await send(change, of: businessId, key: attempt.key)
             }
         }
         switch answer {
-        case .done: return
+        case .done(let version): return version
         case .signedOut: throw .signedOut
         case .notFound: throw .notFound
         case .refused(let problem, let status): throw APIFailure(problem, status: status)
@@ -174,7 +173,8 @@ struct LiveSetup: SetupAPI {
 
     /// What an answer comes down to, whichever change it was.
     private enum Answer: Sendable {
-        case done
+        /// With the version it left behind, when a later change to the same thing needs it.
+        case done(Int?)
         case signedOut
         case notFound
         case refused(Components.Schemas.Problem?, Int)
@@ -196,12 +196,11 @@ struct LiveSetup: SetupAPI {
                     offersExactTimes: salon.offersExactTimes,
                     largeDogsCountDouble: salon.largeDogsCountDouble,
                     commissionAfterDiscounts: salon.commissionAfterDiscounts,
-                    tipsGoToGroomer: salon.tipsGoToGroomer,
                     requiresVaccinationRecord: salon.requiresVaccinationRecord,
                     noShowLimit: salon.noShowLimit
                 ))
             ) {
-            case .ok: return .done
+            case .ok: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .conflict(let no): return .refused(try? no.body.applicationProblemJson, 409)
@@ -222,7 +221,7 @@ struct LiveSetup: SetupAPI {
                     archived: location.isArchived
                 ))
             ) {
-            case .ok: return .done
+            case .ok: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -230,15 +229,15 @@ struct LiveSetup: SetupAPI {
             case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
             case .undocumented(let status, _): return .unknown(status)
             }
-        case .hours(let locationId, let hours):
+        case .hours(let locationId, let version, let hours):
             switch try await client.replaceLocationHours(
                 path: .init(businessId: businessId, locationId: locationId),
                 headers: .init(idempotencyKey: key),
-                body: .json(.init(hours: hours.map {
+                body: .json(.init(version: version, hours: hours.map {
                     .init(weekday: $0.weekday, opensAt: $0.opensAt, closesAt: $0.closesAt)
                 }))
             ) {
-            case .ok: return .done
+            case .ok(let yes): return .done(try? yes.body.json.version)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -246,15 +245,15 @@ struct LiveSetup: SetupAPI {
             case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
             case .undocumented(let status, _): return .unknown(status)
             }
-        case .windows(let locationId, let windows):
+        case .windows(let locationId, let version, let windows):
             switch try await client.replaceDropOffWindows(
                 path: .init(businessId: businessId, locationId: locationId),
                 headers: .init(idempotencyKey: key),
-                body: .json(.init(windows: windows.map {
+                body: .json(.init(version: version, windows: windows.map {
                     .init(id: $0.id, opensAt: $0.opensAt, closesAt: $0.closesAt)
                 }))
             ) {
-            case .ok: return .done
+            case .ok(let yes): return .done(try? yes.body.json.version)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -276,7 +275,7 @@ struct LiveSetup: SetupAPI {
                     prices: service.prices.map(\.wire)
                 ))
             ) {
-            case .created: return .done
+            case .created: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .conflict(let no): return .refused(try? no.body.applicationProblemJson, 409)
@@ -298,7 +297,7 @@ struct LiveSetup: SetupAPI {
                     retired: service.isRetired
                 ))
             ) {
-            case .ok: return .done
+            case .ok: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -312,7 +311,7 @@ struct LiveSetup: SetupAPI {
                 headers: .init(idempotencyKey: key),
                 body: .json(.init(id: charge.id, nameEn: charge.name.en, nameEs: charge.name.es, amountCents: charge.amountCents))
             ) {
-            case .created: return .done
+            case .created: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .conflict(let no): return .refused(try? no.body.applicationProblemJson, 409)
@@ -331,7 +330,7 @@ struct LiveSetup: SetupAPI {
                     retired: charge.isRetired
                 ))
             ) {
-            case .ok: return .done
+            case .ok: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -352,7 +351,7 @@ struct LiveSetup: SetupAPI {
                     firstVersion: .init(id: agreement.textId, textEn: agreement.text.en, textEs: agreement.text.es)
                 ))
             ) {
-            case .created: return .done
+            case .created: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .conflict(let no): return .refused(try? no.body.applicationProblemJson, 409)
@@ -371,7 +370,7 @@ struct LiveSetup: SetupAPI {
                     retired: agreement.isRetired
                 ))
             ) {
-            case .ok: return .done
+            case .ok: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -385,7 +384,7 @@ struct LiveSetup: SetupAPI {
                 headers: .init(idempotencyKey: key),
                 body: .json(.init(id: textId, textEn: text.en, textEs: text.es))
             ) {
-            case .created: return .done
+            case .created: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -409,11 +408,25 @@ struct LiveSetup: SetupAPI {
                     commissionBps: member.commissionBps
                 ))
             ) {
-            case .created: return .done
+            case .created(let yes): return .done(try? yes.body.json.value2.version)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .conflict(let no): return .refused(try? no.body.applicationProblemJson, 409)
             case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
+            case .undocumented(let status, _): return .unknown(status)
+            }
+        case .invitation(let memberId):
+            switch try await client.sendInvitation(
+                path: .init(businessId: businessId, memberId: memberId),
+                headers: .init(idempotencyKey: key)
+            ) {
+            case .ok(let yes): return .done(try? yes.body.json.value2.version)
+            case .unauthorized: return .signedOut
+            case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
+            case .notFound: return .notFound
+            case .conflict(let no): return .refused(try? no.body.applicationProblemJson, 409)
+            case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
+            case .tooManyRequests(let no): return .refused(try? no.body.applicationProblemJson, 429)
             case .undocumented(let status, _): return .unknown(status)
             }
         case .member(let member):
@@ -431,7 +444,7 @@ struct LiveSetup: SetupAPI {
                     commissionBps: member.commissionBps
                 ))
             ) {
-            case .ok: return .done
+            case .ok(let yes): return .done(try? yes.body.json.value2.version)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -439,15 +452,15 @@ struct LiveSetup: SetupAPI {
             case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
             case .undocumented(let status, _): return .unknown(status)
             }
-        case .shifts(let memberId, let shifts):
+        case .shifts(let memberId, let version, let shifts):
             switch try await client.replaceMemberShifts(
                 path: .init(businessId: businessId, memberId: memberId),
                 headers: .init(idempotencyKey: key),
-                body: .json(.init(shifts: shifts.map {
+                body: .json(.init(version: version, shifts: shifts.map {
                     .init(id: $0.id, locationId: $0.locationId, weekday: $0.weekday, startsAt: $0.startsAt, endsAt: $0.endsAt)
                 }))
             ) {
-            case .ok: return .done
+            case .ok(let yes): return .done(try? yes.body.json.value2.version)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -455,13 +468,13 @@ struct LiveSetup: SetupAPI {
             case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
             case .undocumented(let status, _): return .unknown(status)
             }
-        case .performs(let memberId, let serviceIds):
+        case .performs(let memberId, let version, let serviceIds):
             switch try await client.replaceMemberServices(
                 path: .init(businessId: businessId, memberId: memberId),
                 headers: .init(idempotencyKey: key),
-                body: .json(.init(serviceIds: serviceIds))
+                body: .json(.init(version: version, serviceIds: serviceIds))
             ) {
-            case .ok: return .done
+            case .ok(let yes): return .done(try? yes.body.json.value2.version)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -481,7 +494,7 @@ struct LiveSetup: SetupAPI {
                     note: timeOff.note
                 ))
             ) {
-            case .created: return .done
+            case .created: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .conflict(let no): return .refused(try? no.body.applicationProblemJson, 409)
@@ -493,7 +506,7 @@ struct LiveSetup: SetupAPI {
                 path: .init(businessId: businessId, timeOffId: id),
                 headers: .init(idempotencyKey: key)
             ) {
-            case .noContent: return .done
+            case .noContent: return .done(nil)
             case .unauthorized: return .signedOut
             case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
             case .notFound: return .notFound
@@ -505,38 +518,8 @@ struct LiveSetup: SetupAPI {
     }
 }
 
-// MARK: Fields that are emptied
-
-/// The names of the fields the current request empties.
-///
-/// The generated client leaves a field with nothing in it out of the request,
-/// and the server reads a missing field as "do not change it". Emptying a
-/// phone number or a limit needs the field to be there with null in it.
-enum EmptiedFields {
-    @TaskLocal static var names: [String] = []
-}
-
-/// Writes null for each field the request empties.
-struct EmptiedFieldsMiddleware: ClientMiddleware {
-    func intercept(
-        _ request: HTTPRequest,
-        body: HTTPBody?,
-        baseURL: URL,
-        operationID: String,
-        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
-    ) async throws -> (HTTPResponse, HTTPBody?) {
-        let names = EmptiedFields.names
-        guard !names.isEmpty, let body else { return try await next(request, body, baseURL) }
-        let data = try await Data(collecting: body, upTo: 1_048_576)
-        guard var fields = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return try await next(request, HTTPBody(data), baseURL)
-        }
-        for name in names where fields[name] == nil { fields[name] = NSNull() }
-        return try await next(request, HTTPBody(try JSONSerialization.data(withJSONObject: fields)), baseURL)
-    }
-}
-
 private extension SetupChange {
+    /// The fields this change empties.
     var emptied: [String] {
         switch self {
         case .salon(let salon):
@@ -575,7 +558,6 @@ private extension SalonSettings {
             offersExactTimes: wire.offersExactTimes,
             largeDogsCountDouble: wire.largeDogsCountDouble,
             commissionAfterDiscounts: wire.commissionAfterDiscounts,
-            tipsGoToGroomer: wire.tipsGoToGroomer,
             requiresVaccinationRecord: wire.requiresVaccinationRecord,
             noShowLimit: wire.noShowLimit,
             version: wire.version
@@ -652,6 +634,7 @@ private extension TeamMember {
             name: person.name,
             email: more.email,
             status: MemberStatus(person.status),
+            invitationSentAt: more.invitationSentAt,
             roles: Roles(owner: person.isOwner, frontDesk: person.isFrontDesk, groomer: person.isGroomer),
             maxPetsPerDay: more.maxPetsPerDay,
             maxPetsAtOnce: more.maxPetsAtOnce,

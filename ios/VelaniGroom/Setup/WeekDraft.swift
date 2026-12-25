@@ -154,10 +154,11 @@ struct HoursDraft: Equatable, Sendable {
     }
 
     func plan(_ book: SetupBook) -> [SetupChange] {
+        guard let location = book.locations.first(where: { $0.id == locationId }) else { return [] }
         let hours = week.hours
         var plan: [SetupChange] = []
-        if book.locations.first(where: { $0.id == locationId })?.hours != hours {
-            plan.append(.hours(locationId: locationId, hours))
+        if location.hours != hours {
+            plan.append(.hours(locationId: locationId, version: location.version, hours))
         }
         guard movesShifts else { return plan }
         for follower in followers {
@@ -175,6 +176,23 @@ struct HoursDraft: Equatable, Sendable {
 
 enum ArrivalWay: String, Equatable, Sendable, CaseIterable {
     case windows, exact, both
+}
+
+extension DropOffWindow {
+    /// The days this window is offered: the ones the salon is open for all of it.
+    func days(_ hours: [DayHours]) -> [Int] {
+        Week.order.filter { weekday in
+            hours.contains { $0.weekday == weekday && $0.opensAt <= opensAt && closesAt <= $0.closesAt }
+        }
+    }
+
+    /// True when clients can be offered this window on some day.
+    func isOffered(_ hours: [DayHours]) -> Bool { !days(hours).isEmpty }
+}
+
+extension SetupLocation {
+    /// True when the salon has a window to offer at this location.
+    var hasWindows: Bool { windows.contains { $0.isOffered(hours) } }
 }
 
 struct ArrivalDraft: Equatable, Sendable {
@@ -219,17 +237,8 @@ struct ArrivalDraft: Equatable, Sendable {
         windows.sorted { ($0.opensAt, $0.id) < ($1.opensAt, $1.id) }
     }
 
-    /// The days on which a window starts before the salon opens or ends after it closes.
-    static func daysMissed(by windows: [DropOffWindow], hours: [DayHours]) -> [Int] {
-        Week.order.filter { weekday in
-            hours.contains { day in
-                day.weekday == weekday && windows.contains { $0.opensAt < day.opensAt || $0.closesAt > day.closesAt }
-            }
-        }
-    }
-
-    var isReady: Bool {
-        way == .exact || (!windows.isEmpty && windows.allSatisfy { $0.closesAt > $0.opensAt })
+    func isReady(_ hours: [DayHours]) -> Bool {
+        way == .exact || (!windows.isEmpty && windows.allSatisfy { $0.closesAt > $0.opensAt && $0.isOffered(hours) })
     }
 
     /// Fits the suggestion to new hours. The owner's own windows stay.
@@ -260,11 +269,12 @@ struct ArrivalDraft: Equatable, Sendable {
     }
 
     func plan(_ book: SetupBook) -> [SetupChange] {
+        guard let location = book.locations.first(where: { $0.id == locationId }) else { return [] }
         let sorted = Self.inOrder(windows)
         var plan: [SetupChange] = []
         // The windows go first, so clients are never offered windows that are not there.
-        if way != .exact, book.locations.first(where: { $0.id == locationId })?.windows != sorted {
-            plan.append(.windows(locationId: locationId, sorted))
+        if way != .exact, location.windows != sorted {
+            plan.append(.windows(locationId: locationId, version: location.version, sorted))
         }
         var salon = book.salon
         salon.offersWindows = way != .exact
@@ -290,7 +300,7 @@ struct OpeningDraft: Equatable, Sendable {
         if week.isReady { arrival.follow(week.hours, newId: newId) }
     }
 
-    var isReady: Bool { hours.week.isReady && arrival.isReady }
+    var isReady: Bool { hours.week.isReady && arrival.isReady(hours.week.hours) }
 
     func plan(_ book: SetupBook) -> [SetupChange] {
         hours.plan(book) + arrival.plan(book)

@@ -58,6 +58,7 @@ const member = (id: string, name: string, email: string, some: Partial<TeamMembe
   name,
   email,
   status: "active",
+  invitationSentAt: undefined,
   roles: { owner: false, frontDesk: false, groomer: true },
   maxPetsPerDay: undefined,
   maxPetsAtOnce: undefined,
@@ -77,7 +78,6 @@ const fresh: SetupBook = {
     offersExactTimes: true,
     largeDogsCountDouble: false,
     commissionAfterDiscounts: true,
-    tipsGoToGroomer: true,
     requiresVaccinationRecord: false,
     noShowLimit: undefined,
     version: 1,
@@ -120,10 +120,24 @@ const working: SetupBook = {
     member(sample.sonia.id, sample.sonia.name, "sonia@patitas.example", { roles: { owner: true, frontDesk: false, groomer: true }, shifts: shiftsFor("sonia", "09:00", "13:00"), serviceIds: everyService }),
     member(sample.kiara.id, sample.kiara.name, "kiara@patitas.example", { commissionBps: 4500, maxPetsPerDay: 6, shifts: shiftsFor("kiara"), serviceIds: ["scene-groom", "scene-nails"] }),
     member(sample.andres.id, sample.andres.name, "andres@patitas.example", { roles: { owner: false, frontDesk: true, groomer: false } }),
-    member("scene-luis", "Luis Ortiz", "luis@patitas.example", { status: "invited" }),
+    member("scene-luis", "Luis Ortiz", "luis@patitas.example", { status: "invited", invitationSentAt: sample.at(9, 12) }),
   ],
   timeOff: [{ id: "scene-off", memberId: sample.kiara.id, firstDay: "2027-01-04", lastDay: "2027-01-08", note: "Vacaciones" }],
 };
+
+/** A shorter day than the windows were made for: one fits no day any more, and one fits only some. */
+const shorterDays: SetupBook = {
+  ...working,
+  locations: working.locations.map((location) => ({
+    ...location,
+    hours: [...week.map((weekday) => ({ weekday, opensAt: "09:00", closesAt: "15:00" })), { weekday: 6, opensAt: "09:00", closesAt: "11:00" }],
+    windows: [...location.windows, { id: "scene-window-3", opensAt: "14:00", closesAt: "16:00" }],
+  })),
+};
+
+/** Luis was invited, and no email has gone out to him. */
+const luis = "scene-luis";
+const notEmailed: SetupBook = { ...working, members: working.members.map((one) => (one.id === luis ? { ...one, invitationSentAt: undefined } : one)) };
 
 const longName = "Baño medicado con cepillado profundo y deslanado para perros de pelo doble";
 
@@ -195,6 +209,9 @@ export const setupScenes: Record<string, () => ReactNode> = {
   setupOpening: () => page("hours", { book: fresh, sheet: { kind: "opening" } }),
   setupHours: () => page("hours"),
   setupArrival: () => page("hours", { sheet: { kind: "arrival" } }),
+  setupHoursOutside: () => page("hours", { book: shorterDays }),
+  setupArrivalOutside: () => page("hours", { book: shorterDays, sheet: { kind: "arrival" } }),
+  setupHoursOvertaken: () => page("hours", { start: { trouble: { work: "hours", failure: { kind: "conflict" }, isPartly: false } } }),
   setupServicesNone: () => page("services", { book: fresh }),
   setupServices: () => page("services"),
   setupServiceNew: () => page("services", { book: { ...fresh, members: working.members }, sheet: { kind: "service", idea: serviceIdeas[0] } }),
@@ -220,6 +237,10 @@ export const setupScenes: Record<string, () => ReactNode> = {
   setupMemberVisits: () =>
     page(`team/${sample.kiara.id}`, { start: { about: sample.kiara.name, trouble: { work: "removal", failure: undefined, isPartly: false, visits: { count: 3, nextDay: "2026-12-28" } } } }),
   setupInvite: () => page("team", { sheet: { kind: "invite" } }),
+  setupInvited: () => page(`team/${luis}`),
+  setupInvitationNotSent: () =>
+    page(`team/${luis}`, { book: notEmailed, start: { about: "Luis Ortiz", trouble: { work: "invitation", failure: { kind: "unexpected", status: 503 }, isPartly: false } } }),
+  setupInvitationSent: () => page(`team/${luis}`, { start: { about: "Luis Ortiz", saved: { work: "invitation", about: "Luis Ortiz", opensBookings: false, count: 1 } } }),
   setupRoles: () => page(`team/${sample.sonia.id}`, { sheet: { kind: "roles", memberId: sample.sonia.id } }),
   setupAgreements: () => page("agreements"),
   setupAgreement: () => page("agreements", { sheet: { kind: "agreement", id: "scene-mat" } }),

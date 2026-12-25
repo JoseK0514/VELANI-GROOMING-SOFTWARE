@@ -1,5 +1,5 @@
 import type { SetupBook, SetupLocation, TeamMember } from "./setup";
-import { groomersOf, servicesInUse } from "./setupDrafts";
+import { groomersOf, hasWindows, servicesInUse } from "./setupDrafts";
 
 /** The three things a new salon needs before it can take a booking. */
 export type SetupStep = "hours" | "services" | "team";
@@ -7,7 +7,7 @@ export type SetupStep = "hours" | "services" | "team";
 /** What a step still lacks. */
 export type SetupGap =
   | "noHours"
-  /** The salon offers drop-off windows and has none. */
+  /** The salon offers drop-off windows and has none that fits its hours. */
   | "noWindows"
   | "noServices"
   | "noGroomer"
@@ -25,7 +25,7 @@ export interface SetupProgress {
   isDone: boolean;
 }
 
-const canArrive = (book: SetupBook, location: SetupLocation): boolean => !book.salon.offersWindows || location.windows.length > 0;
+const canArrive = (book: SetupBook, location: SetupLocation): boolean => !book.salon.offersWindows || hasWindows(location);
 
 /** True when a person has a shift that overlaps the hours of a location that is in use. */
 function worksWhileOpen(member: TeamMember, locations: SetupLocation[]): boolean {

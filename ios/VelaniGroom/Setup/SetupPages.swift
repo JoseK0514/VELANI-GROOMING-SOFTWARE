@@ -200,22 +200,47 @@ private struct HoursPage: View {
         }
     }
 
+    /// One way clients arrive, with what to know about it.
+    private struct Way {
+        let text: String
+        var note: String?
+        var isWarning = false
+    }
+
     private func arrival(_ location: SetupLocation, _ salon: SalonSettings) -> some View {
         let hasNoWindows = salon.offersWindows && location.windows.isEmpty
-        var ways: [String] = []
-        if hasNoWindows { ways.append(String(localized: "Drop-off windows, but none are set")) }
-        if salon.offersWindows { ways += location.windows.map { SetupWords.times($0.opensAt, $0.closesAt) } }
-        if salon.offersExactTimes { ways.append(String(localized: "Exact times")) }
+        var ways: [Way] = []
+        if hasNoWindows { ways.append(Way(text: String(localized: "Drop-off windows, but none are set"), isWarning: true)) }
+        if salon.offersWindows {
+            ways += location.windows.map {
+                Way(
+                    text: SetupWords.times($0.opensAt, $0.closesAt),
+                    note: SetupWords.windowNote($0, location.hours),
+                    isWarning: !$0.isOffered(location.hours)
+                )
+            }
+        }
+        if salon.offersExactTimes { ways.append(Way(text: String(localized: "Exact times"))) }
         return SetupGroup(title: String(localized: "How clients arrive")) {
             EntryCard {
                 ForEach(Array(ways.enumerated()), id: \.offset) { index, way in
                     if index > 0 { EntryDivider() }
-                    Text(verbatim: way)
-                        .monospacedDigit()
-                        .foregroundStyle(hasNoWindows && index == 0 ? Palette.caution.color : Palette.text.color)
-                        .padding(.horizontal, Metrics.space16)
-                        .padding(.vertical, Metrics.space12)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: way.text)
+                            .monospacedDigit()
+                            .foregroundStyle(way.isWarning && way.note == nil ? Palette.caution.color : Palette.text.color)
+                        if let note = way.note {
+                            Text(verbatim: note)
+                                .font(.subheadline)
+                                .fontWeight(way.isWarning ? .medium : .regular)
+                                .foregroundStyle(way.isWarning ? Palette.caution.color : Palette.secondaryText.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.horizontal, Metrics.space16)
+                    .padding(.vertical, Metrics.space12)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+                    .accessibilityElement(children: .combine)
                 }
             }
             if model.canEdit {
@@ -400,7 +425,7 @@ private struct RulesForm: View {
     }
 
     private var needsWindows: Bool {
-        salon.offersWindows && !model.locations.contains { !$0.windows.isEmpty }
+        salon.offersWindows && !model.locations.contains(where: \.hasWindows)
     }
 
     var body: some View {
@@ -436,11 +461,9 @@ private struct RulesForm: View {
                         SwitchRow(title: String(localized: "Vaccination record required"), isOn: $salon.requiresVaccinationRecord)
                     }
                 }
-                SetupGroup(title: String(localized: "Commission and tips")) {
+                SetupGroup(title: String(localized: "Commission")) {
                     EntryCard {
                         SwitchRow(title: String(localized: "Commission after discounts"), isOn: $salon.commissionAfterDiscounts)
-                        EntryDivider()
-                        SwitchRow(title: String(localized: "Tips go to the groomer"), isOn: $salon.tipsGoToGroomer)
                     }
                 }
             }
@@ -481,7 +504,7 @@ private struct RulesForm: View {
                 Missing(String(localized: "Keep windows, exact times or both."))
             }
             if needsWindows {
-                QuietText(String(localized: "The salon has no windows yet. Set them in Hours."), tone: .warning)
+                QuietText(String(localized: "The salon has no windows to offer. Set them in Hours."), tone: .warning)
             }
         }
     }

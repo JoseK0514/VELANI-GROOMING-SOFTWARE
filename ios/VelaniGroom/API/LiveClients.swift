@@ -51,7 +51,7 @@ struct LiveClients: ClientsAPI {
         switch output {
         case .ok(let answer):
             guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
-            return body.items.filter { $0.retiredAt == nil }.map(AgreementToSign.init)
+            return body.items.map(AgreementToSign.init)
         case .unauthorized: throw .signedOut
         case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
         case .undocumented(let status, _): throw .unexpected(status: status)
@@ -130,16 +130,36 @@ struct LiveClients: ClientsAPI {
         }
     }
 
-    func visitPhotos(_ visitId: String, of businessId: String) async throws(APIFailure) -> [PetPhoto] {
+    func signatures(_ clientId: String, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<AgreementSignature> {
         let output = try await APIFailure.guarding {
-            try await client.getAppointment(
-                path: .init(businessId: businessId, appointmentId: visitId)
+            try await client.listCustomerSignatures(
+                path: .init(businessId: businessId, customerId: clientId),
+                query: .init(cursor: cursor, limit: 100)
             )
         }
         switch output {
         case .ok(let answer):
             guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
-            return body.value2.photos.map(PetPhoto.init)
+            return ListPage(items: body.items.map(AgreementSignature.init), next: body.nextCursor)
+        case .unauthorized: throw .signedOut
+        case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
+        case .notFound: throw .notFound
+        case .unprocessableContent(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 422)
+        case .undocumented(let status, _): throw .unexpected(status: status)
+        }
+    }
+
+    func photos(_ petId: String, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<PetPhoto> {
+        let output = try await APIFailure.guarding {
+            try await client.listPetPhotos(
+                path: .init(businessId: businessId, petId: petId),
+                query: .init(cursor: cursor, limit: 12)
+            )
+        }
+        switch output {
+        case .ok(let answer):
+            guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
+            return ListPage(items: body.items.map(PetPhoto.init), next: body.nextCursor)
         case .unauthorized: throw .signedOut
         case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
         case .notFound: throw .notFound
@@ -577,59 +597,6 @@ private enum ChangeAnswer: Sendable {
     case unknown(Int)
 }
 
-// MARK: Emptying a field
-
-/// The fields a change has to name even when they hold nothing.
-///
-/// To the server a field that is left out means "leave it as it is", and null
-/// means "it is empty now". The generated bodies leave every empty field out,
-/// so without this nobody could take back a phone number or a birth date.
-struct ExplicitNulls: Sendable {
-    let fields: [String]
-    /// The list whose records hold the fields, when they are not on the body itself.
-    let list: String?
-
-    init(_ fields: [String], inEach list: String? = nil) {
-        self.fields = fields
-        self.list = list
-    }
-
-    @TaskLocal static var now: ExplicitNulls?
-
-    func added(to json: Data) throws -> Data {
-        guard var body = try JSONSerialization.jsonObject(with: json) as? [String: Any] else { return json }
-        if let list, let records = body[list] as? [[String: Any]] {
-            body[list] = records.map(filled)
-        } else {
-            body = filled(body)
-        }
-        return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
-    }
-
-    private func filled(_ record: [String: Any]) -> [String: Any] {
-        var record = record
-        for field in fields where record[field] == nil { record[field] = NSNull() }
-        return record
-    }
-}
-
-struct ExplicitNullsMiddleware: ClientMiddleware {
-    func intercept(
-        _ request: HTTPRequest,
-        body: HTTPBody?,
-        baseURL: URL,
-        operationID: String,
-        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
-    ) async throws -> (HTTPResponse, HTTPBody?) {
-        guard let nulls = ExplicitNulls.now, let body else { return try await next(request, body, baseURL) }
-        let json = try await Data(collecting: body, upTo: 1 << 20)
-        let full = try nulls.added(to: json)
-        var request = request
-        if request.headerFields[.contentLength] != nil { request.headerFields[.contentLength] = String(full.count) }
-        return try await next(request, HTTPBody(full), baseURL)
-    }
-}
-
 private extension PetFields {
     static let mayBeEmpty = [
         "breed", "coatType", "weightGrams", "birthDate", "preferences", "preferredGroomerId", "usualIntervalWeeks",
@@ -850,8 +817,22 @@ private extension AgreementToSign {
             id: agreement.id,
             name: TwoNames(en: agreement.nameEn, es: agreement.nameEs),
             isRequired: agreement.required,
+            isRetired: agreement.retiredAt != nil,
             versionId: agreement.currentVersion.id,
             text: TwoNames(en: agreement.currentVersion.textEn, es: agreement.currentVersion.textEs)
+        )
+    }
+}
+
+private extension AgreementSignature {
+    init(_ signature: Components.Schemas.AgreementSignature) {
+        self.init(
+            id: signature.id,
+            agreementId: signature.agreementId,
+            versionId: signature.agreementVersionId,
+            petId: signature.petId,
+            name: signature.signedName,
+            at: signature.signedAt
         )
     }
 }

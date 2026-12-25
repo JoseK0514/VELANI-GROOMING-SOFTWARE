@@ -94,6 +94,37 @@ struct SetupSavingTests {
         #expect(model.trouble?.notice.head == String(localized: "Already changed."))
     }
 
+    @Test("a week someone else saved first is shown, not overwritten")
+    func overtakenWeek() async {
+        let (model, api, _) = Fx.setup(Fx.ready)
+        let at = Fx.ready.locations[0]
+        let theirs = Array(at.hours.prefix(3))
+        api.set(Fx.changed(Fx.ready) {
+            $0.locations[0].hours = theirs
+            $0.locations[0].version = 2
+        })
+        var mine = HoursDraft(Fx.ready, at: at, newId: Fx.ids())
+        mine.week.toggle(6)
+        #expect(await model.save(mine.plan(model.book!), as: .hours) == .overtaken)
+        #expect(model.book?.locations[0].hours == theirs)
+        #expect(model.trouble?.notice.head == String(localized: "Already changed."))
+    }
+
+    @Test("each step of a save names the version the step before it left")
+    func versions() async throws {
+        let (model, api, _) = Fx.setup(Fx.changed(Fx.ready) { $0.members = Fx.fresh.members })
+        let draft = GroomerDraft(try #require(model.me), model.book!, at: model.locations[0], newId: Fx.ids())
+        #expect(await model.save(draft.plan(model.book!), as: .groomer) == .saved)
+        let named = api.received.map { received -> Int? in
+            switch received.change {
+            case .shifts(_, let version, _), .performs(_, let version, _): version
+            default: nil
+            }
+        }
+        #expect(named == [nil, 2, 3])
+        #expect(model.me?.version == 4)
+    }
+
     @Test("a session that ended goes back to sign-in")
     func ended() async {
         let (model, api, session) = Fx.setup(Fx.ready)
@@ -131,6 +162,70 @@ struct SetupSavingTests {
         other.id = "p-2"
         session.update(other)
         #expect(SetupModel.shared(session, Fixture.salon) !== first)
+    }
+}
+
+@Suite("Inviting a person")
+@MainActor
+struct SetupInvitationTests {
+    private var draft: InviteDraft {
+        var draft = InviteDraft(at: Fx.ready.locations[0], newId: Fx.ids())
+        draft.name = "Kiara Vega"
+        draft.email = "kiara@patitas.example"
+        return draft
+    }
+
+    private func waiting() -> (model: SetupModel, api: ScriptedSetup, session: Session) {
+        Fx.setup(Fx.changed(Fx.ready) { $0.members.append(Fx.member("m-2") { $0.status = .invited }) })
+    }
+
+    @Test("the email goes out last, once everything else is saved")
+    func last() async {
+        let (model, api, _) = Fx.setup(Fx.ready)
+        #expect(await model.save(draft.plan(model.book!), as: .invite, about: "Kiara Vega") == .saved)
+        #expect(api.received.map(\.change.kind) == [.invite, .shifts, .performs, .invitation])
+        #expect(model.saved?.notice.head == String(localized: "Saved."))
+        let who = "Kiara Vega"
+        #expect(model.saved?.notice.detail == String(localized: "An email tells \(who) how to join."))
+        let day = SetupWords.dayText("2026-12-24")
+        #expect(SetupWords.invitation(model.team[1], in: model.zone) == String(localized: "Invited on \(day), has not joined yet"))
+    }
+
+    @Test("when the email fails the person stays invited, and only the email is sent again")
+    func failed() async {
+        let (model, api, _) = Fx.setup(Fx.ready)
+        let draft = draft
+        api.fail(.change(.invitation), with: .unexpected(status: 503))
+        #expect(await model.save(draft.plan(model.book!), as: .invite, about: "Kiara Vega") == .notSaved)
+        #expect(model.trouble?.work == .invitation)
+        #expect(model.trouble?.notice.head == String(localized: "The email was not sent."))
+        #expect(model.trouble?.notice.detail == String(localized: "The invitation is saved. Try again in a moment."))
+        #expect(model.team[1].name == "Kiara Vega")
+        #expect(model.team[1].status == .invited)
+        #expect(model.team[1].invitationSentAt == nil)
+        #expect(SetupWords.invitation(model.team[1], in: model.zone) == String(localized: "Invited, but no email was sent"))
+        api.succeed(.change(.invitation))
+        #expect(await model.save(draft.plan(model.book!), as: .invite, about: "Kiara Vega") == .saved)
+        #expect(api.received.map(\.change.kind) == [.invite, .shifts, .performs, .invitation])
+    }
+
+    @Test("a lost answer never claims the email failed, and trying again is the same try")
+    func lost() async {
+        let (model, api, _) = waiting()
+        api.loseAnswer(.change(.invitation))
+        #expect(await model.save([.invitation(memberId: "m-2")], as: .invitation, about: "Kiara Vega") == .notSaved)
+        #expect(model.trouble?.notice.head == String(localized: "Not confirmed."))
+        #expect(await model.save([.invitation(memberId: "m-2")], as: .invitation, about: "Kiara Vega") == .saved)
+        #expect(model.saved?.notice.head == String(localized: "Sent."))
+        #expect(Set(api.received.map(\.key)).count == 1)
+    }
+
+    @Test("someone who joined meanwhile is shown as joined")
+    func joined() async {
+        let (model, api, _) = waiting()
+        api.set(Fx.changed(Fx.ready) { $0.members.append(Fx.member("m-2")) })
+        #expect(await model.save([.invitation(memberId: "m-2")], as: .invitation, about: "Kiara Vega") == .overtaken)
+        #expect(model.team[1].status == .active)
     }
 }
 

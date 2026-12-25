@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as drafts from "@/core/setupDrafts";
 import * as fx from "./fixtures";
 import { fresh, groom, ids, member, ready, setup } from "./setupFixtures";
-import { savedNotice, setupNotice, weekLines } from "@/core/setupWords";
+import { invitationText, savedNotice, setupNotice, weekLines } from "@/core/setupWords";
 
 const retired = { kind: "service" as const, service: { ...groom, isRetired: true } };
 
@@ -72,6 +72,26 @@ describe("saving the setup", () => {
     expect(setupNotice(model.trouble!).head).toBe("Already changed.");
   });
 
+  it("a week someone else saved first is shown, not overwritten", async () => {
+    const { model, api } = setup(ready);
+    const at = ready.locations[0]!;
+    const theirs = at.hours.slice(0, 3);
+    api.book_ = { ...ready, locations: [{ ...at, hours: theirs, version: 2 }] };
+    const draft = drafts.hoursDraft(ready, at, ids());
+    const mine = { ...draft, week: drafts.toggleDay(draft.week, 6) };
+    expect(await model.save(drafts.hoursPlan(mine, model.book!), "hours")).toBe("overtaken");
+    expect(model.book?.locations[0]?.hours).toEqual(theirs);
+    expect(setupNotice(model.trouble!).head).toBe("Already changed.");
+  });
+
+  it("each step of a save names the version the step before it left", async () => {
+    const { model, api } = setup({ ...ready, members: fresh.members });
+    const draft = drafts.groomerDraft(model.me!, model.book!, model.locations[0]!, ids());
+    expect(await model.save(drafts.groomerPlan(draft, model.book!), "groomer")).toBe("saved");
+    expect(api.received.map(({ change }) => ("version" in change ? change.version : undefined))).toEqual([undefined, 2, 3]);
+    expect(model.me?.version).toBe(4);
+  });
+
   it("a session that ended goes back to sign-in", async () => {
     const { model, api, session } = setup(ready);
     api.fail("service", { kind: "signedOut" });
@@ -91,6 +111,53 @@ describe("saving the setup", () => {
     expect(model.canEdit).toBe(true);
     await model.save(drafts.rolesPlan({ ...drafts.rolesDraft(model.me!), roles: fx.roles({ groomer: true }) }, model.book!), "roles");
     expect([model.canEdit, model.progress]).toEqual([false, undefined]);
+  });
+});
+
+describe("inviting a person", () => {
+  const invite = (model: ReturnType<typeof setup>["model"]) => {
+    const draft = { ...drafts.inviteDraft(ready.locations[0]!, ids()), name: "Kiara Vega", email: "kiara@patitas.example" };
+    return () => model.save(drafts.invitePlan(draft, model.book!), "invite", "Kiara Vega");
+  };
+
+  it("the email goes out last, once everything else is saved", async () => {
+    const { model, api } = setup(ready);
+    expect(await invite(model)()).toBe("saved");
+    expect(api.received.map((one) => one.change.kind)).toEqual(["invite", "shifts", "performs", "invitation"]);
+    expect(savedNotice(model.saved!)).toEqual({ head: "Saved.", detail: "An email tells Kiara Vega how to join." });
+    expect(invitationText(model.team[1]!, model.zone)).toBe("Invited on Dec 24, 2026, has not joined yet");
+  });
+
+  it("when the email fails the person stays invited, and only the email is sent again", async () => {
+    const { model, api } = setup(ready);
+    const save = invite(model);
+    api.fail("invitation", { kind: "unexpected", status: 503 });
+    expect(await save()).toBe("notSaved");
+    expect(model.trouble?.work).toBe("invitation");
+    expect(setupNotice(model.trouble!)).toEqual({ head: "The email was not sent.", detail: "The invitation is saved. Try again in a moment." });
+    expect(model.team[1]).toMatchObject({ name: "Kiara Vega", status: "invited", invitationSentAt: undefined });
+    expect(invitationText(model.team[1]!, model.zone)).toBe("Invited, but no email was sent");
+    api.succeed("invitation");
+    expect(await save()).toBe("saved");
+    expect(api.received.map((one) => one.change.kind)).toEqual(["invite", "shifts", "performs", "invitation"]);
+  });
+
+  it("a lost answer never claims the email failed, and trying again is the same try", async () => {
+    const { model, api } = setup({ ...ready, members: [...ready.members, member("m-2", { status: "invited" })] });
+    const send = () => model.save([{ kind: "invitation", memberId: "m-2" }], "invitation", "Kiara Vega");
+    api.loseAnswer("invitation");
+    expect(await send()).toBe("notSaved");
+    expect(setupNotice(model.trouble!).head).toBe("Not confirmed.");
+    expect(await send()).toBe("saved");
+    expect(savedNotice(model.saved!).head).toBe("Sent.");
+    expect(new Set(api.received.map((one) => one.key)).size).toBe(1);
+  });
+
+  it("someone who joined meanwhile is shown as joined", async () => {
+    const { model, api } = setup({ ...ready, members: [...ready.members, member("m-2", { status: "invited" })] });
+    api.book_ = { ...ready, members: [...ready.members, member("m-2")] };
+    expect(await model.save([{ kind: "invitation", memberId: "m-2" }], "invitation", "Kiara Vega")).toBe("overtaken");
+    expect(model.team[1]?.status).toBe("active");
   });
 });
 

@@ -42,6 +42,7 @@ struct SetupLiveTests {
     private static let member = #"""
     {"id":"m-1","name":"Kiara Vega","status":"active","isOwner":false,"isFrontDesk":false,"isGroomer":true,
      "email":"kiara@patitas.example","maxPetsPerDay":null,"maxPetsAtOnce":3,"commissionBps":4550,"acceptedAt":null,"removedAt":null,
+     "invitationSentAt":"2026-12-24T13:00:00.000Z",
      "version":5,"shifts":[{"id":"sh-1","locationId":"l-1","weekday":1,"startsAt":"09:00","endsAt":"17:00"}],"serviceIds":["s-1"]}
     """#
 
@@ -99,13 +100,14 @@ struct SetupLiveTests {
         #expect(book.members.map(\.id) == ["m-1"])
         #expect(book.members.first?.commissionBps == 4550)
         #expect(book.members.first?.maxPetsPerDay == nil)
+        #expect(book.members.first?.invitationSentAt == Fixture.morning)
         #expect(book.timeOff.first?.note == nil)
     }
 
     @Test("Emptying a field sends null, because the server keeps a field that is missing")
     func emptied() async throws {
         let (setup, transport) = setup(.json(200, Self.member))
-        try await setup.apply(.member(SetupFixture.member("m-1") { $0.maxPetsAtOnce = 3 }), of: "b-1", attempt: Attempt(at: Fixture.morning))
+        _ = try await setup.apply(.member(SetupFixture.member("m-1") { $0.maxPetsAtOnce = 3 }), of: "b-1", attempt: Attempt(at: Fixture.morning))
 
         let sent = try await fields(transport)
         #expect(sent["commissionBps"] is NSNull)
@@ -116,11 +118,11 @@ struct SetupLiveTests {
     @Test("A salon with no limit and a place with no address say so")
     func emptiedSalon() async throws {
         let (salon, first) = setup(.json(200, Self.salon))
-        try await salon.apply(.salon(SetupFixture.fresh.salon), of: "b-1", attempt: Attempt(at: Fixture.morning))
+        _ = try await salon.apply(.salon(SetupFixture.fresh.salon), of: "b-1", attempt: Attempt(at: Fixture.morning))
         #expect(try await fields(first)["noShowLimit"] is NSNull)
 
         let (place, second) = setup(.json(200, Self.location))
-        try await place.apply(.location(SetupFixture.place), of: "b-1", attempt: Attempt(at: Fixture.morning))
+        _ = try await place.apply(.location(SetupFixture.place), of: "b-1", attempt: Attempt(at: Fixture.morning))
         let sent = try await fields(second)
         #expect(sent["address"] is NSNull)
         #expect(sent["phone"] is NSNull)
@@ -132,14 +134,44 @@ struct SetupLiveTests {
         {"id":"t-1","memberId":"m-1","firstDay":"2027-01-04","lastDay":"2027-01-04","note":null,"createdAt":"2026-12-24T13:00:00.000Z"}
         """#))
         let timeOff = TimeOff(id: "t-1", memberId: "m-1", firstDay: "2027-01-04", lastDay: "2027-01-04")
-        try await setup.apply(.timeOff(timeOff), of: "b-1", attempt: Attempt(at: Fixture.morning))
+        _ = try await setup.apply(.timeOff(timeOff), of: "b-1", attempt: Attempt(at: Fixture.morning))
         #expect(try await fields(transport).keys.sorted() == ["firstDay", "id", "lastDay", "memberId"])
+    }
+
+    @Test("Hours, windows, shifts and services say which version they started from, and learn the next one")
+    func versions() async throws {
+        let hours = [DayHours(weekday: 1, opensAt: "09:00", closesAt: "17:00")]
+        let windows = [DropOffWindow(id: "w-1", opensAt: "09:00", closesAt: "11:00")]
+        let shifts = [Shift(id: "sh-1", locationId: "l-1", weekday: 1, startsAt: "09:00", endsAt: "17:00")]
+        let changes: [(SetupChange, answer: String, next: Int, path: String)] = [
+            (.hours(locationId: "l-1", version: 7, hours), Self.location, 2, "/businesses/b-1/locations/l-1/hours"),
+            (.windows(locationId: "l-1", version: 7, windows), Self.location, 2, "/businesses/b-1/locations/l-1/drop-off-windows"),
+            (.shifts(memberId: "m-1", version: 7, shifts), Self.member, 5, "/businesses/b-1/members/m-1/shifts"),
+            (.performs(memberId: "m-1", version: 7, serviceIds: ["s-1"]), Self.member, 5, "/businesses/b-1/members/m-1/services"),
+        ]
+        for (change, answer, next, path) in changes {
+            let (setup, transport) = setup(.json(200, answer))
+            #expect(try await setup.apply(change, of: "b-1", attempt: Attempt(at: Fixture.morning)) == next)
+            let sent = try #require(await transport.sent.last)
+            #expect(sent.request.path?.hasSuffix(path) == true)
+            #expect(sent.request.method == .put)
+            #expect(sent.json["version"] as? Int == 7)
+        }
+    }
+
+    @Test("An invitation is emailed without saying anything but whose it is")
+    func invitation() async throws {
+        let (setup, transport) = setup(.json(200, Self.member))
+        #expect(try await setup.apply(.invitation(memberId: "m-1"), of: "b-1", attempt: Attempt(at: Fixture.morning)) == 5)
+        let sent = try #require(await transport.sent.last)
+        #expect(sent.request.path?.hasSuffix("/members/m-1/invitation") == true)
+        #expect(sent.json.isEmpty)
     }
 
     @Test("Someone else's change is told apart from a change that did not go through")
     func overtaken() async {
         let (setup, _) = setup(.json(409, #"{"type":"about:blank","title":"Conflict","status":409,"code":"version_conflict","requestId":"r-1"}"#, type: "application/problem+json"))
-        let failure = await failure { try await setup.apply(.service(SetupFixture.groom), of: "b-1", attempt: Attempt(at: Fixture.morning)) }
+        let failure = await failure { _ = try await setup.apply(.service(SetupFixture.groom), of: "b-1", attempt: Attempt(at: Fixture.morning)) }
         #expect(failure == .conflict)
     }
 

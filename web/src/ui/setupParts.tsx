@@ -135,6 +135,7 @@ export function SetupSheet({
   work,
   about = "",
   second,
+  isFixed = false,
   onClose,
   children,
 }: {
@@ -153,6 +154,8 @@ export function SetupSheet({
   /** Who or what it is about. */
   about?: string;
   second?: SecondSave;
+  /** What was filled in is saved, and only something after it is left to send. */
+  isFixed?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -224,12 +227,12 @@ export function SetupSheet({
       >
         <div className="sheet-head">
           <LinkButton onClick={cancel} disabled={isBusy}>
-            {t("Cancel")}
+            {isFixed ? t("Close") : t("Cancel")}
           </LinkButton>
           {info ? <InfoButton info={info} open={infoIsOpen} /> : null}
         </div>
         <div className="sheet-body">
-          <fieldset disabled={isBusy}>
+          <fieldset disabled={isBusy || isFixed}>
             <div className="sheet-intro">
               <h2 className="sheet-title" id={heading} tabIndex={-1}>
                 {title}
@@ -317,7 +320,7 @@ function FirstReadFailed({ model }: { model: SetupModel }) {
     <div className="center">
       {isOffline ? <NoConnectionIcon /> : <NoAnswerIcon />}
       <h2>{isOffline ? t("No connection") : t("The server did not answer")}</h2>
-      <p>{isOffline ? t("These settings need a connection to open.") : t("Try again in a moment.")}</p>
+      <p>{isOffline ? t("These settings open once the connection is back.") : t("Try again in a moment.")}</p>
       <PrimaryButton disabled={model.isLoading} onClick={() => void model.load()}>
         {t("Try again")}
       </PrimaryButton>

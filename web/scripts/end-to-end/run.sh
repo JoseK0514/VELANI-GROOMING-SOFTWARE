@@ -9,8 +9,8 @@
 # and WEB_PORT let two runs go on at the same time.
 #
 # Every password and secret below is made up for this run and opens nothing
-# outside this machine. No email leaves it: the stand-in keeps the sign-in
-# code in a file.
+# outside this machine. No email leaves it: the stand-in keeps the last
+# one in a file.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -41,7 +41,7 @@ files_pid=$!
   DATABASE_URL="postgres://velani_app:velani_app@localhost:5432/$name" \
   AUTH_DATABASE_URL="postgres://velani_auth:velani_auth@localhost:5432/$name" \
   AUTH_SECRET="$shared" WEB_PROXY_SECRET="$shared" \
-  RESEND_API_KEY="none" SIGN_IN_EMAIL_FROM="VELANI <local@example.test>" \
+  RESEND_API_KEY="none" SIGN_IN_EMAIL_FROM="VELANI <local@example.test>" WEB_APP_URL="http://localhost:$web_port" \
   FILES_ENDPOINT="http://localhost:$files_port" FILES_REGION="local" FILES_BUCKET="made-up" \
   FILES_ACCESS_KEY_ID="made-up" FILES_SECRET_ACCESS_KEY="$shared" \
   CAPTURE_FILE="$work/mail.json" NODE_OPTIONS="--require $here/emailStandIn.cjs" \

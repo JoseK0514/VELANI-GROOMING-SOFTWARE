@@ -250,6 +250,8 @@ struct SetupSheetPage<Content: View>: View {
     /// Who or what it is about.
     var about = ""
     var second: SecondSave?
+    /// What was filled in is saved, and only something after it is left to send.
+    var isFixed = false
     @ViewBuilder let content: Content
 
     @Environment(\.dismiss) private var dismiss
@@ -272,6 +274,7 @@ struct SetupSheetPage<Content: View>: View {
                         .padding(.horizontal, Metrics.space4)
                         .accessibilityAddTraits(.isHeader)
                     content
+                        .disabled(isFixed)
                     if let second {
                         Button(role: second.isDestructive ? .destructive : nil) { run(second.save) } label: {
                             Text(verbatim: second.title)
@@ -297,7 +300,7 @@ struct SetupSheetPage<Content: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(isFixed ? "Close" : "Cancel") { dismiss() }
                         .tint(Palette.accentText.color)
                         .disabled(isBusy)
                 }

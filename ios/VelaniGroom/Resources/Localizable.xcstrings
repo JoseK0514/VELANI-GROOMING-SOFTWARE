@@ -675,16 +675,6 @@
         }
       }
     },
-    "A photo belongs to a visit. The first one can be added once the pet checks in." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada foto es de una visita. La primera se puede añadir cuando llegue la mascota."
-          }
-        }
-      }
-    },
     "A required agreement is not signed." : {
       "localizations" : {
         "es" : {
@@ -721,6 +711,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un servicio que no aparece aquí tiene el precio del salón para el tamaño de la mascota."
+          }
+        }
+      }
+    },
+    "A window is offered on the days you are open for all of it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una ventana se ofrece los días en que el salón está abierto durante toda la ventana."
+          }
+        }
+      }
+    },
+    "A window is outside your opening hours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una ventana queda fuera de su horario."
           }
         }
       }
@@ -1335,6 +1345,16 @@
         }
       }
     },
+    "Agreement" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acuerdo"
+          }
+        }
+      }
+    },
     "Agreements" : {
       "localizations" : {
         "es" : {
@@ -1421,6 +1441,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cantidad"
+          }
+        }
+      }
+    },
+    "An email tells %@ how to join." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un correo le explica a %@ cómo entrar."
           }
         }
       }
@@ -2675,16 +2705,6 @@
         }
       }
     },
-    "Commission and tips" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comisión y propinas"
-          }
-        }
-      }
-    },
     "Commission goes from 0 to 100. Limits are whole numbers." : {
       "localizations" : {
         "es" : {
@@ -3075,12 +3095,12 @@
         }
       }
     },
-    "Earlier signatures cannot be listed here yet. A visit says which agreement is still missing." : {
+    "Earlier signatures" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las firmas anteriores todavía no se pueden ver aquí. Cada visita dice qué acuerdo falta."
+            "value" : "Firmas anteriores"
           }
         }
       }
@@ -3425,16 +3445,6 @@
         }
       }
     },
-    "From the visit on %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De la visita del %@"
-          }
-        }
-      }
-    },
     "Front desk" : {
       "localizations" : {
         "es" : {
@@ -3481,6 +3491,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscando notas anteriores"
+          }
+        }
+      }
+    },
+    "Getting older photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando fotos anteriores"
           }
         }
       }
@@ -4125,12 +4145,22 @@
         }
       }
     },
-    "Invited, has not joined yet" : {
+    "Invited on %@, has not joined yet" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiene una invitación y todavía no ha entrado"
+            "value" : "Se le envió una invitación el %@ y todavía no ha entrado"
+          }
+        }
+      }
+    },
+    "Invited, but no email was sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene una invitación, pero no se le envió un correo"
           }
         }
       }
@@ -5425,16 +5455,6 @@
         }
       }
     },
-    "No photos of this visit yet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todavía no hay fotos de esta visita."
-          }
-        }
-      }
-    },
     "No photos yet." : {
       "localizations" : {
         "es" : {
@@ -5685,6 +5705,16 @@
         }
       }
     },
+    "Not confirmed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin confirmar."
+          }
+        }
+      }
+    },
     "Not created." : {
       "localizations" : {
         "es" : {
@@ -5821,6 +5851,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ofrecen ahora"
+          }
+        }
+      }
+    },
+    "Not offered with these hours: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con este horario no se ofrece: %@."
+          }
+        }
+      }
+    },
+    "Not on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos: %@"
           }
         }
       }
@@ -6125,6 +6175,16 @@
         }
       }
     },
+    "Only on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo: %@"
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "localizations" : {
         "es" : {
@@ -6221,6 +6281,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resultado"
+          }
+        }
+      }
+    },
+    "Outside your opening hours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuera de su horario"
           }
         }
       }
@@ -7645,12 +7715,42 @@
         }
       }
     },
+    "Send the email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar el correo"
+          }
+        }
+      }
+    },
+    "Send the email again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar el correo de nuevo"
+          }
+        }
+      }
+    },
     "Sending the code" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviando el código"
+          }
+        }
+      }
+    },
+    "Sending the email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando el correo"
           }
         }
       }
@@ -7691,6 +7791,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviado"
+          }
+        }
+      }
+    },
+    "Sent." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado."
           }
         }
       }
@@ -7765,6 +7875,16 @@
         }
       }
     },
+    "Several emails went out this hour, so try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya salieron varios correos en esta hora, así que intente más tarde."
+          }
+        }
+      }
+    },
     "Shifts" : {
       "localizations" : {
         "es" : {
@@ -7785,6 +7905,16 @@
         }
       }
     },
+    "Show all %lld earlier signatures" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver las %lld firmas anteriores"
+          }
+        }
+      }
+    },
     "Show all %lld past visits" : {
       "localizations" : {
         "es" : {
@@ -7801,6 +7931,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver notas anteriores"
+          }
+        }
+      }
+    },
+    "Show older photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver fotos anteriores"
           }
         }
       }
@@ -7905,6 +8045,16 @@
         }
       }
     },
+    "Signed by %@, %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firmado por %@, %@"
+          }
+        }
+      }
+    },
     "Signing in needs a connection." : {
       "localizations" : {
         "es" : {
@@ -7951,16 +8101,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pequeño, hasta 20 lb"
-          }
-        }
-      }
-    },
-    "Some windows fall outside the hours on %@." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Algunas ventanas quedan fuera del horario: %@."
           }
         }
       }
@@ -8335,26 +8475,6 @@
         }
       }
     },
-    "The app sends no email yet. Tell them to sign in with this email and accept." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app todavía no envía un correo. Dígale que inicie sesión con este correo y acepte."
-          }
-        }
-      }
-    },
-    "The app sends no email. Ask %@ to sign in and accept." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app no envía un correo. Pídale a %@ que inicie sesión y acepte."
-          }
-        }
-      }
-    },
     "The busiest time" : {
       "localizations" : {
         "es" : {
@@ -8455,6 +8575,16 @@
         }
       }
     },
+    "The email was not sent." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El correo no se envió."
+          }
+        }
+      }
+    },
     "The end must come after the start." : {
       "localizations" : {
         "es" : {
@@ -8521,6 +8651,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El horario de cada groomer"
+          }
+        }
+      }
+    },
+    "The invitation is saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La invitación quedó guardada."
           }
         }
       }
@@ -8675,12 +8815,12 @@
         }
       }
     },
-    "The rest of this visit needs a connection." : {
+    "The rest of this visit opens once the connection is back." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El resto de esta visita necesita conexión."
+            "value" : "El resto de esta visita abre cuando vuelva la conexión."
           }
         }
       }
@@ -8735,12 +8875,12 @@
         }
       }
     },
-    "The salon has no windows yet. Set them in Hours." : {
+    "The salon has no windows to offer. Set them in Hours." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El salón todavía no tiene ventanas. Defínalas en Horario."
+            "value" : "El salón no tiene ventanas para ofrecer. Defínalas en Horario."
           }
         }
       }
@@ -8811,16 +8951,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los precios del salón para este tamaño."
-          }
-        }
-      }
-    },
-    "The same windows are offered every day you open." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las mismas ventanas se ofrecen todos los días que abre."
           }
         }
       }
@@ -8955,6 +9085,16 @@
         }
       }
     },
+    "The server did not say if the email went out. Trying again cannot send it twice." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no dijo si el correo salió. Intentar de nuevo no lo envía dos veces."
+          }
+        }
+      }
+    },
     "The server is busy. Try again in a moment." : {
       "localizations" : {
         "es" : {
@@ -8975,22 +9115,22 @@
         }
       }
     },
+    "The text has changed since" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto cambió después"
+          }
+        }
+      }
+    },
     "The two clients are one now" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los dos clientes ya son uno"
-          }
-        }
-      }
-    },
-    "The whole tip belongs to the person who groomed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La propina completa es de la persona que hizo el grooming."
           }
         }
       }
@@ -9035,12 +9175,12 @@
         }
       }
     },
-    "These settings need a connection to open." : {
+    "These settings open once the connection is back." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estos ajustes necesitan conexión para abrir."
+            "value" : "Estos ajustes abren cuando vuelva la conexión."
           }
         }
       }
@@ -9051,6 +9191,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya no podrá abrir este salón ni recibir citas. Las visitas pasadas conservan su nombre."
+          }
+        }
+      }
+    },
+    "They get an email. They join after signing in with the same address and accepting." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibe un correo. Entra al salón cuando inicia sesión con ese mismo correo y acepta."
           }
         }
       }
@@ -9195,12 +9345,12 @@
         }
       }
     },
-    "This part needs a connection." : {
+    "This part opens once the connection is back." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta parte necesita conexión."
+            "value" : "Esta parte abre cuando vuelva la conexión."
           }
         }
       }
@@ -9411,16 +9561,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Propina pagada con"
-          }
-        }
-      }
-    },
-    "Tips go to the groomer" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las propinas son del groomer"
           }
         }
       }

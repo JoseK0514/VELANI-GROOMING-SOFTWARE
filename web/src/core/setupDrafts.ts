@@ -149,7 +149,7 @@ const inOrder = (shifts: Shift[]): Shift[] =>
 /** A person's full week with one location's part replaced. Shifts elsewhere stay as they are. */
 function shiftChange(member: TeamMember, locationId: string, shifts: Shift[]): SetupChange[] {
   const after = inOrder([...member.shifts.filter((shift) => shift.locationId !== locationId), ...shifts]);
-  return same(inOrder(member.shifts), after) ? [] : [{ kind: "shifts", memberId: member.id, shifts: after }];
+  return same(inOrder(member.shifts), after) ? [] : [{ kind: "shifts", memberId: member.id, version: member.version, shifts: after }];
 }
 
 // ── Opening hours ───────────────────────────────────────────────────────────
@@ -192,7 +192,8 @@ export function hoursDraft(book: SetupBook, location: SetupLocation, newId: NewI
 export function hoursPlan(draft: HoursDraft, book: SetupBook): SetupChange[] {
   const location = book.locations.find((one) => one.id === draft.locationId);
   const hours = hoursOf(draft.week);
-  const plan: SetupChange[] = same(location?.hours, hours) ? [] : [{ kind: "hours", locationId: draft.locationId, hours }];
+  if (!location) return [];
+  const plan: SetupChange[] = same(location.hours, hours) ? [] : [{ kind: "hours", locationId: location.id, version: location.version, hours }];
   if (!draft.movesShifts) return plan;
   for (const follower of draft.followers) {
     const member = book.members.find((one) => one.id === follower.memberId);
@@ -248,14 +249,18 @@ export function arrivalDraft(book: SetupBook, location: SetupLocation, newId: Ne
 export const windowsInOrder = (windows: DropOffWindow[]): DropOffWindow[] =>
   [...windows].sort((a, b) => a.opensAt.localeCompare(b.opensAt) || a.id.localeCompare(b.id));
 
-export const arrivalIsReady = (draft: ArrivalDraft): boolean =>
-  draft.way === "exact" || (draft.windows.length > 0 && draft.windows.every((window) => window.closesAt > window.opensAt));
+/** The days a window is offered: the ones the salon is open for all of it. */
+export const windowDays = (window: DropOffWindow, hours: DayHours[]): number[] =>
+  weekOrder.filter((weekday) => hours.some((day) => day.weekday === weekday && day.opensAt <= window.opensAt && window.closesAt <= day.closesAt));
 
-/** The days on which a window starts before the salon opens or ends after it closes. */
-export const daysWindowsMiss = (windows: DropOffWindow[], hours: DayHours[]): number[] =>
-  weekOrder.filter((weekday) =>
-    hours.some((day) => day.weekday === weekday && windows.some((window) => window.opensAt < day.opensAt || window.closesAt > day.closesAt)),
-  );
+/** True when clients can be offered this window on some day. */
+export const isOffered = (window: DropOffWindow, hours: DayHours[]): boolean => windowDays(window, hours).length > 0;
+
+/** True when the salon has a window to offer at this location. */
+export const hasWindows = (location: SetupLocation): boolean => location.windows.some((window) => isOffered(window, location.hours));
+
+export const arrivalIsReady = (draft: ArrivalDraft, hours: DayHours[]): boolean =>
+  draft.way === "exact" || (draft.windows.length > 0 && draft.windows.every((window) => window.closesAt > window.opensAt && isOffered(window, hours)));
 
 /** The owner's own list of windows. It no longer follows the hours. */
 export const setWindows = (draft: ArrivalDraft, windows: DropOffWindow[]): ArrivalDraft => ({ ...draft, windows, isSuggestion: false });
@@ -268,10 +273,11 @@ export function addWindow(draft: ArrivalDraft, newId: NewId): ArrivalDraft {
 
 export function arrivalPlan(draft: ArrivalDraft, book: SetupBook): SetupChange[] {
   const location = book.locations.find((one) => one.id === draft.locationId);
+  if (!location) return [];
   const windows = windowsInOrder(draft.windows);
   // The windows go first, so clients are never offered windows that are not there.
   const first: SetupChange[] =
-    draft.way === "exact" || same(location?.windows, windows) ? [] : [{ kind: "windows", locationId: draft.locationId, windows }];
+    draft.way === "exact" || same(location.windows, windows) ? [] : [{ kind: "windows", locationId: location.id, version: location.version, windows }];
   return [...first, ...settingsPlan({ ...book.salon, offersWindows: draft.way !== "exact", offersExactTimes: draft.way !== "windows" }, book)];
 }
 
@@ -539,7 +545,7 @@ export function servicePlan(draft: ServiceDraft, book: SetupBook): SetupChange[]
     const does = draft.doers.includes(member.id);
     if (member.serviceIds.includes(draft.id) === does) continue;
     const serviceIds = does ? [...member.serviceIds, draft.id] : member.serviceIds.filter((id) => id !== draft.id);
-    plan.push({ kind: "performs", memberId: member.id, serviceIds });
+    plan.push({ kind: "performs", memberId: member.id, version: member.version, serviceIds });
   }
   return plan;
 }
@@ -705,7 +711,7 @@ function servicesChange(member: TeamMember, chosen: string[], book: SetupBook): 
   const kept = member.serviceIds.filter((id) => chosen.includes(id) || !offered.includes(id));
   const added = offered.filter((id) => chosen.includes(id) && !member.serviceIds.includes(id));
   const after = [...kept, ...added];
-  return same(member.serviceIds, after) ? [] : [{ kind: "performs", memberId: member.id, serviceIds: after }];
+  return same(member.serviceIds, after) ? [] : [{ kind: "performs", memberId: member.id, version: member.version, serviceIds: after }];
 }
 
 export function shiftsPlan(draft: GroomerDraft, book: SetupBook): SetupChange[] {
@@ -776,6 +782,7 @@ export function invitePlan(draft: InviteDraft, book: SetupBook): SetupChange[] {
     name: draft.name.trim(),
     email: plainEmail(draft.email),
     status: "invited",
+    invitationSentAt: undefined,
     roles: draft.roles,
     maxPetsPerDay: undefined,
     maxPetsAtOnce: undefined,
@@ -785,9 +792,11 @@ export function invitePlan(draft: InviteDraft, book: SetupBook): SetupChange[] {
     serviceIds: [],
   };
   const plan: SetupChange[] = before ? [] : [{ kind: "invite", member }];
-  if (!draft.roles.groomer) return plan;
-  if (draft.worksSalonHours) plan.push(...shiftChange(member, draft.locationId, shiftsOf(draft.week, draft.locationId)));
-  if (draft.doesEveryService) plan.push(...servicesChange(member, servicesInUse(book).map((service) => service.id), book));
+  if (draft.roles.groomer) {
+    if (draft.worksSalonHours) plan.push(...shiftChange(member, draft.locationId, shiftsOf(draft.week, draft.locationId)));
+    if (draft.doesEveryService) plan.push(...servicesChange(member, servicesInUse(book).map((service) => service.id), book));
+  }
+  if (!member.invitationSentAt) plan.push({ kind: "invitation", memberId: member.id });
   return plan;
 }
 

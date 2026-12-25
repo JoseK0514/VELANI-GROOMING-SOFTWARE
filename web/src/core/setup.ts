@@ -14,7 +14,6 @@ export interface SalonSettings {
   offersExactTimes: boolean;
   largeDogsCountDouble: boolean;
   commissionAfterDiscounts: boolean;
-  tipsGoToGroomer: boolean;
   requiresVaccinationRecord: boolean;
   /** Undefined means no limit. */
   noShowLimit: number | undefined;
@@ -113,6 +112,8 @@ export interface TeamMember {
   name: string;
   email: string;
   status: MemberStatus;
+  /** When the email that says they were invited last went out. */
+  invitationSentAt: Date | undefined;
   roles: Roles;
   /** Undefined means no limit. */
   maxPetsPerDay: number | undefined;
@@ -154,8 +155,8 @@ export type SetupChange =
   | { kind: "salon"; salon: SalonSettings }
   | { kind: "location"; location: SetupLocation }
   /** The full week. A day that is left out is a day the salon is closed. */
-  | { kind: "hours"; locationId: string; hours: DayHours[] }
-  | { kind: "windows"; locationId: string; windows: DropOffWindow[] }
+  | { kind: "hours"; locationId: string; version: number; hours: DayHours[] }
+  | { kind: "windows"; locationId: string; version: number; windows: DropOffWindow[] }
   | { kind: "newService"; service: SalonService }
   | { kind: "service"; service: SalonService }
   | { kind: "newCharge"; charge: ExtraCharge }
@@ -165,12 +166,31 @@ export type SetupChange =
   /** A new text. Copies signed before keep the text they were signed with. */
   | { kind: "agreementText"; agreementId: string; textId: string; text: TwoNames }
   | { kind: "invite"; member: TeamMember }
+  /** Emails an invited person that their invitation is waiting. */
+  | { kind: "invitation"; memberId: string }
   | { kind: "member"; member: TeamMember }
   /** The person's full week, at every location. */
-  | { kind: "shifts"; memberId: string; shifts: Shift[] }
-  | { kind: "performs"; memberId: string; serviceIds: string[] }
+  | { kind: "shifts"; memberId: string; version: number; shifts: Shift[] }
+  | { kind: "performs"; memberId: string; version: number; serviceIds: string[] }
   | { kind: "timeOff"; timeOff: TimeOff }
   | { kind: "endTimeOff"; id: string };
+
+/** The location or person whose version a change raises. */
+export function holderOf(change: SetupChange): string | undefined {
+  switch (change.kind) {
+    case "hours":
+    case "windows":
+      return change.locationId;
+    case "invite":
+    case "member":
+      return change.member.id;
+    case "shifts":
+    case "performs":
+      return change.memberId;
+    default:
+      return undefined;
+  }
+}
 
 /** Visits that still name a person, which keep them from being removed. */
 export interface ComingVisits {
@@ -183,7 +203,8 @@ export interface ComingVisits {
 export interface SetupAPI {
   /** @param today The day in each salon's zone from which days off are read, given a location's zone. */
   book(businessId: string, today: (zone: string) => string): Promise<SetupBook>;
-  apply(change: SetupChange, businessId: string, attempt: Attempt): Promise<void>;
+  /** Answers with the version of what the change left behind, for the next change to the same thing. */
+  apply(change: SetupChange, businessId: string, attempt: Attempt): Promise<number | undefined>;
   /** Takes a person off the team. Answers with the visits that stand in the way, or nothing when they are removed. */
   remove(memberId: string, businessId: string, attempt: Attempt): Promise<ComingVisits | undefined>;
 }
@@ -197,7 +218,6 @@ const settingsFrom = (wire: Schemas["Business"]): SalonSettings => ({
   offersExactTimes: wire.offersExactTimes,
   largeDogsCountDouble: wire.largeDogsCountDouble,
   commissionAfterDiscounts: wire.commissionAfterDiscounts,
-  tipsGoToGroomer: wire.tipsGoToGroomer,
   requiresVaccinationRecord: wire.requiresVaccinationRecord,
   noShowLimit: wire.noShowLimit ?? undefined,
   version: wire.version,
@@ -252,6 +272,7 @@ const memberFrom = (wire: Schemas["Member"]): TeamMember => ({
   name: wire.name,
   email: wire.email,
   status: wire.status,
+  invitationSentAt: wire.invitationSentAt === null ? undefined : new Date(wire.invitationSentAt),
   roles: { owner: wire.isOwner, frontDesk: wire.isFrontDesk, groomer: wire.isGroomer },
   maxPetsPerDay: wire.maxPetsPerDay ?? undefined,
   maxPetsAtOnce: wire.maxPetsAtOnce ?? undefined,
@@ -290,9 +311,9 @@ function requestFor(change: SetupChange): { method: string; path: string; body?:
       };
     }
     case "hours":
-      return { method: "PUT", path: `/locations/${change.locationId}/hours`, body: { hours: change.hours } };
+      return { method: "PUT", path: `/locations/${change.locationId}/hours`, body: { version: change.version, hours: change.hours } };
     case "windows":
-      return { method: "PUT", path: `/locations/${change.locationId}/drop-off-windows`, body: { windows: change.windows } };
+      return { method: "PUT", path: `/locations/${change.locationId}/drop-off-windows`, body: { version: change.version, windows: change.windows } };
     case "newService": {
       const { id, name, kind, bathMinutes, finishMinutes } = change.service;
       return { method: "POST", path: "/services", body: { id, nameEn: name.en, nameEs: name.es, kind, bathMinutes, finishMinutes, prices: pricesOf(change.service) } };
@@ -335,6 +356,8 @@ function requestFor(change: SetupChange): { method: string; path: string; body?:
       const { id, email, name, roles, maxPetsPerDay, maxPetsAtOnce, commissionBps } = change.member;
       return { method: "POST", path: "/members", body: { id, email, name, ...rolesOf(roles), maxPetsPerDay, maxPetsAtOnce, commissionBps } };
     }
+    case "invitation":
+      return { method: "POST", path: `/members/${change.memberId}/invitation` };
     case "member": {
       const { id, name, roles, maxPetsPerDay, maxPetsAtOnce, commissionBps, version } = change.member;
       return {
@@ -351,9 +374,9 @@ function requestFor(change: SetupChange): { method: string; path: string; body?:
       };
     }
     case "shifts":
-      return { method: "PUT", path: `/members/${change.memberId}/shifts`, body: { shifts: change.shifts } };
+      return { method: "PUT", path: `/members/${change.memberId}/shifts`, body: { version: change.version, shifts: change.shifts } };
     case "performs":
-      return { method: "PUT", path: `/members/${change.memberId}/services`, body: { serviceIds: change.serviceIds } };
+      return { method: "PUT", path: `/members/${change.memberId}/services`, body: { version: change.version, serviceIds: change.serviceIds } };
     case "timeOff":
       return { method: "POST", path: "/time-off", body: change.timeOff };
     case "endTimeOff":
@@ -398,7 +421,8 @@ export const liveSetup: SetupAPI = {
   },
   async apply(change, businessId, attempt) {
     const { method, path, body } = requestFor(change);
-    await call(method, `/businesses/${businessId}${path}`, { body, idempotencyKey: attempt.key });
+    const answer = await call<{ version?: number } | undefined>(method, `/businesses/${businessId}${path}`, { body, idempotencyKey: attempt.key });
+    return answer.body?.version;
   },
   async remove(memberId, businessId, attempt) {
     try {

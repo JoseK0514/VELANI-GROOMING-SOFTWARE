@@ -21,7 +21,8 @@ await salon.makeBookable();
 // One pet at a time, so that two pets at the same hour is one too many.
 const groomer = await must("GET member", api("GET", `${base}/members/${salon.member.id}`));
 await must("limit", api("PATCH", `${base}/members/${salon.member.id}`, { version: groomer.version, maxPetsAtOnce: 1 }));
-await must("windows", api("PUT", `${base}/locations/${location.id}/drop-off-windows`, { windows: [{ id: randomUUID(), opensAt: "09:00", closesAt: "11:00" }] }));
+const open = (await must("GET locations", api("GET", `${base}/locations`))).items[0];
+await must("windows", api("PUT", `${base}/locations/${location.id}/drop-off-windows`, { version: open.version, windows: [{ id: randomUUID(), opensAt: "09:00", closesAt: "11:00" }] }));
 const household = (name, phone, pets) =>
   must(name, api("POST", `${base}/customers`, {
     id: randomUUID(), name,

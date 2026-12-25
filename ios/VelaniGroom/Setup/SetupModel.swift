@@ -17,7 +17,10 @@ final class SetupModel {
         case service, serviceRetired, serviceBack
         case charge, chargeRetired, chargeBack
         case agreement, agreementRetired, agreementBack
-        case rules, invite, groomer, roles, shifts, performs, pay
+        case rules, invite
+        /// Emailing the invitation, the first time or again.
+        case invitation
+        case groomer, roles, shifts, performs, pay
         case timeOff, timeOffEnded, removal
     }
 
@@ -135,10 +138,11 @@ final class SetupModel {
     /// How far a new salon is. Only for an owner, because nobody else can take the steps.
     var progress: SetupProgress? { canEdit ? book.map(SetupProgress.init) : nil }
 
+    /// The salon's own clock.
+    var zone: TimeZone { locations.first?.timeZone ?? .gmt }
+
     /// Today at the salon, as the server writes days.
-    var today: String {
-        TodayModel.serviceDate(at: now(), in: locations.first?.timeZone ?? .gmt)
-    }
+    var today: String { TodayModel.serviceDate(at: now(), in: zone) }
 
     // MARK: Reading and saving
 
@@ -158,13 +162,19 @@ final class SetupModel {
         defer { working = nil }
         let wasReady = progress?.isDone
         var confirmed = 0
+        // Each step raises the version of the location or person it changed, and the next one names that version.
+        var versions: [String: Int] = [:]
         do {
-            for change in changes {
-                try await session.desk.setup.apply(change, of: given.businessId, attempt: attempt(.change(change)))
+            for planned in changes {
+                let change = planned.holder.flatMap { versions[$0] }.map(planned.from) ?? planned
+                let after = try await session.desk.setup.apply(change, of: given.businessId, attempt: attempt(.change(change)))
+                if let holder = planned.holder, let after { versions[holder] = after }
                 confirmed += 1
             }
         } catch {
-            return await stopped(error, work, isPartly: confirmed > 0)
+            // The email goes out last. When only it fails, the person is invited all the same.
+            let isEmail = changes[confirmed].kind == .invitation
+            return await stopped(error, isEmail ? .invitation : work, isPartly: confirmed > 0)
         }
         unsent = []
         await read()
@@ -220,7 +230,10 @@ final class SetupModel {
         return attempt
     }
 
-    private func stopped(_ failure: APIFailure, _ work: Work, isPartly: Bool) async -> Outcome {
+    private func stopped(_ answer: APIFailure, _ work: Work, isPartly: Bool) async -> Outcome {
+        var failure = answer
+        // The server refuses to email someone who joined or was removed since.
+        if work == .invitation, case .invalid = answer { failure = .conflict }
         switch failure {
         case .signedOut:
             session.expire()

@@ -5,7 +5,7 @@ import type { ScreenInfo } from "./info";
 
 const booked = (): ScreenInfo["items"][number] => ({ text: t("Appointments that are booked stay as they are.") });
 
-const windows = () => `${t("Clients come at any time inside a window.")} ${t("The same windows are offered every day you open.")}`;
+const windows = () => `${t("Clients come at any time inside a window.")} ${t("A window is offered on the days you are open for all of it.")}`;
 const exact = () => t("Clients come at one time, on the hour or half hour.");
 
 export const hoursInfo = (): ScreenInfo => ({ title: t("About hours"), items: [booked()] });
@@ -57,7 +57,7 @@ export const rolesInfo = (): ScreenInfo => ({ title: t("About roles"), items: ro
 export const inviteInfo = (): ScreenInfo => ({
   title: t("About inviting"),
   items: [
-    { text: t("The app sends no email yet. Tell them to sign in with this email and accept.") },
+    { text: t("They get an email. They join after signing in with the same address and accepting.") },
     { head: t("To book them right away"), text: t("You can change this later. They can be booked before they sign in.") },
     ...roles(),
   ],
@@ -84,6 +84,5 @@ export const rulesInfo = (canEdit: boolean): ScreenInfo => ({
     { head: t("Limit after missed visits"), text: t("Past the limit, the front desk takes a deposit before booking the client again.") },
     { head: t("Vaccination record required"), text: t("Grooming cannot start until the pet has a current record.") },
     { head: t("Commission after discounts"), text: t("Commission is a share of what the client pays, after any discount.") },
-    { head: t("Tips go to the groomer"), text: t("The whole tip belongs to the person who groomed.") },
   ],
 });

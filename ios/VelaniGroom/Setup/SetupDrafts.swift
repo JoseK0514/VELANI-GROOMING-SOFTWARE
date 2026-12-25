@@ -35,7 +35,7 @@ enum SetupPlans {
     /// A person's full week with one location's part replaced. Shifts elsewhere stay as they are.
     static func shiftChange(_ member: TeamMember, at locationId: String, to shifts: [Shift]) -> [SetupChange] {
         let after = inOrder(member.shifts.filter { $0.locationId != locationId } + shifts)
-        return inOrder(member.shifts) == after ? [] : [.shifts(memberId: member.id, after)]
+        return inOrder(member.shifts) == after ? [] : [.shifts(memberId: member.id, version: member.version, after)]
     }
 
     /// The services a person does, as a change when they are not these already. Retired ones they did before stay.
@@ -44,7 +44,7 @@ enum SetupPlans {
         let kept = member.serviceIds.filter { chosen.contains($0) || !offered.contains($0) }
         let added = offered.filter { chosen.contains($0) && !member.serviceIds.contains($0) }
         let after = kept + added
-        return member.serviceIds == after ? [] : [.performs(memberId: member.id, serviceIds: after)]
+        return member.serviceIds == after ? [] : [.performs(memberId: member.id, version: member.version, serviceIds: after)]
     }
 
     /// True when this person is the only owner who can sign in, so the salon cannot lose them.
@@ -332,7 +332,7 @@ struct ServiceDraft: Equatable, Sendable {
             let does = doers.contains(member.id)
             guard member.serviceIds.contains(id) != does else { continue }
             let serviceIds = does ? member.serviceIds + [id] : member.serviceIds.filter { $0 != id }
-            plan.append(.performs(memberId: member.id, serviceIds: serviceIds))
+            plan.append(.performs(memberId: member.id, version: member.version, serviceIds: serviceIds))
         }
         return plan
     }
@@ -551,9 +551,11 @@ struct InviteDraft: Equatable, Sendable {
         let before = book.members.first { $0.id == id }
         let member = before ?? TeamMember(id: id, name: name.trimmed, email: email.plain, status: .invited, roles: roles, version: 1)
         var plan: [SetupChange] = before == nil ? [.invite(member)] : []
-        guard roles.groomer else { return plan }
-        if worksSalonHours { plan += SetupPlans.shiftChange(member, at: locationId, to: week.shifts(at: locationId)) }
-        if doesEveryService { plan += SetupPlans.servicesChange(member, to: SetupPlans.servicesInUse(book).map(\.id), book) }
+        if roles.groomer {
+            if worksSalonHours { plan += SetupPlans.shiftChange(member, at: locationId, to: week.shifts(at: locationId)) }
+            if doesEveryService { plan += SetupPlans.servicesChange(member, to: SetupPlans.servicesInUse(book).map(\.id), book) }
+        }
+        if member.invitationSentAt == nil { plan.append(.invitation(memberId: member.id)) }
         return plan
     }
 }

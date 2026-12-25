@@ -46,7 +46,6 @@ enum SetupFixture {
             offersExactTimes: true,
             largeDogsCountDouble: false,
             commissionAfterDiscounts: true,
-            tipsGoToGroomer: true,
             requiresVaccinationRecord: false,
             version: 1
         ),

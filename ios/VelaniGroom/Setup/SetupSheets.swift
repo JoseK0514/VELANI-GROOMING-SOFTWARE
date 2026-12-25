@@ -134,6 +134,13 @@ private struct HoursSheet: View {
         _draft = State(initialValue: HoursDraft(book, at: location, newId: freshId))
     }
 
+    /// The windows that would fit no day any more, by their times.
+    private var lost: [String] {
+        guard offersWindows, draft.week.isReady else { return [] }
+        let hours = draft.week.hours
+        return location.windows.filter { !$0.isOffered(hours) }.map { SetupWords.times($0.opensAt, $0.closesAt) }
+    }
+
     var body: some View {
         SetupSheetPage(
             model: model,
@@ -146,8 +153,8 @@ private struct HoursSheet: View {
             work: .hours
         ) {
             WeekEditor(week: draft.week, off: "Closed", tried: tried) { draft.week = $0 }
-            if offersWindows {
-                MissedDays(days: ArrivalDraft.daysMissed(by: location.windows, hours: draft.week.hours))
+            if !lost.isEmpty {
+                QuietText(String(localized: "Not offered with these hours: \(SetupWords.names(lost))."), tone: .warning)
             }
             if !draft.followers.isEmpty {
                 EntryCard {
@@ -161,13 +168,26 @@ private struct HoursSheet: View {
     }
 }
 
-/// Says on which days clients could choose a window while the salon is closed.
-private struct MissedDays: View {
-    let days: [Int]
+/// What is wrong with a window, or the days it is offered when that is not all of them.
+private struct WindowNote: View {
+    let window: DropOffWindow
+    let hours: [DayHours]
+    let tried: Bool
 
     var body: some View {
-        if !days.isEmpty {
-            QuietText(String(localized: "Some windows fall outside the hours on \(SetupWords.days(days))."), tone: .warning)
+        if window.closesAt <= window.opensAt {
+            if tried { Missing(String(localized: "The end must come after the start.")) }
+            // A week that is still being written has no hours to compare with.
+        } else if !hours.isEmpty, let note = SetupWords.windowNote(window, hours) {
+            if window.isOffered(hours) {
+                Text(verbatim: note)
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.secondaryText.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Metrics.space4)
+            } else {
+                Missing(note)
+            }
         }
     }
 }
@@ -190,7 +210,7 @@ private struct ArrivalSheet: View {
             title: String(localized: "How clients arrive"),
             info: SetupInfo.arrival,
             action: String(localized: "Save"),
-            isReady: draft.isReady,
+            isReady: draft.isReady(location.hours),
             tried: $tried,
             plan: model.book.map(draft.plan) ?? [],
             work: .arrival
@@ -235,7 +255,6 @@ private struct ArrivalFields: View {
                     if tried, draft.windows.isEmpty {
                         Missing(String(localized: "Add at least one window."))
                     }
-                    MissedDays(days: ArrivalDraft.daysMissed(by: draft.windows, hours: hours))
                 }
                 .transition(.opacity)
             }
@@ -267,9 +286,7 @@ private struct ArrivalFields: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove window \(number)")
             }
-            if tried, window.closesAt <= window.opensAt {
-                Missing(String(localized: "The end must come after the start."))
-            }
+            WindowNote(window: window, hours: hours, tried: tried)
         }
         .padding(.leading, Metrics.space16)
         .padding(.trailing, Metrics.space8)

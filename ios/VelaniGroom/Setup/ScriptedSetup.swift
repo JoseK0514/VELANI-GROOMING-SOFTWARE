@@ -74,10 +74,10 @@ final class ScriptedSetup: SetupAPI, @unchecked Sendable {
         }
     }
 
-    func apply(_ change: SetupChange, of businessId: String, attempt: Attempt) async throws(APIFailure) {
+    func apply(_ change: SetupChange, of businessId: String, attempt: Attempt) async throws(APIFailure) -> Int? {
         await waitIfHeld()
         let call = Call.change(change.kind)
-        let person = try run(call) { () throws(APIFailure) -> SetupBook in
+        let after = try run(call) { () throws(APIFailure) -> SetupBook in
             got.append(Received(change: change, key: attempt.key))
             if !answered.contains(attempt.key) {
                 current = try current.applying(change)
@@ -85,8 +85,9 @@ final class ScriptedSetup: SetupAPI, @unchecked Sendable {
             }
             return current
         }
-        tellAccount(person)
+        tellAccount(after)
         try loseAnswerIfAsked(call)
+        return after.locations.first { $0.id == change.holder }?.version ?? after.members.first { $0.id == change.holder }?.version
     }
 
     func remove(_ memberId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> ComingVisits? {
@@ -185,10 +186,15 @@ private extension SetupBook {
             next.salon.version += 1
         case .location(let location):
             try next.locations.replace(location)
-        case .hours(let locationId, let hours):
-            for index in locations.indices where locations[index].id == locationId { next.locations[index].hours = hours }
-        case .windows(let locationId, let windows):
-            for index in locations.indices where locations[index].id == locationId { next.locations[index].windows = windows }
+        case .hours(let locationId, let version, let hours):
+            var location = try self.location(locationId, version)
+            location.hours = hours
+            try next.locations.replace(location)
+        case .windows(let locationId, let version, let windows):
+            var location = try self.location(locationId, version)
+            location.windows = windows
+            try next.locations.replace(location)
+            if let outside = windows.firstIndex(where: { !$0.isOffered(location.hours) }) { throw .invalid(fields: ["windows.\(outside)"]) }
         case .newService(let service):
             next.services.append(service)
         case .service(let service):
@@ -215,10 +221,20 @@ private extension SetupBook {
         case .member(let member):
             if let before = members.first(where: { $0.id == member.id }) { try keepOwner(before, after: member) }
             try next.members.replace(member)
-        case .shifts(let memberId, let shifts):
-            next.members[try memberIndex(memberId)].shifts = shifts
-        case .performs(let memberId, let serviceIds):
-            next.members[try memberIndex(memberId)].serviceIds = serviceIds
+        case .invitation(let memberId):
+            guard var member = members.first(where: { $0.id == memberId }) else { throw .notFound }
+            guard member.status == .invited else { throw .invalid(fields: ["memberId"]) }
+            // 10:48 in the morning of December 24, 2026, in Puerto Rico.
+            member.invitationSentAt = Date(timeIntervalSince1970: 1_798_123_680)
+            try next.members.replace(member)
+        case .shifts(let memberId, let version, let shifts):
+            var member = try self.member(memberId, version)
+            member.shifts = shifts
+            try next.members.replace(member)
+        case .performs(let memberId, let version, let serviceIds):
+            var member = try self.member(memberId, version)
+            member.serviceIds = serviceIds
+            try next.members.replace(member)
         case .timeOff(let timeOff):
             next.timeOff.append(timeOff)
         case .endTimeOff(let id):
@@ -228,9 +244,18 @@ private extension SetupBook {
         return next
     }
 
-    private func memberIndex(_ id: String) throws(APIFailure) -> Int {
-        guard let index = members.firstIndex(where: { $0.id == id && $0.status != .removed }) else { throw .notFound }
-        return index
+    /// The location as the person who changes it last saw it.
+    private func location(_ id: String, _ version: Int) throws(APIFailure) -> SetupLocation {
+        guard var location = locations.first(where: { $0.id == id }) else { throw .notFound }
+        location.version = version
+        return location
+    }
+
+    /// The person as whoever changes them last saw them.
+    private func member(_ id: String, _ version: Int) throws(APIFailure) -> TeamMember {
+        guard var member = members.first(where: { $0.id == id && $0.status != .removed }) else { throw .notFound }
+        member.version = version
+        return member
     }
 }
 #endif

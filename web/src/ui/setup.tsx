@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { rolesText } from "@/core/dayWords";
 import { nameIn } from "@/core/salon";
 import type { TeamMember } from "@/core/setup";
-import { chargeIdeas, chargeIdeasLeft, groomersOf, ideasLeft, isLastOwner, rulesAreReady, salonForm, salonFormIsReady, salonFormPlan, servicesInUse, settingsPlan } from "@/core/setupDrafts";
+import { chargeIdeas, chargeIdeasLeft, groomersOf, hasWindows, ideasLeft, isLastOwner, isOffered, rulesAreReady, salonForm, salonFormIsReady, salonFormPlan, servicesInUse, settingsPlan } from "@/core/setupDrafts";
 import { type SetupModel, type SetupStart, setupOf } from "@/core/setupModel";
 import { type SetupGap, setupProgress, type SetupStep } from "@/core/setupProgress";
 import * as words from "@/core/setupWords";
@@ -311,11 +311,6 @@ function HoursPage(props: PageProps) {
       </Page>
     );
   }
-  const hasNoWindows = offersWindows && location.windows.length === 0;
-  const ways = [
-    ...(offersWindows ? (hasNoWindows ? [t("Drop-off windows, but none are set")] : location.windows.map((window) => words.timesText(window.opensAt, window.closesAt))) : []),
-    ...(offersExactTimes ? [t("Exact times")] : []),
-  ];
   return (
     <Page title={title} props={props}>
       {picker}
@@ -329,13 +324,21 @@ function HoursPage(props: PageProps) {
         {model.canEdit ? <LinkButton onClick={() => open({ kind: "hours" })}>{t("Change hours")}</LinkButton> : null}
       </section>
       <section className="group">
-        <GroupTitle title={t("How clients arrive")} attention={hasNoWindows} />
+        <GroupTitle title={t("How clients arrive")} attention={offersWindows && !hasWindows(location)} />
         <ul className="card">
-          {ways.map((way) => (
-            <li className="fact numbers" key={way}>
-              {way}
-            </li>
-          ))}
+          {offersWindows && location.windows.length === 0 ? <li className="fact">{t("Drop-off windows, but none are set")}</li> : null}
+          {(offersWindows ? location.windows : []).map((window) => {
+            const note = words.windowNote(window, location.hours);
+            return (
+              <li className="row" key={window.id}>
+                <span className="row-main">
+                  <span className="plain-name numbers">{words.timesText(window.opensAt, window.closesAt)}</span>
+                  {note ? <span className={isOffered(window, location.hours) ? "quiet" : "warning"}>{note}</span> : null}
+                </span>
+              </li>
+            );
+          })}
+          {offersExactTimes ? <li className="fact">{t("Exact times")}</li> : null}
         </ul>
         {model.canEdit ? <LinkButton onClick={() => open({ kind: "arrival" })}>{t("Change how clients arrive")}</LinkButton> : null}
       </section>
@@ -526,7 +529,7 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
   return frame(
     member.name,
     <>
-      {member.status === "invited" ? <p className="group-note">{t("Invited, has not joined yet")}</p> : null}
+      {member.status === "invited" ? <Invitation model={model} member={member} isSheetOpen={props.isSheetOpen} /> : null}
       <ul className="card">
         <li>
           <SetupRow title={t("Name and roles")} lines={[rolesText(member.roles), member.email]} onOpen={edit({ kind: "roles", memberId })} />
@@ -590,6 +593,36 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
       ) : null}
     </>,
     member.status === "invited" ? invitedInfo(member.name, member.email) : undefined,
+  );
+}
+
+/** Where an invited person stands, and the email about it, which an owner can send again. */
+function Invitation({ model, member, isSheetOpen }: { model: SetupModel; member: TeamMember; isSheetOpen: boolean }) {
+  const trouble = model.trouble?.work === "invitation" && !isSheetOpen ? model.trouble : undefined;
+  return (
+    <section className="group">
+      <p className="group-note">{words.invitationText(member, model.zone)}</p>
+      {model.working === "invitation" ? (
+        <p className="save-state working-in start" role="status">
+          <Paw />
+          <span>{words.setupWorkLine("invitation", member.name)}</span>
+        </p>
+      ) : model.saved?.work === "invitation" ? (
+        <SavedLine model={model} start />
+      ) : model.canEdit ? (
+        <LinkButton
+          disabled={model.working !== undefined}
+          onClick={() => void saveOnPage(model, () => model.save([{ kind: "invitation", memberId: member.id }], "invitation", member.name))}
+        >
+          {member.invitationSentAt ? t("Send the email again") : t("Send the email")}
+        </LinkButton>
+      ) : null}
+      {trouble && !words.isSetupOvertaken(trouble) ? (
+        <div className="stale enters">
+          <StatusNote kind="failed" notice={words.setupNotice(trouble)} />
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -690,7 +723,7 @@ function RulesForm(props: PageProps) {
   const book = model.book!;
   const [salon, setSalon] = useState(book.salon);
   const off = !model.canEdit;
-  const needsWindows = salon.offersWindows && !model.locations.some((location) => location.windows.length > 0);
+  const needsWindows = salon.offersWindows && !model.locations.some(hasWindows);
   const ready = rulesAreReady(salon);
   const [tried, setTried] = useState(false);
   return (
@@ -722,7 +755,7 @@ function RulesForm(props: PageProps) {
           <SwitchRow title={t("Large dogs count double")} disabled={off} isOn={salon.largeDogsCountDouble} onToggle={() => setSalon({ ...salon, largeDogsCountDouble: !salon.largeDogsCountDouble })} />
         </Card>
         {tried && !ready ? <Missing>{t("Keep windows, exact times or both.")}</Missing> : null}
-        {needsWindows ? <p className="group-note warning">{t("The salon has no windows yet. Set them in Hours.")}</p> : null}
+        {needsWindows ? <p className="group-note warning">{t("The salon has no windows to offer. Set them in Hours.")}</p> : null}
       </section>
       <section className="group">
         <GroupTitle title={t("Missed visits")} />
@@ -752,10 +785,9 @@ function RulesForm(props: PageProps) {
         </Card>
       </section>
       <section className="group">
-        <GroupTitle title={t("Commission and tips")} />
+        <GroupTitle title={t("Commission")} />
         <Card>
           <SwitchRow title={t("Commission after discounts")} disabled={off} isOn={salon.commissionAfterDiscounts} onToggle={() => setSalon({ ...salon, commissionAfterDiscounts: !salon.commissionAfterDiscounts })} />
-          <SwitchRow title={t("Tips go to the groomer")} disabled={off} isOn={salon.tipsGoToGroomer} onToggle={() => setSalon({ ...salon, tipsGoToGroomer: !salon.tipsGoToGroomer })} />
         </Card>
       </section>
     </Page>

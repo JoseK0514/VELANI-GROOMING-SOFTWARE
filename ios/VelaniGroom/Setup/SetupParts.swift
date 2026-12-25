@@ -103,7 +103,7 @@ struct SetupPage<Content: View, Foot: View>: View {
             }
         } description: {
             if failure == .offline {
-                Text("These settings need a connection to open.")
+                Text("These settings open once the connection is back.")
             } else {
                 Text("Try again in a moment.")
             }
@@ -707,7 +707,7 @@ struct LocationPicker: View {
     var body: some View {
         if locations.count > 1, let chosen = locations.first(where: { $0.id == chosenId }) {
             Menu {
-                Picker("Location", selection: Binding(get: { chosen.id }, set: onChoose)) {
+                Picker("Location", selection: Binding(get: { chosen.id }, set: { onChoose($0) })) {
                     ForEach(locations) { location in
                         Text(verbatim: location.name).tag(location.id)
                     }

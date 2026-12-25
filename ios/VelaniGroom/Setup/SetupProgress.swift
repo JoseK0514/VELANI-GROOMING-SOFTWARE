@@ -10,7 +10,7 @@ enum SetupStep: String, Equatable, Sendable, CaseIterable, Identifiable {
 /// What a step still lacks.
 enum SetupGap: Equatable, Sendable {
     case noHours
-    /// The salon offers drop-off windows and has none.
+    /// The salon offers drop-off windows and has none that fits its hours.
     case noWindows
     case noServices
     case noGroomer
@@ -47,7 +47,7 @@ struct SetupProgress: Equatable, Sendable {
     init(_ book: SetupBook) {
         let locations = book.locations.filter { !$0.isArchived }
         let open = locations.filter { !$0.hours.isEmpty }
-        let ready = open.filter { !book.salon.offersWindows || !$0.windows.isEmpty }
+        let ready = open.filter { !book.salon.offersWindows || $0.hasWindows }
         if open.isEmpty {
             hours = .noHours
         } else if ready.isEmpty {

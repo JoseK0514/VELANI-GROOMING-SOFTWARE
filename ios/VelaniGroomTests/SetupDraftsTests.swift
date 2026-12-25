@@ -135,7 +135,7 @@ struct HoursDraftTests {
         let plan = draft.plan(Fx.ready)
         #expect(plan.map(\.kind) == [.hours, .shifts])
         let shifts = (1...5).map { Shift(id: "sh-\($0)", locationId: "l-1", weekday: $0, startsAt: "09:00", endsAt: "18:00") }
-        #expect(plan.last == .shifts(memberId: "m-1", shifts))
+        #expect(plan.last == .shifts(memberId: "m-1", version: 1, shifts))
         draft.movesShifts = false
         #expect(draft.plan(Fx.ready).map(\.kind) == [.hours])
     }
@@ -160,13 +160,40 @@ struct HoursDraftTests {
         #expect(week.days[6].spans[0].to == "17:00")
     }
 
-    @Test("windows outside a day's hours are named")
-    func missed() {
+    @Test("a window is offered on the days that are open for all of it")
+    func offered() {
         let hours = [
             DayHours(weekday: 1, opensAt: "09:00", closesAt: "17:00"),
             DayHours(weekday: 6, opensAt: "10:00", closesAt: "17:00"),
         ]
-        #expect(ArrivalDraft.daysMissed(by: [DropOffWindow(id: "w", opensAt: "09:00", closesAt: "11:00")], hours: hours) == [6])
+        let early = DropOffWindow(id: "w", opensAt: "09:00", closesAt: "11:00")
+        let windows = [
+            DropOffWindow(id: "w", opensAt: "10:00", closesAt: "12:00"),
+            early,
+            DropOffWindow(id: "w", opensAt: "16:00", closesAt: "18:00"),
+        ]
+        #expect(windows.map { $0.days(hours) } == [[1, 6], [1], []])
+        #expect(windows.map { SetupWords.windowNote($0, hours) } == [
+            nil,
+            String(localized: "Not on \(SetupWords.days([6]))"),
+            String(localized: "Outside your opening hours"),
+        ])
+        let friday = DayHours(weekday: 5, opensAt: "10:00", closesAt: "12:00")
+        #expect(SetupWords.windowNote(early, hours + [friday]) == String(localized: "Only on \(SetupWords.days([1]))"))
+    }
+
+    @Test("a window outside the hours cannot be saved, and hours can shrink around one")
+    func outside() {
+        let at = Fx.ready.locations[0]
+        var draft = ArrivalDraft(Fx.ready, at: at, newId: Fx.ids())
+        draft.set("w-1", opensAt: "16:00", closesAt: "18:00")
+        #expect(!draft.isReady(at.hours))
+        draft.way = .exact
+        #expect(draft.isReady(at.hours))
+        let shrunk = Fx.changed(Fx.ready) { book in
+            for index in book.locations[0].hours.indices { book.locations[0].hours[index].opensAt = "10:00" }
+        }
+        #expect(SetupProgress(shrunk).hours == .noWindows)
     }
 }
 
@@ -231,7 +258,7 @@ struct ServiceDraftTests {
         }
         #expect(service.id == "id-1")
         #expect(service.prices == [SizePrice(size: .small, fromCents: 3000, toCents: 3000)])
-        #expect(plan.last == .performs(memberId: "m-1", serviceIds: ["s-1", "id-1"]))
+        #expect(plan.last == .performs(memberId: "m-1", version: 1, serviceIds: ["s-1", "id-1"]))
         draft.doers = []
         #expect(draft.plan(Fx.ready).count == 1)
     }
@@ -296,7 +323,7 @@ struct TeamDraftTests {
         let book = Fx.changed(Fx.ready) { $0.members = Fx.fresh.members }
         let plan = GroomerDraft(book.members[0], book, at: book.locations[0], newId: Fx.ids()).plan(book)
         #expect(plan.map(\.kind) == [.member, .shifts, .performs])
-        guard case .member(let member) = plan[0], case .shifts(_, let shifts) = plan[1] else {
+        guard case .member(let member) = plan[0], case .shifts(_, _, let shifts) = plan[1] else {
             Issue.record("the role and the shifts are not sent")
             return
         }
@@ -313,7 +340,7 @@ struct TeamDraftTests {
         var draft = GroomerDraft(book.members[0], book, at: book.locations[0], newId: Fx.ids())
         #expect(draft.shiftsPlan(book) == [])
         draft.week.toggle(1)
-        guard case .shifts(_, let shifts) = draft.shiftsPlan(book).first else {
+        guard case .shifts(_, _, let shifts) = draft.shiftsPlan(book).first else {
             Issue.record("the shifts are not sent")
             return
         }
@@ -327,7 +354,7 @@ struct TeamDraftTests {
         draft.email = "Kiara@Patitas.example"
         #expect(draft.isReady(Fx.ready))
         let plan = draft.plan(Fx.ready)
-        #expect(plan.map(\.kind) == [.invite, .shifts, .performs])
+        #expect(plan.map(\.kind) == [.invite, .shifts, .performs, .invitation])
         guard case .invite(let member) = plan[0] else {
             Issue.record("the invitation is not first")
             return
@@ -335,7 +362,12 @@ struct TeamDraftTests {
         #expect([member.name, member.email] == ["Kiara Vega", "kiara@patitas.example"])
         #expect(member.status == .invited)
         draft.roles = Roles(frontDesk: true)
-        #expect(draft.plan(Fx.ready).count == 1)
+        #expect(draft.plan(Fx.ready).map(\.kind) == [.invite, .invitation])
+        let invited = Fx.member("id-1") {
+            $0.status = .invited
+            $0.invitationSentAt = Fixture.morning
+        }
+        #expect(draft.plan(Fx.changed(Fx.ready) { $0.members.append(invited) }) == [])
     }
 
     @Test("an email already on the team cannot be invited, and a removed one can")

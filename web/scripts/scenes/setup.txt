@@ -9,6 +9,9 @@ setupHoursNone
 setupOpening
 setupHours
 setupArrival
+setupHoursOutside
+setupArrivalOutside
+setupHoursOvertaken
 setupServicesNone
 setupServices
 setupServiceNew
@@ -27,6 +30,9 @@ setupTeam
 setupMember
 setupMemberVisits
 setupInvite
+setupInvited
+setupInvitationNotSent
+setupInvitationSent
 setupRoles
 setupAgreements
 setupAgreement

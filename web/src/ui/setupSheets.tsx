@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { newId } from "@/core/http";
 import { nameIn } from "@/core/salon";
-import { agreementKinds, type SetupLocation, type TeamMember } from "@/core/setup";
+import { agreementKinds, type DropOffWindow, type SetupLocation, type TeamMember } from "@/core/setup";
 import * as drafts from "@/core/setupDrafts";
 import type { SetupModel } from "@/core/setupModel";
 import * as setupWords from "@/core/setupWords";
@@ -79,7 +79,7 @@ function OpeningSheet({ model, location, onClose }: SheetProps) {
       title={t("When are you open?")}
       info={info.arrivalInfo()}
       action={t("Save hours")}
-      isReady={drafts.weekIsReady(hours.week) && drafts.arrivalIsReady(arrival)}
+      isReady={drafts.weekIsReady(hours.week) && drafts.arrivalIsReady(arrival, drafts.hoursOf(hours.week))}
       onMissing={() => setTried(true)}
       plan={drafts.openingPlan(draft, book)}
       work="hours"
@@ -96,7 +96,8 @@ function HoursSheet({ model, location, onClose }: SheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.hoursDraft(book, location, newId));
   const [tried, setTried] = useState(false);
-  const missed = book.salon.offersWindows ? drafts.daysWindowsMiss(location.windows, drafts.hoursOf(draft.week)) : [];
+  const hours = drafts.hoursOf(draft.week);
+  const lost = book.salon.offersWindows && drafts.weekIsReady(draft.week) ? location.windows.filter((window) => !drafts.isOffered(window, hours)) : [];
   return (
     <SetupSheet
       model={model}
@@ -111,7 +112,9 @@ function HoursSheet({ model, location, onClose }: SheetProps) {
     >
       <WeekEditor week={draft.week} off={t("Closed")} tried={tried} onChange={(week) => setDraft({ ...draft, week })} />
       {tried && !draft.week.some((day) => day.isOn) ? <Missing>{t("Choose at least one day.")}</Missing> : null}
-      {missed.length > 0 ? <MissedDays days={missed} /> : null}
+      {lost.length > 0 ? (
+        <p className="group-note warning">{t("Not offered with these hours: %@.", setupWords.namesText(lost.map((window) => setupWords.timesText(window.opensAt, window.closesAt))))}</p>
+      ) : null}
       {draft.followers.length > 0 ? (
         <Card>
           <SwitchRow
@@ -125,10 +128,6 @@ function HoursSheet({ model, location, onClose }: SheetProps) {
   );
 }
 
-const MissedDays = ({ days }: { days: number[] }) => (
-  <p className="group-note warning">{t("Some windows fall outside the hours on %@.", setupWords.daysText(days))}</p>
-);
-
 function ArrivalSheet({ model, location, onClose }: SheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.arrivalDraft(book, location, newId));
@@ -139,7 +138,7 @@ function ArrivalSheet({ model, location, onClose }: SheetProps) {
       title={t("How clients arrive")}
       info={info.arrivalInfo()}
       action={t("Save")}
-      isReady={drafts.arrivalIsReady(draft)}
+      isReady={drafts.arrivalIsReady(draft, location.hours)}
       onMissing={() => setTried(true)}
       plan={drafts.arrivalPlan(draft, book)}
       work="arrival"
@@ -153,7 +152,6 @@ function ArrivalSheet({ model, location, onClose }: SheetProps) {
 }
 
 function ArrivalFields({ draft, hours, tried, onChange }: { draft: drafts.ArrivalDraft; hours: SetupLocation["hours"]; tried: boolean; onChange: (draft: drafts.ArrivalDraft) => void }) {
-  const missed = drafts.daysWindowsMiss(draft.windows, hours);
   return (
     <>
       <PickGroup
@@ -200,7 +198,7 @@ function ArrivalFields({ draft, hours, tried, onChange }: { draft: drafts.Arriva
                 >
                   <MinusIcon />
                 </button>
-                {tried && window.closesAt <= window.opensAt ? <Missing>{t("The end must come after the start.")}</Missing> : null}
+                <WindowNote window={window} hours={hours} tried={tried} />
               </li>
             ))}
             <li>
@@ -210,11 +208,19 @@ function ArrivalFields({ draft, hours, tried, onChange }: { draft: drafts.Arriva
             </li>
           </ul>
           {tried && draft.windows.length === 0 ? <Missing>{t("Add at least one window.")}</Missing> : null}
-          {missed.length > 0 ? <MissedDays days={missed} /> : null}
         </div>
       ) : null}
     </>
   );
+}
+
+/** What is wrong with a window, or the days it is offered when that is not all of them. */
+function WindowNote({ window, hours, tried }: { window: DropOffWindow; hours: SetupLocation["hours"]; tried: boolean }) {
+  if (window.closesAt <= window.opensAt) return tried ? <Missing>{t("The end must come after the start.")}</Missing> : null;
+  // A week that is still being written has no hours to compare with.
+  const note = hours.length > 0 ? setupWords.windowNote(window, hours) : undefined;
+  if (!note) return null;
+  return drafts.isOffered(window, hours) ? <p className="field-note">{note}</p> : <Missing>{note}</Missing>;
 }
 
 // ── Services and extra charges ──────────────────────────────────────────────
@@ -554,16 +560,21 @@ function InviteSheet({ model, location, onClose }: SheetProps) {
   const [tried, setTried] = useState(false);
   const mate = draft.email.trim() === "" ? undefined : drafts.teammateWith(draft.email, book);
   const isTaken = mate !== undefined && mate.id !== draft.id;
+  // Once the person is invited, only what is left can still be sent.
+  const isInvited = book.members.some((one) => one.id === draft.id);
+  const plan = drafts.invitePlan(draft, book);
+  const isEmailLeft = isInvited && plan.every((change) => change.kind === "invitation");
   return (
     <SetupSheet
       model={model}
       title={t("Invite someone")}
       info={info.inviteInfo()}
-      action={t("Invite")}
+      action={isEmailLeft ? t("Send the email") : t("Invite")}
       isReady={drafts.inviteIsReady(draft, book)}
       onMissing={() => setTried(true)}
-      plan={drafts.invitePlan(draft, book)}
-      work="invite"
+      plan={plan}
+      isFixed={isInvited && model.saved?.work !== "invite"}
+      work={isEmailLeft ? "invitation" : "invite"}
       about={draft.name.trim()}
       onClose={onClose}
     >

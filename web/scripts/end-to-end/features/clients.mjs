@@ -1,9 +1,10 @@
 // Clients against the real server: a new household with its answers, the same
-// phone twice, a merge, a pet's records, files that go to storage and back,
-// a signature, and a visit opened from the client's page.
+// phone twice, a name found without its accent, a merge, signatures under two
+// texts, a pet's records, files that go to storage and back, a visit opened
+// from the client's page, and what a groomer sees of all this.
 // Usage: CAPTURE_FILE=<file> node clients.mjs <web address> [folder for pictures]
 import { randomUUID } from "node:crypto";
-import { openSalon } from "../salon.mjs";
+import { join, openSalon } from "../salon.mjs";
 
 const [web, shots] = process.argv.slice(2);
 
@@ -21,8 +22,9 @@ async function walk() {
     if (JSON.stringify(got) !== JSON.stringify(wanted)) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`);
   };
   const { serviceId } = await salon.makeBookable();
+  const agreementId = randomUUID();
   await must("agreement", api("POST", `${base}/agreements`, {
-    id: randomUUID(), kind: "other", nameEn: "Grooming agreement", nameEs: "Acuerdo de grooming", required: true,
+    id: agreementId, kind: "other", nameEn: "Grooming agreement", nameEs: "Acuerdo de grooming", required: true,
     firstVersion: { id: randomUUID(), textEn: "The salon calls before it changes the price.", textEs: "El salón llama antes de cambiar el precio." },
   }));
 
@@ -63,7 +65,11 @@ async function walk() {
   await page.getByRole("heading", { level: 1, name: "Maria S. Ortiz" }).waitFor();
   log("ok   the same phone showed the first client, and the second one could still be added");
 
-  // 3. Search by the pet's name, and the merge.
+  // 3. Search without the accent and by the pet's name, and the merge.
+  await page.getByRole("searchbox").fill("maria santiago");
+  await page.getByRole("button", { name: /^Maria S. Ortiz/ }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /^María Santiago/ }).waitFor();
+  log("ok   María is found by a person who types maria");
   await page.getByRole("searchbox").fill("Max");
   await page.getByRole("button", { name: /^Maria S. Ortiz/ }).waitFor({ state: "detached" });
   await page.getByRole("button", { name: /^María Santiago/ }).click();
@@ -101,6 +107,17 @@ async function walk() {
   await dialog.getByRole("button", { name: "Save the signature" }).click();
   await saved("Signed by María Santiago");
   log("ok   the agreement was read in Spanish and signed, and the drawing is in storage");
+  await page.reload({ waitUntil: "networkidle" });
+  await main.getByText("Signed by María Santiago, ").waitFor();
+  await must("new text", api("POST", `${base}/agreements/${agreementId}/versions`, {
+    id: randomUUID(), textEn: "The salon calls before it changes the price or the time.", textEs: "El salón llama antes de cambiar el precio o la hora.",
+  }));
+  await page.reload({ waitUntil: "networkidle" });
+  await main.getByRole("heading", { name: "Earlier signatures" }).waitFor();
+  await main.getByText("Required before grooming").waitFor();
+  await main.getByText("The text has changed since").waitFor();
+  await picture("4-signatures");
+  log("ok   the signature is there when the page opens again, and moves to the earlier ones once the text changes");
 
   // 6. The pet: an alert, its facts, its price and a note.
   await main.getByRole("button", { name: /^Max/ }).click();
@@ -163,9 +180,16 @@ async function walk() {
   await main.getByText("Accepted. Expires").waitFor();
   log("ok   a vaccination record was sent, opened from storage and accepted with its date");
 
-  // 8. A visit that has begun takes a photo, and opens from the client's page.
+  // 8. A photo with no visit. Then a visit that has begun takes one, and opens from the client's page.
   const petId = page.url().split("/").at(-1);
-  if (await main.getByRole("button", { name: "Add a photo" }).isVisible()) throw new Error("a photo is offered with no visit to keep it");
+  const photos = (count) => page.waitForFunction((count) => [...document.querySelectorAll(".photos img")].filter((image) => image.complete && image.naturalWidth === 640).length === count, count);
+  await main.getByRole("button", { name: "Add a photo" }).click();
+  await send("alone.jpg");
+  await dialog.getByRole("button", { name: "Save the photo" }).click();
+  await saved("Photo saved");
+  await page.reload({ waitUntil: "networkidle" });
+  await photos(1);
+  log("ok   a photo added without a visit is still on the pet's page after a reload");
   const appointment = randomUUID();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: location.timeZone }).format(new Date());
   const soon = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 5 * 60_000).toISOString();
@@ -178,7 +202,7 @@ async function walk() {
   await send("before.jpg");
   await dialog.getByRole("button", { name: "Save the photo" }).click();
   await saved("Photo saved");
-  await page.waitForFunction(() => [...document.querySelectorAll(".photos img")].some((image) => image.complete && image.naturalWidth === 640));
+  await photos(2);
   await page.waitForLoadState("networkidle");
   await picture("6-pet");
   await main.getByRole("button", { name: "María Santiago" }).click();
@@ -199,6 +223,27 @@ async function walk() {
   await dialog.getByRole("button", { name: "Save the photo" }).click();
   await saved("Photo saved");
   log("ok   a 21 MB photo was made smaller here and accepted");
+
+  // 10. A groomer opens the record of a pet they groom, and is not asked to accept it.
+  const kiara = await join(salon, { name: "Kiara Vega", email: `kiara-${randomUUID().slice(0, 8)}@patitas.example` });
+  await must("shifts", api("PUT", `${base}/members/${kiara.id}/shifts`, {
+    version: kiara.version, shifts: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ id: randomUUID(), locationId: location.id, weekday, startsAt: "00:00", endsAt: "23:59" })),
+  }));
+  const theirs = await must("GET member", api("GET", `${base}/members/${kiara.id}`));
+  await must("performs", api("PUT", `${base}/members/${kiara.id}/services`, { version: theirs.version, serviceIds: [serviceId] }));
+  const later = new Date(Date.parse(soon) + 7 * 86_400_000);
+  await must("appointment", api("POST", `${base}/appointments`, {
+    id: randomUUID(), locationId: location.id, petId, serviceIds: [serviceId], groomerId: kiara.id,
+    serviceDate: new Intl.DateTimeFormat("en-CA", { timeZone: location.timeZone }).format(later), dropOff: { exactTime: later.toISOString() },
+  }));
+  const tab = kiara.page;
+  await tab.goto(`${web}/clients/${clientId}/pets/${petId}`, { waitUntil: "networkidle" });
+  await tab.getByRole("button", { name: /^Vaccination record/ }).click();
+  await tab.waitForFunction(() => [...document.querySelectorAll("dialog .picture img")].some((image) => image.complete && image.naturalWidth === 640));
+  if (await tab.getByRole("button", { name: "Accept the document" }).isVisible()) throw new Error("a groomer is asked to accept a document");
+  if (shots) await tab.screenshot({ path: `${shots}/clients-7-groomer.png` });
+  await kiara.finish();
+  log("ok   a groomer opens the record of a pet they groom, to read it only");
   await salon.finish();
 }
 

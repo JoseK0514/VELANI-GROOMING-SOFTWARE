@@ -186,17 +186,23 @@ struct InviteSheet: View {
         _draft = State(initialValue: InviteDraft(at: location, newId: freshId))
     }
 
+    private var plan: [SetupChange] { model.book.map(draft.plan) ?? [] }
+    /// Once the person is invited, only what is left can still be sent.
+    private var isInvited: Bool { model.member(draft.id) != nil }
+    private var isEmailLeft: Bool { isInvited && plan.allSatisfy { $0.kind == .invitation } }
+
     var body: some View {
         SetupSheetPage(
             model: model,
             title: String(localized: "Invite someone"),
             info: SetupInfo.invite,
-            action: String(localized: "Invite"),
+            action: isEmailLeft ? String(localized: "Send the email") : String(localized: "Invite"),
             isReady: model.book.map(draft.isReady) ?? false,
             tried: $tried,
-            plan: model.book.map(draft.plan) ?? [],
-            work: .invite,
-            about: draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            plan: plan,
+            work: isEmailLeft ? .invitation : .invite,
+            about: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
+            isFixed: isInvited && model.saved?.work != .invite
         ) {
             NameField(name: $draft.name, prompt: "First and last name", tried: tried)
             VStack(alignment: .leading, spacing: Metrics.space8) {

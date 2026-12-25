@@ -4,10 +4,13 @@
 //
 //   node features/setup.mjs <web address> [folder for pictures]
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
 import { openSalon } from "../salon.mjs";
 
 const [web, folder] = process.argv.slice(2);
-const { page, context, api, must, log, base, location, member, finish } = await openSalon({ web, mail: process.env.CAPTURE_FILE, viewport: { width: 390, height: 844 } });
+const mail = process.env.CAPTURE_FILE;
+// 422 for a window outside the hours, 503 when the email service refuses, 409 when somebody else saved first.
+const { page, context, api, must, log, base, location, member, finish } = await openSalon({ web, mail, viewport: { width: 390, height: 844 }, refusals: [422, 503, 409] });
 
 const picture = async (name) => folder && page.screenshot({ path: `${folder}/setup-${name}.png` });
 const saved = (text) => page.getByRole("status").filter({ hasText: text }).waitFor();
@@ -105,13 +108,60 @@ await saved("These rules apply from now on.");
 expect("the limit was not taken off", (await must("GET business", api("GET", base))).noShowLimit === null);
 log("ok   a limit is set, and taken off again");
 
+// ── Hours and windows ───────────────────────────────────────────────────────
+await more(/^Hours/);
+await page.getByRole("button", { name: "Change how clients arrive" }).click();
+await dialog.getByRole("button", { name: "Add a window" }).click();
+await dialog.getByLabel(/^Window \d+, from/).last().fill("20:00");
+await dialog.getByLabel(/^Window \d+, until/).last().fill("21:00");
+await dialog.getByText("Outside your opening hours").waitFor();
+await picture("window-outside");
+await dialog.getByRole("button", { name: "Cancel" }).click();
+await dialog.waitFor({ state: "detached" });
+const now = (await must("GET locations", api("GET", `${base}/locations`))).items[0];
+const refused = await must("windows outside the hours", api("PUT", `${base}/locations/${location.id}/drop-off-windows`, {
+  version: now.version, windows: [...now.dropOffWindows, { id: randomUUID(), opensAt: "20:00", closesAt: "21:00" }],
+}), 422, 400);
+expect("the refusal does not name the window", refused.fields?.some((one) => one.path === `windows.${now.dropOffWindows.length}` && one.code === "outside_hours"));
+log("ok   a window outside the opening hours is marked in its form, and the server refuses it by name");
+
+await page.getByRole("button", { name: "Change hours" }).click();
+await must("somebody else's hours", api("PUT", `${base}/locations/${location.id}/hours`, { version: now.version, hours: now.hours }));
+await dialog.getByRole("checkbox").first().click();
+await dialog.getByRole("button", { name: "Save hours" }).click();
+await dialog.waitFor({ state: "detached" });
+await page.getByText("Already changed.").waitFor();
+await picture("overtaken");
+const kept = (await must("GET locations", api("GET", `${base}/locations`))).items[0];
+expect("the older page replaced the newer hours", JSON.stringify(kept.hours) === JSON.stringify(now.hours));
+log("ok   hours that somebody else saved first are not replaced, and the page says so");
+
 await more(/^Team/);
 await page.getByRole("button", { name: "Invite someone" }).click();
 await dialog.getByLabel("Name").fill("Kiara Vega");
 await dialog.getByLabel("Email").fill("kiara@patitas.example");
+fs.writeFileSync(`${mail}.refuse`, "");
 await dialog.getByRole("button", { name: "Invite", exact: true }).click();
-await saved("Ask Kiara Vega to sign in and accept.");
+await dialog.getByText("The email was not sent.").waitFor();
+await picture("invitation-not-sent");
+const invited = async () => (await must("GET members", api("GET", `${base}/members`))).items.find((one) => one.name === "Kiara Vega");
+expect("the invitation was lost with its email", (await invited())?.status === "invited" && (await invited()).invitationSentAt === null);
+fs.rmSync(`${mail}.refuse`);
+await dialog.getByRole("button", { name: "Send the email" }).click();
+await saved("An email tells Kiara Vega how to join.");
 await dialog.waitFor({ state: "detached" });
+const letter = JSON.parse(fs.readFileSync(mail, "utf8"));
+expect(`the email is not the invitation: ${letter.subject}`, letter.to === "kiara@patitas.example" && letter.subject === "Salón Patitas invited you to VELANI / le invitó a VELANI");
+expect("the email was not noted", (await invited()).invitationSentAt !== null);
+log("ok   an invitation stays when its email is refused, and the email goes out on the second try, in both languages");
+await page.getByRole("button", { name: /^Kiara Vega/ }).click();
+fs.rmSync(mail);
+await page.getByRole("button", { name: "Send the email again" }).click();
+await saved("An email tells Kiara Vega how to join.");
+expect("no second email", fs.existsSync(mail));
+await picture("invited");
+await page.getByRole("button", { name: "Team" }).first().click();
+log("ok   the owner sends the email again from the person's page");
 const kiara = (await must("GET members", api("GET", `${base}/members`))).items.find((one) => one.name === "Kiara Vega");
 expect("the invited groomer has no shifts", kiara.shifts.length === 6);
 expect("the invited groomer does no service", kiara.serviceIds.includes(serviceId));

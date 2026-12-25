@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as drafts from "@/core/setupDrafts";
 import { setupProgress } from "@/core/setupProgress";
 import type { SetupBook } from "@/core/setup";
+import { windowNote } from "@/core/setupWords";
 import * as fx from "./fixtures";
 import { fresh, groom, ids, member, place, ready } from "./setupFixtures";
 
@@ -116,12 +117,29 @@ describe("hours and arrivals", () => {
     expect(evened[6]?.spans[0]?.to).toBe("17:00");
   });
 
-  it("windows outside a day's hours are named", () => {
+  it("a window is offered on the days that are open for all of it", () => {
     const hours = [
       { weekday: 1, opensAt: "09:00", closesAt: "17:00" },
       { weekday: 6, opensAt: "10:00", closesAt: "17:00" },
     ];
-    expect(drafts.daysWindowsMiss([{ id: "w", opensAt: "09:00", closesAt: "11:00" }], hours)).toEqual([6]);
+    const window = (opensAt: string, closesAt: string) => ({ id: "w", opensAt, closesAt });
+    expect([window("10:00", "12:00"), window("09:00", "11:00"), window("16:00", "18:00")].map((one) => drafts.windowDays(one, hours))).toEqual([[1, 6], [1], []]);
+    expect([window("10:00", "12:00"), window("09:00", "11:00"), window("16:00", "18:00")].map((one) => windowNote(one, hours))).toEqual([
+      undefined,
+      "Not on Saturday",
+      "Outside your opening hours",
+    ]);
+    expect(windowNote(window("09:00", "11:00"), [...hours, { weekday: 5, opensAt: "10:00", closesAt: "12:00" }])).toBe("Only on Monday");
+  });
+
+  it("a window outside the hours cannot be saved, and hours can shrink around one", () => {
+    const at = ready.locations[0]!;
+    const draft = drafts.setWindows(drafts.arrivalDraft(ready, at, ids()), [{ id: "w-1", opensAt: "16:00", closesAt: "18:00" }]);
+    expect(drafts.arrivalIsReady(draft, at.hours)).toBe(false);
+    expect(drafts.arrivalIsReady({ ...draft, way: "exact" }, at.hours)).toBe(true);
+    const later = at.hours.map((day) => ({ ...day, opensAt: "10:00" }));
+    const shrunk = { ...ready, locations: [{ ...at, hours: later }] };
+    expect(setupProgress(shrunk).gaps[0]).toEqual({ step: "hours", gap: "noWindows" });
   });
 });
 
@@ -162,7 +180,7 @@ describe("services and extra charges", () => {
     const draft = { ...drafts.newServiceDraft(ready, drafts.serviceIdeas[1], ids()), prices: [{ size: "small" as const, from: "30", to: "" }] };
     const plan = drafts.servicePlan(draft, ready);
     expect(plan[0]).toMatchObject({ kind: "newService", service: { id: "id-1", prices: [{ size: "small", fromCents: 3000, toCents: 3000 }] } });
-    expect(plan[1]).toEqual({ kind: "performs", memberId: "m-1", serviceIds: ["s-1", "id-1"] });
+    expect(plan[1]).toEqual({ kind: "performs", memberId: "m-1", version: 1, serviceIds: ["s-1", "id-1"] });
     expect(drafts.servicePlan({ ...draft, doers: [] }, ready)).toHaveLength(1);
   });
 
@@ -225,9 +243,11 @@ describe("the team", () => {
     const draft = { ...drafts.inviteDraft(at, ids()), name: " Kiara Vega ", email: "Kiara@Patitas.example" };
     expect(drafts.inviteIsReady(draft, ready)).toBe(true);
     const plan = drafts.invitePlan(draft, ready);
-    expect(plan.map((change) => change.kind)).toEqual(["invite", "shifts", "performs"]);
+    expect(plan.map((change) => change.kind)).toEqual(["invite", "shifts", "performs", "invitation"]);
     expect(plan[0]).toMatchObject({ member: { name: "Kiara Vega", email: "kiara@patitas.example", status: "invited" } });
-    expect(drafts.invitePlan({ ...draft, roles: fx.roles({ frontDesk: true }) }, ready)).toHaveLength(1);
+    expect(drafts.invitePlan({ ...draft, roles: fx.roles({ frontDesk: true }) }, ready).map((change) => change.kind)).toEqual(["invite", "invitation"]);
+    const invited = member("id-1", { status: "invited", invitationSentAt: fx.morning });
+    expect(drafts.invitePlan({ ...draft, roles: fx.roles({ frontDesk: true }) }, { ...ready, members: [...ready.members, invited] })).toEqual([]);
   });
 
   it("an email already on the team cannot be invited, and a removed one can", () => {

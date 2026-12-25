@@ -18,6 +18,9 @@ enum SetupScenes {
         case setupOpening
         case setupHours
         case setupArrival
+        case setupHoursOutside
+        case setupArrivalOutside
+        case setupHoursOvertaken
         case setupServicesNone
         case setupServices
         case setupServiceNew
@@ -36,6 +39,9 @@ enum SetupScenes {
         case setupMember
         case setupMemberVisits
         case setupInvite
+        case setupInvited
+        case setupInvitationNotSent
+        case setupInvitationSent
         case setupRoles
         case setupAgreements
         case setupAgreement
@@ -68,6 +74,9 @@ enum SetupScenes {
         case .setupOpening: return page(.hours, SampleSetup.fresh, opening: .opening(locationId: place))
         case .setupHours: return page(.hours)
         case .setupArrival: return page(.hours, opening: .arrival(locationId: place))
+        case .setupHoursOutside: return page(.hours, SampleSetup.shorterDays)
+        case .setupArrivalOutside: return page(.hours, SampleSetup.shorterDays, opening: .arrival(locationId: place))
+        case .setupHoursOvertaken: return page(.hours, trouble: .init(work: .hours, failure: .conflict))
         case .setupServicesNone: return page(.services, SampleSetup.fresh)
         case .setupServices: return page(.services)
         case .setupServiceNew: return page(.services, SampleSetup.unpriced, opening: .newService(ServiceIdea.all[0]))
@@ -94,6 +103,15 @@ enum SetupScenes {
         case .setupMember: return member()
         case .setupMemberVisits: return member(trouble: .init(work: .removal, visits: ComingVisits(count: 3, nextDay: "2026-12-28")))
         case .setupInvite: return page(.team, opening: .invite)
+        case .setupInvited: return member(SampleSetup.luis)
+        case .setupInvitationNotSent:
+            return member(
+                SampleSetup.luis,
+                in: SampleSetup.notEmailed,
+                trouble: .init(work: .invitation, failure: .unexpected(status: 503))
+            )
+        case .setupInvitationSent:
+            return member(SampleSetup.luis, saved: .init(work: .invitation, about: SampleSetup.luis.name))
         case .setupRoles: return member(SampleDay.sonia, opening: .roles(memberId: SampleDay.sonia.id))
         case .setupAgreements: return page(.agreements)
         case .setupAgreement: return page(.agreements, opening: .agreement(id: "scene-mat"))
@@ -191,9 +209,10 @@ enum SetupScenes {
         _ person: StaffMember = SampleDay.kiara,
         in book: SetupBook = SampleSetup.working,
         trouble: SetupModel.Trouble? = nil,
+        saved: SetupModel.Saved? = nil,
         opening sheet: SetupSheet? = nil
     ) -> AnyView {
-        let model = model(book, as: DebugScene.ownerSalon, about: person.name, trouble: trouble)
+        let model = model(book, as: DebugScene.ownerSalon, about: person.name, trouble: trouble, saved: saved)
         return AnyView(NavigationStack { MemberPage(model: model, memberId: person.id, sheet: sheet) })
     }
 }
@@ -261,6 +280,7 @@ private enum SampleSetup {
         _ email: String,
         roles: Roles = Roles(groomer: true),
         status: MemberStatus = .active,
+        invitationSentAt: Date? = nil,
         perDay: Int? = nil,
         atOnce: Int? = nil,
         commissionBps: Int? = nil,
@@ -272,6 +292,7 @@ private enum SampleSetup {
             name: name,
             email: email,
             status: status,
+            invitationSentAt: invitationSentAt,
             roles: roles,
             maxPetsPerDay: perDay,
             maxPetsAtOnce: atOnce,
@@ -291,7 +312,6 @@ private enum SampleSetup {
             offersExactTimes: true,
             largeDogsCountDouble: false,
             commissionAfterDiscounts: true,
-            tipsGoToGroomer: true,
             requiresVaccinationRecord: false,
             noShowLimit: nil,
             version: 1
@@ -359,11 +379,29 @@ private enum SampleSetup {
                 perDay: 6, commissionBps: 4500, shifts: shifts("kiara"), serviceIds: ["scene-groom", "scene-nails"]
             ),
             member(SampleDay.andres.id, SampleDay.andres.name, "andres@patitas.example", roles: Roles(frontDesk: true)),
-            member("scene-luis", "Luis Ortiz", "luis@patitas.example", status: .invited),
+            member(luis.id, luis.name, "luis@patitas.example", status: .invited, invitationSentAt: SampleDay.at(9, 12)),
         ]
         book.timeOff = [
             TimeOff(id: "scene-off", memberId: SampleDay.kiara.id, firstDay: "2027-01-04", lastDay: "2027-01-08", note: "Vacaciones"),
         ]
+        return book
+    }()
+
+    /// A shorter day than the windows were made for: one fits no day any more, and one fits only some.
+    static let shorterDays: SetupBook = {
+        var book = working
+        book.locations[0].hours = week.map { DayHours(weekday: $0, opensAt: "09:00", closesAt: "15:00") }
+            + [DayHours(weekday: 6, opensAt: "09:00", closesAt: "11:00")]
+        book.locations[0].windows.append(DropOffWindow(id: "scene-window-3", opensAt: "14:00", closesAt: "16:00"))
+        return book
+    }()
+
+    static let luis = StaffMember(id: "scene-luis", name: "Luis Ortiz", isGroomer: true)
+
+    /// Luis was invited, and no email has gone out to him.
+    static let notEmailed: SetupBook = {
+        var book = working
+        for index in book.members.indices where book.members[index].id == luis.id { book.members[index].invitationSentAt = nil }
         return book
     }()
 

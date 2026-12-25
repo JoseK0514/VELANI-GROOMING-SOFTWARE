@@ -5,7 +5,7 @@ import { newId } from "./http";
 import { Model } from "./model";
 import type { Attempt } from "./salon";
 import type { Session } from "./session";
-import type { ComingVisits, SetupBook, SetupChange, SetupLocation, TeamMember } from "./setup";
+import { type ComingVisits, holderOf, type SetupBook, type SetupChange, type SetupLocation, type TeamMember } from "./setup";
 import { type SetupProgress, setupProgress } from "./setupProgress";
 
 /** What is on its way to the server. */
@@ -24,6 +24,8 @@ export type SetupWork =
   | "agreementBack"
   | "rules"
   | "invite"
+  /** Emailing the invitation, the first time or again. */
+  | "invitation"
   | "groomer"
   | "roles"
   | "shifts"
@@ -144,9 +146,14 @@ export class SetupModel extends Model {
     return this.book && this.canEdit ? setupProgress(this.book) : undefined;
   }
 
+  /** The salon's own clock. */
+  get zone(): string {
+    return this.locations[0]?.timeZone ?? "UTC";
+  }
+
   /** Today at the salon, as the server writes days. */
   get today(): string {
-    return serviceDate(this.now(), this.locations[0]?.timeZone ?? "UTC");
+    return serviceDate(this.now(), this.zone);
   }
 
   async load(): Promise<void> {
@@ -165,10 +172,15 @@ export class SetupModel extends Model {
     this.begin(work, about);
     const wasReady = this.progress?.isDone;
     let confirmed = 0;
+    // Each step raises the version of the location or person it changed, and the next one names that version.
+    const versions = new Map<string, number>();
     try {
-      for (const change of changes) {
-        const written = JSON.stringify(change);
-        await this.session.desk.setup.apply(change, this.given.businessId, this.attempt(written));
+      for (const planned of changes) {
+        const holder = holderOf(planned);
+        const version = holder === undefined ? undefined : versions.get(holder);
+        const change = version !== undefined && "version" in planned ? { ...planned, version } : planned;
+        const after = await this.session.desk.setup.apply(change, this.given.businessId, this.attempt(JSON.stringify(change)));
+        if (holder !== undefined && after !== undefined) versions.set(holder, after);
         confirmed += 1;
       }
       this.unsent.clear();
@@ -178,7 +190,9 @@ export class SetupModel extends Model {
       this.confirm(work, wasReady === false && this.progress?.isDone === true);
       return "saved";
     } catch (error) {
-      return await this.stopped(failureOf(error), work, confirmed > 0);
+      // The email goes out last. When only it fails, the person is invited all the same.
+      const isEmail = changes[confirmed]?.kind === "invitation";
+      return await this.stopped(failureOf(error), isEmail ? "invitation" : work, confirmed > 0);
     } finally {
       this.working = undefined;
       this.changed();
@@ -235,7 +249,9 @@ export class SetupModel extends Model {
     return attempt;
   }
 
-  private async stopped(failure: Failure, work: SetupWork, isPartly: boolean): Promise<SetupOutcome> {
+  private async stopped(answer: Failure, work: SetupWork, isPartly: boolean): Promise<SetupOutcome> {
+    // The server refuses to email someone who joined or was removed since.
+    const failure: Failure = work === "invitation" && answer.kind === "invalid" ? { kind: "conflict" } : answer;
     switch (failure.kind) {
       case "signedOut":
         this.session.expire();

@@ -9,7 +9,6 @@ struct SalonSettings: Equatable, Sendable {
     var offersExactTimes: Bool
     var largeDogsCountDouble: Bool
     var commissionAfterDiscounts: Bool
-    var tipsGoToGroomer: Bool
     var requiresVaccinationRecord: Bool
     /// Nil means no limit.
     var noShowLimit: Int?
@@ -117,6 +116,8 @@ struct TeamMember: Equatable, Identifiable, Sendable {
     var name: String
     var email: String
     var status: MemberStatus
+    /// When the email that says they were invited last went out.
+    var invitationSentAt: Date?
     var roles: Roles
     /// Nil means no limit.
     var maxPetsPerDay: Int?
@@ -156,8 +157,8 @@ enum SetupChange: Equatable, Sendable {
     case salon(SalonSettings)
     case location(SetupLocation)
     /// The full week. A day that is left out is a day the salon is closed.
-    case hours(locationId: String, [DayHours])
-    case windows(locationId: String, [DropOffWindow])
+    case hours(locationId: String, version: Int, [DayHours])
+    case windows(locationId: String, version: Int, [DropOffWindow])
     case newService(SalonService)
     case service(SalonService)
     case newCharge(ExtraCharge)
@@ -167,17 +168,19 @@ enum SetupChange: Equatable, Sendable {
     /// A new text. Copies signed before keep the text they were signed with.
     case agreementText(agreementId: String, textId: String, TwoNames)
     case invite(TeamMember)
+    /// Emails an invited person that their invitation is waiting.
+    case invitation(memberId: String)
     case member(TeamMember)
     /// The person's full week, at every location.
-    case shifts(memberId: String, [Shift])
-    case performs(memberId: String, serviceIds: [String])
+    case shifts(memberId: String, version: Int, [Shift])
+    case performs(memberId: String, version: Int, serviceIds: [String])
     case timeOff(TimeOff)
     case endTimeOff(id: String)
 
     /// Which change it is, without what it carries.
     enum Kind: Hashable, Sendable {
         case salon, location, hours, windows, newService, service, newCharge, charge
-        case newAgreement, agreement, agreementText, invite, member, shifts, performs, timeOff, endTimeOff
+        case newAgreement, agreement, agreementText, invite, invitation, member, shifts, performs, timeOff, endTimeOff
     }
 
     var kind: Kind {
@@ -194,11 +197,33 @@ enum SetupChange: Equatable, Sendable {
         case .agreement: .agreement
         case .agreementText: .agreementText
         case .invite: .invite
+        case .invitation: .invitation
         case .member: .member
         case .shifts: .shifts
         case .performs: .performs
         case .timeOff: .timeOff
         case .endTimeOff: .endTimeOff
+        }
+    }
+
+    /// The location or person whose version this change raises.
+    var holder: String? {
+        switch self {
+        case .hours(let locationId, _, _), .windows(let locationId, _, _): locationId
+        case .invite(let member), .member(let member): member.id
+        case .shifts(let memberId, _, _), .performs(let memberId, _, _): memberId
+        default: nil
+        }
+    }
+
+    /// The same change to hours, windows, shifts or services, made from another version.
+    func from(version: Int) -> SetupChange {
+        switch self {
+        case .hours(let locationId, _, let hours): .hours(locationId: locationId, version: version, hours)
+        case .windows(let locationId, _, let windows): .windows(locationId: locationId, version: version, windows)
+        case .shifts(let memberId, _, let shifts): .shifts(memberId: memberId, version: version, shifts)
+        case .performs(let memberId, _, let serviceIds): .performs(memberId: memberId, version: version, serviceIds: serviceIds)
+        default: self
         }
     }
 }
@@ -214,7 +239,8 @@ struct ComingVisits: Equatable, Sendable {
 protocol SetupAPI: Sendable {
     /// - Parameter today: The day from which days off are read, given a location's zone.
     func book(of businessId: String, today: @escaping @Sendable (TimeZone) -> String) async throws(APIFailure) -> SetupBook
-    func apply(_ change: SetupChange, of businessId: String, attempt: Attempt) async throws(APIFailure)
+    /// Answers with the version of what the change left behind, for the next change to the same thing.
+    func apply(_ change: SetupChange, of businessId: String, attempt: Attempt) async throws(APIFailure) -> Int?
     /// Takes a person off the team. Answers with the visits that stand in the way, or nil when they are removed.
     func remove(_ memberId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> ComingVisits?
 }
@@ -224,7 +250,7 @@ struct NoSetup: SetupAPI {
     func book(of businessId: String, today: @escaping @Sendable (TimeZone) -> String) async throws(APIFailure) -> SetupBook {
         throw .noAnswer
     }
-    func apply(_ change: SetupChange, of businessId: String, attempt: Attempt) async throws(APIFailure) {
+    func apply(_ change: SetupChange, of businessId: String, attempt: Attempt) async throws(APIFailure) -> Int? {
         throw .noAnswer
     }
     func remove(_ memberId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> ComingVisits? {

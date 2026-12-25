@@ -147,9 +147,7 @@ struct MemberPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Metrics.space4)
                 .accessibilityAddTraits(.isHeader)
-            if member.status == .invited {
-                QuietText(String(localized: "Invited, has not joined yet"))
-            }
+            if member.status == .invited { invitation(member) }
         }
         RowCard {
             EditRow(
@@ -174,6 +172,43 @@ struct MemberPage: View {
         if model.canEdit, !SetupPlans.isLastOwner(member, book) {
             removal(member)
         }
+    }
+
+    /// Where an invited person stands, and the email about it, which an owner can send again.
+    private func invitation(_ member: TeamMember) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            QuietText(SetupWords.invitation(member, in: model.zone))
+            if model.working == .invitation {
+                working(.invitation, member)
+            } else if let saved = model.saved, saved.work == .invitation {
+                SavedLine(saved: saved, alignment: .leading)
+                    .padding(.horizontal, Metrics.space4)
+            } else if model.canEdit {
+                TextAction(member.invitationSentAt == nil ? "Send the email" : "Send the email again") {
+                    saveOnPage(model) { await model.save([.invitation(memberId: member.id)], as: .invitation, about: member.name) }
+                }
+                .disabled(model.working != nil)
+            }
+            if let trouble = model.trouble, trouble.work == .invitation, !trouble.isOvertaken, sheet == nil {
+                StatusNote(.failed, notice: trouble.notice)
+                    .padding(.horizontal, Metrics.space4)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.trouble)
+    }
+
+    private func working(_ work: SetupModel.Work, _ member: TeamMember) -> some View {
+        HStack(spacing: Metrics.space8) {
+            PawProgress(size: 22)
+            Text(verbatim: work.line(member.name))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.body)
+        .foregroundStyle(Palette.secondaryText.color)
+        .frame(minHeight: Metrics.minimumTarget)
+        .padding(.horizontal, Metrics.space4)
+        .accessibilityElement(children: .combine)
     }
 
     private func shifts(_ member: TeamMember) -> some View {
@@ -267,16 +302,7 @@ struct MemberPage: View {
     private func removal(_ member: TeamMember) -> some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             if model.working == .removal {
-                HStack(spacing: Metrics.space8) {
-                    PawProgress(size: 22)
-                    Text(verbatim: SetupModel.Work.removal.line(member.name))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .font(.body)
-                .foregroundStyle(Palette.secondaryText.color)
-                .frame(minHeight: Metrics.minimumTarget)
-                .padding(.horizontal, Metrics.space4)
-                .accessibilityElement(children: .combine)
+                working(.removal, member)
             } else {
                 TextAction("Remove from the team", isDestructive: true) { isAsking = true }
                     .disabled(model.working != nil)

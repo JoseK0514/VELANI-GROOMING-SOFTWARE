@@ -66,6 +66,20 @@ export default async function ({ walk, open, desktop, phone }) {
     if (await page.getByRole("button", { name: /^Kiara Vega/ }).isVisible()) throw new Error("the person is still listed");
   });
 
+  await walk("setup: shorter hours say which windows they no longer fit, and still save", desktop, async (page) => {
+    await open(page, "setupHours");
+    await page.getByRole("button", { name: "Change hours" }).click();
+    const dialog = page.getByRole("dialog");
+    const lost = dialog.getByText(/^Not offered with these hours: 11/);
+    if (await lost.isVisible()) throw new Error("a window is called lost before the hours change");
+    await dialog.getByRole("checkbox", { name: "Saturday" }).click();
+    for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) await dialog.getByLabel(`${day}, until`).fill("12:00");
+    await lost.waitFor();
+    await dialog.getByRole("button", { name: "Save hours" }).click();
+    await dialog.waitFor({ state: "detached" });
+    await page.getByText("Outside your opening hours").waitFor();
+  });
+
   await walk("setup: the explanations of a form are behind its one (i)", desktop, async (page) => {
     await open(page, "setupServiceNew");
     const words = page.getByText("Leave a size empty when you do not offer it.");
@@ -85,7 +99,7 @@ export default async function ({ walk, open, desktop, phone }) {
   for (const width of [390, 320]) {
     await walk(`setup: nothing is wider than ${width} px or cut, in both languages`, { width, height: 844 }, async (page) => {
       const wrong = [];
-      for (const scene of ["setupSteps", "setupMore", "setupSalon", "setupOpening", "setupHours", "setupArrival", "setupServices", "setupServiceNew", "setupServiceTried", "setupServiceSaved", "setupMember", "setupMemberVisits", "setupInvite", "setupAgreement", "setupRules", "setupLongMember", "setupLongService"]) {
+      for (const scene of ["setupSteps", "setupMore", "setupSalon", "setupOpening", "setupHours", "setupArrival", "setupArrivalOutside", "setupInvitationNotSent", "setupServices", "setupServiceNew", "setupServiceTried", "setupServiceSaved", "setupMember", "setupMemberVisits", "setupInvite", "setupAgreement", "setupRules", "setupLongMember", "setupLongService"]) {
         await open(page, scene);
         const english = page.url();
         for (const language of ["en", "es"]) {

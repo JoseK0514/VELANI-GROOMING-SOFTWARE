@@ -1,7 +1,8 @@
 import type { Person } from "./account";
 import { type Failure, fail } from "./failure";
 import type { Attempt } from "./salon";
-import { type ComingVisits, type SetupAPI, type SetupBook, type SetupChange, type TeamMember, yearAfter } from "./setup";
+import { type ComingVisits, holderOf, type SetupAPI, type SetupBook, type SetupChange, type SetupLocation, type TeamMember, yearAfter } from "./setup";
+import { isOffered } from "./setupDrafts";
 
 type SetupCall = "book" | "remove" | SetupChange["kind"];
 
@@ -52,7 +53,7 @@ export class ScriptedSetup implements SetupAPI {
     return { ...this.book_, timeOff: this.book_.timeOff.filter((one) => one.lastDay >= day && one.firstDay <= yearAfter(day)) };
   }
 
-  async apply(change: SetupChange, _businessId: string, attempt: Attempt): Promise<void> {
+  async apply(change: SetupChange, _businessId: string, attempt: Attempt): Promise<number | undefined> {
     await this.reach(change.kind);
     this.received.push({ change, key: attempt.key });
     if (!this.answered.has(attempt.key)) {
@@ -61,6 +62,8 @@ export class ScriptedSetup implements SetupAPI {
       this.tellAccount();
     }
     this.answer(change.kind);
+    const holder = holderOf(change);
+    return [...this.book_.locations, ...this.book_.members].find((one) => one.id === holder)?.version;
   }
 
   async remove(memberId: string, _businessId: string, attempt: Attempt): Promise<ComingVisits | undefined> {
@@ -120,9 +123,15 @@ function keepOwner(book: SetupBook, before: TeamMember, after: TeamMember | unde
 }
 
 function applied(change: SetupChange, book: SetupBook): SetupBook {
-  const withMember = (id: string, set: Partial<TeamMember>): SetupBook => {
-    if (!book.members.some((one) => one.id === id && one.status !== "removed")) throw fail({ kind: "notFound" });
-    return { ...book, members: book.members.map((one) => (one.id === id ? { ...one, ...set } : one)) };
+  const withMember = (id: string, version: number, set: Partial<TeamMember>): SetupBook => {
+    const member = book.members.find((one) => one.id === id && one.status !== "removed");
+    if (!member) throw fail({ kind: "notFound" });
+    return { ...book, members: next(book.members, { ...member, ...set, version }) };
+  };
+  const withLocation = (id: string, version: number, set: Partial<SetupLocation>): SetupBook => {
+    const location = book.locations.find((one) => one.id === id);
+    if (!location) throw fail({ kind: "notFound" });
+    return { ...book, locations: next(book.locations, { ...location, ...set, version }) };
   };
   switch (change.kind) {
     case "salon":
@@ -132,9 +141,14 @@ function applied(change: SetupChange, book: SetupBook): SetupBook {
     case "location":
       return { ...book, locations: next(book.locations, change.location) };
     case "hours":
-      return { ...book, locations: book.locations.map((one) => (one.id === change.locationId ? { ...one, hours: change.hours } : one)) };
-    case "windows":
-      return { ...book, locations: book.locations.map((one) => (one.id === change.locationId ? { ...one, windows: change.windows } : one)) };
+      return withLocation(change.locationId, change.version, { hours: change.hours });
+    case "windows": {
+      const hours = book.locations.find((one) => one.id === change.locationId)?.hours ?? [];
+      const after = withLocation(change.locationId, change.version, { windows: change.windows });
+      const outside = change.windows.findIndex((window) => !isOffered(window, hours));
+      if (outside >= 0) throw invalid(`windows.${outside}`);
+      return after;
+    }
     case "newService":
       return { ...book, services: [...book.services, change.service] };
     case "service":
@@ -163,9 +177,15 @@ function applied(change: SetupChange, book: SetupBook): SetupBook {
       return { ...book, members: next(book.members, change.member) };
     }
     case "shifts":
-      return withMember(change.memberId, { shifts: change.shifts });
+      return withMember(change.memberId, change.version, { shifts: change.shifts });
     case "performs":
-      return withMember(change.memberId, { serviceIds: change.serviceIds });
+      return withMember(change.memberId, change.version, { serviceIds: change.serviceIds });
+    case "invitation": {
+      const member = book.members.find((one) => one.id === change.memberId);
+      if (!member) throw fail({ kind: "notFound" });
+      if (member.status !== "invited") throw invalid("memberId");
+      return withMember(member.id, member.version, { invitationSentAt: new Date("2026-12-24T14:48:00Z") });
+    }
     case "timeOff":
       return { ...book, timeOff: [...book.timeOff, change.timeOff] };
     case "endTimeOff":

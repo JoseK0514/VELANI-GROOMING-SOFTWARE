@@ -11,7 +11,7 @@ enum SetupInfo {
             head: String(localized: "Drop-off windows"),
             text: [
                 String(localized: "Clients come at any time inside a window."),
-                String(localized: "The same windows are offered every day you open."),
+                String(localized: "A window is offered on the days you are open for all of it."),
             ].joined(separator: " ")
         )
     }
@@ -77,7 +77,7 @@ enum SetupInfo {
 
     static var invite: ScreenInfo {
         ScreenInfo(title: String(localized: "About inviting"), items: [
-            .init(text: String(localized: "The app sends no email yet. Tell them to sign in with this email and accept.")),
+            .init(text: String(localized: "They get an email. They join after signing in with the same address and accepting.")),
             .init(
                 head: String(localized: "To book them right away"),
                 text: String(localized: "You can change this later. They can be booked before they sign in.")
@@ -117,7 +117,6 @@ enum SetupInfo {
                 head: String(localized: "Commission after discounts"),
                 text: String(localized: "Commission is a share of what the client pays, after any discount.")
             ),
-            .init(head: String(localized: "Tips go to the groomer"), text: String(localized: "The whole tip belongs to the person who groomed.")),
         ])
     }
 }

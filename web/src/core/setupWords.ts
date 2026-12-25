@@ -1,6 +1,6 @@
-import { money, price, serviceNames, timeWindow } from "./dayWords";
-import type { DayHours, PetSize, SalonService, TeamMember } from "./setup";
-import { type ServiceGap, weekOrder } from "./setupDrafts";
+import { money, price, serviceDate, serviceNames, timeWindow } from "./dayWords";
+import type { DayHours, DropOffWindow, PetSize, SalonService, TeamMember } from "./setup";
+import { type ServiceGap, weekOrder, windowDays } from "./setupDrafts";
 import type { SetupSaved, SetupTrouble, SetupWork } from "./setupModel";
 import type { SetupGap, SetupStep } from "./setupProgress";
 import { type Notice, refusalText } from "./stepWords";
@@ -51,6 +51,15 @@ export function weekLines(week: { weekday: number; from: string; to: string }[])
 
 export const hoursLines = (hours: DayHours[]) => weekLines(hours.map((day) => ({ weekday: day.weekday, from: day.opensAt, to: day.closesAt })));
 
+/** Where in the week a window is offered, when that is not every day the salon opens. */
+export function windowNote(window: DropOffWindow, hours: DayHours[]): string | undefined {
+  const days = windowDays(window, hours);
+  if (days.length === 0) return t("Outside your opening hours");
+  const missed = weekOrder.filter((weekday) => hours.some((day) => day.weekday === weekday) && !days.includes(weekday));
+  if (missed.length === 0) return undefined;
+  return days.length < missed.length ? t("Only on %@", daysText(days)) : t("Not on %@", daysText(missed));
+}
+
 /** The sizes the salon and its clients talk about, with the weights they stand for. */
 export function sizeName(size: PetSize): string {
   switch (size) {
@@ -84,6 +93,12 @@ export const shareText = (bps: number): string =>
 
 export const servicesText = (member: TeamMember, services: SalonService[]): string =>
   serviceNames(services.filter((service) => member.serviceIds.includes(service.id)).map((service) => service.name));
+
+/** Where an invitation stands. */
+export function invitationText(member: TeamMember, zone: string): string {
+  if (!member.invitationSentAt) return t("Invited, but no email was sent");
+  return t("Invited on %@, has not joined yet", dayText(serviceDate(member.invitationSentAt, zone)));
+}
 
 // ── The steps of a new salon ────────────────────────────────────────────────
 
@@ -154,6 +169,8 @@ export function setupWorkLine(work: SetupWork, about: string): string {
       return t("Bringing back %@", about);
     case "invite":
       return t("Inviting %@", about);
+    case "invitation":
+      return t("Sending the email");
     case "removal":
       return t("Removing %@", about);
     case "groomer":
@@ -169,7 +186,7 @@ export function setupWorkLine(work: SetupWork, about: string): string {
 
 /** What the server confirmed. */
 export function savedNotice(saved: SetupSaved): Notice {
-  return { head: t("Saved."), detail: saved.opensBookings ? t("The salon can take bookings now.") : savedText(saved.work, saved.about) };
+  return { head: saved.work === "invitation" ? t("Sent.") : t("Saved."), detail: saved.opensBookings ? t("The salon can take bookings now.") : savedText(saved.work, saved.about) };
 }
 
 function savedText(work: SetupWork, about: string): string {
@@ -198,7 +215,8 @@ function savedText(work: SetupWork, about: string): string {
     case "chargeBack":
       return t("%@ is offered again.", about);
     case "invite":
-      return t("The app sends no email. Ask %@ to sign in and accept.", about);
+    case "invitation":
+      return t("An email tells %@ how to join.", about);
     case "groomer":
       return t("%@ can take pets once the salon is ready.", about);
     case "roles":
@@ -237,7 +255,9 @@ function reason(trouble: SetupTrouble): string {
     case "invalid":
       return trouble.work === "invite" && failure.fields.includes("email")
         ? t("The server did not accept that email. Check it and try again.")
-        : t("The server did not accept it. Check what you wrote and try again.");
+        : failure.fields.some((field) => field.startsWith("windows."))
+          ? t("A window is outside your opening hours.")
+          : t("The server did not accept it. Check what you wrote and try again.");
     case "refused":
       return refusalText(failure.reason);
     default:
@@ -255,6 +275,23 @@ export function setupNotice(trouble: SetupTrouble): Notice {
   if (isSetupOvertaken(trouble)) {
     return { head: t("Already changed."), detail: t("Someone else changed this first. This screen shows what the salon has now.") };
   }
+  if (trouble.work === "invitation") return emailNotice(trouble);
   if (trouble.isPartly) return { head: t("Partly saved."), detail: `${reason(trouble)} ${t("Save again to send the rest.")}` };
   return { head: setupNotDone(trouble.work), detail: reason(trouble) };
+}
+
+/** The email about an invitation did not go out, or nobody knows whether it did. The person is invited all the same. */
+function emailNotice(trouble: SetupTrouble): Notice {
+  const kept = t("The invitation is saved.");
+  switch (trouble.failure?.kind) {
+    case "noAnswer":
+      return { head: t("Not confirmed."), detail: `${kept} ${t("The server did not say if the email went out. Trying again cannot send it twice.")}` };
+    case "wait":
+      return { head: t("The email was not sent."), detail: `${kept} ${t("Several emails went out this hour, so try again later.")}` };
+    case "offline":
+    case "refused":
+      return { head: t("The email was not sent."), detail: `${kept} ${reason(trouble)}` };
+    default:
+      return { head: t("The email was not sent."), detail: `${kept} ${t("Try again in a moment.")}` };
+  }
 }
