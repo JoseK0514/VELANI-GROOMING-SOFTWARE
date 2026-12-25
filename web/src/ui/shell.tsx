@@ -11,7 +11,7 @@ import { Calendar } from "./calendar";
 import { Clients } from "./clients";
 import { SignOut } from "./entry";
 import { CalendarIcon, DogIcon, ListIcon, MoreIcon } from "./icons";
-import { Card, Fact, GroupTitle, LinkButton, useModel, Wordmark } from "./parts";
+import { BrandSymbol, Card, Fact, GroupTitle, LinkButton, useModel, Wordmark } from "./parts";
 import type { PlaceProps } from "./place";
 import { pathOf, type Route, type Router } from "./router";
 import { Setup, SetupSections } from "./setup";
@@ -72,6 +72,7 @@ export function Shell({
           <Wordmark />
           <span className="side-salon">{salon.businessName}</span>
         </div>
+        <BrandSymbol />
         <ul className="places">
           {places.map((item) => (
             <li key={item.place}>

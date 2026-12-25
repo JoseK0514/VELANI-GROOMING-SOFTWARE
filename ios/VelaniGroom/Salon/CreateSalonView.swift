@@ -15,7 +15,7 @@ struct CreateSalonView: View {
     var body: some View {
         EntryPage(
             title: Text("Create a new salon"),
-            text: Text("You become its owner. If your salon already uses VELANI, ask its owner to invite you, so you do not end up with two salons."),
+            text: Text("You become its owner. If your salon already uses VELANI Groom, ask its owner to invite you, so you do not end up with two salons."),
             showsWordmark: false,
             notice: notice
         ) {

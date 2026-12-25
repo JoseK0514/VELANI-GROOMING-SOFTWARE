@@ -5515,12 +5515,12 @@
         }
       }
     },
-    "No salon has invited %@. If your salon already uses VELANI, ask its owner to invite this email." : {
+    "No salon has invited %@. If your salon already uses VELANI Groom, ask its owner to invite this email." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ningún salón ha invitado a %@. Si su salón ya usa VELANI, pida que inviten este correo."
+            "value" : "Ningún salón ha invitado a %@. Si su salón ya usa VELANI Groom, pida que inviten este correo."
           }
         }
       }
@@ -6255,12 +6255,12 @@
         }
       }
     },
-    "Opening VELANI" : {
+    "Opening VELANI Groom" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abriendo VELANI"
+            "value" : "Abriendo VELANI Groom"
           }
         }
       }
@@ -8545,12 +8545,12 @@
         }
       }
     },
-    "The camera is off for VELANI" : {
+    "The camera is off for VELANI Groom" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cámara está desactivada para VELANI"
+            "value" : "La cámara está desactivada para VELANI Groom"
           }
         }
       }
@@ -9895,12 +9895,12 @@
         }
       }
     },
-    "VELANI needs a connection to open your salon. You are still signed in on this phone." : {
+    "VELANI Groom needs a connection to open your salon. You are still signed in on this phone." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VELANI necesita conexión para abrir su salón. Su sesión sigue iniciada en este teléfono."
+            "value" : "VELANI Groom necesita conexión para abrir su salón. Su sesión sigue iniciada en este teléfono."
           }
         }
       }
@@ -10045,12 +10045,12 @@
         }
       }
     },
-    "What clients sign, in your own words and in both languages. VELANI supplies no legal text. If you need advice, ask a lawyer." : {
+    "What clients sign, in your own words and in both languages. VELANI Groom supplies no legal text. If you need advice, ask a lawyer." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo que firman los clientes, con sus propias palabras y en los dos idiomas. VELANI no provee texto legal. Si necesita consejo, consulte a un abogado."
+            "value" : "Lo que firman los clientes, con sus propias palabras y en los dos idiomas. VELANI Groom no provee texto legal. Si necesita consejo, consulte a un abogado."
           }
         }
       }
@@ -10535,12 +10535,12 @@
         }
       }
     },
-    "You become its owner. If your salon already uses VELANI, ask its owner to invite you, so you do not end up with two salons." : {
+    "You become its owner. If your salon already uses VELANI Groom, ask its owner to invite you, so you do not end up with two salons." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El salón queda a su nombre. Si su salón ya usa VELANI, pida que le inviten, para no terminar con dos salones."
+            "value" : "El salón queda a su nombre. Si su salón ya usa VELANI Groom, pida que le inviten, para no terminar con dos salones."
           }
         }
       }

@@ -211,12 +211,16 @@ a {
 }
 
 .wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
-  font: var(--headline);
-  letter-spacing: 0.19em;
-  color: var(--text);
+  display: block;
+  line-height: 0;
+}
+/* It grows with the text, until it would crowd the narrowest page. */
+.wordmark img {
+  width: auto;
+  height: min(2.75rem, 18vw);
+}
+.brand-symbol {
+  display: none;
 }
 
 /* Buttons */
@@ -978,6 +982,12 @@ dialog.ask .link {
   .side-foot .name {
     display: none;
   }
+  .brand-symbol {
+    display: block;
+    width: 2rem;
+    height: 2rem;
+    margin: 0 auto;
+  }
   /* A tablet at the front desk is shared, so the way to change person stays in reach. */
   .side-foot {
     padding: 0;
@@ -1015,7 +1025,8 @@ dialog.ask .link {
     border-right: 0;
     border-top: 1px solid var(--separator);
   }
-  .side-foot {
+  .side-foot,
+  .brand-symbol {
     display: none;
   }
   .places {

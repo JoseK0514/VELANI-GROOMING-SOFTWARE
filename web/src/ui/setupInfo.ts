@@ -40,7 +40,7 @@ export const chargeInfo = (isNew: boolean): ScreenInfo => ({
 export const agreementInfo = (): ScreenInfo => ({
   title: t("About agreements"),
   items: [
-    { text: t("What clients sign, in your own words and in both languages. VELANI supplies no legal text. If you need advice, ask a lawyer.") },
+    { text: t("What clients sign, in your own words and in both languages. VELANI Groom supplies no legal text. If you need advice, ask a lawyer.") },
     { head: t("Required before grooming starts"), text: t("Grooming cannot start until the client signs it.") },
     { head: t("A new text"), text: t("Clients sign the new text from now on. Signed copies keep theirs.") },
   ],

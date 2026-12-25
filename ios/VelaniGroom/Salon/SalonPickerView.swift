@@ -8,6 +8,11 @@ struct SalonPickerView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Wordmark()
+                        .listRowInsets(EdgeInsets(top: 0, leading: Metrics.space4, bottom: 0, trailing: 0))
+                        .listRowBackground(Color.clear)
+                }
                 if let person = session.person {
                     PlayedOnce(.firstBrush, whose: person.id, in: session.defaults) { plays in
                         if plays {

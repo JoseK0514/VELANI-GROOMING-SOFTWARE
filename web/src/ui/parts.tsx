@@ -6,6 +6,9 @@ import { money } from "@/core/dayWords";
 import { timings } from "@/core/motion";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
+import symbol from "@/brand/Comb-V.svg";
+import logo from "@/brand/Groom-Logo.svg";
+import logoOnDark from "@/brand/Groom-Logo-Reverse.svg";
 import { Arrow, AttentionIcon, ChosenIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
 import { PawCheck, SavingLine } from "./motion";
@@ -33,14 +36,23 @@ export function Paw({ moving = true, large = false }: { moving?: boolean; large?
   );
 }
 
-/** The name with the paw beside it. */
+/**
+ * The official logo: charcoal letters on a light page, ivory on a dark one.
+ * The files in src/brand are the supplied ones. They are never redrawn or recolored.
+ */
 export function Wordmark() {
   return (
-    <span className="wordmark">
-      <Paw moving={false} />
-      VELANI
-    </span>
+    <picture className="wordmark">
+      <source srcSet={logoOnDark.src} media="(prefers-color-scheme: dark)" />
+      <img src={logo.src} alt="VELANI Groom" width={logo.width} height={logo.height} />
+    </picture>
   );
+}
+
+/** The Comb V alone, for a place too narrow for the logo. */
+export function BrandSymbol() {
+  // eslint-disable-next-line @next/next/no-img-element -- a small vector file, which needs no resizing
+  return <img className="brand-symbol" src={symbol.src} alt="VELANI Groom" width={symbol.width} height={symbol.height} />;
 }
 
 /** What the app is doing, in the place of the button that started it. */

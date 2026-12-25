@@ -1,6 +1,7 @@
 {
   "images" : [
     {
+      "filename" : "Groom-AppIcon-Orange.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"

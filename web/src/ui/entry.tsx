@@ -57,7 +57,7 @@ function Welcome({ session }: { session: Session }) {
 /** The app is asking the server who is signed in. */
 export function Starting() {
   return (
-    <main className="center full" role="status" aria-label={t("Opening VELANI")}>
+    <main className="center full" role="status" aria-label={t("Opening VELANI Groom")}>
       <Paw large />
     </main>
   );
@@ -69,7 +69,7 @@ export function Unreachable({ session, failure }: { session: Session; failure: F
     <main className="center full">
       {offline ? <NoConnectionIcon /> : <NoAnswerIcon />}
       <h2>{offline ? t("No connection") : t("The server did not answer")}</h2>
-      <p>{offline ? t("VELANI needs a connection to open your salon. You are still signed in.") : t("You are still signed in. Try again in a moment.")}</p>
+      <p>{offline ? t("VELANI Groom needs a connection to open your salon. You are still signed in.") : t("You are still signed in. Try again in a moment.")}</p>
       <PrimaryButton onClick={() => void session.start()}>{t("Try again")}</PrimaryButton>
     </main>
   );
@@ -243,7 +243,7 @@ export function NoSalon({ session, creating: startCreating = false }: { session:
   const declined = session.declined;
   const text = declined
     ? t("You declined the invitation from %@. If that was a mistake, ask %@ to invite you again.", declined.businessName, declined.inviterName)
-    : t("No salon has invited %@. If your salon already uses VELANI, ask its owner to invite this email.", person.email);
+    : t("No salon has invited %@. If your salon already uses VELANI Groom, ask its owner to invite this email.", person.email);
   const notice: Notice | undefined =
     found === undefined || found === "none"
       ? undefined
@@ -289,7 +289,7 @@ export function CreateSalon({ session, onBack, model: given }: { session: Sessio
   return (
     <EntryPage
       title={t("Create a new salon")}
-      text={t("You become its owner. If your salon already uses VELANI, ask its owner to invite you, so you do not end up with two salons.")}
+      text={t("You become its owner. If your salon already uses VELANI Groom, ask its owner to invite you, so you do not end up with two salons.")}
     >
       <form
         className="stack"

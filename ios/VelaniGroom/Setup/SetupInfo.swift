@@ -53,7 +53,7 @@ enum SetupInfo {
 
     static var agreement: ScreenInfo {
         ScreenInfo(title: String(localized: "About agreements"), items: [
-            .init(text: String(localized: "What clients sign, in your own words and in both languages. VELANI supplies no legal text. If you need advice, ask a lawyer.")),
+            .init(text: String(localized: "What clients sign, in your own words and in both languages. VELANI Groom supplies no legal text. If you need advice, ask a lawyer.")),
             .init(
                 head: String(localized: "Required before grooming starts"),
                 text: String(localized: "Grooming cannot start until the client signs it.")

@@ -43,7 +43,7 @@ struct StartingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.screen.color)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Opening VELANI")
+        .accessibilityLabel("Opening VELANI Groom")
     }
 }
 
@@ -61,7 +61,7 @@ struct UnreachableView: View {
             }
         } description: {
             if failure == .offline {
-                Text("VELANI needs a connection to open your salon. You are still signed in on this phone.")
+                Text("VELANI Groom needs a connection to open your salon. You are still signed in on this phone.")
             } else {
                 Text("You are still signed in on this phone. Try again in a moment.")
             }
