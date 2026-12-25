@@ -21,9 +21,13 @@ apply on the iPhone, on the web and on the server.
   appointment, with the limits checked again. After check-in they change with
   the price: the customer accepts the new price, and the visit's services and
   expected pickup follow it.
+- Swapping a booked main service for one that costs as much or more needs no
+  owner. A swap that costs less than what was quoted does.
 - Only an owner gives a discount or lowers a price. A discount is typed in
   dollars or percent, needs a written reason, and the app shows the new total
   before it is saved. The app turns percent into cents; the server keeps cents.
+- A discount an owner gave stays when front desk or the groomer agrees the
+  price again for something else. They cannot change it.
 - An owner can still lower the price while the pet is ready, until it leaves.
   The price only goes down then, and every earlier price stays in the history.
 

@@ -174,6 +174,25 @@ async function followPrice(
     .where(and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, appointment.id)));
 }
 
+/** The discounts on an accepted price, each with the owner who gave it. */
+const discountsOf = async (tx: Transaction, businessId: string, acceptanceId: string | undefined) =>
+  acceptanceId === undefined
+    ? []
+    : tx
+        .select({
+          amountCents: s.priceAcceptanceLines.amountCents,
+          reason: s.priceAcceptanceLines.reason,
+          approvedBy: s.priceAcceptanceLines.approvedBy,
+        })
+        .from(s.priceAcceptanceLines)
+        .where(
+          and(
+            eq(s.priceAcceptanceLines.businessId, businessId),
+            eq(s.priceAcceptanceLines.acceptanceId, acceptanceId),
+            eq(s.priceAcceptanceLines.kind, "discount"),
+          ),
+        );
+
 export const acceptPrice = salonRoute(
   "acceptPrice",
   { ids: ["appointmentId"], body: acceptPriceBodySchema, flags: true },
@@ -181,7 +200,7 @@ export const acceptPrice = salonRoute(
     const appointment = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     const acceptedAt = noLater(body.acceptedAt, await clockNow(tx));
     const [inForce] = await tx
-      .select({ totalCents: s.priceAcceptances.totalCents })
+      .select({ id: s.priceAcceptances.id, totalCents: s.priceAcceptances.totalCents })
       .from(s.priceAcceptances)
       .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.appointmentId, appointment.id)))
       .orderBy(desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id))
@@ -207,7 +226,14 @@ export const acceptPrice = salonRoute(
 
     const price = await priced(tx, businessId, appointment, body.lines);
     const { lines } = price;
-    // A price without a main service that was booked charges less than was quoted, which is a discount by another name.
+    // A discount an owner gave stays when the price is agreed again for something else.
+    const approved = await discountsOf(tx, businessId, inForce?.id);
+    const approvers = lines.map((line) => {
+      const at = line.kind === "discount" ? approved.findIndex((given) => given.amountCents === line.amountCents && given.reason === line.reason) : -1;
+      return at < 0 ? null : approved.splice(at, 1)[0]!.approvedBy;
+    });
+    const needsApproval = (line: Line, index: number) => line.outside && approvers[index] === null;
+    // Dropping a main service that was booked for less than was quoted is a discount by another name.
     const mains = await tx
       .select({ serviceId: s.appointmentServices.serviceId })
       .from(s.appointmentServices)
@@ -220,7 +246,9 @@ export const acceptPrice = salonRoute(
         ),
       );
     const dropped = mains.some((main) => !lines.some((line) => line.serviceId === main.serviceId));
-    if (!caller.isOwner && (dropped || lines.some((line) => line.outside))) throw new Refusal(403, "owner_approval_required");
+    const forServices = lines.reduce((total, line) => total + (line.kind === "service" ? line.amountCents : 0), 0);
+    const isCheaper = dropped && forServices < appointment.quotedFromCents;
+    if (!caller.isOwner && (isCheaper || lines.some(needsApproval))) throw new Refusal(403, "owner_approval_required");
     const sum = (kinds: NewLine["kind"][]) =>
       lines.filter((line) => kinds.includes(line.kind)).reduce((total, line) => total + line.amountCents, 0);
     const subtotalCents = sum(["service", "surcharge", "adjustment"]);
@@ -253,7 +281,7 @@ export const acceptPrice = salonRoute(
           ...line,
           businessId,
           acceptanceId: body.id,
-          approvedBy: outside ? caller.id : null,
+          approvedBy: outside ? (approvers[position] ?? caller.id) : null,
           position,
         })),
       )
@@ -266,7 +294,7 @@ export const acceptPrice = salonRoute(
       changes: {
         acceptanceId: body.id,
         totalCents: subtotalCents - discountCents,
-        approvedLines: lines.filter((line) => line.outside).length,
+        approvedLines: lines.filter(needsApproval).length,
       },
     });
     return shownAcceptance(acceptance!, stored.sort((a, b) => a.position - b.position));

@@ -797,12 +797,40 @@ describe("accepting a price", () => {
     const removed = await read(id);
     expect(removed.services.map((service) => service.serviceId)).toEqual([salon.bath]);
     expect(removed).toMatchObject({ quotedToCents: before.quotedToCents, expectedPickupAt: before.expectedPickupAt });
-    // A booked main service is changed for another only by an owner.
+    // A booked main service leaves for less than was quoted only with an owner.
     await refusal(await accept(id, price([nails]), as("groomer")), 403, "owner_approval_required");
     expect((await read(id)).services.map((service) => service.serviceId)).toEqual([salon.bath]);
     // A price with no service on it says nothing about the services.
     await ok(await accept(id, price([{ kind: "adjustment", amountCents: 1000, reason: "Visit only" }])), 201, priceAcceptanceSchema);
     expect((await read(id)).services.map((service) => service.serviceId)).toEqual([salon.bath]);
+  });
+
+  it("lets anyone swap a main service for one that costs as much", async () => {
+    const dearer = randomUUID();
+    await owner.query("INSERT INTO services (id, business_id, name_en, name_es, kind, bath_minutes, finish_minutes) SELECT $1, business_id, 'Full groom', 'Grooming completo', kind, bath_minutes, finish_minutes FROM services WHERE id = $2", [dearer, salon.bath]);
+    await owner.query("INSERT INTO service_prices (business_id, service_id, size, price_from_cents, price_to_cents) SELECT business_id, $1, size, 4000, 7000 FROM service_prices WHERE service_id = $2", [dearer, salon.bath]);
+    const { id } = await visit("checked_in");
+    const groom = (amountCents: number) => price([{ kind: "service", serviceId: dearer, amountCents }]);
+    const stored = await ok(await accept(id, groom(4000), as("front_desk")), 201, priceAcceptanceSchema);
+    expect(stored.lines).toMatchObject([{ serviceId: dearer, approvedBy: null }]);
+    expect((await read(id)).services.map((service) => service.serviceId)).toEqual([dearer]);
+  });
+
+  it("keeps a discount an owner gave when front desk agrees the price again, and lets nobody else change it", async () => {
+    const { id } = await visit("checked_in");
+    const discount = { kind: "discount", amountCents: -500, reason: "Tenth visit" };
+    await ok(await accept(id, price([bathLine(), discount])), 201, priceAcceptanceSchema);
+    const matting = { kind: "surcharge", surchargeId: salon.matting, amountCents: 1500, reason: "Matting" };
+    const again = await ok(await accept(id, price([bathLine(), matting, discount]), as("front_desk")), 201, priceAcceptanceSchema);
+    expect(again).toMatchObject({ totalCents: 5500, recordedBy: people.front_desk.memberId });
+    expect(again.lines[2]).toMatchObject({ kind: "discount", approvedBy: people.owner.memberId });
+    for (const other of [
+      [{ ...discount, amountCents: -600 }],
+      [{ ...discount, reason: "Because" }],
+      [discount, discount],
+    ]) {
+      await refusal(await accept(id, price([bathLine(), ...other]), as("front_desk")), 403, "owner_approval_required");
+    }
   });
 
   it("lets an owner lower it while the pet is ready, with the first price kept", async () => {
