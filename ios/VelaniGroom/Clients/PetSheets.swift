@@ -247,7 +247,7 @@ private struct PetPriceFields: View {
                 ClientsProblem(text: String(localized: "Write a price such as 45 or 45.50, and whole minutes."))
             }
         }
-        .animation(.easeOut(duration: 0.2), value: line.hasProblem)
+        .motion(Motion.noticeIn, value: line.hasProblem)
     }
 }
 
@@ -352,7 +352,7 @@ struct ReviewDocumentSheet: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: isRefusing)
+        .motion(Motion.noticeIn, value: isRefusing)
     }
 
     private func save() async {
@@ -402,7 +402,7 @@ struct AddPhotoSheet: View {
                     )
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: kind)
+            .motion(Motion.noticeIn, value: kind)
         }
     }
 

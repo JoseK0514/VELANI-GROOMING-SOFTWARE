@@ -92,6 +92,75 @@ export default async function booking({ walk, open, desktop, phone }) {
     if (before.y !== after.y) throw new Error(`the day moved by ${after.y - before.y}px`);
   });
 
+  // Every frame counts, so a part that jumps and comes back is found too.
+  const still = async (control, footer, name, act) => {
+    await control.scrollIntoViewIfNeeded();
+    await control.page().waitForTimeout(400);
+    const [one, two] = [await control.elementHandle(), await footer.elementHandle()];
+    const drift = control.page().evaluate(async ([one, two]) => {
+      const first = [one, two].map((element) => element.getBoundingClientRect().top);
+      let most = [0, 0];
+      const start = performance.now();
+      while (performance.now() - start < 900) {
+        await new Promise(requestAnimationFrame);
+        most = [one, two].map((element, index) => Math.max(most[index], Math.abs(element.getBoundingClientRect().top - first[index])));
+      }
+      return most;
+    }, [one, two]);
+    await act();
+    const [own, bottom] = await drift;
+    if (own > 1) throw new Error(`${name} moved by ${own}px under the finger`);
+    if (bottom > 1) throw new Error(`the button at the bottom moved by ${bottom}px with ${name}`);
+  };
+
+  await walk("booking: what is pressed and the button at the bottom stay put while the form changes", { width: 390, height: 700 }, async (page) => {
+    await open(page, "bookingTimes");
+    const dialog = page.getByRole("dialog");
+    const book = dialog.locator(".action-bar");
+    const press = async (control, name) => still(control, book, name, () => control.click());
+    await press(dialog.getByRole("button", { name: /^Saturday, December 26/ }), "a day");
+    await press(dialog.getByRole("button", { name: /^Friday, December 25/ }), "another day");
+    await press(dialog.getByRole("button", { name: /^2:30 PM/ }).last(), "a time");
+    await press(dialog.getByRole("button", { name: "Next week" }), "the next week");
+    await press(dialog.getByRole("checkbox", { name: /^Nail trim/ }).first(), "one more service");
+    await press(dialog.getByRole("checkbox", { name: /^Nail trim/ }).first(), "one service less");
+    await press(dialog.getByRole("checkbox", { name: /^Full groom/ }).first(), "the last service");
+    await open(page, "bookingPets");
+    await press(dialog.getByRole("checkbox", { name: /^Canela/ }), "one pet less");
+    await press(dialog.getByRole("checkbox", { name: /^Canela/ }), "one pet more");
+  });
+
+  await walk("visit: marking it as confirmed keeps every action where it is until the answer comes", phone, async (page) => {
+    await open(page, "bookingConfirming");
+    const waiting = await page.locator(".action-rows").boundingBox();
+    await open(page, "bookingVisit");
+    const ready = await page.locator(".action-rows").boundingBox();
+    if (waiting.y !== ready.y || waiting.height !== ready.height) throw new Error("the actions moved");
+    const colors = await page.locator(".action-rows .action-row").evaluateAll((rows) => rows.map((row) => [row.textContent, getComputedStyle(row).color, row.closest(".card") === row.closest(".action-rows").firstElementChild]));
+    const last = colors.slice(-2);
+    if (last.some(([, color, first]) => first || color === colors[0][1])) throw new Error("what cannot be undone is not apart");
+  });
+
+  for (const width of [390, 320]) {
+    await walk(`booking and clients: a phone number stays on one line on a ${width}px screen`, { width, height: 844 }, async (page) => {
+      for (const scene of ["bookingFind", "bookingPets", "bookingLongNames", "clients", "clientsClient", "clientsLongNames", "clientsNewSamePhone"]) {
+        await open(page, scene);
+        const broken = await page.evaluate(() => {
+          const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          while (texts.nextNode()) {
+            const found = /\(\d{3}\)\s\d{3}.\d{4}/.exec(texts.currentNode.data);
+            if (!found) continue;
+            const range = document.createRange();
+            range.setStart(texts.currentNode, found.index);
+            range.setEnd(texts.currentNode, found.index + found[0].length);
+            if (new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size > 1) return found[0];
+          }
+        });
+        if (broken) throw new Error(`${scene} breaks ${broken}`);
+      }
+    });
+  }
+
   await walk("visit: move it, then cancel it with a reason", desktop, async (page) => {
     await open(page, "bookingVisit");
     await page.getByRole("button", { name: "Move", exact: true }).click();
@@ -109,7 +178,8 @@ export default async function booking({ walk, open, desktop, phone }) {
     await page.getByRole("dialog").getByRole("radio", { name: "Pet is sick" }).click();
     await cancel.click();
     await says(page, "Appointment cancelled.");
-    if (await page.getByRole("button", { name: "Move", exact: true }).count()) throw new Error("a cancelled visit still offers a move");
+    // The row folds away, and cannot be pressed while it does.
+    await page.getByRole("button", { name: "Move", exact: true }).waitFor({ state: "detached", timeout: 2000 });
   });
 
   await walk("visit: another groomer, confirmed, and a no-show", desktop, async (page) => {

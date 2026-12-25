@@ -12,7 +12,7 @@ import type { DayVisit } from "@/core/salon";
 import { nameIn } from "@/core/salon";
 import type { Session } from "@/core/session";
 import { currentLanguage, t } from "@/core/words";
-import { Days, MissingSetup, Times, Unread } from "./bookingParts";
+import { Days, HeldChoices, MissingSetup, Times, Unread, useSteadyEnd } from "./bookingParts";
 import { NewClientForm, NewPetForm } from "./clientsForms";
 import { Arrow } from "./icons";
 import type { ScreenInfo } from "./info";
@@ -48,6 +48,7 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
   const model = useModel(made);
   const [adding, setAdding] = useState<"client" | "pet">();
   const body = useRef<HTMLDivElement>(null);
+  useSteadyEnd(body);
   const language = currentLanguage();
   const zone = model.location?.timeZone ?? "UTC";
   const walkIn = model.purpose === "walkIn";
@@ -259,7 +260,7 @@ function Who({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
       ) : null}
       {model.bookable.length === 0 ? <p className="group-note">{t("This client has no pet that can be booked.")}</p> : null}
       {several ? (
-        <div className="group">
+        <div className="group which-pets">
           <h3 className="field-label group-note">{t("Which pets")}</h3>
           <div className="card" role="group" aria-label={t("Which pets")}>
             {model.bookable
@@ -314,9 +315,7 @@ function Services({ model, entry, language }: { model: BookingModel; entry: PetB
         entry.readFailure ? (
           <Unread notice={unread(entry.readFailure)} onRetry={() => void model.readTimes(pet.id)} />
         ) : (
-          <div className="card wait-card">
-            <WorkingLine>{t("Getting the services")}</WorkingLine>
-          </div>
+          <HeldChoices count={model.rules?.services.length ?? 3} label={t("Getting the services")} />
         )
       ) : offers.length === 0 ? (
         <p className="group-note">{t("No service has a price for a pet this size. An owner adds the prices.")}</p>

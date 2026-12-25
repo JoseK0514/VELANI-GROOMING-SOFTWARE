@@ -55,7 +55,7 @@ struct SignSheet: View {
             ClientsChoice("How they sign", SignatureMethod.allCases, name: name, chosen: method) { method = $0 }
             if method == .onDevice { pad } else { ClientsFileField(model: paper, label: "The signed paper") }
         }
-        .animation(.easeOut(duration: 0.2), value: method)
+        .motion(Motion.noticeIn, value: method)
     }
 
     /// The salon's own text, marked with its language so VoiceOver reads it in that voice.

@@ -1,10 +1,5 @@
 import SwiftUI
 
-extension Animation {
-    /// For a part that comes in, leaves or changes place. Short, and without a bounce.
-    static let booking = Animation.easeOut(duration: 0.22)
-}
-
 /// A quiet line that says how things stand.
 struct PartNote: View {
     let text: String
@@ -34,6 +29,47 @@ struct WaitingCard: View {
             .padding(.horizontal, Metrics.space16)
             .frame(minHeight: minHeight)
             .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+    }
+}
+
+/// Gray rows in the size of the choices on their way, so nothing under them moves when they arrive.
+struct HeldChoices: View {
+    let count: Int
+    let label: LocalizedStringKey
+
+    var body: some View {
+        EntryCard {
+            ForEach(0..<max(1, count), id: \.self) { index in
+                if index > 0 { EntryDivider() }
+                PickRow(title: " ", isChosen: false) {}
+                    .hidden()
+                    .overlay(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(Palette.fill.color)
+                            .frame(width: 180, height: 14)
+                            .padding(.leading, Metrics.space16)
+                    }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Keeps a long form still while a part of it gets shorter, such as the times
+/// of another day. A page that ends above the bottom of the screen is pulled
+/// down, and what the finger is on moves with it. So the form stays at least
+/// as tall as what is on the screen of it.
+private struct KeepsItsPlace: ViewModifier {
+    @State private var seen: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minHeight: seen, alignment: .top)
+            .onGeometryChange(for: CGFloat.self) { form in
+                // Never more than the form has, or the page would grow as it is pulled past its end.
+                max(0, min(form.bounds(of: .scrollView)?.maxY ?? 0, form.size.height)).rounded(.down)
+            } action: { seen = $0 }
     }
 }
 
@@ -85,7 +121,6 @@ struct DaysGrid: View {
     let onChoose: (String) -> Void
     let onMove: (Int) -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isMonth: Bool { days.count > 7 }
 
@@ -115,7 +150,7 @@ struct DaysGrid: View {
         .padding(.top, Metrics.space8)
         .padding(.bottom, Metrics.space12)
         .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-        .animation(reduceMotion ? nil : .booking, value: days.first)
+        .motion(Motion.row, value: days.first)
     }
 
     private var head: some View {
@@ -215,7 +250,7 @@ struct DaysGrid: View {
         .buttonStyle(.plain)
         .opacity(isBlocked(one) ? 0.45 : 1)
         .disabled(isBlocked(one))
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isChosen)
+        .motion(Motion.swap, value: isChosen)
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Text(verbatim: label) }
@@ -258,8 +293,8 @@ struct TimesList: View {
                 blanks
             }
         }
-        .animation(.easeOut(duration: 0.18), value: isReading)
-        .animation(.easeOut(duration: 0.18), value: open == nil)
+        .motion(Motion.swap, value: isReading)
+        .motion(Motion.swap, value: open == nil)
     }
 
     private func groomer(_ entry: GroomerTimes) -> some View {
@@ -337,9 +372,14 @@ struct TimesList: View {
     private var blanks: some View {
         LazyVGrid(columns: Self.columns(exactWidth), spacing: Metrics.space8) {
             ForEach(0..<8, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: Metrics.space12, style: .continuous)
-                    .fill(Palette.fill.color.opacity(0.6))
-                    .frame(height: 56)
+                // As tall as a time with the places under it, whatever the size of the text.
+                VStack(spacing: 2) {
+                    Text(verbatim: " ").font(.body)
+                    Text(verbatim: " ").font(.footnote)
+                }
+                .padding(.vertical, Metrics.space8)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(Palette.fill.color.opacity(0.6), in: RoundedRectangle(cornerRadius: Metrics.space12, style: .continuous))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -355,7 +395,7 @@ private struct TimeChipStyle: ButtonStyle {
         configuration.label
             .background(isChosen ? Palette.text.color : configuration.isPressed ? Palette.fill.color : Palette.card.color, in: shape)
             .contentShape(shape)
-            .animation(.easeOut(duration: 0.18), value: isChosen)
+            .motion(Motion.swap, value: isChosen)
     }
 }
 
@@ -466,13 +506,18 @@ private struct BringsPart: ViewModifier {
                 // A part that has just appeared cannot be scrolled to before it has its place.
                 try? await Task.sleep(for: .milliseconds(80))
                 guard !Task.isCancelled else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { page.scrollTo(part, anchor: .center) }
+                withAnimation(reduceMotion ? nil : Motion.row.animation) { page.scrollTo(part, anchor: .center) }
             }
         }
     }
 }
 
 extension View {
+    /// For a form in a sheet whose parts change size while it is filled in.
+    func keepsItsPlace() -> some View {
+        modifier(KeepsItsPlace())
+    }
+
     /// For a scroll view: brings the part with this `id` into view.
     func brings(_ part: String?) -> some View {
         modifier(BringsPart(part: part))

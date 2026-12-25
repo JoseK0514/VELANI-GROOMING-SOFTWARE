@@ -5,6 +5,7 @@ import type { ClientsAPI, FileRef } from "@/core/clients";
 import { type ClientsSender, type ClientsWork } from "@/core/clientsSend";
 import { clientsNotice, clientsWorkLine, isClientsOvertaken, languageName, unreadNotice } from "@/core/clientsWords";
 import type { Failure } from "@/core/failure";
+import { confirmationHold, timings } from "@/core/motion";
 import type { Notice } from "@/core/stepWords";
 import { type Language, t } from "@/core/words";
 import { Arrow } from "./icons";
@@ -12,10 +13,7 @@ import { InfoButton, type ScreenInfo } from "./info";
 import { PawCheck } from "./motion";
 import { LinkButton, Paw, PickGroup, StatusNote } from "./parts";
 
-/** How long a confirmation stays before the dialog closes by itself. */
-const confirmedMs = 1100;
-/** The time the leaving movement takes. It matches clients.css. */
-const leavingMs = 180;
+const leavingMs = timings.sheetOut.seconds * 1000;
 
 /**
  * The one main button of a dialog. It stays the same box from the press to
@@ -41,15 +39,6 @@ export function StepButton({ title, enabled, working, done, destructive = false 
         {done ?? working ?? ""}
       </span>
     </>
-  );
-}
-
-/** A check mark that draws itself once. */
-export function DrawnCheck() {
-  return (
-    <svg className="drawn-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="m5.5 12.6 4.3 4.3 8.7-9.6" pathLength="1" />
-    </svg>
   );
 }
 
@@ -125,7 +114,7 @@ export function ClientsSheet({
   useEffect(() => {
     if (done === undefined || stays) return;
     let last = 0;
-    const first = window.setTimeout(() => (last = leave(() => after.current())), confirmedMs);
+    const first = window.setTimeout(() => (last = leave(() => after.current())), confirmationHold * 1000);
     return () => {
       window.clearTimeout(first);
       window.clearTimeout(last);
@@ -282,7 +271,7 @@ export function Part({ title, action, onAct, children }: { title: string; action
 }
 
 /** Gray rows in the size of the real ones, so nothing moves when they arrive. */
-export function HeldRows({ count, label }: { count: number; label?: string }) {
+export function HeldRows({ count, label, lines = 2 }: { count: number; label?: string; /** How many lines of text each row has once it is read. */ lines?: 2 | 3 }) {
   return (
     <div className="card held" role={label ? "status" : undefined} aria-label={label}>
       {Array.from({ length: count }, (_, index) => (
@@ -290,6 +279,7 @@ export function HeldRows({ count, label }: { count: number; label?: string }) {
           <span className="row-main">
             <i className="bar" />
             <i className="bar short" />
+            {lines === 3 ? <i className="bar short" /> : null}
           </span>
         </div>
       ))}
@@ -336,7 +326,7 @@ export function MovingRows<T>({ items, keyOf, children }: { items: T[]; keyOf: (
   const hasGone = shown.some((row) => row.state === "gone");
   useEffect(() => {
     if (!hasGone) return;
-    const timer = window.setTimeout(() => setShown((rows) => rows.filter((row) => row.state !== "gone")), 260);
+    const timer = window.setTimeout(() => setShown((rows) => rows.filter((row) => row.state !== "gone")), timings.row.seconds * 1000);
     return () => window.clearTimeout(timer);
   }, [hasGone]);
   if (shown.length === 0) return null;

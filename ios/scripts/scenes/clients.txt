@@ -5,29 +5,29 @@ clientsNoMatch
 clientsOffline
 clientsGroomerEmpty
 clientsNew
-clientsNewSamePhone large
+clientsNewSamePhone large small keyboard=2
 clientsNewSaving
-clientsNewSaved
+clientsNewSaved large
 clientsNewAnswersLeft
-clientsClient
+clientsClient small large
 clientsClientEnd large
 clientsClientLoading
 clientsClientGroomer
-clientsLongNames large
-clientsContact
+clientsLongNames large small
+clientsContact small keyboard=2 large
 clientsContactSaving
 clientsContactSaved large
 clientsAnswer
-clientsSign
+clientsSign small
 clientsSigned
 clientsMerge
-clientsPet large
+clientsPet large small
 clientsPetEnd large
 clientsPetLoading
 clientsPetNew
 clientsPetGroomer
 clientsPetLongNames large
-clientsPetEdit
+clientsPetEdit small keyboard
 clientsAlert
 clientsAlertRemoving
 clientsAlertRemoved

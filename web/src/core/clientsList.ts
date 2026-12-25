@@ -56,7 +56,11 @@ export class ClientListModel extends Model {
     this.changed();
   }
 
-  /** Reads the first page for what is in the search field. */
+  /**
+   * Reads what is in the search field from its first page. The rows that
+   * answer the same search are read again to the end of what is on screen, so
+   * a person who comes back to the list finds it where they left it.
+   */
   async load(): Promise<void> {
     const search = this.search.trim();
     const mine = (this.latest += 1);
@@ -64,9 +68,18 @@ export class ClientListModel extends Model {
     this.isLoadingMore = false;
     this.changed();
     try {
-      const page = await this.session.desk.clients.clients(search, undefined, this.salon.businessId);
+      const { clients } = this.session.desk;
+      const { businessId } = this.salon;
+      const shown = search === this.shownSearch ? (this.rows?.length ?? 0) : 0;
+      let page = await clients.clients(search, undefined, businessId);
+      const rows = [...page.items];
+      while (mine === this.latest && page.next !== undefined && rows.length < shown) {
+        page = await clients.clients(search, page.next, businessId);
+        const known = new Set(rows.map((row) => row.id));
+        rows.push(...page.items.filter((row) => !known.has(row.id)));
+      }
       if (mine !== this.latest) return;
-      this.rows = page.items;
+      this.rows = rows;
       this.next = page.next;
       this.shownSearch = search;
       this.failure = undefined;

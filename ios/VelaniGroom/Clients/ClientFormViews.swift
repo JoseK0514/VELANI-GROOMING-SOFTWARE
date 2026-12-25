@@ -67,8 +67,8 @@ struct NewClientForm: View {
                 model.draft.photos = $0
             }
         }
-        .animation(.easeOut(duration: 0.2), value: model.draft.messages)
-        .animation(.easeOut(duration: 0.2), value: model.matches)
+        .motion(Motion.noticeIn, value: model.draft.messages)
+        .motion(Motion.noticeIn, value: model.matches)
         .task(id: model.draft.phone) {
             // The number is looked up once the typing rests.
             try? await Task.sleep(for: .milliseconds(300))

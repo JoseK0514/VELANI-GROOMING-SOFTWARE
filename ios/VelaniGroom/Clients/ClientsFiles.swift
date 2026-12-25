@@ -87,8 +87,8 @@ struct ClientsFileField: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: model.step)
-        .animation(.easeOut(duration: 0.2), value: model.problem)
+        .motion(Motion.noticeIn, value: model.step)
+        .motion(Motion.noticeIn, value: model.problem)
         .announces(model.problem?.notice)
         .task(id: model.file) {
             guard let file = model.file, file.type != .pdf else { return preview = nil }
@@ -132,7 +132,7 @@ struct ClientsFileField: View {
             .frame(height: 176)
             .background(Palette.fill.color, in: RoundedRectangle(cornerRadius: Metrics.space8, style: .continuous))
             .padding(.top, Metrics.space8)
-            .animation(.easeOut(duration: 0.2), value: preview)
+            .motion(Motion.noticeIn, value: preview)
             .accessibilityLabel("The photo to send")
         }
         HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
@@ -342,7 +342,7 @@ struct ClientsPicture: View {
             guard !Task.isCancelled else { return }
             var picture: UIImage?
             if let data { picture = await PhotoDrawing.image(data, longestSide: 1600) }
-            withAnimation(.easeOut(duration: 0.2)) { shown = picture.map(Shown.picture) ?? .other(address) }
+            withAnimation(Motion.fade.animation) { shown = picture.map(Shown.picture) ?? .other(address) }
         } catch {
             guard !Task.isCancelled else { return }
             if error == .signedOut { session.expire() }

@@ -116,6 +116,11 @@ extension PhotoKind {
 }
 
 enum ClientWords {
+    /// The same words, which no line may break. For a phone number inside a sentence.
+    static func unbroken(_ text: String) -> String {
+        text.replacingOccurrences(of: " ", with: "\u{00A0}").replacingOccurrences(of: "-", with: "\u{2011}")
+    }
+
     /// "Dog, large, Goldendoodle", for the line under a pet's name.
     static func petLine(_ species: Species, _ size: PetSize, breed: String? = nil) -> String {
         [species.name, size.shortName.lowercased(with: .autoupdatingCurrent), breed].compactMap(\.self).joined(separator: ", ")

@@ -37,7 +37,9 @@ final class ClientListModel {
         self.rows = rows
     }
 
-    /// Reads the first page for what is in the search field.
+    /// Reads what is in the search field from its first page. The rows that
+    /// answer the same search are read again to the end of what is on screen, so
+    /// a person who comes back to the list finds it where they left it.
     func load() async {
         let search = ClientEntry.trimmed(search)
         latest += 1
@@ -45,9 +47,16 @@ final class ClientListModel {
         isLoading = true
         isLoadingMore = false
         do {
-            let page = try await session.desk.clients.clients(matching: search, after: nil, of: salon.businessId)
+            let shown = search == shownSearch ? rows?.count ?? 0 : 0
+            var page = try await session.desk.clients.clients(matching: search, after: nil, of: salon.businessId)
+            var read = page.items
+            while mine == latest, let next = page.next, read.count < shown {
+                page = try await session.desk.clients.clients(matching: search, after: next, of: salon.businessId)
+                let known = Set(read.map(\.id))
+                read += page.items.filter { !known.contains($0.id) }
+            }
             guard mine == latest else { return }
-            rows = page.items
+            rows = read
             next = page.next
             shownSearch = search
             failure = nil

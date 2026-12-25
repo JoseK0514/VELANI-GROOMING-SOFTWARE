@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 import { type Gap, type OpenTimes, startOf, sameTime } from "@/core/booking";
 import { addDays, dayNumber, weekdayOf } from "@/core/bookingDates";
 import type { TimeChoice } from "@/core/bookingModel";
@@ -192,6 +192,45 @@ export function Times({
             })
           )}
         </section>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Keeps a long form still while a part of it gets shorter, such as the times
+ * of another day. A page that ends above the bottom of the screen is pulled
+ * down by the browser, and what the finger is on moves with it. So the form
+ * stays at least as tall as what is on the screen of it.
+ */
+export function useSteadyEnd(form: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const element = form.current;
+    const page = element?.closest<HTMLElement>(".sheet-body");
+    if (!element || !page) return;
+    const hold = () => {
+      const seen = page.getBoundingClientRect().bottom - element.getBoundingClientRect().top;
+      element.style.setProperty("min-height", `${Math.max(0, Math.min(Math.floor(seen), element.offsetHeight))}px`);
+    };
+    hold();
+    const watch = new ResizeObserver(hold);
+    watch.observe(element);
+    page.addEventListener("scroll", hold, { passive: true });
+    return () => {
+      watch.disconnect();
+      page.removeEventListener("scroll", hold);
+    };
+  }, [form]);
+}
+
+/** Gray rows in the size of the choices on their way, so nothing under them moves when they arrive. */
+export function HeldChoices({ count, label }: { count: number; label: string }) {
+  return (
+    <div className="card held" role="status" aria-label={label}>
+      {Array.from({ length: count }, (_, index) => (
+        <div className="pick" key={index} aria-hidden="true">
+          <i className="bar" />
+        </div>
       ))}
     </div>
   );

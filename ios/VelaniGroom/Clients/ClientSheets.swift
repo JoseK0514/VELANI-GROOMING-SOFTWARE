@@ -87,7 +87,7 @@ struct ClientContactSheet: View {
                     ClientsProblem(text: String(localized: "Messages need the phone or the email they go to."))
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: problems)
+            .motion(Motion.noticeIn, value: problems)
             RowCard {
                 PickRow(title: String(localized: "May pick up the pets"), isChosen: draft.mayPickUp) { draft.mayPickUp.toggle() }
                 EntryDivider()

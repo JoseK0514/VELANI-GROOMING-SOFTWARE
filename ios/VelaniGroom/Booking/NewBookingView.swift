@@ -22,7 +22,6 @@ struct NewBookingView: View {
     @State private var adding: Adding?
     @State private var showing: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         session: Session,
@@ -62,13 +61,15 @@ struct NewBookingView: View {
             showing: showing,
             onAct: act
         ) {
-            content
+            VStack(alignment: .leading, spacing: Metrics.space24) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .disabled(model.working != nil)
+                .keepsItsPlace()
         }
-        .animation(.booking, value: model.household?.id)
-        .animation(reduceMotion ? nil : .booking, value: model.pets.map { [$0.id, $0.saved?.visit.id] })
-        .animation(.booking, value: model.isDone)
-        .animation(.booking, value: model.needsDeposit)
+        .motion(Motion.noticeIn, value: model.household?.id)
+        .motion(Motion.row, value: model.pets.map { [$0.id, $0.saved?.visit.id] })
+        .motion(Motion.noticeIn, value: model.isDone)
+        .motion(Motion.noticeIn, value: model.needsDeposit)
         .onChange(of: model.household?.id) { _, id in showing = id == nil ? nil : SheetPart.title }
         .onChange(of: missingPart) { _, part in showing = part }
         .onChange(of: model.isDone) { _, isDone in
@@ -202,17 +203,17 @@ private struct Finder: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
-            EntryField(label: "Client or pet", prompt: "Name or phone", text: Binding(
+            ClientsField(label: "Client or pet", text: Binding(
                 get: { model.search },
                 set: { text in
                     guard text != model.search else { return }
                     model.search = text
                     Task { await model.find(model.search) }
                 }
-            ))
+            ), prompt: String(localized: "Name or phone"))
             .autocorrectionDisabled()
             .submitLabel(.search)
-            LinkButton("New client", action: onAdd)
+            ClientsLink("New client", action: onAdd)
             found
         }
     }
@@ -233,7 +234,7 @@ private struct Finder: View {
                     }
                 }
                 .opacity(model.isSearching ? 0.45 : 1)
-                .animation(.easeOut(duration: 0.18), value: model.isSearching)
+                .motion(Motion.swap, value: model.isSearching)
                 if model.hasMore {
                     PartNote(String(localized: "Showing the first \(households.count)"))
                 }
@@ -270,7 +271,13 @@ private struct HouseholdLines: View {
                 .foregroundStyle(Palette.text.color)
             Group {
                 if let pets { Text(verbatim: pets) }
-                if let phone { Text(verbatim: DayWords.phone(phone)).monospacedDigit() }
+                if let phone {
+                    // The number stays on one line, a little smaller where the largest text would break it.
+                    Text(verbatim: DayWords.phone(phone))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
             }
             .font(.subheadline)
             .foregroundStyle(Palette.secondaryText.color)
@@ -313,7 +320,7 @@ private struct ClientPart: View {
                 if model.bookable.count > 1 {
                     pets
                 }
-                if let onAdd { LinkButton("New pet", action: onAdd) }
+                if let onAdd { ClientsLink("New pet", action: onAdd) }
             }
         }
     }
@@ -400,7 +407,7 @@ private struct ServicesPart: View {
                 if let failure = entry.readFailure {
                     UnreadPart(notice: BookingWords.unread(failure)) { Task { await model.readTimes(entry.id) } }
                 } else {
-                    WaitingCard(title: "Getting the services")
+                    HeldChoices(count: model.rules?.services.count ?? 3, label: "Getting the services")
                 }
             } else if offers.isEmpty {
                 PartNote(String(localized: "No service has a price for a pet this size. An owner adds the prices."))
@@ -452,6 +459,7 @@ private struct TimesPart: View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: model.pets.count > 1 ? String(localized: "Drop-off for \(entry.pet.name)") : String(localized: "Drop-off"))
             PartNote(entry.open.map(BookingWords.estimate) ?? " ")
+                .padding(.bottom, Metrics.space8)
             if let failure = entry.readFailure {
                 UnreadPart(notice: BookingWords.readTrouble(failure)) { Task { await model.readTimes(entry.id) } }
             } else {
@@ -481,6 +489,7 @@ private struct FreeNowPart: View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: model.pets.count > 1 ? String(localized: "Groomer for \(entry.pet.name)") : String(localized: "Groomer"))
             PartNote(entry.open.map(BookingWords.estimate) ?? " ")
+                .padding(.bottom, Metrics.space8)
             if let failure = entry.readFailure {
                 UnreadPart(notice: BookingWords.readTrouble(failure)) { Task { await model.readTimes(entry.id) } }
             } else if let open = entry.open {
@@ -506,7 +515,7 @@ private struct FreeNowPart: View {
                     }
                     .opacity(entry.isReading ? 0.45 : 1)
                     .disabled(entry.isReading)
-                    .animation(.easeOut(duration: 0.18), value: entry.isReading)
+                    .motion(Motion.swap, value: entry.isReading)
                 }
             } else {
                 WaitingCard(title: "Looking for a groomer with a place")

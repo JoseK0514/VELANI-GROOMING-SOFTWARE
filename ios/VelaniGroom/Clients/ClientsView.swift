@@ -152,7 +152,7 @@ private struct ClientListView: View {
                 if let rows = model.rows {
                     if rows.isEmpty { nobody } else { letters }
                 } else if model.failure == nil {
-                    ClientsHeldRows(count: 6, label: "Getting your clients")
+                    ClientsHeldRows(count: 6, label: "Getting your clients", lines: 3)
                 }
             }
             .frame(maxWidth: 640, alignment: .leading)
@@ -167,9 +167,9 @@ private struct ClientListView: View {
                     .padding(.trailing, Metrics.space16 + Metrics.space4)
                     .padding(.top, Metrics.space8)
                     .opacity(isSearching && model.failure == nil ? 1 : 0)
-                    .animation(.easeOut(duration: 0.16), value: isSearching)
+                    .motion(Motion.swap, value: isSearching)
             }
-            .animation(.easeOut(duration: 0.2), value: model.failure)
+            .motion(Motion.noticeIn, value: model.failure)
         }
         .scrollDismissesKeyboard(.immediately)
         .background(Palette.screen.color)
@@ -251,7 +251,7 @@ struct ClientLines: View {
     var body: some View {
         ClientsLines(title: row.name, lines: [
             .init(text: ClientWords.petNames(row.pets)),
-            row.phone.map { .init(text: DayWords.phone($0)) },
+            row.phone.map { .init(text: DayWords.phone($0), isWhole: true) },
             row.isArchived ? .init(text: String(localized: "Archived")) : nil,
         ])
     }

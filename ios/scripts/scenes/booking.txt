@@ -2,28 +2,28 @@
 bookingWeek large
 bookingMonth
 bookingEmptyDay
-bookingClosedDay
+bookingClosedDay small
 bookingGroomer
 bookingNotSetUp
 bookingWaiting
 bookingOffline
-bookingFind
+bookingFind small keyboard
 bookingFindNobody
-bookingPets
-bookingTimes
+bookingPets small large
+bookingTimes large small
 bookingTimesWaiting
 bookingSending
-bookingOneRefused large
+bookingOneRefused large small
 bookingNoAnswer
 bookingDeposit
 bookingDone large
 bookingWalkIn
 bookingWalkInHalf
 bookingWalkInDone
-bookingVisit
+bookingVisit large small
 bookingConfirming
 bookingConfirmed
-bookingMove
+bookingMove small
 bookingMoving
 bookingMoved large
 bookingChangeGroomer
@@ -32,5 +32,5 @@ bookingCancel
 bookingCancelled
 bookingNoShow
 bookingNoShowSaved
-bookingLongNames large
+bookingLongNames large small
 bookingLongNamesMoved large

@@ -42,12 +42,14 @@ export interface ClientsProps extends PlaceProps {
  * the list on a wide screen and in its place on a narrow one.
  *
  * /clients, /clients/new, /clients/<id>, /clients/<id>/pets/<id> and
- * /clients/<id>/visits/<id>.
+ * /clients/<id>/visits/<id>. A visit opened from a pet's page goes back to
+ * the pet: /clients/<id>/pets/<id>/visits/<id>.
  */
 export function Clients({ session, salon, router: givenRouter, scene }: ClientsProps) {
   const router = useModel(givenRouter);
   const rest = router.route.place === "clients" ? (router.route.rest ?? []) : [];
-  const [clientId, kind, id] = rest[0] === "new" ? [undefined, "new", undefined] : rest;
+  const isNew = rest[0] === "new";
+  const [clientId, kind, id, inside, insideId] = isNew ? [] : rest;
   const now = scene?.now;
 
   const [facts] = useState(() => new SalonFacts(session, salon));
@@ -76,20 +78,29 @@ export function Clients({ session, salon, router: givenRouter, scene }: ClientsP
   const go = (...to: string[]) => router.go(to.length > 0 ? { place: "clients", rest: to } : { place: "clients" });
   const openClient = (to: string) => go(to);
   const known = list.rows?.find((row) => row.id === clientId);
+  const visitId = kind === "visits" ? id : petId && inside === "visits" ? insideId : undefined;
 
   let page: ReactNode;
-  if (client && pet) {
+  if (client && visitId) {
+    page = (
+      <VisitInside
+        client={client}
+        from={pet}
+        visitId={visitId}
+        now={now}
+        onBack={() => (petId ? go(client.clientId, "pets", petId) : openClient(client.clientId))}
+      />
+    );
+  } else if (client && pet) {
     page = (
       <PetPage
         model={pet}
         opening={scene?.petSheet}
         done={scene?.done}
         onBack={() => openClient(client.clientId)}
-        onVisit={(visit) => go(client.clientId, "visits", visit)}
+        onVisit={(visit) => go(client.clientId, "pets", pet.petId, "visits", visit)}
       />
     );
-  } else if (client && kind === "visits" && id) {
-    page = <VisitInside client={client} visitId={id} now={now} onBack={() => openClient(client.clientId)} />;
   } else if (client) {
     page = (
       <ClientPage
@@ -104,10 +115,12 @@ export function Clients({ session, salon, router: givenRouter, scene }: ClientsP
       />
     );
   }
+  // The form for a new client lies over the list, which stays where it is.
+  const path = isNew ? [] : rest;
   return (
-    <Pages path={rest.join("/")} depth={kind === "new" ? 0 : rest.length} isOpen={page !== undefined} page={page} isEmpty={!list.rows?.length}>
+    <Pages path={path.join("/")} depth={path.length} isOpen={page !== undefined} page={page} isEmpty={!list.rows?.length}>
       <ClientList model={list} openId={clientId} onOpen={openClient} onNew={() => go("new")} />
-      {kind === "new" && isOffice(salon) ? (
+      {isNew && isOffice(salon) ? (
         <NewClientForm
           session={session}
           salon={salon}
@@ -129,8 +142,9 @@ export function Clients({ session, salon, router: givenRouter, scene }: ClientsP
 }
 
 /**
- * The list and the open page. A page comes in from the side it lies on, and
- * each one opens where it was last read, as the pages of a book do.
+ * The list and the open page. A page comes in from the side it lies on. A
+ * page that is opened starts at its top, and going back returns to the place
+ * the person left, as the pages of a book do.
  */
 function Pages({ path, depth, isOpen, page, isEmpty, children }: { path: string; depth: number; isOpen: boolean; page: ReactNode; isEmpty: boolean; children: ReactNode }) {
   const [turn, setTurn] = useState({ path, depth, way: "" });
@@ -141,7 +155,7 @@ function Pages({ path, depth, isOpen, page, isEmpty, children }: { path: string;
   useLayoutEffect(() => {
     const places = seen.current;
     const beside = pane.current;
-    const last = places.get(path);
+    const last = turn.way === "turn-back" ? places.get(path) : undefined;
     window.scrollTo(0, last?.page ?? 0);
     beside?.scrollTo(0, last?.pane ?? 0);
     const note = () => places.set(path, { page: window.scrollY, pane: beside?.scrollTop ?? 0 });
@@ -151,7 +165,7 @@ function Pages({ path, depth, isOpen, page, isEmpty, children }: { path: string;
       window.removeEventListener("scroll", note);
       beside?.removeEventListener("scroll", note);
     };
-  }, [path]);
+  }, [path, turn.way]);
 
   return (
     <div className={`today clients${isOpen ? " open" : ""}`}>
@@ -214,7 +228,7 @@ function ClientList({ model: given, openId, onOpen, onNew }: { model: ClientList
       {model.failure ? <Unread failure={model.failure} onAgain={() => void model.load()} /> : null}
       {!rows ? (
         model.failure ? null : (
-          <HeldRows count={6} label={t("Getting your clients")} />
+          <HeldRows count={6} lines={3} label={t("Getting your clients")} />
         )
       ) : rows.length === 0 ? (
         <NobodyFound search={model.shownSearch} office={office} onNew={onNew} />
@@ -293,10 +307,11 @@ function MoreRows({ onSeen }: { onSeen: () => void }) {
 }
 
 /** A visit opened from a client's page. */
-function VisitInside({ client: given, visitId, now, onBack }: { client: ClientModel; visitId: string; now?: () => Date; onBack: () => void }) {
+function VisitInside({ client: given, from, visitId, now, onBack }: { client: ClientModel; /** The pet whose page it was opened from. */ from?: PetModel; visitId: string; now?: () => Date; onBack: () => void }) {
   const client = useModel(given);
+  const back = from ? ((from.detail?.pet ?? from.known)?.name ?? t("Pets")) : (client.client?.name ?? t("Client"));
   const [visit] = useState(
-    () => new VisitModel(client.session, client.salon, visitId, { known: client.visits?.find((one) => one.id === visitId), now, onChange: () => void client.load() }),
+    () => new VisitModel(client.session, client.salon, visitId, { known: client.visits?.find((one) => one.id === visitId), now, onChange: () => void Promise.all([client.load(), from?.load()]) }),
   );
   const [failure, setFailure] = useState<Failure>();
   const [zone, setZone] = useState(client.facts.zone);
@@ -316,7 +331,7 @@ function VisitInside({ client: given, visitId, now, onBack }: { client: ClientMo
   return (
     <div className="visit-inside">
       <div className="inside-head">
-        <BackTo deeper title={client.client?.name ?? t("Client")} onBack={onBack} />
+        <BackTo deeper title={back} onBack={onBack} />
       </div>
       {zone ? (
         <Visit model={visit} zone={zone} staff={client.facts.staff} onBack={onBack} />

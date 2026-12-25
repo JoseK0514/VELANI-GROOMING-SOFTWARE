@@ -35,21 +35,20 @@ struct ClientsStepButton: View {
         Button {
             if !rests { action() }
         } label: {
-            HStack(spacing: Metrics.space8) {
+            HStack(spacing: Metrics.space12) {
                 if done != nil {
                     PawCheck(isDone: true, plays: true)
                 } else if working != nil {
                     PawProgress(size: 22)
-                        .foregroundStyle(Palette.secondaryText.color)
                 }
                 Text(verbatim: done ?? working ?? title)
             }
             .id(done ?? working ?? title)
             .transition(.opacity)
         }
-        .buttonStyle(ClientsStepStyle(isDestructive: isDestructive, rests: rests))
+        .buttonStyle(ClientsStepStyle(isDestructive: isDestructive, rests: rests, isDone: done != nil))
         .disabled(!isEnabled && !rests)
-        .animation(.easeOut(duration: 0.18), value: done ?? working)
+        .motion(Motion.swap, value: done ?? working)
         .onChange(of: done) { _, done in
             if let done { AccessibilityNotification.Announcement(done).post() }
         }
@@ -59,21 +58,24 @@ struct ClientsStepButton: View {
 private struct ClientsStepStyle: ButtonStyle {
     let isDestructive: Bool
     let rests: Bool
+    let isDone: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        ClientsStepBody(isDestructive: isDestructive, rests: rests, configuration: configuration)
+        ClientsStepBody(isDestructive: isDestructive, rests: rests, isDone: isDone, configuration: configuration)
     }
 }
 
 private struct ClientsStepBody: View {
     let isDestructive: Bool
     let rests: Bool
+    let isDone: Bool
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         configuration.label
-            .font(.headline)
+            .font(rests ? .body : .headline)
+            .fontWeight(isDone ? .medium : nil)
             .multilineTextAlignment(.center)
             .foregroundStyle(label)
             .padding(.horizontal, Metrics.space16)
@@ -87,42 +89,17 @@ private struct ClientsStepBody: View {
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous) }
 
     private var fill: Color {
-        if rests || !isEnabled { return Palette.fill.color }
+        // What is being saved and what was saved are plain lines, as at the foot of every other screen.
+        if rests { return .clear }
+        if !isEnabled { return Palette.fill.color }
         return isDestructive ? Palette.dangerFill.color : Palette.brand.color
     }
 
     private var label: Color {
-        if rests { return Palette.text.color }
+        if isDone { return Palette.positive.color }
+        if rests { return Palette.secondaryText.color }
         if !isEnabled { return Palette.onFill.color }
         return isDestructive ? Palette.onDangerFill.color : Palette.onBrand.color
-    }
-}
-
-/// A check mark that draws itself once.
-struct DrawnCheck: View {
-    @State private var isDrawn = false
-    @ScaledMetric(relativeTo: .headline) private var side: CGFloat = 22
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Mark()
-            .trim(from: 0, to: isDrawn || reduceMotion ? 1 : 0)
-            .stroke(Palette.positive.color, style: StrokeStyle(lineWidth: side / 9, lineCap: .round, lineJoin: .round))
-            .frame(width: side, height: side)
-            .onAppear {
-                withAnimation(.easeOut(duration: 0.32).delay(0.06)) { isDrawn = true }
-            }
-            .accessibilityHidden(true)
-    }
-
-    private struct Mark: Shape {
-        func path(in rect: CGRect) -> Path {
-            Path { path in
-                path.move(to: CGPoint(x: rect.minX + rect.width * 0.22, y: rect.minY + rect.height * 0.53))
-                path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.41, y: rect.minY + rect.height * 0.71))
-                path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.78, y: rect.minY + rect.height * 0.3))
-            }
-        }
     }
 }
 
@@ -137,9 +114,6 @@ struct ClientsExtra {
 /// was saved, and then the sheet leaves by itself. A sheet with no action
 /// only shows something.
 struct ClientsSheet<Content: View>: View {
-    /// How long a confirmation stays before the sheet closes.
-    private static var confirmedFor: Duration { .milliseconds(1100) }
-
     let title: String
     let text: String?
     let action: String?
@@ -260,7 +234,7 @@ struct ClientsSheet<Content: View>: View {
         .sensoryFeedback(.error, trigger: progress.notice) { _, notice in notice != nil }
         .task(id: done) {
             guard done != nil, !stays else { return }
-            try? await Task.sleep(for: Self.confirmedFor)
+            try? await Task.sleep(for: .seconds(Motion.confirmationHold))
             guard !Task.isCancelled else { return }
             onDone()
             dismiss()
@@ -313,8 +287,8 @@ struct ClientsSheet<Content: View>: View {
         .overlay(alignment: .top) {
             Palette.separator.color.frame(height: 1 / displayScale)
         }
-        .animation(.easeOut(duration: 0.2), value: notice)
-        .animation(.easeOut(duration: 0.2), value: warning)
+        .motion(Motion.noticeIn, value: notice)
+        .motion(Motion.noticeIn, value: warning)
         .announces(notice)
     }
 }
@@ -380,7 +354,7 @@ struct ClientsField: View {
                 .accessibilityHint(Text(verbatim: problem ?? ""))
             if let problem { ClientsProblem(text: problem) }
         }
-        .animation(.easeOut(duration: 0.2), value: problem)
+        .motion(Motion.noticeIn, value: problem)
         .onChange(of: text) { _, new in
             // A field that wraps takes Return as a new line, and only a note has lines.
             if kind != .lines, new.contains(where: \.isNewline) {
@@ -440,7 +414,6 @@ struct ClientsDateField: View {
     var problem: String?
 
     @State private var isOpen = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static var calendar: Calendar {
         var calendar = CalendarDay.calendar
@@ -497,8 +470,8 @@ struct ClientsDateField: View {
             .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
             if let problem { ClientsProblem(text: problem) }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: isOpen)
-        .animation(.easeOut(duration: 0.2), value: problem)
+        .motion(Motion.row, value: isOpen)
+        .motion(Motion.noticeIn, value: problem)
     }
 
     @ViewBuilder private var picker: some View {
@@ -682,6 +655,8 @@ struct ClientsLines: View {
         let text: String
         var tone: LineTone = .quiet
         var isPlain = false
+        /// A phone number: one line, a little smaller where the largest text would break it.
+        var isWhole = false
     }
 
     let title: String
@@ -698,6 +673,8 @@ struct ClientsLines: View {
                     .font(.subheadline)
                     .monospacedDigit()
                     .foregroundStyle(line.isPlain ? Palette.text.color : line.tone.color)
+                    .lineLimit(line.isWhole ? 1 : nil)
+                    .minimumScaleFactor(line.isWhole ? 0.6 : 1)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -709,7 +686,6 @@ struct ClientsLines: View {
 struct ClientsRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
     @ViewBuilder let row: (Item) -> Row
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
         self.items = items
@@ -726,7 +702,7 @@ struct ClientsRows<Item: Identifiable, Row: View>: View {
                 .transition(.opacity)
             }
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.26), value: items.map(\.id))
+        .motion(Motion.row, value: items.map(\.id))
     }
 }
 
@@ -734,6 +710,10 @@ struct ClientsRows<Item: Identifiable, Row: View>: View {
 struct ClientsHeldRows: View {
     let count: Int
     let label: LocalizedStringKey
+    /// How many lines of text each row has once it is read.
+    var lines = 2
+    /// Ends in the line with the ways to reach a person.
+    var hasWays = false
     @State private var isDim = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -741,12 +721,20 @@ struct ClientsHeldRows: View {
         EntryCard {
             ForEach(0..<count, id: \.self) { index in
                 if index > 0 { EntryDivider() }
-                VStack(alignment: .leading, spacing: Metrics.space8) {
-                    bar(width: 180)
-                    bar(width: 112)
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(0..<lines, id: \.self) { line in
+                        bar(width: line == 0 ? 180 : 112)
+                            .font(line == 0 ? .headline : .subheadline)
+                    }
+                    if hasWays {
+                        bar(width: 240)
+                            .font(.body)
+                            .frame(minHeight: Metrics.minimumTarget)
+                    }
                 }
                 .padding(.horizontal, Metrics.space16)
-                .padding(.vertical, Metrics.space16)
+                .padding(.top, Metrics.space12)
+                .padding(.bottom, hasWays ? Metrics.space4 : Metrics.space12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -758,11 +746,16 @@ struct ClientsHeldRows: View {
         }
     }
 
+    /// Takes the height of a line of text, whatever its size.
     private func bar(width: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(Palette.fill.color)
-            .opacity(isDim ? 0.45 : 1)
-            .frame(width: width, height: 14)
+        Text(verbatim: " ")
+            .frame(maxWidth: width, alignment: .leading)
+            .overlay {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Palette.fill.color)
+                    .opacity(isDim ? 0.45 : 1)
+                    .frame(height: 14)
+            }
     }
 }
 
