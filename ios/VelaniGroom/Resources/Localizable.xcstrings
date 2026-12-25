@@ -6595,6 +6595,16 @@
         }
       }
     },
+    "Search by owner, pet or phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busque por dueño, mascota o teléfono."
+          }
+        }
+      }
+    },
     "Search clients" : {
       "localizations" : {
         "es" : {
