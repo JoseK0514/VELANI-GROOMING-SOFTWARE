@@ -1,1 +1,293 @@
 /* Layout for money at pickup and handing a pet over. Colors, type and shared parts live in globals.css. */
+
+.money-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+/* The space between fields belongs to what opens, so a closed one leaves no gap. */
+.money-part {
+  display: flex;
+  flex-direction: column;
+}
+
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.reveal.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.reveal-inside {
+  /* Room inside the clipped edge, so a focus ring is never cut. */
+  margin: 0 -3px;
+  padding: 0 3px;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.reveal-inside > * {
+  margin-top: var(--space-12);
+}
+.reveal-inside > .reveal {
+  margin-top: 0;
+}
+/* A card would otherwise shrink and hide its last row when its words wrap. */
+.reveal-inside > *,
+.money-asked > *,
+.money-part > * {
+  flex: none;
+}
+.reveal-inside > :last-child:not(.reveal) {
+  margin-bottom: 3px;
+}
+
+.amount,
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-12);
+  min-height: var(--control);
+  padding: 0 var(--space-16);
+}
+.amount label,
+.choice label {
+  flex: 1 1 auto;
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-8);
+}
+.amount-value {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.amount-value input {
+  max-width: 9rem;
+  min-height: var(--control);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: right;
+}
+.amount-value input::placeholder {
+  color: var(--secondary);
+}
+.amount-value input:focus-visible {
+  outline: none;
+}
+.amount:focus-within {
+  box-shadow: inset 0 0 0 2px var(--accent-text);
+  border-radius: var(--radius);
+}
+
+.money-problem {
+  flex-basis: 100%;
+  color: var(--danger);
+  font: var(--sub);
+}
+.amount .money-problem:not(:empty) {
+  padding-bottom: var(--space-12);
+}
+.money-asked {
+  display: flex;
+  flex-direction: column;
+}
+.money-asked > .money-problem:not(:empty) {
+  margin: var(--space-8) var(--space-4) 0;
+}
+
+.choice {
+  position: relative;
+}
+.choice select {
+  flex: 0 1 auto;
+  /* As wide as the choice it shows, where the browser can. */
+  field-sizing: content;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--target);
+  margin-left: auto;
+  padding: 0 1.25rem 0 0;
+  border: 0;
+  border-radius: var(--space-8);
+  background: none;
+  appearance: none;
+  color: var(--accent-text);
+  text-align: right;
+  text-align-last: right;
+}
+.choice option {
+  color: var(--text);
+  background: var(--card);
+}
+.choice .arrow {
+  position: absolute;
+  right: var(--space-16);
+  transform: rotate(90deg);
+  pointer-events: none;
+}
+
+.money-said {
+  margin-top: var(--space-12);
+}
+/* A card cuts what leaves its edge, so the ring is drawn inside the row. */
+.money-form .card :focus-visible,
+.money-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.money-link {
+  align-self: flex-start;
+  text-align: left;
+}
+.money-left {
+  font: var(--body);
+}
+.money-left.warning {
+  color: var(--caution);
+  font: var(--headline);
+}
+.money-left-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.money-left-label svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.money-owed {
+  font: var(--headline);
+}
+.money-owed dt {
+  color: var(--text);
+}
+
+.money-row {
+  align-items: flex-start;
+}
+.money-row > .arrow {
+  align-self: center;
+}
+.money-row .row-main {
+  overflow-wrap: anywhere;
+}
+.money-row .money-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.money-row .money-amount {
+  flex: none;
+  font: var(--body);
+}
+.money-row.undone .money-amount,
+.money-row.undone strong {
+  color: var(--secondary);
+  text-decoration: line-through;
+}
+.money-row .undone-by {
+  color: var(--caution);
+}
+
+.money-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-16);
+  min-height: var(--control);
+  padding: var(--space-12) var(--space-16);
+}
+.money-progress > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.money-progress > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-left: auto;
+}
+.money-progress .paw {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    transition:
+      grid-template-rows 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.18s ease-out,
+      visibility 0.24s;
+  }
+  .money-note {
+    animation: money-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .arrived {
+    animation: money-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .money-done svg > * {
+    stroke-dasharray: 1;
+    animation: money-draw 0.32s ease-out both;
+  }
+  .money-done svg > :last-child {
+    animation-delay: 0.24s;
+  }
+  .money-row strong,
+  .money-row .money-amount {
+    transition: color 0.24s ease-out;
+  }
+  .leaving dialog.sheet[open] {
+    animation: money-sheet-out 0.2s ease-in both;
+  }
+  .leaving dialog.sheet[open]::backdrop {
+    animation: money-out 0.2s ease-in both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .money-note,
+  .arrived {
+    animation: fade-in 0.2s ease-out;
+  }
+  .leaving dialog.sheet[open],
+  .leaving dialog.sheet[open]::backdrop {
+    animation: money-out 0.2s ease-in both;
+  }
+}
+@keyframes money-in {
+  from {
+    transform: translateY(0.5rem);
+    opacity: 0;
+  }
+}
+@keyframes money-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes money-sheet-out {
+  to {
+    transform: translateY(1.5rem);
+    opacity: 0;
+  }
+}
+@keyframes money-out {
+  to {
+    opacity: 0;
+  }
+}

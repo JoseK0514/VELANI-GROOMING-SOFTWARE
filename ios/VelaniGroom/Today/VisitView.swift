@@ -35,6 +35,7 @@ struct VisitView: View {
                         missing(detail)
                     }
                     booked(visit)
+                    VisitMoneyView(model: model, staff: staff, zone: zone)
                 }
                 if let detail = model.detail {
                     if !detail.contacts.isEmpty, detail.visit.status != .ready {
@@ -84,6 +85,7 @@ struct VisitView: View {
             .presentationDetents(sheet == .price || typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
             .presentationDragIndicator(.visible)
         }
+        .modifier(MoneySheets(model: model, staff: staff, zone: zone))
         .sensoryFeedback(.success, trigger: model.saves)
         .sensoryFeedback(trigger: model.trouble) { _, trouble in trouble == nil ? nil : .error }
         .onChange(of: model.saves) {
@@ -115,6 +117,8 @@ struct VisitView: View {
             ) {
                 if let step { take(step) }
             }
+        } else {
+            MoneyFoot(model: model, staff: staff, zone: zone)
         }
     }
 
@@ -168,7 +172,6 @@ struct VisitView: View {
     private func notYet(_ status: VisitStatus) -> String? {
         switch status {
         case .scheduled: String(localized: "Cancelling, moving and no-shows are not on the phone yet.")
-        case .ready: String(localized: "Pickup and payment are not on the phone yet.")
         default: nil
         }
     }

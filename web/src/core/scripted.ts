@@ -182,6 +182,16 @@ export class ScriptedSalon implements SalonAPI {
     this.details.set(detail.visit.id, detail);
   }
 
+  /** Changes a visit the way a step does, so the day shows it too. */
+  change(visitId: string, work: (detail: VisitDetail) => VisitDetail): VisitDetail | undefined {
+    const detail = this.details.get(visitId);
+    if (!detail) return undefined;
+    const changed = work(detail);
+    this.details.set(visitId, changed);
+    this.moved.add(visitId);
+    return changed;
+  }
+
   /** The day every location answers with, whatever the date, or one location's day. */
   setDay(day: SalonDay, locationId?: string): void {
     if (locationId) this.days.set(locationId, day);

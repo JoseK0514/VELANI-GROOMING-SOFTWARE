@@ -157,6 +157,8 @@ struct VisitDetail: Equatable, Sendable {
     var cancellationReason: String?
     /// What was booked, each with the range quoted for this pet.
     var services: [BookedService] = []
+    /// What was paid so far, and who took the pet.
+    var money: VisitMoney?
 }
 
 /// One service on a visit and the range it was quoted at when it was booked.

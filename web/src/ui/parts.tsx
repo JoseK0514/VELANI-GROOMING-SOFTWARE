@@ -350,11 +350,14 @@ export function Sheet({
   info,
   onAct,
   onClose,
+  closeTitle,
   children,
 }: {
   title: string;
   text?: string;
   action: string;
+  /** Replaces "Cancel" once something in the dialog was saved. */
+  closeTitle?: string;
   canAct?: boolean;
   working?: string;
   notice?: Notice;
@@ -393,7 +396,7 @@ export function Sheet({
       >
         <div className="sheet-head">
           <LinkButton onClick={onClose} disabled={working !== undefined}>
-            {t("Cancel")}
+            {closeTitle ?? t("Cancel")}
           </LinkButton>
           {info ? <InfoButton info={info} /> : null}
         </div>

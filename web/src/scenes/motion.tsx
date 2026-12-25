@@ -124,7 +124,8 @@ function Moving() {
 /** The app as somebody meets it whose first sign-in this device has not seen, unless `memory` has. */
 function newPerson(some: Partial<Person>, memory: Memory = new PlainMemory()): ReactNode {
   const person = sample.person(some);
-  const session = new Session(new ScriptedAccount(person), world(person).salon, memory, { kind: "signedIn", person });
+  const { salon, session: madeUp } = world(person);
+  const session = new Session(new ScriptedAccount(person), salon, memory, { kind: "signedIn", person }, madeUp.desk);
   return <Screens session={session} router={new Router("/today")} memory={memory} />;
 }
 
