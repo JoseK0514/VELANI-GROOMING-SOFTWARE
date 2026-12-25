@@ -22,6 +22,7 @@ name="${E2E_DATABASE:-velani_e2e}"
 database="${owner%/*}/$name"
 api_port="${API_PORT:-3200}"
 web_port="${WEB_PORT:-3101}"
+files_port="${FILES_PORT:-$((web_port + 200))}"
 shared="made-up-for-this-run-only-0123456789"
 
 psql "$owner" -q -c "drop database if exists $name" -c "create database $name"
@@ -30,20 +31,24 @@ psql "$owner" -q -c "drop database if exists $name" -c "create database $name"
 
 set -m
 stop() {
-  kill -- -"${api_pid:-0}" -"${web_pid:-0}" 2>/dev/null || true
+  kill -- -"${files_pid:-0}" -"${api_pid:-0}" -"${web_pid:-0}" 2>/dev/null || true
 }
 trap stop EXIT
 
+node "$here/fileStandIn.mjs" "$files_port" "http://localhost:$web_port" > "$work/files.log" 2>&1 &
+files_pid=$!
 (cd "$backend" && exec env \
   DATABASE_URL="postgres://velani_app:velani_app@localhost:5432/$name" \
   AUTH_DATABASE_URL="postgres://velani_auth:velani_auth@localhost:5432/$name" \
   AUTH_SECRET="$shared" WEB_PROXY_SECRET="$shared" \
   RESEND_API_KEY="none" SIGN_IN_EMAIL_FROM="VELANI <local@example.test>" \
+  FILES_ENDPOINT="http://localhost:$files_port" FILES_REGION="local" FILES_BUCKET="made-up" \
+  FILES_ACCESS_KEY_ID="made-up" FILES_SECRET_ACCESS_KEY="$shared" \
   CAPTURE_FILE="$work/mail.json" NODE_OPTIONS="--require $here/emailStandIn.cjs" \
   npx next start -p "$api_port") > "$work/api.log" 2>&1 &
 api_pid=$!
 (cd "$web" && exec env API_ORIGIN="http://localhost:$api_port" WEB_PROXY_SECRET="$shared" \
-  npx next start -p "$web_port") > "$work/web.log" 2>&1 &
+  FILES_ORIGIN="http://localhost:$files_port" npx next start -p "$web_port") > "$work/web.log" 2>&1 &
 web_pid=$!
 
 for _ in $(seq 1 60); do
