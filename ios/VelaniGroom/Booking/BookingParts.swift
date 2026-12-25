@@ -361,69 +361,19 @@ private struct TimeChipStyle: ButtonStyle {
 
 // MARK: Saved, and not read
 
-/// A circle and a check that draw themselves once, when the server has saved something.
-struct BookedCheck: View {
-    var size: CGFloat = 22
-
-    @State private var isDrawn = false
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let side = size * textScale
-        let line = StrokeStyle(lineWidth: side * 0.075, lineCap: .round, lineJoin: .round)
-        let end: CGFloat = isDrawn || reduceMotion ? 1 : 0
-        ZStack {
-            Circle()
-                .inset(by: side * 0.125)
-                .trim(from: 0, to: end)
-                .stroke(style: line)
-                .rotationEffect(.degrees(-90))
-                .animation(.easeOut(duration: 0.42), value: isDrawn)
-            CheckLine()
-                .trim(from: 0, to: end)
-                .stroke(style: line)
-                .animation(.easeOut(duration: 0.24).delay(0.28), value: isDrawn)
-        }
-        .foregroundStyle(Palette.positive.color)
-        .frame(width: side, height: side)
-        .opacity(reduceMotion && !isDrawn ? 0 : 1)
-        .animation(.easeOut(duration: 0.2), value: isDrawn)
-        .onAppear { isDrawn = true }
-        .accessibilityHidden(true)
-    }
-}
-
-private struct CheckLine: Shape {
-    func path(in rect: CGRect) -> Path {
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: rect.minX + rect.width * x / 24, y: rect.minY + rect.height * y / 24)
-        }
-        var path = Path()
-        path.move(to: point(8, 12.4))
-        path.addLine(to: point(10.7, 15.1))
-        path.addLine(to: point(16, 9.6))
-        return path
-    }
-}
-
 /// What the server just saved, in words that name it.
 struct SavedNote: View {
     let notice: Notice
 
     var body: some View {
-        HStack(alignment: .top, spacing: Metrics.space8) {
-            BookedCheck()
-            Text("\(Text(verbatim: notice.head).fontWeight(.semibold)) \(Text(verbatim: notice.detail).foregroundStyle(Palette.secondaryText.color))")
-                .foregroundStyle(Palette.text.color)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .font(.body)
-        .padding(.horizontal, Metrics.space16)
-        .padding(.vertical, Metrics.space12)
-        .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
+        Text("\(Text(verbatim: notice.head).fontWeight(.semibold)) \(Text(verbatim: notice.detail).foregroundStyle(Palette.secondaryText.color))")
+            .foregroundStyle(Palette.text.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.body)
+            .padding(.horizontal, Metrics.space16)
+            .padding(.vertical, Metrics.space12)
+            .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
     }
 }
 

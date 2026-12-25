@@ -359,25 +359,22 @@ private struct AlreadyBooked: View {
             EntryCard {
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                     if index > 0 { EntryDivider() }
-                    HStack(alignment: .top, spacing: Metrics.space12) {
-                        BookedCheck()
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: entry.pet.name)
-                                .font(.headline)
-                                .foregroundStyle(Palette.text.color)
-                            Group {
-                                if let visit = entry.saved?.visit {
-                                    Text(verbatim: BookingWords.whenAndWho(visit, in: zone))
-                                }
-                                if entry.wasSavedBefore {
-                                    Text("The first try had been saved, so this is the time it has.")
-                                }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: entry.pet.name)
+                            .font(.headline)
+                            .foregroundStyle(Palette.text.color)
+                        Group {
+                            if let visit = entry.saved?.visit {
+                                Text(verbatim: BookingWords.whenAndWho(visit, in: zone))
                             }
-                            .font(.subheadline)
-                            .foregroundStyle(Palette.secondaryText.color)
+                            if entry.wasSavedBefore {
+                                Text("The first try had been saved, so this is the time it has.")
+                            }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.secondaryText.color)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Metrics.space16)
                     .padding(.vertical, Metrics.space12)
                     .accessibilityElement(children: .combine)

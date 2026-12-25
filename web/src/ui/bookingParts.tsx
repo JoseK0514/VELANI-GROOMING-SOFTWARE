@@ -197,24 +197,11 @@ export function Times({
   );
 }
 
-/** A circle and a check that draw themselves once, when the server has saved something. */
-export function DrawnCheck({ large = false }: { large?: boolean }) {
-  return (
-    <svg className={`drawn-check${large ? " large" : ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" pathLength="1" />
-      <path d="m8 12.4 2.7 2.7L16 9.6" pathLength="1" />
-    </svg>
-  );
-}
-
 /** What the server just saved, in words that name it. */
 export function SavedNote({ notice }: { notice: Notice }) {
   return (
     <p className="saved-note" role="status">
-      <DrawnCheck />
-      <span>
-        <strong>{notice.head}</strong> <span className="detail">{notice.detail}</span>
-      </span>
+      <strong>{notice.head}</strong> <span className="detail">{notice.detail}</span>
     </p>
   );
 }

@@ -195,7 +195,7 @@ struct SheetPage<Content: View>: View {
     var info: ScreenInfo?
     /// The way out without saving.
     var closeTitle: String
-    /// Everything is saved, so a tick stands over the title and the main button is the only one.
+    /// Everything is saved, so the main button is the only one.
     var isSaved = false
     /// The part of the page to bring into view, by its `id`. The title is `SheetPart.title`.
     var showing: String?
@@ -237,10 +237,6 @@ struct SheetPage<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.space24) {
                     VStack(alignment: .leading, spacing: Metrics.space4) {
-                        if isSaved {
-                            BookedCheck(size: 48)
-                                .padding(.top, Metrics.space24)
-                        }
                         Text(verbatim: title)
                             .font(.title2)
                             .fontWeight(.bold)
@@ -253,6 +249,7 @@ struct SheetPage<Content: View>: View {
                         }
                     }
                     .padding(.horizontal, Metrics.space4)
+                    .padding(.top, isSaved ? Metrics.space24 : 0)
                     .id(SheetPart.title)
                     content
                 }

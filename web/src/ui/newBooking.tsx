@@ -11,7 +11,7 @@ import { nameIn } from "@/core/salon";
 import type { Session } from "@/core/session";
 import { currentLanguage, t } from "@/core/words";
 import { type AddClientScreen, addClientScreen } from "./bookingHook";
-import { Days, DrawnCheck, MissingSetup, Times, Unread } from "./bookingParts";
+import { Days, MissingSetup, Times, Unread } from "./bookingParts";
 import { Arrow } from "./icons";
 import type { ScreenInfo } from "./info";
 import { AmountStepper, CheckRow, Fact, GroupTitle, LinkButton, PickGroup, Sheet, useModel, WorkingLine } from "./parts";
@@ -97,7 +97,6 @@ export function NewBooking({ session, salon, model: given, onClose, addClient: A
       onClose={close}
       closeTitle={model.isDone ? null : booked.length > 0 ? t("Close") : t("Cancel")}
       info={model.needsDeposit && !model.isDone ? aboutDeposit() : undefined}
-      mark={model.isDone ? <DrawnCheck large /> : undefined}
     >
       <div className="booking" ref={body} inert={model.working !== undefined}>
         {model.isDone ? (
@@ -257,7 +256,6 @@ function Already({ model, zone }: { model: BookingModel; zone: string }) {
         {model.pets.flatMap(({ pet, saved, wasSavedBefore }) =>
           saved ? (
             <li className="booked-row" key={pet.id}>
-              <DrawnCheck />
               <span className="row-main">
                 <strong>{pet.name}</strong>
                 <span className="quiet">{whenAndWho(saved.visit, zone)}</span>
