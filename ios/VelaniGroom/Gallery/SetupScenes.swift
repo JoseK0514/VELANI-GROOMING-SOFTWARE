@@ -223,7 +223,7 @@ enum SetupScenes {
 }
 
 /// What a made-up salon has set up. Nobody here is real.
-private enum SampleSetup {
+enum SampleSetup {
     private static let week = [1, 2, 3, 4, 5]
     private static let everyService = ["scene-groom", "scene-bath", "scene-nails"]
 
