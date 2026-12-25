@@ -14,8 +14,8 @@ export default async function booking({ walk, open, desktop, phone }) {
     await page.getByRole("button", { name: /^Rocky/ }).waitFor();
     await page.keyboard.press("ArrowLeft");
     await heading(page, "Thursday, December 24");
-    const day = await page.evaluate(() => document.activeElement?.getAttribute("data-day"));
-    if (day !== "2026-12-24") throw new Error(`the focus is on ${day}`);
+    // The focus follows on the next frame.
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-day") === "2026-12-24");
   });
 
   await walk("calendar: the month is one press away, and so is today", desktop, async (page) => {
