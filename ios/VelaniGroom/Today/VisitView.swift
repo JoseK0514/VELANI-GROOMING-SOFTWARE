@@ -45,6 +45,7 @@ struct VisitView: View {
                     }
                     booked(visit)
                     VisitChangesView(visit: model, zone: zone, start: changes)
+                    VisitMoneyView(model: model, staff: staff, zone: zone)
                 }
                 if let detail = model.detail {
                     if !detail.contacts.isEmpty, detail.visit.status != .ready {
@@ -94,6 +95,7 @@ struct VisitView: View {
             .presentationDetents(sheet == .price || typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
             .presentationDragIndicator(.visible)
         }
+        .modifier(MoneySheets(model: model, staff: staff, zone: zone))
         .sensoryFeedback(.success, trigger: model.saves)
         .sensoryFeedback(trigger: model.trouble) { _, trouble in trouble == nil ? nil : .error }
         .onChange(of: model.saves) {
@@ -125,6 +127,8 @@ struct VisitView: View {
             ) {
                 if let step { take(step) }
             }
+        } else {
+            MoneyFoot(model: model, staff: staff, zone: zone)
         }
     }
 
@@ -153,7 +157,7 @@ struct VisitView: View {
         if model.trouble?.isOvertaken == false { model.dismissTrouble() }
     }
 
-    /// The smaller steps, and what the phone cannot do yet.
+    /// The smaller steps.
     @ViewBuilder
     private func more(_ visit: DayVisit) -> some View {
         if model.canChangePrice || model.canUndoCheckIn {
@@ -166,19 +170,6 @@ struct VisitView: View {
                 }
             }
             .disabled(model.working != nil)
-        }
-        if let line = notYet(visit.status) {
-            Text(verbatim: line)
-                .font(.footnote)
-                .foregroundStyle(Palette.secondaryText.color)
-                .padding(.horizontal, Metrics.space4)
-        }
-    }
-
-    private func notYet(_ status: VisitStatus) -> String? {
-        switch status {
-        case .ready: String(localized: "Pickup and payment are not on the phone yet.")
-        default: nil
         }
     }
 

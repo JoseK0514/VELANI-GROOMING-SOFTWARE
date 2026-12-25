@@ -60,8 +60,8 @@ struct NewBookingView: View {
             canAct: model.isDone || model.canSend,
             working: model.sendingLine,
             notice: model.isDone ? nil : notice,
-            info: model.needsDeposit && !model.isDone ? aboutDeposit : nil,
             closeTitle: booked.isEmpty ? String(localized: "Cancel") : String(localized: "Close"),
+            info: model.needsDeposit && !model.isDone ? aboutDeposit : nil,
             isSaved: model.isDone,
             showing: showing,
             onAct: act

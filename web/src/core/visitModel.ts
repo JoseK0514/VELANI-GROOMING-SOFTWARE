@@ -2,6 +2,7 @@ import type { Membership } from "./account";
 import { type Failure, failureOf } from "./failure";
 import { newId } from "./http";
 import { Model } from "./model";
+import { PaymentsModel, type PaymentsStart } from "./paymentsModel";
 import type {
   AcceptedPrice,
   Attempt,
@@ -49,6 +50,7 @@ export interface VisitStart {
   working?: Work;
   trouble?: Trouble;
   surcharges?: Surcharge[];
+  payments?: PaymentsStart;
   now?: () => Date;
   /** Tells Today that the visit moved, so its list is right at once. */
   onChange?: (visit: DayVisit) => void;
@@ -77,6 +79,10 @@ export class VisitModel extends Model {
   surchargesFailure: Failure | undefined;
   /** How many steps the server has confirmed from this screen. */
   saves = 0;
+  /** The money on this visit, and handing the pet over. */
+  readonly payments: PaymentsModel;
+  /** How many times another part of the screen brought a newer visit. */
+  private taken = 0;
 
   readonly now: () => Date;
   private readonly onChange: (visit: DayVisit) => void;
@@ -98,6 +104,7 @@ export class VisitModel extends Model {
     this.surcharges = start.surcharges;
     this.now = start.now ?? (() => new Date());
     this.onChange = start.onChange ?? (() => {});
+    this.payments = new PaymentsModel(session, salon, this, { now: this.now, ...start.payments });
   }
 
   async load(): Promise<void> {
@@ -105,7 +112,10 @@ export class VisitModel extends Model {
     this.isLoading = true;
     this.changed();
     try {
-      this.show(await this.session.salon.visit(this.visitId, this.salon.businessId));
+      const taken = this.taken;
+      const fresh = await this.session.salon.visit(this.visitId, this.salon.businessId);
+      // An answer that left before newer money was saved would hide that money.
+      if (taken === this.taken) this.show(fresh);
       this.failure = undefined;
     } catch (error) {
       const failure = failureOf(error);
@@ -213,11 +223,11 @@ export class VisitModel extends Model {
     }
   }
 
-  /** Shows the visit as the server last described it, after a booking change saved elsewhere. */
+  /** Shows a visit that another part of the screen read or changed, and tells Today. */
   take(fresh: VisitDetail): void {
-    this.show(fresh);
+    this.taken += 1;
     this.failure = undefined;
-    this.saves += 1;
+    this.show(fresh);
     this.changed();
   }
 

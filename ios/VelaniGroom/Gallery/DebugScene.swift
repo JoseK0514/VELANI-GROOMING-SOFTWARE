@@ -204,6 +204,7 @@ enum DebugScene: String, CaseIterable {
         detail: VisitDetail? = nil,
         working: VisitModel.Work? = nil,
         trouble: VisitModel.Trouble? = nil,
+        payments: PaymentsModel.Start = PaymentsModel.Start(),
         opening sheet: VisitSheet? = nil
     ) -> some View {
         let session = Self.session(Self.person(salons: [membership]), salon: salon, desk: desk)
@@ -216,7 +217,8 @@ enum DebugScene: String, CaseIterable {
                     known: visit,
                     detail: detail,
                     working: working,
-                    trouble: trouble
+                    trouble: trouble,
+                    payments: payments
                 ),
                 zone: SampleDay.location.timeZone,
                 staff: SampleDay.staff,

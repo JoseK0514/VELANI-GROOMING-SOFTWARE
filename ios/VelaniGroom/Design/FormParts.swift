@@ -148,6 +148,8 @@ struct ActionBar: View {
     var notice: Notice?
     /// A notice about someone else's change asks the person to look. Any other is a failure.
     var noticeIsReview = false
+    /// What the server just confirmed.
+    var done: Notice?
     var action: () -> Void = {}
 
     @Environment(\.displayScale) private var displayScale
@@ -157,6 +159,13 @@ struct ActionBar: View {
             if let notice, working == nil {
                 StatusNote(noticeIsReview ? .review : .failed, notice: notice)
                     .padding(.horizontal, Metrics.space4)
+                    // Any larger and a note in the bar covers the page it is about.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            }
+            if let done, working == nil {
+                DoneNote(notice: done)
+                    .padding(.horizontal, Metrics.space4)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             if let working {
                 WorkingLine(verbatim: working)
@@ -192,9 +201,9 @@ struct SheetPage<Content: View>: View {
     var canAct = true
     var working: String?
     var notice: Notice?
+    /// Replaces "Cancel" once something in the sheet was saved.
+    let closeTitle: String?
     var info: ScreenInfo?
-    /// The way out without saving.
-    var closeTitle: String
     /// Everything is saved, so the main button is the only one.
     var isSaved = false
     /// The part of the page to bring into view, by its `id`. The title is `SheetPart.title`.
@@ -211,8 +220,8 @@ struct SheetPage<Content: View>: View {
         canAct: Bool = true,
         working: String? = nil,
         notice: Notice? = nil,
+        closeTitle: String? = nil,
         info: ScreenInfo? = nil,
-        closeTitle: String = String(localized: "Cancel"),
         isSaved: Bool = false,
         showing: String? = nil,
         onAct: @escaping () -> Void,
@@ -224,8 +233,8 @@ struct SheetPage<Content: View>: View {
         self.canAct = canAct
         self.working = working
         self.notice = notice
-        self.info = info
         self.closeTitle = closeTitle
+        self.info = info
         self.isSaved = isSaved
         self.showing = showing
         self.onAct = onAct
@@ -270,7 +279,7 @@ struct SheetPage<Content: View>: View {
             .toolbar {
                 if !isSaved {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(closeTitle) { dismiss() }
+                        Button(closeTitle ?? String(localized: "Cancel")) { dismiss() }
                             .tint(Palette.accentText.color)
                             .disabled(working != nil)
                     }

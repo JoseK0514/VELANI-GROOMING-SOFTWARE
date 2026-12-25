@@ -367,7 +367,7 @@ export function Sheet({
   onAct: () => void;
   onClose: () => void;
   children?: ReactNode;
-  /** What the way out is called. Null leaves only the main button. */
+  /** Replaces "Cancel", once something was saved for one. Null leaves only the main button. */
   closeTitle?: string | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);

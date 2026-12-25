@@ -58,6 +58,9 @@ const appointment = (id: string) => ({
   services: [],
   priceAcceptances: [],
   cancellationReason: null,
+  payments: [],
+  balance: { chargeCents: 0, paidCents: 0, tipCents: 0, refundedCents: 0, dueCents: 0, paymentStatus: "unpaid" },
+  release: null,
   requirements: { missingAgreements: [], missingDocuments: [] },
 });
 const attempt = { key: "try-1", at: at(thursday, 8) };

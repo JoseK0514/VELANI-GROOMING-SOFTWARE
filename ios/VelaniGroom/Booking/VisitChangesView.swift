@@ -48,6 +48,7 @@ struct VisitChangesView: View {
             .animation(.booking, value: trouble)
             .announces(notice)
             .saysSaved(saved?.savedNotice(shown, in: zone))
+            .sensoryFeedback(trigger: saved) { _, saved in saved == nil ? nil : .success }
             .sensoryFeedback(trigger: model.trouble) { _, trouble in trouble == nil ? nil : .error }
             .sheet(item: $sheet, onDismiss: closed) { sheet in
                 page(sheet, shown)
