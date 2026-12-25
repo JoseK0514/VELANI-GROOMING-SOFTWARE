@@ -214,10 +214,13 @@ a {
   display: block;
   line-height: 0;
 }
-/* It grows with the text, until it would crowd the narrowest page. */
+/* It grows with the text, until it would crowd the narrowest page. The file has an empty border,
+   which takes no room here, so the lettering lines up with the words below it. */
 .wordmark img {
+  --logo: min(7.75rem, 38vw);
   width: auto;
-  height: min(2.75rem, 18vw);
+  height: var(--logo);
+  margin: calc(var(--logo) * -0.047) calc(var(--logo) * -0.071) calc(var(--logo) * -0.056);
 }
 .brand-symbol {
   display: none;
@@ -984,9 +987,13 @@ dialog.ask .link {
   }
   .brand-symbol {
     display: block;
-    width: 2rem;
-    height: 2rem;
+    width: 3rem;
     margin: 0 auto;
+    line-height: 0;
+  }
+  .brand-symbol img {
+    width: 100%;
+    height: auto;
   }
   /* A tablet at the front desk is shared, so the way to change person stays in reach. */
   .side-foot {

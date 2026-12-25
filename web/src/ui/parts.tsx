@@ -6,9 +6,10 @@ import { money } from "@/core/dayWords";
 import { timings } from "@/core/motion";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
-import symbol from "@/brand/Comb-V.svg";
-import logo from "@/brand/Groom-Logo.svg";
-import logoOnDark from "@/brand/Groom-Logo-Reverse.svg";
+import logo from "@/brand/Velani-Groom-Espresso.svg";
+import logoOnDark from "@/brand/Velani-Groom-Ivory.svg";
+import velo from "@/brand/Velo-Espresso.svg";
+import veloOnDark from "@/brand/Velo-Ivory.svg";
 import { Arrow, AttentionIcon, ChosenIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
 import { PawCheck, SavingLine } from "./motion";
@@ -37,7 +38,7 @@ export function Paw({ moving = true, large = false }: { moving?: boolean; large?
 }
 
 /**
- * The official logo: charcoal letters on a light page, ivory on a dark one.
+ * The official logo, Velo over the lettering: espresso on a light page, ivory on a dark one.
  * The files in src/brand are the supplied ones. They are never redrawn or recolored.
  */
 export function Wordmark() {
@@ -49,10 +50,14 @@ export function Wordmark() {
   );
 }
 
-/** The Comb V alone, for a place too narrow for the logo. */
+/** Velo alone, for a place too narrow for the logo. */
 export function BrandSymbol() {
-  // eslint-disable-next-line @next/next/no-img-element -- a small vector file, which needs no resizing
-  return <img className="brand-symbol" src={symbol.src} alt="VELANI Groom" width={symbol.width} height={symbol.height} />;
+  return (
+    <picture className="brand-symbol">
+      <source srcSet={veloOnDark.src} media="(prefers-color-scheme: dark)" />
+      <img src={velo.src} alt="VELANI Groom" width={velo.width} height={velo.height} />
+    </picture>
+  );
 }
 
 /** What the app is doing, in the place of the button that started it. */
