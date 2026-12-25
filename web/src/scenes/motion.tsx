@@ -160,6 +160,9 @@ export const motionScenes: Record<string, () => ReactNode> = {
           <SavingLine working="Checking in Coco" done="Coco is checked in" isDone at={at} />
         </Instant>
       ))}
+      <Instant at={0.36}>
+        <SavingLine working="Handing over Coco" done="Coco handed over." detail="Payment of $1,234.56 saved." isDone at={0.36} />
+      </Instant>
     </Stage>
   ),
   motionCombedLine: () => (

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import * as words from "@/core/dayWords";
 import type { Need, PaymentDraft, PayChoice } from "@/core/paymentsDraft";
 import { someoneElse } from "@/core/paymentsDraft";
@@ -162,24 +162,14 @@ export function MoneyStep({ model, staff, zone }: Given) {
   );
 }
 
-/** The confirmations that were on the screen already. Each check closes once, in the dialog or in the foot of the visit. */
-const shown = new WeakSet<Confirmation>();
-
 /** Said once the server confirmed it: the paw closes into a check beside what was saved. */
 function Confirmed({ done, pet }: { done: Confirmation; pet: string }) {
-  const [plays] = useState(() => !shown.has(done));
-  useEffect(() => {
-    shown.add(done);
-  }, [done]);
   return (
     <div className="money-note">
-      <StatusNote kind="done" notice={doneNotice(done, pet)} plays={plays} />
+      <StatusNote kind="done" notice={doneNotice(done, pet)} />
     </div>
   );
 }
-
-/** Long enough for a dialog to slide away. The same time is in payments.css. */
-const leavingMs = 200;
 
 /** What one of the dialogs shows. They share a frame, so a press that stops changes the inside and nothing slides again. */
 interface View {
@@ -192,92 +182,41 @@ interface View {
   content: ReactNode;
 }
 
-/** The dialogs of payments and pickup. One stays drawn for the moment it takes to leave. */
-export function MoneySheets(given: Given) {
-  const { sheet } = useModel(given.model.payments);
-  const isOpen = sheet !== undefined;
-  const [isThere, setThere] = useState(isOpen);
-  if (isOpen && !isThere) setThere(true);
-  useEffect(() => {
-    if (isOpen) return;
-    const timer = window.setTimeout(() => setThere(false), leavingMs);
-    return () => window.clearTimeout(timer);
-  }, [isOpen]);
-  if (!isThere) return null;
+/** The dialogs of payments and pickup. */
+export function MoneySheets({ model, staff, zone }: Given) {
+  const payments = useModel(model.payments);
+  const { sheet, stuck } = payments;
+  const place = useRef<HTMLDivElement>(null);
+  useShowMissing(place, (sheet?.kind === "refund" ? payments.refund : payments.draft)?.asks ?? 0);
+  const visit = model.visit;
+  if (!sheet || !visit || !model.detail) return null;
+  const given = { payments, staff, isBusy: payments.working !== undefined };
+  const view = stuck
+    ? stuckView({ ...given, plan: stuck, pet: visit.petName })
+    : sheet.kind === "refund"
+      ? refundView(given)
+      : sheet.kind === "entry"
+        ? entryView({ ...given, entryId: sheet.entryId, visitDay: visit.dropOffFrom, zone })
+        : draftView(given);
+  if (!view) return null;
+  const trouble = payments.trouble && !isPast(payments.trouble) ? payments.trouble : undefined;
+  const { content, action, ...frame } = view;
   return (
-    <div className={isOpen ? undefined : "leaving"} inert={!isOpen}>
-      <MoneyDialog {...given} isOpen={isOpen} />
+    <div ref={place}>
+      <Sheet
+        key={sheet.kind}
+        {...frame}
+        action={trouble && trouble.cause.kind !== "paymentsChanged" ? t("Try again") : action}
+        working={payments.working ? moneyWorkLine(payments.working, visit.petName) : undefined}
+        notice={trouble ? moneyNotice(trouble, payments.dueCents, visit.petName, zone) : undefined}
+        onClose={() => void payments.close()}
+      >
+        <div className="money-form" key={stuck ? "stuck" : "form"} inert={payments.working !== undefined}>
+          {content}
+        </div>
+      </Sheet>
     </div>
   );
-}
-
-/** Drawn only while it is open, so what it said stays as it was while it leaves. */
-const MoneyDialog = memo(
-  function MoneyDialog({ model, staff, zone }: Given & { isOpen: boolean }) {
-    const { payments } = model;
-    const { sheet, stuck } = payments;
-    const place = useRef<HTMLDivElement>(null);
-    useSteadyHeight(place, payments.working !== undefined, `${sheet?.kind}`);
-    useShowMissing(place, (sheet?.kind === "refund" ? payments.refund : payments.draft)?.asks ?? 0);
-    const visit = model.visit;
-    if (!sheet || !visit || !model.detail) return null;
-    const given = { payments, staff, isBusy: payments.working !== undefined };
-    const view = stuck
-      ? stuckView({ ...given, plan: stuck, pet: visit.petName })
-      : sheet.kind === "refund"
-        ? refundView(given)
-        : sheet.kind === "entry"
-          ? entryView({ ...given, entryId: sheet.entryId, visitDay: visit.dropOffFrom, zone })
-          : draftView(given);
-    if (!view) return null;
-    const trouble = payments.trouble && !isPast(payments.trouble) ? payments.trouble : undefined;
-    const { content, action, ...frame } = view;
-    return (
-      <div ref={place}>
-        <Sheet
-          key={sheet.kind}
-          {...frame}
-          action={trouble && trouble.cause.kind !== "paymentsChanged" ? t("Try again") : action}
-          working={payments.working ? moneyWorkLine(payments.working, visit.petName) : undefined}
-          notice={trouble ? moneyNotice(trouble, payments.dueCents, visit.petName, zone) : undefined}
-          onClose={() => void payments.close()}
-        >
-          <div className="money-form" key={stuck ? "stuck" : "form"} inert={payments.working !== undefined}>
-            {content}
-          </div>
-        </Sheet>
-      </div>
-    );
-  },
-  (_, next) => !next.isOpen,
-);
-
-/**
- * Keeps a dialog's height while a save runs, and moves it to a new height when
- * its inside changes, so neither the button nor the title jumps.
- */
-function useSteadyHeight(place: RefObject<HTMLElement | null>, isBusy: boolean, frame: string) {
-  const last = useRef<number>(undefined);
-  useEffect(() => {
-    const dialog = place.current?.querySelector("dialog");
-    if (!dialog) return;
-    const watcher = new ResizeObserver(() => (last.current = dialog.offsetHeight));
-    watcher.observe(dialog);
-    return () => {
-      watcher.disconnect();
-      last.current = undefined;
-    };
-  }, [place, frame]);
-  useLayoutEffect(() => {
-    const dialog = place.current?.querySelector("dialog");
-    const from = last.current;
-    if (!dialog || from === undefined) return;
-    dialog.style.minHeight = isBusy ? `${from}px` : "";
-    const to = dialog.offsetHeight;
-    if (Math.abs(to - from) < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    last.current = to;
-    dialog.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
-  });
 }
 
 /** Brings what a press found missing into view, ready to be filled in. */

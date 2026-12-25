@@ -156,7 +156,8 @@ struct MoneyFoot: View {
 
     var body: some View {
         if let visit = model.visit, let payments = model.payments {
-            let isOpen = payments.sheet != nil
+            // What was saved is said once the sheet has left, so its check closes in front of the person.
+            let isOpen = payments.isCovered
             let trouble = payments.trouble.flatMap { !isOpen || $0.isPast ? $0 : nil }
             let done = isOpen ? nil : payments.done
             let title = buttonTitle(payments, pet: visit.petName)
@@ -200,7 +201,7 @@ struct MoneySheets: ViewModifier {
                     set: { isOpen in
                         if !isOpen { Task { await payments.close() } }
                     }
-                )) {
+                ), onDismiss: { payments.uncover() }) {
                     MoneySheet(model: model, payments: payments, staff: staff, zone: zone)
                 }
                 .sensoryFeedback(.success, trigger: payments.saves)

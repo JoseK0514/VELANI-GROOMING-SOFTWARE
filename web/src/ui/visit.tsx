@@ -19,7 +19,7 @@ import { confirmationHold } from "@/core/motion";
 import { doneLine, isOvertaken, methodName, type Notice, outcomeName, troubleNotice, undoReasons, workLine } from "@/core/stepWords";
 import type { MainStep, VisitModel, Work } from "@/core/visitModel";
 import { currentLanguage, t } from "@/core/words";
-import { Arrow, CareIcon } from "./icons";
+import { Arrow, AttentionIcon, CareIcon } from "./icons";
 import { MoneySheets, MoneyStep, VisitMoney } from "./payments";
 import { VisitChanges, type VisitChangesStart } from "./visitChanges";
 import { ActionBar, AmountStepper, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, Owed, PickGroup, type Saving, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
@@ -143,6 +143,8 @@ export function Visit({
           <p className={`status ${status.tone}`}>{status.text}</p>
         </header>
 
+        {visit.status === "ready" && model.detail ? <Contacts detail={model.detail} readyPet={visit.petName} /> : null}
+
         {visit.alerts.length > 0 ? (
           <section className="group">
             <GroupTitle title={t("Handle with care")} />
@@ -164,27 +166,14 @@ export function Visit({
           </section>
         ) : null}
 
-        {visit.status === "ready" && model.detail ? <Contacts detail={model.detail} readyPet={visit.petName} /> : null}
-
-        {model.detail && visit.status === "checked_in" && (model.detail.missingAgreements.length > 0 || model.detail.missingDocuments.length > 0) ? (
+        {model.detail && isWaiting(visit) && missingNames(model.detail).length > 0 ? (
           <section className="group">
             <GroupTitle title={t("Missing")} />
-            <Card>
-              {model.detail.missingAgreements.map((name) => (
-                <p className="plain" key={name.en}>
-                  {nameIn(name, currentLanguage())}
-                </p>
-              ))}
-              {model.detail.missingDocuments.map((kind) => (
-                <p className="plain" key={kind}>
-                  {words.documentName(kind)}
-                </p>
-              ))}
-            </Card>
+            <MissingCard detail={model.detail} />
             <p className="group-note">
               {model.salon.roles.owner
-                ? t("Grooming cannot start until the salon has these. An owner can start without them, with a reason.")
-                : t("Grooming cannot start until the salon has these.")}
+                ? t("Grooming cannot start until the salon has these.")
+                : t("Grooming cannot start until the salon has these. An owner can start without them, with a reason.")}
             </p>
           </section>
         ) : null}
@@ -198,7 +187,7 @@ export function Visit({
             ) : (
               <Fact label={t("Estimate")} value={words.price(visit.quotedFromCents, visit.quotedToCents)} />
             )}
-            {visit.status === "ready" || visit.status === "completed" ? (
+            {visit.isPriceAccepted ? (
               <Fact
                 label={t("Balance")}
                 value={visit.dueCents > 0 ? <Owed cents={visit.dueCents} /> : t("Nothing due")}
@@ -325,6 +314,28 @@ function Contacts({ detail, readyPet }: { detail: VisitDetail; readyPet?: string
       </ul>
       {readyPet ? <p className="group-note">{t("The app does not message clients yet. Call to say %@ is ready.", readyPet)}</p> : null}
     </section>
+  );
+}
+
+/** What the salon still needs matters until grooming starts. */
+const isWaiting = (visit: DayVisit) => visit.status === "scheduled" || visit.status === "checked_in";
+
+const missingNames = (detail: VisitDetail) => [
+  ...detail.missingDocuments.map(words.documentName),
+  ...detail.missingAgreements.map((name) => nameIn(name, currentLanguage())),
+];
+
+/** What the salon still needs before grooming may start. */
+function MissingCard({ detail }: { detail: VisitDetail }) {
+  return (
+    <Card>
+      {missingNames(detail).map((name) => (
+        <p className="missing" key={name}>
+          <AttentionIcon />
+          <span>{name}</span>
+        </p>
+      ))}
+    </Card>
   );
 }
 
@@ -467,11 +478,6 @@ function ReadySheet({ model, visit, zone, onClose }: { model: VisitModel; visit:
   return (
     <Sheet
       title={t("%@ is ready", visit.petName)}
-      text={
-        main
-          ? t("The app does not message clients yet. Call %@ once this is saved.", main.name)
-          : t("The app does not message clients yet. Call the client once this is saved.")
-      }
       action={state.notice ? t("Try again") : t("Mark ready")}
       canAct={!needsReason || reason.trim().length > 0}
       saving={state.saving}
@@ -486,6 +492,11 @@ function ReadySheet({ model, visit, zone, onClose }: { model: VisitModel; visit:
         onChoose={setOutcome}
       />
       {needsReason ? <Field label={t("Reason")} placeholder={t("What happened")} value={reason} onChange={setReason} maxLength={500} /> : null}
+      <p className="group-note">
+        {main
+          ? t("The app does not message clients yet. Call %@ once this is saved.", main.name)
+          : t("The app does not message clients yet. Call the client once this is saved.")}
+      </p>
     </Sheet>
   );
 }
@@ -530,6 +541,7 @@ function StartAnywaySheet({ model, visit, zone, onClose }: { model: VisitModel; 
       onAct={() => void save()}
       onClose={onClose}
     >
+      {model.detail ? <MissingCard detail={model.detail} /> : null}
       <Field label={t("Reason")} placeholder={t("Why grooming can start")} value={reason} onChange={setReason} maxLength={500} focus />
     </Sheet>
   );

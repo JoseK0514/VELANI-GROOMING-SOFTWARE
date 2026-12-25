@@ -125,6 +125,8 @@ final class PaymentsModel {
     }
 
     private(set) var sheet: Sheet?
+    /// True from the moment a sheet opens until it has left the screen, a little after `sheet` is gone.
+    private(set) var isCovered = false
     private(set) var draft: PaymentDraft?
     private(set) var refund: RefundDraft?
     /// What is on its way to the server.
@@ -148,6 +150,7 @@ final class PaymentsModel {
         self.visit = visit
         self.now = now
         sheet = start.sheet
+        isCovered = start.sheet != nil
         draft = start.draft
         refund = start.refund
         working = start.working
@@ -213,6 +216,7 @@ final class PaymentsModel {
     func open(_ sheet: Sheet, staff: [StaffMember]) {
         guard let detail, working == nil else { return }
         done = nil
+        isCovered = true
         if let stuck {
             // Something may have been saved without an answer. That is settled first.
             self.sheet = Self.sheet(for: stuck)
@@ -263,11 +267,18 @@ final class PaymentsModel {
         let owner = visit
         defer { withExtendedLifetime(owner) {} }
         sheet = nil
+        // The sheet said it already. The visit behind it shows the entry and does not say it again.
+        done = nil
         guard stuck != nil else {
             if trouble?.isPast == false { trouble = nil }
             return
         }
         if await read() == nil, sheet == nil { settled() }
+    }
+
+    /// The sheet has left the screen.
+    func uncover() {
+        if sheet == nil { isCovered = false }
     }
 
     // MARK: Saving

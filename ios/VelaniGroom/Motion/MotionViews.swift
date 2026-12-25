@@ -267,36 +267,52 @@ struct PawCheck: View {
 
 /// What is being saved and then what was saved, in the place of the button
 /// that started it. The paw stays where it is while the words change beside it.
+///
+/// What was saved reads the same everywhere: a green check, the first sentence
+/// in bold, and any more in the quieter color, as in `DoneNote`. It starts
+/// where the words of the page start.
 struct SavingLine: View {
     /// Both already in the person's language.
     let working: String
     let done: String
+    /// What else there is to say once it is saved, after those words.
+    var detail: String?
     let isDone: Bool
     var at: Double?
 
     var body: some View {
-        HStack(spacing: Metrics.space12) {
-            PawCheck(isDone: isDone, at: at)
+        HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
+            PawCheck(isDone: isDone, size: 20, at: at)
+                .alignmentGuide(.firstTextBaseline) { mark in mark.height * 0.8 }
             // Both take up room, so the line is as wide as the longer one from the start. The old
             // words are nearly gone before the new ones show, so the two are never read as one.
-            ZStack(alignment: .leading) {
+            ZStack(alignment: .topLeading) {
                 Text(verbatim: working)
                     .opacity(isDone ? 0 : 1)
                     .animation(.linear(duration: isDone ? 0.08 : 0.12).delay(isDone ? 0 : 0.06), value: isDone)
-                Text(verbatim: done)
-                    .fontWeight(.medium)
-                    .foregroundStyle(Palette.positive.color)
+                saved
                     .opacity(isDone ? 1 : 0)
                     .animation(.linear(duration: isDone ? 0.12 : 0.08).delay(isDone ? 0.06 : 0), value: isDone)
             }
+            .font(.body)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Palette.secondaryText.color)
-        .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight)
+        .padding(.horizontal, Metrics.space4)
+        .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: isDone ? done : working))
+        .accessibilityLabel(Text(verbatim: isDone ? spoken : working))
         .onChange(of: isDone) { _, now in
-            if now { AccessibilityNotification.Announcement(done).post() }
+            if now { AccessibilityNotification.Announcement(spoken).post() }
         }
+    }
+
+    private var spoken: String { [done, detail].compactMap(\.self).joined(separator: " ") }
+
+    private var saved: Text {
+        let head = Text(verbatim: done).fontWeight(.semibold).foregroundStyle(Palette.text.color)
+        guard let detail else { return head }
+        return Text("\(head) \(Text(verbatim: detail).foregroundStyle(Palette.secondaryText.color))")
     }
 }
 

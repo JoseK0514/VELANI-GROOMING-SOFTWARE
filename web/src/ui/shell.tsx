@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 import type { Membership } from "@/core/account";
 import { rolesText } from "@/core/dayWords";
 import type { Memory } from "@/core/memory";
@@ -13,7 +13,7 @@ import { SignOut } from "./entry";
 import { CalendarIcon, ListIcon, MoreIcon, PawIcon } from "./icons";
 import { Card, Fact, GroupTitle, LinkButton, useModel, Wordmark } from "./parts";
 import type { PlaceProps } from "./place";
-import type { Route, Router } from "./router";
+import { pathOf, type Route, type Router } from "./router";
 import { Setup, SetupSections } from "./setup";
 import { Today } from "./today";
 
@@ -23,6 +23,24 @@ const places: { place: Route["place"]; icon: ReactNode; title: () => string }[] 
   { place: "clients", icon: <PawIcon />, title: () => t("Clients") },
   { place: "more", icon: <MoreIcon />, title: () => t("More") },
 ];
+
+/**
+ * A page that is opened starts at its top, and going back shows the list where
+ * it was left. The clients keep their own places.
+ */
+function useKeptPlaces(path: string): void {
+  const seen = useRef(new Map<string, number>());
+  const last = useRef(path);
+  useLayoutEffect(() => {
+    const places = seen.current;
+    const isDeeper = path.split("/").length > last.current.split("/").length;
+    if (path !== last.current && !path.startsWith("/clients/")) window.scrollTo(0, isDeeper ? 0 : (places.get(path) ?? 0));
+    last.current = path;
+    const note = () => places.set(path, window.scrollY);
+    window.addEventListener("scroll", note, { passive: true });
+    return () => window.removeEventListener("scroll", note);
+  }, [path]);
+}
 
 /** Inside a salon: the places on the left, or along the bottom on a phone, and the work beside them. */
 export function Shell({
@@ -46,6 +64,7 @@ export function Shell({
   const today = useMemo(() => givenToday ?? new TodayModel(session, salon, memory), [givenToday, session, salon, memory]);
   const place = router.route.place;
   const person = session.person;
+  useKeptPlaces(pathOf(router.route));
   return (
     <div className="shell">
       <nav className="side" data-stays="places" aria-label={t("Sections")}>

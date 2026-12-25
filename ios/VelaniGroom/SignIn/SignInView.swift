@@ -21,7 +21,8 @@ struct SignInView: View {
             actions
         }
         .announces(notice)
-        .animation(.snappy, value: model.step)
+        .motion(Motion.noticeIn, value: notice)
+        .motion(Motion.noticeIn, value: model.step)
     }
 
     private var title: Text {

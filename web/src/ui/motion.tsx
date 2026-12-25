@@ -196,18 +196,23 @@ export function PawCheck({ done, play, at }: Playing & { done: boolean }) {
 /**
  * What is being saved and then what was saved, in the place of the button that
  * started it. The paw stays where it is while the words change beside it.
+ * What was saved reads the same everywhere: a green check, the first sentence
+ * in bold, and any `detail` after it in the quieter color.
  */
-export function SavingLine({ working, done, isDone, at }: { working: string; done: string; isDone: boolean; at?: number }) {
+export function SavingLine({ working, done, detail, isDone, at }: { working: string; done: string; detail?: string; isDone: boolean; at?: number }) {
   return (
     <div className={`working motion-saving${isDone ? " done" : ""}`}>
       <span className="hidden-words" role="status">
-        {isDone ? done : working}
+        {isDone ? [done, detail].filter(Boolean).join(" ") : working}
       </span>
       <PawCheck done={isDone} at={at} />
       {/* Both take up room, so the line is as wide as the longer one from the start. */}
       <span className="motion-words" aria-hidden="true">
         <span>{working}</span>
-        <span>{done}</span>
+        <span>
+          <strong>{done}</strong>
+          {detail ? ` ${detail}` : null}
+        </span>
       </span>
     </div>
   );
@@ -260,7 +265,7 @@ const identifier = (name = "") => name.replace(/[^\w-]/g, "_");
  */
 export function moveRows(change: () => void): void {
   // Behind an open dialog nobody sees it, so it waits until the dialog has gone.
-  if (document.querySelector("dialog[open]")) {
+  if (document.querySelector("dialog[open], dialog.parting")) {
     window.setTimeout(() => moveRows(change), 60);
     return;
   }

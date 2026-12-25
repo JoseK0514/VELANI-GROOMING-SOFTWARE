@@ -181,6 +181,8 @@ export class PaymentsModel extends Model {
   async close(): Promise<void> {
     if (this.working) return;
     this.sheet = undefined;
+    // The screen said it already. The visit behind it shows the entry and does not say it again.
+    this.done = undefined;
     if (!this.stuck) {
       if (this.trouble && !isPast(this.trouble)) this.trouble = undefined;
       this.changed();

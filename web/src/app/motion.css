@@ -85,9 +85,10 @@
   /* The old words are nearly gone before the new ones show, so the two are never read as one. */
   transition: opacity 0.12s cubic-bezier(0.45, 0.05, 0.25, 1) 0.06s;
 }
-.motion-words > :last-child {
-  color: var(--positive);
-  font-weight: 500;
+/* What was saved reads as in a note: a green check, the first sentence in bold and any more in the quieter color. */
+.motion-words strong {
+  color: var(--text);
+  font-weight: 600;
 }
 .motion-saving:not(.done) .motion-words > :last-child,
 .motion-saving.done .motion-words > :first-child {

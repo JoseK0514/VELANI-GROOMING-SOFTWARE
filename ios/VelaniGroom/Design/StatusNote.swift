@@ -97,13 +97,15 @@ struct StatusNote: View {
     private var text: Text {
         let head = title.fontWeight(kind == .working ? .regular : .semibold).foregroundStyle(titleColor)
         guard let detail else { return head }
-        return Text("\(head) \(Text(verbatim: detail).foregroundStyle(Palette.text.color))")
+        // What was saved reads as in `SavingLine`: only its check is green.
+        let color = kind == .done ? Palette.secondaryText.color : Palette.text.color
+        return Text("\(head) \(Text(verbatim: detail).foregroundStyle(color))")
     }
 
     private var titleColor: Color {
         switch kind {
         case .working: Palette.secondaryText.color
-        case .done: Palette.positive.color
+        case .done: Palette.text.color
         case .failed: Palette.danger.color
         case .review: Palette.caution.color
         }

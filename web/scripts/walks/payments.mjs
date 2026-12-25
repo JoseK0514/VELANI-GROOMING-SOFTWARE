@@ -51,10 +51,13 @@ export default async function payments({ walk, open, desktop, phone }) {
     await dialog.getByRole("button", { name: "Save $20.00 and add another payment" }).click();
     await near(dialog, "Payment, cash");
     await near(dialog, "$15.00");
+    await near(dialog, "Payment of $20.00 saved.");
     if (await dialog.getByRole("radio", { name: "Cash" }).isChecked()) throw new Error("the second payment starts with the first one's method");
     await dialog.getByRole("button", { name: "Close" }).click();
     await gone(page);
     await near(page, "$15.00");
+    await page.waitForTimeout(700);
+    if (await page.getByText("Payment of $20.00 saved.").filter({ visible: true }).count()) throw new Error("the visit confirms what the dialog confirmed already");
   });
 
   await walk("payments: a pet leaves with money owed only after the amount is said", desktop, async (page) => {

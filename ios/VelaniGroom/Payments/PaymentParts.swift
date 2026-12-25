@@ -51,10 +51,8 @@ struct Arriving: ViewModifier {
 struct Settling<Value: Equatable>: ViewModifier {
     let value: Value
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     func body(content: Content) -> some View {
-        content.animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.28), value: value)
+        content.motion(Motion.noticeIn, value: value)
     }
 }
 

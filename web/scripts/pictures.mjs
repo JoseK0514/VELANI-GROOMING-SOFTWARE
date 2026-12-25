@@ -1,5 +1,7 @@
 // Takes a picture of every scene, in the sizes and looks the app must hold up in.
 // Usage: node scripts/pictures.mjs <address> <folder> [group or scene ...]
+// TIGHT=1 takes the places with the least room instead: the narrowest phone,
+// its largest text, a phone on its side, and one with its keyboard open.
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -12,13 +14,20 @@ if (!address || !folder) {
   process.exit(1);
 }
 
-const looks = [
+const everyday = [
   { name: "desktop-en-light", width: 1440, height: 900, language: "en", scheme: "light" },
   { name: "desktop-es-dark", width: 1440, height: 900, language: "es", scheme: "dark" },
   { name: "tablet-es-light", width: 834, height: 1112, language: "es", scheme: "light" },
   { name: "phone-en-light", width: 390, height: 844, language: "en", scheme: "light" },
   { name: "phone-es-dark", width: 390, height: 844, language: "es", scheme: "dark" },
 ];
+const tight = [
+  { name: "small-es-light", width: 320, height: 568, language: "es", scheme: "light" },
+  { name: "small-es-largest", width: 320, height: 568, language: "es", scheme: "light", text: "200%" },
+  { name: "sideways-en-dark", width: 844, height: 390, language: "en", scheme: "dark" },
+  { name: "keyboard-es-light", width: 390, height: 460, language: "es", scheme: "light" },
+];
+const looks = process.env.TIGHT ? tight : everyday;
 
 // One list for each part of the app. Name a list, such as "clients", or single scenes; without either, all.
 const lists = new URL("scenes/", import.meta.url);
@@ -52,6 +61,7 @@ for (const look of looks) {
   });
   for (const scene of scenes) {
     await page.goto(`${address}/scenes/${scene}?lang=${look.language}`, { waitUntil: "networkidle" });
+    if (look.text) await page.evaluate((size) => (document.documentElement.style.fontSize = size), look.text);
     await page.waitForTimeout(250);
     await page.screenshot({ path: `${folder}/${scene}-${look.name}.png` });
   }
