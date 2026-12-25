@@ -469,7 +469,7 @@
 .price-line > .field-note {
   flex-basis: 100%;
 }
-.choice-mark {
+.duplicate-mark {
   flex: none;
   width: 1.375rem;
   height: 1.375rem;
@@ -477,7 +477,7 @@
   border-radius: 50%;
   transition: border-width 0.12s ease-out;
 }
-.choice.chosen .choice-mark {
+.duplicate.chosen .duplicate-mark {
   border: 0.45rem solid var(--text);
 }
 .under-button {

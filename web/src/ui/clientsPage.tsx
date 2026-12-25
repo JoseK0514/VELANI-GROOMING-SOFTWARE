@@ -603,13 +603,13 @@ function MergeSheet({ model, done: given, onClose }: SheetProps) {
 
 function CheckedClient({ row, isChosen, onChoose }: { row: ClientRow; isChosen: boolean; onChoose: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={isChosen} className={`row choice${isChosen ? " chosen" : ""}`} onClick={onChoose}>
+    <button type="button" role="radio" aria-checked={isChosen} className={`row duplicate${isChosen ? " chosen" : ""}`} onClick={onChoose}>
       <span className="row-main">
         <strong>{row.name}</strong>
         <span className="quiet">{petNames(row.pets)}</span>
         {row.phone ? <span className="quiet numbers">{words.phone(row.phone)}</span> : null}
       </span>
-      <span className="choice-mark" aria-hidden="true" />
+      <span className="duplicate-mark" aria-hidden="true" />
     </button>
   );
 }
