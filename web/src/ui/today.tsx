@@ -11,6 +11,7 @@ import { t } from "@/core/words";
 import { Arrow, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
 import { GroupTitle, LinkButton, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
 import type { Router } from "./router";
+import { SetupSteps } from "./setup";
 import { Visit, type VisitSheet } from "./visit";
 import { WalkIn } from "./walkIn";
 
@@ -83,7 +84,9 @@ export function Today({
             onOpen={open}
             onAttention={(kind) => router.go({ place: "today", attention: kind })}
             action={model.location ? <WalkIn session={session} salon={model.salon} locationId={model.location.id} onSaved={(saved) => model.took(saved)} onOpen={open} /> : null}
-          />
+          >
+            <SetupSteps session={session} salon={model.salon} router={router} />
+          </DayList>
         )}
       </div>
       <div className="pane">
@@ -105,6 +108,7 @@ function DayList({
   onOpen,
   onAttention,
   action,
+  children,
 }: {
   model: TodayModel;
   zone: string;
@@ -113,6 +117,8 @@ function DayList({
   onAttention: (kind: AttentionKind) => void;
   /** Under the head of the list. */
   action?: ReactNode;
+  /** What comes before the day. */
+  children?: ReactNode;
 }) {
   const day = model.day;
   const places = day ? words.places(day.occupancy) : undefined;
@@ -141,6 +147,7 @@ function DayList({
         {places ? <p className={`places-line numbers ${places.tone}`}>{places.text}</p> : null}
         {action}
       </header>
+      {children}
 
       {day && model.failure ? <Stale model={model} zone={zone} /> : null}
 

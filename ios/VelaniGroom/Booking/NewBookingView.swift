@@ -560,7 +560,7 @@ private struct Confirmed: View {
         EntryCard {
             EntryRow(label: "Day", value: DayWords.dateLine(visit.dropOffFrom, in: model.zone))
             EntryDivider()
-            EntryRow(label: "Drop-off", value: BookingWords.time(from: visit.dropOffFrom, to: visit.dropOffTo, in: model.zone))
+            EntryRow(label: "Drop-off", value: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: model.zone))
             EntryDivider()
             EntryRow(label: "Groomer", value: visit.groomer?.name ?? String(localized: "No groomer"))
             EntryDivider()

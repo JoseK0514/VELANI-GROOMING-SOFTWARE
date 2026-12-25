@@ -253,6 +253,10 @@
   padding: var(--space-12) var(--space-16);
 }
 
+.missing-row {
+  min-height: 3rem;
+}
+
 /* Open times */
 
 .times {

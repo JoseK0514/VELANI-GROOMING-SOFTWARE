@@ -13,14 +13,14 @@ struct TodayView: View {
     let session: Session
     let model: TodayModel
 
-    @State private var path: [TodayRoute] = []
+    @State private var path = NavigationPath()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.space24) {
-                    header
+                    SetupSteps(session: session, salon: model.salon) { header }
                     content
                 }
                 .frame(maxWidth: 640, alignment: .leading)
@@ -84,7 +84,7 @@ struct TodayView: View {
                 WalkInButton(session: session, salon: model.salon, locationId: location.id) { visit in
                     model.took(visit)
                 } onOpen: { id in
-                    path = [.visit(id)]
+                    path = NavigationPath([TodayRoute.visit(id)])
                 }
             }
         }

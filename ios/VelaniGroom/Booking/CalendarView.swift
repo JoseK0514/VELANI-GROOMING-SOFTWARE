@@ -2,7 +2,11 @@ import SwiftUI
 
 /// The Calendar tab: a week or a month, and the chosen day's visits under it.
 struct CalendarView: View {
-    private enum Route: Hashable { case visit(String) }
+    private enum Route: Hashable {
+        case visit(String)
+        case setup(SetupPlace)
+    }
+
 
     let session: Session
     let salon: Membership
@@ -60,6 +64,7 @@ struct CalendarView: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .visit(let id): visit(id)
+                case .setup(let place): SetupPlaceView(model: .shared(session, salon), place: place)
                 }
             }
         }
@@ -74,6 +79,10 @@ struct CalendarView: View {
                 await model.load()
                 try? await Task.sleep(for: .seconds(60))
             }
+        }
+        .onChange(of: path) { _, path in
+            // What an owner set up on the page that just closed counts at once.
+            if path.isEmpty, !model.gaps.isEmpty { Task { await model.load() } }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -130,7 +139,9 @@ struct CalendarView: View {
                 }
             }
             if !model.gaps.isEmpty {
-                MissingSetup(gaps: model.gaps, isOwner: salon.roles.owner)
+                MissingSetup(gaps: model.gaps, isOwner: salon.roles.owner) { place in
+                    path = [.setup(place)]
+                }
             }
             if model.gaps.isEmpty || model.visits?.isEmpty == false {
                 days(day)

@@ -401,22 +401,55 @@ struct UnreadPart: View {
 struct MissingSetup: View {
     let gaps: [BookingRules.Gap]
     let isOwner: Bool
+    /// Opens the page where an owner adds it. Nil where the page cannot be left.
+    var onOpen: ((SetupPlace) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: String(localized: "This salon cannot take bookings yet"))
-            EntryCard {
+            RowCard {
                 ForEach(Array(gaps.enumerated()), id: \.offset) { index, gap in
                     if index > 0 { EntryDivider() }
-                    Text(verbatim: gap.text)
-                        .font(.body)
-                        .foregroundStyle(Palette.text.color)
-                        .padding(.horizontal, Metrics.space16)
-                        .padding(.vertical, Metrics.space12)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+                    if isOwner, let onOpen {
+                        Button { onOpen(gap.place) } label: {
+                            row(gap) { RowArrow() }
+                        }
+                        .buttonStyle(RowPressStyle())
+                    } else {
+                        row(gap) { EmptyView() }
+                    }
                 }
             }
-            PartNote(isOwner ? String(localized: "Add what is missing in More.") : String(localized: "Ask an owner to add what is missing."))
+            if !isOwner {
+                PartNote(String(localized: "Ask an owner to add what is missing."))
+            } else if onOpen == nil {
+                PartNote(String(localized: "Add what is missing in More."))
+            }
+        }
+    }
+
+    private func row(_ gap: BookingRules.Gap, @ViewBuilder arrow: () -> some View) -> some View {
+        HStack(spacing: Metrics.space12) {
+            Text(verbatim: gap.text)
+                .font(.body)
+                .foregroundStyle(Palette.text.color)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            arrow()
+        }
+        .padding(.horizontal, Metrics.space16)
+        .padding(.vertical, Metrics.space12)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+private extension BookingRules.Gap {
+    var place: SetupPlace {
+        switch self {
+        case .hours, .dropOffTimes: .hours
+        case .services, .prices: .services
+        case .groomers, .groomerServices, .shifts: .team
         }
     }
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { DayPlaces } from "@/core/booking";
-import { dayTitle, gapText, unread } from "@/core/bookingWords";
+import { dayTitle, unread } from "@/core/bookingWords";
 import { CalendarModel, type CalendarStart } from "@/core/calendarModel";
 import type { DayVisit, StaffMember } from "@/core/salon";
 import { VisitModel } from "@/core/visitModel";
@@ -90,7 +90,7 @@ export function Calendar({ session, salon, router: givenRouter, memory, onChange
               </select>
             ) : null}
           </header>
-          <Body model={model} zone={zone} openId={openId} isOwner={salon.roles.owner} onOpen={(id) => router.go({ place: "calendar", rest: ["visits", id] })} />
+          <Body model={model} zone={zone} openId={openId} isOwner={salon.roles.owner} onSetup={(page) => router.go({ place: "more", rest: [page] })} onOpen={(id) => router.go({ place: "calendar", rest: ["visits", id] })} />
         </div>
       </div>
       <div className="pane">
@@ -128,7 +128,7 @@ const aboutCalendar = (hasPlaces: boolean): ScreenInfo => ({
   ],
 });
 
-function Body({ model, zone, openId, isOwner, onOpen }: { model: CalendarModel; zone: string; openId?: string; isOwner: boolean; onOpen: (id: string) => void }) {
+function Body({ model, zone, openId, isOwner, onSetup, onOpen }: { model: CalendarModel; zone: string; openId?: string; isOwner: boolean; onSetup: (page: string) => void; onOpen: (id: string) => void }) {
   const day = model.day;
   if (!model.rules || !model.location || !day) {
     if (model.failure) return <Nothing model={model} />;
@@ -138,10 +138,10 @@ function Body({ model, zone, openId, isOwner, onOpen }: { model: CalendarModel; 
       </div>
     );
   }
-  if (model.gaps.length > 0 && !model.visits?.length) return <MissingSetup gaps={model.gaps.map(gapText)} isOwner={isOwner} />;
+  if (model.gaps.length > 0 && !model.visits?.length) return <MissingSetup gaps={model.gaps} isOwner={isOwner} onOpen={onSetup} />;
   return (
     <>
-      {model.gaps.length > 0 ? <MissingSetup gaps={model.gaps.map(gapText)} isOwner={isOwner} /> : null}
+      {model.gaps.length > 0 ? <MissingSetup gaps={model.gaps} isOwner={isOwner} onOpen={onSetup} /> : null}
       <section className="group">
         <div className="calendar-ways">
           <Segments

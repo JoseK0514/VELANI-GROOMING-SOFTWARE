@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Membership } from "@/core/account";
 import { BookingModel, type BookingPurpose, type PetBooking } from "@/core/bookingModel";
-import { dropOffTime, estimate, gapText, petTrouble, readTrouble, sendingLine, sendTitle, timeOf, unread, whenAndWho } from "@/core/bookingWords";
+import { dropOffTime, estimate, petTrouble, readTrouble, sendingLine, sendTitle, timeOf, unread, whenAndWho } from "@/core/bookingWords";
 import { addDays, weekOf } from "@/core/bookingDates";
 import { dateLine, money, phone, price } from "@/core/dayWords";
 import type { DayVisit } from "@/core/salon";
@@ -108,7 +108,7 @@ export function NewBooking({ session, salon, model: given, onClose, addClient: A
             <Unread notice={unread(model.failure)} onRetry={() => void model.load()} />
           )
         ) : model.gaps.length > 0 ? (
-          <MissingSetup gaps={model.gaps.map(gapText)} isOwner={salon.roles.owner} />
+          <MissingSetup gaps={model.gaps} isOwner={salon.roles.owner} />
         ) : !model.household ? (
           <Finder model={model} onAdd={AddClient ? () => setAdding("client") : undefined} />
         ) : (

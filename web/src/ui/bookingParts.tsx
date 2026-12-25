@@ -1,10 +1,10 @@
 "use client";
 
-import { type ReactNode, useRef } from "react";
-import { type OpenTimes, startOf, sameTime } from "@/core/booking";
+import { useRef } from "react";
+import { type Gap, type OpenTimes, startOf, sameTime } from "@/core/booking";
 import { addDays, dayNumber, weekdayOf } from "@/core/bookingDates";
 import type { TimeChoice } from "@/core/bookingModel";
-import { dayLabel, monthTitle, timeOf, weekdayShort } from "@/core/bookingWords";
+import { dayLabel, gapText, monthTitle, timeOf, weekdayShort } from "@/core/bookingWords";
 import { t } from "@/core/words";
 import type { Notice } from "@/core/stepWords";
 import { Arrow } from "./icons";
@@ -219,18 +219,37 @@ export function Unread({ notice, onRetry }: { notice: Notice; onRetry: () => voi
 }
 
 /** What an owner still has to set up, in place of a calendar nobody could book on. */
-export function MissingSetup({ gaps, isOwner }: { gaps: ReactNode[]; isOwner: boolean }) {
+export function MissingSetup({ gaps, isOwner, onOpen }: { gaps: Gap[]; isOwner: boolean; /** Opens the page where an owner adds it. */ onOpen?: (page: string) => void }) {
   return (
     <section className="group enter">
       <h2 className="group-title">{t("This salon cannot take bookings yet")}</h2>
       <ul className="card">
-        {gaps.map((gap, index) => (
-          <li className="plain" key={index}>
-            {gap}
-          </li>
-        ))}
+        {gaps.map((gap) =>
+          isOwner && onOpen ? (
+            <li key={gap}>
+              <button type="button" className="row missing-row" onClick={() => onOpen(pageFor[gap])}>
+                <span className="row-main">{gapText(gap)}</span>
+                <Arrow />
+              </button>
+            </li>
+          ) : (
+            <li className="plain" key={gap}>
+              {gapText(gap)}
+            </li>
+          ),
+        )}
       </ul>
-      <p className="group-note">{isOwner ? t("Add what is missing in More.") : t("Ask an owner to add what is missing.")}</p>
+      {!isOwner ? <p className="group-note">{t("Ask an owner to add what is missing.")}</p> : onOpen ? null : <p className="group-note">{t("Add what is missing in More.")}</p>}
     </section>
   );
 }
+
+const pageFor: Record<Gap, string> = {
+  hours: "hours",
+  dropOffTimes: "hours",
+  services: "services",
+  prices: "services",
+  groomers: "team",
+  groomerServices: "team",
+  shifts: "team",
+};

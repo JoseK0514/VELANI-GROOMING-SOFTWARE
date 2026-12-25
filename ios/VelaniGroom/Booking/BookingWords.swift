@@ -40,18 +40,12 @@ enum BookingWords {
     // MARK: Times
 
     static func time(_ dropOff: DropOff, in zone: TimeZone) -> String {
-        time(from: dropOff.start, to: dropOff.end, in: zone)
-    }
-
-    /// Spanish writes "a. m." and "p. m." as two words, and a line may not end before them or between them.
-    static func time(from: Date, to: Date, in zone: TimeZone) -> String {
-        DayWords.window(from: from, to: to, in: zone)
-            .replacing(/\s([ap]\.)\s(m\.)/) { "\u{A0}\($0.output.1)\u{A0}\($0.output.2)" }
+        DayWords.window(from: dropOff.start, to: dropOff.end, in: zone)
     }
 
     /// "Thursday, December 24, 9:00 AM with Kiara Vega"
     static func whenAndWho(_ visit: DayVisit, in zone: TimeZone) -> String {
-        let when = "\(DayWords.dateLine(visit.dropOffFrom, in: zone)), \(time(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))"
+        let when = "\(DayWords.dateLine(visit.dropOffFrom, in: zone)), \(DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))"
         guard let groomer = visit.groomer?.name else { return when }
         return String(localized: "\(when) with \(groomer)")
     }

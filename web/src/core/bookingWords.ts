@@ -32,7 +32,7 @@ export function dayLabel(date: string, count: number | undefined, closed: boolea
 
 // ── Times ───────────────────────────────────────────────────────────────────
 
-/** Spanish writes "a. m." and "p. m." as two words, and a line may not end before them or between them. */
+/** The browser puts plain spaces in "11:00 a. m.", so a line could end inside it. The iPhone does not. */
 export const dropOffTime = (from: Date, to: Date, zone: string): string =>
   timeWindow(from, to, zone).replace(/\s([ap]\.)\s(m\.)/g, "\u00a0$1\u00a0$2");
 
