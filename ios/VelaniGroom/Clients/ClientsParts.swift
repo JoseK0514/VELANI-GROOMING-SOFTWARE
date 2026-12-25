@@ -128,6 +128,7 @@ struct ClientsSheet<Content: View>: View {
                 .padding(.bottom, hasFoot ? 0 : Metrics.space16)
                 .frame(maxWidth: .infinity)
             }
+            .tellsRoom()
             .scrollDismissesKeyboard(.interactively)
             .brings(showing, anchor: nil, after: .milliseconds(350))
             .background(Palette.screen.color)

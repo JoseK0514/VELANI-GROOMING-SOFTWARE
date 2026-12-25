@@ -11,7 +11,7 @@ import type { Session } from "@/core/session";
 import { t } from "@/core/words";
 import { ClientField, ClientsSheet, LanguagePick, progressOf } from "./clientsParts";
 import { Arrow } from "./icons";
-import { PickGroup, useModel } from "./parts";
+import { PickGroup, showNote, useModel } from "./parts";
 
 /**
  * The new-client form in a dialog: who they are, how to reach them and one
@@ -51,9 +51,7 @@ export function NewClientForm({
   const samePhone = useRef<HTMLParagraphElement>(null);
   const isTaken = inPhone && model.matches.length > 0;
   useEffect(() => {
-    if (!isTaken) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    samePhone.current?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    if (isTaken) showNote(samePhone.current, { glides: true });
   }, [isTaken]);
 
   useEffect(() => {

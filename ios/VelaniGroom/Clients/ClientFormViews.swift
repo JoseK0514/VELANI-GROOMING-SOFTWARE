@@ -103,7 +103,7 @@ struct NewClientForm: View {
                     .foregroundStyle(Palette.text.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Metrics.space4)
-                    .id(Self.samePhone)
+                    .comesIntoView(as: Self.samePhone)
                 ClientsRows(model.matches) { row in
                     ClientsRow(onOpen: {
                         onUseExisting(row)
