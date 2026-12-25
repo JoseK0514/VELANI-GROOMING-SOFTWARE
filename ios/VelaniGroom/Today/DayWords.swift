@@ -156,6 +156,9 @@ extension DayVisit {
         status == .noShow || status == .cancelled || (status == .completed && owedCents == nil)
     }
 
+    /// The warning everyone has to see before they touch the pet, so its row carries it.
+    var bites: Bool { alerts.contains { $0.code == .bites } }
+
     /// What the client still owes, for a pet that is ready or already gone.
     var owedCents: Int? {
         dueCents > 0 && (status == .ready || status == .completed) ? dueCents : nil

@@ -107,6 +107,18 @@ struct DayWordsTests {
         #expect(english.hasPrefix("9:00"))
     }
 
+    @Test("The bite warning is the alert a row carries")
+    func bites() {
+        func row(_ codes: [PetAlert.Code]) -> DayVisit {
+            var visit = Fixture.visit("a-1")
+            visit.alerts = codes.map { PetAlert(code: $0) }
+            return visit
+        }
+        #expect(row([.senior, .bites]).bites)
+        #expect(!row([.aggressiveWithDogs]).bites)
+        #expect(!row([]).bites)
+    }
+
     @Test("An alert note reads in the phone's language, with the original under a translation")
     func alertNote() {
         let alert = PetAlert(code: .bites, detail: "Muerde al cortar las uñas", detailLanguage: .es, translation: "Bites during nail trims")

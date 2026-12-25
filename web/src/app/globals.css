@@ -702,6 +702,22 @@ a.row:active {
 .row-line .time {
   color: var(--text);
 }
+.row-pet strong {
+  margin-right: var(--space-4);
+}
+/* The mark keeps its word on one line. It goes under a name that leaves it no room. */
+.row-main .bites {
+  display: inline-block;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--caution);
+}
+.bites svg {
+  width: 1rem;
+  height: 1rem;
+  margin-right: var(--space-4);
+  vertical-align: -0.125rem;
+}
 .row-line .time strong {
   font: inherit;
   font-weight: 600;

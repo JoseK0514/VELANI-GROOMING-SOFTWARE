@@ -3,13 +3,13 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as words from "@/core/dayWords";
 import { lengths, timings } from "@/core/motion";
-import { type AttentionKind, type DayVisit } from "@/core/salon";
+import { type AttentionKind, bites, type DayVisit } from "@/core/salon";
 import type { Session } from "@/core/session";
 import type { Notice } from "@/core/stepWords";
 import { type Attention, everyoneHasGone, showsCount, type TodayModel } from "@/core/todayModel";
 import { VisitModel, type VisitStart } from "@/core/visitModel";
 import { t } from "@/core/words";
-import { Arrow, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
+import { Arrow, CareIcon, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
 import { VeloArrives, VeloLeaves } from "./brand";
 import { CombedLine, moveRows, PlayedOnce } from "./motion";
 import { GroupTitle, LinkButton, Owed, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
@@ -328,7 +328,18 @@ export function DayRow({
     <button type="button" className="row" aria-current={isOpen ? "true" : undefined} onClick={() => onOpen(visit.id)}>
       <span className="row-main">
         <span className="row-line">
-          <strong>{visit.petName}</strong>
+          <span className="row-pet">
+            <strong>{visit.petName}</strong>
+            {bites(visit) ? (
+              <>
+                {" "}
+                <span className="bites">
+                  <CareIcon />
+                  {words.alertName("bites")}
+                </span>
+              </>
+            ) : null}
+          </span>
           {owed ? (
             <span className="time numbers">
               <Owed cents={owed} />

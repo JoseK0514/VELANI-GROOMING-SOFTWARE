@@ -165,7 +165,7 @@ enum BookingScenes {
 
     // MARK: The calendar
 
-    private static func calendar(
+    static func calendar(
         span: CalendarModel.Span = .week,
         day: String? = nil,
         as salon: Membership = DebugScene.ownerSalon,

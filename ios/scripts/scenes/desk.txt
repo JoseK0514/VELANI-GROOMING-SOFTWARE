@@ -5,3 +5,5 @@ deskLaterBooked
 deskDayFull large
 deskClosedToday
 deskAnotherDay small
+deskBites large small
+deskBitesCalendar large

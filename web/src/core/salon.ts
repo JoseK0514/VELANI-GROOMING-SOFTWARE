@@ -56,6 +56,9 @@ export function alertNote(alert: PetAlert, language: Language): { main: string; 
   return { main: alert.translation, original: alert.detail };
 }
 
+/** The warning everyone has to see before they touch the pet, so its row carries it. */
+export const bites = (visit: { alerts: PetAlert[] }): boolean => visit.alerts.some((alert) => alert.code === "bites");
+
 /** A step of a visit, as the server names the ones a person may take. */
 export type VisitStep = components["schemas"]["NextAction"];
 

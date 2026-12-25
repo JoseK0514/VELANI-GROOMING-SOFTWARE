@@ -7,7 +7,7 @@ import SwiftUI
 enum DeskScenes {
     private typealias S = BookingSample
 
-    static let all = counter
+    static let all = counter.merging(lists) { first, _ in first }
 
     // MARK: Max at the counter while nobody can take him
 
@@ -43,6 +43,32 @@ enum DeskScenes {
             await then(model)
         }
     }
+
+    // MARK: Pets that bite
+
+    private static let lists: [String: () -> AnyView] = [
+        "deskBites": { AnyView(DebugScene.tabs(salon: SampleDay.salon(day: biters))) },
+        "deskBitesCalendar": {
+            BookingScenes.calendar(BookingScenes.script { script in
+                for index in script.visits.indices where ["Toby", "Nala"].contains(script.visits[index].visit.petName) {
+                    script.visits[index].visit.alerts = [PetAlert(code: .bites)]
+                }
+            })
+        },
+    ]
+
+    /// Short names and long ones, before they arrive and once they owe.
+    private static let biters: SalonDay = {
+        var day = SampleDay.busyDay
+        var arriving = SampleDay.longInFull.visit
+        arriving.status = .scheduled
+        arriving.dueCents = 0
+        day.visits = day.visits.filter { $0.id != arriving.id } + [arriving]
+        for index in day.visits.indices where [arriving.id, SampleDay.bella.id].contains(day.visits[index].id) {
+            day.visits[index].alerts = [PetAlert(code: .bites)]
+        }
+        return day
+    }()
 
     private static func comesBack(_ model: BookingModel) {
         guard let open = model.entry("scene-pet-max")?.open else { return }
