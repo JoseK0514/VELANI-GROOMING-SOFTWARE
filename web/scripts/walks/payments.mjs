@@ -148,11 +148,21 @@ export default async function payments({ walk, open, desktop, phone }) {
   });
 
   await walk("payments: nothing is cut or wider than the screen, from 320 px up", { width: 320, height: 700 }, async (page) => {
-    for (const scene of ["paymentsLongNames", "paymentsLongNamesPickup", "paymentsPickupPartSaved", "paymentsUndone", "paymentsRefund", "paymentsPickupDone"]) {
+    for (const scene of [
+      "paymentsLongNames",
+      "paymentsLongNamesPickup",
+      "paymentsPickupPartSaved",
+      "paymentsUndone",
+      "paymentsRefund",
+      "paymentsPickupDone",
+    ]) {
       await open(page, scene);
       const wide = await page.evaluate(() =>
         [document.documentElement, ...document.querySelectorAll("dialog, .sheet-body, .card")]
-          .filter((element) => element.scrollWidth > element.clientWidth + 1)
+          .filter(
+            (element) =>
+              element.scrollWidth > element.clientWidth + 1 || (element.matches(".card") && element.scrollHeight > element.clientHeight + 1),
+          )
           .map((element) => `${element.tagName}.${element.className}`),
       );
       if (wide.length > 0) throw new Error(`${scene}: ${wide.join(", ")}`);

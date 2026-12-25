@@ -107,16 +107,16 @@ function EntryRow({
   const canOpen = payments.undoRule(entry) !== "no" || payments.refundableCents(entry) > 0;
   const isNew = payments.done?.entryIds.includes(entry.id) || (undo !== undefined && payments.done?.entryIds.includes(undo.id));
   const inside = (
-    <>
-      <span className="row-main">
+    <span className="row-main">
+      <span className="money-top">
         <strong>{entryTitle(entry, staff)}</strong>
-        <span className="quiet">{payMethodName(entry.method)}</span>
-        {entry.reference ? <span className="quiet">{t("Reference %@", entry.reference)}</span> : null}
-        <span className="quiet">{recordedLine(entry, staff, visitDay, zone)}</span>
-        {undo ? <span className="undone-by">{undoneLine(undo, staff, visitDay, zone)}</span> : null}
+        <span className="money-amount numbers">{entry.kind === "refund" ? `−${words.money(entry.cents)}` : words.money(entry.cents)}</span>
       </span>
-      <span className="money-amount numbers">{entry.kind === "refund" ? `−${words.money(entry.cents)}` : words.money(entry.cents)}</span>
-    </>
+      <span className="quiet">{payMethodName(entry.method)}</span>
+      {entry.reference ? <span className="quiet">{t("Reference %@", entry.reference)}</span> : null}
+      <span className="quiet">{recordedLine(entry, staff, visitDay, zone)}</span>
+      {undo ? <span className="undone-by">{undoneLine(undo, staff, visitDay, zone)}</span> : null}
+    </span>
   );
   const look = `${undo ? " undone" : ""}${isNew ? " arrived" : ""}`;
   return (

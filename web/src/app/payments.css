@@ -38,6 +38,12 @@
 .reveal-inside > .reveal {
   margin-top: 0;
 }
+/* A card would otherwise shrink and hide its last row when its words wrap. */
+.reveal-inside > *,
+.money-asked > *,
+.money-part > * {
+  flex: none;
+}
 .reveal-inside > :last-child:not(.reveal) {
   margin-bottom: 3px;
 }
@@ -54,6 +60,8 @@
 .amount label,
 .choice label {
   flex: 1 1 auto;
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-8);
 }
 .amount-value {
   display: flex;
@@ -174,8 +182,15 @@
 .money-row .row-main {
   overflow-wrap: anywhere;
 }
+.money-row .money-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
 .money-row .money-amount {
   flex: none;
+  font: var(--body);
 }
 .money-row.undone .money-amount,
 .money-row.undone strong {
