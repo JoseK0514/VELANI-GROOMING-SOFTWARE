@@ -9,20 +9,24 @@ struct SalonPickerView: View {
         NavigationStack {
             List {
                 Section {
-                    Wordmark()
-                        .listRowInsets(EdgeInsets(top: 0, leading: Metrics.space4, bottom: 0, trailing: 0))
-                        .listRowBackground(Color.clear)
-                }
-                if let person = session.person {
-                    PlayedOnce(.firstBrush, whose: person.id, in: session.defaults) { plays in
-                        if plays {
-                            Section {
-                                FirstBrush(width: 88)
-                                    .listRowInsets(EdgeInsets())
-                                    .listRowBackground(Color.clear)
+                    // As on every page on the way into a salon: the logo, then the title.
+                    VStack(alignment: .leading, spacing: Metrics.space24) {
+                        Wordmark()
+                            .padding(.bottom, Metrics.space8)
+                        if let person = session.person {
+                            PlayedOnce(.firstBrush, whose: person.id, in: session.defaults) { plays in
+                                if plays { FirstBrush(width: 88) }
                             }
                         }
+                        Text("Choose a salon")
+                            .font(.largeTitle)
+                            .fontWeight(.bold)
+                            .foregroundStyle(Palette.text.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
                     }
+                    .listRowInsets(EdgeInsets(top: Metrics.space8, leading: Metrics.space4, bottom: 0, trailing: Metrics.space4))
+                    .listRowBackground(Color.clear)
                 }
                 Section {
                     ForEach(salons) { salon in
@@ -53,6 +57,7 @@ struct SalonPickerView: View {
                 }
             }
             .navigationTitle("Choose a salon")
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }
