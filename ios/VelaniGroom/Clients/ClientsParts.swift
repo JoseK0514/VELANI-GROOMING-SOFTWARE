@@ -22,7 +22,6 @@ extension ClientsSender {
 /// A second choice under the button of a sheet.
 struct ClientsExtra {
     let title: LocalizedStringKey
-    var isDestructive = false
     let action: () -> Void
 }
 
@@ -42,6 +41,7 @@ struct ClientsSheet<Content: View>: View {
     let extra: ClientsExtra?
     let isShort: Bool
     let holds: Bool
+    let showing: String?
     let onAct: @MainActor () async -> Void
     let onDone: () -> Void
     let onClose: () -> Void
@@ -58,6 +58,7 @@ struct ClientsSheet<Content: View>: View {
     ///   - done: What the server confirmed, in the words shown to the person.
     ///   - isShort: A question that fits in half the screen.
     ///   - holds: Only its buttons close the sheet, because closing it means something.
+    ///   - showing: What the person needs to see while they type, by its `id`.
     ///   - onDone: After the confirmation was shown, as the sheet leaves.
     ///   - onClose: As the person leaves without the change.
     init(
@@ -73,6 +74,7 @@ struct ClientsSheet<Content: View>: View {
         extra: ClientsExtra? = nil,
         isShort: Bool = false,
         holds: Bool = false,
+        showing: String? = nil,
         onAct: @escaping @MainActor () async -> Void = {},
         onDone: @escaping () -> Void = {},
         onClose: @escaping () -> Void = {},
@@ -90,6 +92,7 @@ struct ClientsSheet<Content: View>: View {
         self.extra = extra
         self.isShort = isShort
         self.holds = holds
+        self.showing = showing
         self.onAct = onAct
         self.onDone = onDone
         self.onClose = onClose
@@ -121,12 +124,14 @@ struct ClientsSheet<Content: View>: View {
                 }
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)
-                .padding(.bottom, Metrics.space24)
+                .padding(.bottom, Metrics.space8)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .brings(showing, anchor: nil, after: .milliseconds(350))
             .background(Palette.screen.color)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            // The space keeps the field being typed in clear of the bar when the keyboard is open.
+            .safeAreaInset(edge: .bottom, spacing: Metrics.space16) {
                 if action != nil || progress.notice != nil { foot }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -192,7 +197,7 @@ struct ClientsSheet<Content: View>: View {
             }
             if let extra {
                 // It keeps its place while the confirmation shows, so the button above does not move.
-                LinkButton(extra.title, isDestructive: extra.isDestructive, action: extra.action)
+                LinkButton(extra.title, action: extra.action)
                     .disabled(isBusy)
                     .opacity(done == nil ? 1 : 0)
                     .accessibilityHidden(done != nil)
@@ -247,6 +252,7 @@ struct ClientsField: View {
     var maxLength = 120
     /// Opens the keyboard as soon as the field appears.
     var focuses = false
+    var onEnter: () -> Void = {}
     var onLeave: () -> Void = {}
 
     @FocusState private var isFocused: Bool
@@ -287,7 +293,7 @@ struct ClientsField: View {
             }
         }
         .onChange(of: isFocused) { _, isFocused in
-            if !isFocused { onLeave() }
+            if isFocused { onEnter() } else { onLeave() }
         }
         .onAppear {
             if focuses { isFocused = true }

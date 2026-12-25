@@ -335,10 +335,16 @@ private struct ClientPart: View {
 
     @ViewBuilder private var change: some View {
         if model.canLeaveHousehold {
-            Button("Change client") { Task { await model.leaveHousehold() } }
-                .font(.body)
-                .tint(Palette.accentText.color)
-                .frame(minHeight: Metrics.minimumTarget)
+            Button {
+                Task { await model.leaveHousehold() }
+            } label: {
+                Text("Change client")
+                    .font(.body)
+                    .multilineTextAlignment(.leading)
+                    .frame(minHeight: Metrics.minimumTarget)
+                    .contentShape(Rectangle())
+            }
+            .tint(Palette.accentText.color)
         }
     }
 

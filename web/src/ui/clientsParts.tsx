@@ -160,6 +160,7 @@ export function ClientField({
   problem,
   maxLength,
   focus = false,
+  onEnter,
   onLeave,
 }: {
   label: string;
@@ -170,6 +171,7 @@ export function ClientField({
   problem?: string;
   maxLength?: number;
   focus?: boolean;
+  onEnter?: () => void;
   onLeave?: () => void;
 }) {
   const id = useId();
@@ -183,6 +185,7 @@ export function ClientField({
     value,
     placeholder,
     maxLength,
+    onFocus: onEnter,
     onBlur: onLeave,
     "aria-invalid": problem ? true : undefined,
     "aria-describedby": problem ? `${id}-note` : undefined,

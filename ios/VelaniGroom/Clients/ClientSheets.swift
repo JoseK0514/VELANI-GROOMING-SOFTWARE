@@ -56,7 +56,6 @@ struct ClientContactSheet: View {
                 ),
             ]),
             done: done,
-            extra: remove,
             onAct: save
         ) {
             ClientsField(label: "Name", kind: .name, text: $draft.name, focuses: contact == nil)
@@ -97,12 +96,13 @@ struct ClientContactSheet: View {
                     PickRow(title: String(localized: "Main contact"), isChosen: draft.isPrimary) { draft.isPrimary.toggle() }
                 }
             }
+            if let contact, !contact.isPrimary {
+                ActionRows(rows: [
+                    ActionRow(id: "remove", title: "Remove the contact", isDestructive: true) { onRemove(contact) },
+                ])
+                .disabled(model.sender.working != nil || done != nil)
+            }
         }
-    }
-
-    private var remove: ClientsExtra? {
-        guard let contact, !contact.isPrimary else { return nil }
-        return ClientsExtra(title: "Remove the contact", isDestructive: true) { onRemove(contact) }
     }
 
     private func save() async {

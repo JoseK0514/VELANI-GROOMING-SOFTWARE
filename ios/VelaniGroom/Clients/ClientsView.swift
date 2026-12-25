@@ -213,7 +213,8 @@ private struct ClientListView: View {
         }
         if model.hasMore {
             WorkingLine("Getting more clients")
-                .task(id: model.rows?.count) { await model.loadMore() }
+                // Asked again after a new reading, which may have been under way when the end came into view.
+                .task(id: model.isLoading ? nil : model.rows?.count) { await model.loadMore() }
         }
     }
 

@@ -6,6 +6,7 @@ struct NewClientForm: View {
     @State private var model: NewClientModel
     @State private var done: String?
     @State private var leftPhone = false
+    @State private var isInPhone = false
     private let focuses: Bool
     private let onCreated: (ClientDetail, PetRow) -> Void
     private let onUseExisting: (ClientRow) -> Void
@@ -49,6 +50,8 @@ struct NewClientForm: View {
             done: done,
             // Once the client is saved, leaving without the answers still opens it.
             holds: created != nil,
+            // The keyboard and the bar would cover it while the person is still in the field.
+            showing: isInPhone && !model.matches.isEmpty ? Self.samePhone : nil,
             onAct: save,
             onDone: finish,
             onClose: finish
@@ -77,6 +80,8 @@ struct NewClientForm: View {
         }
     }
 
+    private static let samePhone = "samePhone"
+
     @ViewBuilder private var client: some View {
         ClientsField(label: "Name", kind: .name, text: $model.draft.name, focuses: focuses)
         ClientsField(
@@ -84,8 +89,13 @@ struct NewClientForm: View {
             kind: .phone,
             text: $model.draft.phone,
             problem: leftPhone && model.isPhoneWrong ? String(localized: "Write ten digits, or a plus sign and the country code.") : nil,
-            maxLength: 24
-        ) { leftPhone = true }
+            maxLength: 24,
+            onEnter: { isInPhone = true },
+            onLeave: {
+                isInPhone = false
+                leftPhone = true
+            }
+        )
         if !model.matches.isEmpty {
             VStack(alignment: .leading, spacing: Metrics.space8) {
                 Text("This phone number already belongs to a client. Open them, or keep going to add a new one.")
@@ -93,6 +103,7 @@ struct NewClientForm: View {
                     .foregroundStyle(Palette.text.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Metrics.space4)
+                    .id(Self.samePhone)
                 ClientsRows(model.matches) { row in
                     ClientsRow(onOpen: {
                         onUseExisting(row)

@@ -246,7 +246,8 @@ function ClientList({ model: given, openId, onOpen, onNew }: { model: ClientList
               </ul>
             </section>
           ))}
-          {model.hasMore ? <MoreRows key={rows.length} onSeen={() => void model.loadMore()} /> : null}
+          {/* Asked again after a new reading, which may have been under way when the end came into view. */}
+          {model.hasMore ? <MoreRows key={model.isLoading ? "reading" : rows.length} onSeen={() => void model.loadMore()} /> : null}
         </>
       )}
     </div>

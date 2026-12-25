@@ -4,7 +4,7 @@ clientsEmpty
 clientsNoMatch
 clientsOffline
 clientsGroomerEmpty
-clientsNew
+clientsNew small keyboard=2
 clientsNewSamePhone large small keyboard=2
 clientsNewSaving
 clientsNewSaved large
@@ -28,7 +28,7 @@ clientsPetNew
 clientsPetGroomer
 clientsPetLongNames large
 clientsPetEdit small keyboard
-clientsAlert
+clientsAlert small keyboard
 clientsAlertRemoving
 clientsAlertRemoved
 clientsPrices

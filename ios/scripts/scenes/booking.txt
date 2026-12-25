@@ -2,7 +2,7 @@
 bookingWeek large
 bookingMonth
 bookingEmptyDay
-bookingClosedDay small
+bookingClosedDay large small
 bookingGroomer
 bookingNotSetUp
 bookingWaiting

@@ -192,8 +192,11 @@ struct CalendarView: View {
     private func visits(_ day: String) -> some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: BookingWords.dayTitle(day))
-            // The line keeps its place while it is read.
-            PartNote(BookingWords.dayLine(isClosed: model.isClosed(day), places: model.places) ?? " ")
+            // The line keeps its place while it is read, in a language that needs two of them too.
+            let line = BookingWords.dayLine(isClosed: model.isClosed(day), places: model.places)
+            PartNote(line ?? String(localized: "Places taken at the busiest time: \(0) of \(0)"))
+                .opacity(line == nil ? 0 : 1)
+                .accessibilityHidden(line == nil)
             if model.visits == nil {
                 if model.failure == nil { WaitingCard(title: "Getting the appointments") }
             } else if model.booked.isEmpty {

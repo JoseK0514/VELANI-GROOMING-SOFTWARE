@@ -739,7 +739,7 @@ function StatusSheet({ model, status, done: given, onClose }: SheetProps & { sta
   const [done, setDone] = useState(given);
   const name = model.detail?.pet.name ?? "";
   const save = async () => {
-    if (await model.setStatus(status)) setDone(t("%@ is saved", name));
+    if (await model.setStatus(status)) setDone(t("Saved"));
   };
   const back = status === "active";
   return (

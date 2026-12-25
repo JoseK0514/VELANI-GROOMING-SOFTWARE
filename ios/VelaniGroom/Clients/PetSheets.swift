@@ -434,7 +434,7 @@ struct PetStatusSheet: View {
             progress: model.sender.progress(.savingPet),
             done: done,
             isShort: true,
-            onAct: { if await model.setStatus(status) { done = String(localized: "\(name) is saved") } }
+            onAct: { if await model.setStatus(status) { done = String(localized: "Saved") } }
         ) {}
     }
 

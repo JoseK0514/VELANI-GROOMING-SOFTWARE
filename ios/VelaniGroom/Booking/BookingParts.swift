@@ -485,6 +485,8 @@ enum SheetPart {
 /// Scrolls to a part of the page when there is one to show.
 private struct BringsPart: ViewModifier {
     let part: String?
+    let anchor: UnitPoint?
+    let delay: Duration
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -492,9 +494,9 @@ private struct BringsPart: ViewModifier {
             content.task(id: part) {
                 guard let part else { return }
                 // A part that has just appeared cannot be scrolled to before it has its place.
-                try? await Task.sleep(for: .milliseconds(80))
+                try? await Task.sleep(for: delay)
                 guard !Task.isCancelled else { return }
-                withAnimation(reduceMotion ? nil : Motion.row.animation) { page.scrollTo(part, anchor: .center) }
+                withAnimation(reduceMotion ? nil : Motion.row.animation) { page.scrollTo(part, anchor: anchor) }
             }
         }
     }
@@ -507,8 +509,11 @@ extension View {
     }
 
     /// For a scroll view: brings the part with this `id` into view.
-    func brings(_ part: String?) -> some View {
-        modifier(BringsPart(part: part))
+    /// - Parameters:
+    ///   - anchor: Where on the page it lands. Nil moves the page only as far as it takes to see all of the part.
+    ///   - delay: Longer when the keyboard may still be opening, because the page has no final height before that.
+    func brings(_ part: String?, anchor: UnitPoint? = .center, after delay: Duration = .milliseconds(80)) -> some View {
+        modifier(BringsPart(part: part, anchor: anchor, delay: delay))
     }
 
     /// Says what was saved to a person using VoiceOver, ahead of anything else waiting to be said.

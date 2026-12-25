@@ -503,13 +503,6 @@ function ContactSheet({ model, contact, done: given, onRemove, onClose }: SheetP
       done={done}
       onAct={() => void save()}
       onClose={onClose}
-      extra={
-        contact && !contact.isPrimary ? (
-          <LinkButton destructive className="under-button" disabled={model.sender.working !== undefined || done !== undefined} onClick={() => onRemove(contact)}>
-            {t("Remove the contact")}
-          </LinkButton>
-        ) : undefined
-      }
     >
       <ClientField label={t("Name")} value={draft.name} onChange={(name) => change({ name })} maxLength={120} focus={!contact} />
       <ClientField
@@ -545,6 +538,12 @@ function ContactSheet({ model, contact, done: given, onRemove, onClose }: SheetP
         <CheckRow title={t("Call in an emergency")} checked={draft.isEmergency} onToggle={() => change({ isEmergency: !draft.isEmergency })} />
         {contact?.isPrimary ? null : <CheckRow title={t("Main contact")} checked={draft.isPrimary} onToggle={() => change({ isPrimary: !draft.isPrimary })} />}
       </div>
+      {contact && !contact.isPrimary ? (
+        <ActionRows
+          rows={[{ id: "remove", title: t("Remove the contact"), destructive: true, onAct: () => onRemove(contact) }]}
+          disabled={model.sender.working !== undefined || done !== undefined}
+        />
+      ) : null}
     </ClientsSheet>
   );
 }
