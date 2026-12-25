@@ -9,7 +9,8 @@ The owner chose these five:
 
 - **One line says how full the salon is**, on every day: places taken of
   places the location holds. At the limit the line says "Full", past it
-  "Over the limit", in words as well as color.
+  "Over the limit", in words as well as color. Once every pet has left, the
+  line says "Everyone has gone home." instead.
 - **What needs a person sits in one group at the top.** One row for each
   kind, most urgent first: a pet in the salon after closing, messages that
   did not send, changes to review, appointments not confirmed.
@@ -58,9 +59,23 @@ row, `statusSince`.
   "Ready since 10:42 AM" or "Picked up 10:05 AM". Accepting the price does
   not change the status, so "Price accepted" carries no time.
 - What the client owes moved off that line. A pet that is ready or picked up
-  shows "Owes $55.00" at the trailing edge, in red once the pet has left.
+  shows "Owes $55.00" at the trailing edge.
 - Spanish puts the article before the time: "desde las 10:42 a. m.", and
   "la" for one o'clock.
+
+## One place for each fact
+
+José asked on 2026-12-25 for a cleaner Today, on the iPhone and the web.
+
+- The first line of a row holds the pet and its time or what is owed, the
+  second the client and the groomer, the third where the visit stands.
+- Under Done, No-shows and Cancellations the title already says the third
+  line, so it goes. A pet that was picked up keeps the time, at the end of
+  the first line, and VoiceOver still reads "Picked up 10:05 AM". A pet that
+  left and still owes keeps all three lines.
+- "Needs attention" counts only what its names do not show: more pets than
+  are named, or more than three.
+- "Book and check in" sits beside the title, and under it at the largest text.
 
 ## How it is checked
 
