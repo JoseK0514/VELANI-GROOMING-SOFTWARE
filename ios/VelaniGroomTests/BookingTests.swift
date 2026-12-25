@@ -82,6 +82,15 @@ struct BookingTests {
         #expect(b.model.households?.map(\.name) == ["Ortiz"])
     }
 
+    @Test("Keeps what the person typed while the salon's rules were read")
+    func typedEarly() async {
+        let b = await Booking()
+        b.model.search = "nala"
+        await b.model.load()
+        #expect(b.model.search == "nala")
+        #expect(b.model.households?.map(\.name) == ["Ortiz"])
+    }
+
     @Test("Chooses the only pet of a household, and none of several")
     func onlyPet() async {
         let b = await Booking()
@@ -98,6 +107,29 @@ struct BookingTests {
         #expect(b.model.household?.name == "Rivera")
         #expect(b.model.pets.map(\.pet.name) == ["Coco"])
         #expect(b.model.day == F.friday)
+    }
+
+    @Test("Takes a client that was just added, with its pet chosen, and reads the list again later")
+    func newClient() async {
+        let b = await Booking()
+        await b.model.chooseNew(Household(id: "c-new", name: "Elena Cruz", pets: [F.toby]))
+        #expect(b.model.pets.map(\.pet.name) == ["Toby"])
+        let before = b.booking.searches.count
+        await b.model.leaveHousehold()
+        #expect(b.booking.searches.count == before + 1)
+    }
+
+    @Test("Adds a new pet to the booking and keeps what was chosen for the others")
+    func newPet() async {
+        let b = await Booking()
+        await b.model.choose(F.rivera)
+        await b.model.toggle(F.max)
+        await b.model.toggleService("s-1", for: F.max.id)
+        await b.model.addNew(F.toby)
+        await b.model.addNew(F.toby)
+        #expect(b.model.bookable.map(\.name) == ["Max", "Coco", "Toby"])
+        #expect(b.model.pets.map(\.pet.name) == ["Max", "Toby"])
+        #expect(b.model.pets.map(\.services) == [["s-1"], []])
     }
 
     @Test("Offers the services that have a price for the pet, with the price agreed for it")

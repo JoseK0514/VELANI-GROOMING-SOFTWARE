@@ -16,7 +16,6 @@ struct NewBookingView: View {
 
     private let session: Session
     private let salon: Membership
-    private let addClient: AddClientScreen?
     /// A booking that was handed in has been started by whoever made it.
     private let isPrepared: Bool
     @State private var model: BookingModel
@@ -29,21 +28,18 @@ struct NewBookingView: View {
         session: Session,
         salon: Membership,
         start: BookingModel.Start = .init(),
-        addClient: AddClientScreen? = BookingHook.addClientScreen,
         onSaved: @escaping (DayVisit) -> Void
     ) {
         self.session = session
         self.salon = salon
-        self.addClient = addClient
         isPrepared = false
         _model = State(initialValue: BookingModel(session: session, salon: salon, start: start, onSaved: onSaved))
     }
 
     /// For a debug scene.
-    init(session: Session, salon: Membership, prepared model: BookingModel, addClient: AddClientScreen? = nil) {
+    init(session: Session, salon: Membership, prepared model: BookingModel) {
         self.session = session
         self.salon = salon
-        self.addClient = addClient
         isPrepared = true
         _model = State(initialValue: model)
     }
@@ -84,17 +80,23 @@ struct NewBookingView: View {
         .task {
             if !isPrepared { await model.load() }
         }
-        .sheet(item: $adding) { what in
-            addClient?(
-                session,
-                salon,
-                what == .pet ? model.household?.id : nil,
-                { customerId, petId in
-                    adding = nil
-                    Task { await model.start(customerId, petId: petId) }
-                },
-                { adding = nil }
+        .sheet(item: $adding, content: form)
+    }
+
+    @ViewBuilder
+    private func form(_ what: Adding) -> some View {
+        if what == .client {
+            NewClientForm(
+                session: session,
+                salon: salon,
+                search: model.search,
+                onCreated: { client, pet in Task { await model.chooseNew(Household(client, pet)) } },
+                onUseExisting: { client in Task { await model.choose(Household(client)) } }
             )
+        } else if let household = model.household {
+            NewPetForm(session: session, salon: salon, clientId: household.id, clientName: household.name) { pet in
+                Task { await model.addNew(HouseholdPet(pet)) }
+            }
         }
     }
 
@@ -155,14 +157,14 @@ struct NewBookingView: View {
         } else if !model.gaps.isEmpty {
             MissingSetup(gaps: model.gaps, isOwner: salon.roles.owner)
         } else if model.household == nil {
-            Finder(model: model, onAdd: addClient == nil ? nil : { adding = .client })
+            Finder(model: model, onAdd: { adding = .client })
                 .transition(.opacity)
         } else {
             if !booked.isEmpty {
                 AlreadyBooked(entries: booked, zone: model.zone)
                     .transition(.opacity)
             }
-            ClientPart(model: model, onAdd: addClient == nil || !model.canLeaveHousehold ? nil : { adding = .pet })
+            ClientPart(model: model, onAdd: model.canLeaveHousehold ? { adding = .pet } : nil)
                 .transition(.opacity)
             ForEach(waiting) { entry in
                 ServicesPart(model: model, entry: entry)
@@ -196,7 +198,7 @@ struct NewBookingView: View {
 
 private struct Finder: View {
     let model: BookingModel
-    let onAdd: (() -> Void)?
+    let onAdd: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
@@ -210,7 +212,7 @@ private struct Finder: View {
             ))
             .autocorrectionDisabled()
             .submitLabel(.search)
-            if let onAdd { LinkButton("New client", action: onAdd) }
+            LinkButton("New client", action: onAdd)
             found
         }
     }

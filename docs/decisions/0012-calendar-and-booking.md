@@ -53,10 +53,15 @@ A booking for three pets that failed as a whole would hide the two places
 that were free. Saving each pet alone keeps what worked, at the cost of a
 screen that can end half done, which is why it names every pet.
 
+## With clients
+
+- A new client or pet is added inside the booking with the same forms as the
+  Clients screens. The server's answer goes straight into the booking, so
+  nothing is read again and what was chosen for the other pets stays.
+- A client's page opens a booking for that client.
+
 ## What is missing
 
-- "New client" and "New pet" inside a booking wait for the Clients screens.
-  The hook is `BookingHook.swift` and `bookingHook.ts`.
 - Booking the next visit at pickup.
 - Places left for a whole week or month, which needs one answer from the
   server for a range of days.

@@ -5,13 +5,15 @@ import type { Membership } from "@/core/account";
 import { BookingModel, type BookingPurpose, type PetBooking } from "@/core/bookingModel";
 import { dropOffTime, estimate, petTrouble, readTrouble, sendingLine, sendTitle, timeOf, unread, whenAndWho } from "@/core/bookingWords";
 import { addDays, weekOf } from "@/core/bookingDates";
+import type { Household, HouseholdPet } from "@/core/booking";
+import type { ClientRow, PetRow } from "@/core/clients";
 import { dateLine, money, phone, price } from "@/core/dayWords";
 import type { DayVisit } from "@/core/salon";
 import { nameIn } from "@/core/salon";
 import type { Session } from "@/core/session";
 import { currentLanguage, t } from "@/core/words";
-import { type AddClientScreen, addClientScreen } from "./bookingHook";
 import { Days, MissingSetup, Times, Unread } from "./bookingParts";
+import { NewClientForm, NewPetForm } from "./clientsForms";
 import { Arrow } from "./icons";
 import type { ScreenInfo } from "./info";
 import { AmountStepper, CheckRow, Fact, GroupTitle, LinkButton, PickGroup, Sheet, useModel, WorkingLine } from "./parts";
@@ -34,14 +36,13 @@ export interface NewBookingProps {
   onClose: (booked: DayVisit[]) => void;
   /** For scenes and tests. */
   model?: BookingModel;
-  addClient?: AddClientScreen;
 }
 
 /**
  * A new booking, in a dialog over whatever screen asked for it: who it is
  * for, what each pet comes for, the day, and a time for each pet.
  */
-export function NewBooking({ session, salon, model: given, onClose, addClient: AddClient = addClientScreen, ...start }: NewBookingProps) {
+export function NewBooking({ session, salon, model: given, onClose, ...start }: NewBookingProps) {
   // The booking lives as long as the dialog. What it started from does not change under it.
   const [made] = useState(() => given ?? new BookingModel(session, salon, start));
   const model = useModel(made);
@@ -87,68 +88,95 @@ export function NewBooking({ session, salon, model: given, onClose, addClient: A
   const ready = model.household !== undefined && !model.failure && model.gaps.length === 0;
 
   return (
-    <Sheet
-      title={title}
-      action={model.isDone ? t("Close") : ready ? (retry ? t("Try again") : sendTitle(model)) : ""}
-      canAct={model.isDone || model.canSend}
-      working={sendingLine(model)}
-      notice={trouble}
-      onAct={send}
-      onClose={close}
-      closeTitle={model.isDone ? null : booked.length > 0 ? t("Close") : t("Cancel")}
-      info={model.needsDeposit && !model.isDone ? aboutDeposit() : undefined}
-    >
-      <div className="booking" ref={body} inert={model.working !== undefined}>
-        {model.isDone ? (
-          <Confirmed model={model} zone={zone} />
-        ) : model.failure ? (
-          model.failure.kind === "notFound" ? (
-            <p className="group-note">{t("This salon has no location in use. Ask its owner to add one.")}</p>
+    <>
+      <Sheet
+        title={title}
+        action={model.isDone ? t("Close") : ready ? (retry ? t("Try again") : sendTitle(model)) : ""}
+        canAct={model.isDone || model.canSend}
+        working={sendingLine(model)}
+        notice={trouble}
+        onAct={send}
+        onClose={close}
+        closeTitle={model.isDone ? null : booked.length > 0 ? t("Close") : t("Cancel")}
+        info={model.needsDeposit && !model.isDone ? aboutDeposit() : undefined}
+      >
+        <div className="booking" ref={body} inert={model.working !== undefined}>
+          {model.isDone ? (
+            <Confirmed model={model} zone={zone} />
+          ) : model.failure ? (
+            model.failure.kind === "notFound" ? (
+              <p className="group-note">{t("This salon has no location in use. Ask its owner to add one.")}</p>
+            ) : (
+              <Unread notice={unread(model.failure)} onRetry={() => void model.load()} />
+            )
+          ) : model.gaps.length > 0 ? (
+            <MissingSetup gaps={model.gaps} isOwner={salon.roles.owner} />
+          ) : !model.household ? (
+            <Finder model={model} onAdd={() => setAdding("client")} />
           ) : (
-            <Unread notice={unread(model.failure)} onRetry={() => void model.load()} />
-          )
-        ) : model.gaps.length > 0 ? (
-          <MissingSetup gaps={model.gaps} isOwner={salon.roles.owner} />
-        ) : !model.household ? (
-          <Finder model={model} onAdd={AddClient ? () => setAdding("client") : undefined} />
-        ) : (
-          <>
-            {booked.length > 0 ? <Already model={model} zone={zone} /> : null}
-            <Who model={model} onAdd={AddClient && model.canLeaveHousehold ? () => setAdding("pet") : undefined} />
-            {waiting.map((entry) => (
-              <Services key={entry.pet.id} model={model} entry={entry} language={language} />
-            ))}
-            {waiting.length > 0 && !walkIn ? <WhichDay model={model} /> : null}
-            {waiting.map((entry) =>
-              entry.services.length === 0 ? null : walkIn ? (
-                <WhoIsFree key={entry.pet.id} model={model} entry={entry} zone={zone} />
-              ) : (
-                <WhichTime key={entry.pet.id} model={model} entry={entry} zone={zone} />
-              ),
-            )}
-            {model.needsDeposit && waiting.length > 0 ? <Deposit model={model} /> : null}
-          </>
-        )}
-      </div>
-      {adding && AddClient ? (
-        <AddClient
+            <>
+              {booked.length > 0 ? <Already model={model} zone={zone} /> : null}
+              <Who model={model} onAdd={model.canLeaveHousehold ? () => setAdding("pet") : undefined} />
+              {waiting.map((entry) => (
+                <Services key={entry.pet.id} model={model} entry={entry} language={language} />
+              ))}
+              {waiting.length > 0 && !walkIn ? <WhichDay model={model} /> : null}
+              {waiting.map((entry) =>
+                entry.services.length === 0 ? null : walkIn ? (
+                  <WhoIsFree key={entry.pet.id} model={model} entry={entry} zone={zone} />
+                ) : (
+                  <WhichTime key={entry.pet.id} model={model} entry={entry} zone={zone} />
+                ),
+              )}
+              {model.needsDeposit && waiting.length > 0 ? <Deposit model={model} /> : null}
+            </>
+          )}
+        </div>
+      </Sheet>
+      {/* Beside the dialog and not in it: a form inside a form would send both. */}
+      {adding === "client" ? (
+        <NewClientForm
           session={session}
           salon={salon}
-          customerId={adding === "pet" ? model.household?.id : undefined}
+          search={model.search}
           onClose={() => setAdding(undefined)}
-          onCreated={(customerId, petId) => {
+          onCreated={(client, pet) => {
             setAdding(undefined);
-            void model.start(customerId, petId);
+            void model.chooseNew(householdOf({ ...client, phone: client.contacts.find((one) => one.isPrimary)?.phone, pets: [pet] }));
+          }}
+          onUseExisting={(client) => {
+            setAdding(undefined);
+            void model.choose(householdOf(client));
+          }}
+        />
+      ) : adding === "pet" && model.household ? (
+        <NewPetForm
+          session={session}
+          salon={salon}
+          client={model.household}
+          onClose={() => setAdding(undefined)}
+          onCreated={(pet) => {
+            setAdding(undefined);
+            void model.addNew(bookablePet(pet));
           }}
         />
       ) : null}
-    </Sheet>
+    </>
   );
 }
 
+const bookablePet = (pet: PetRow): HouseholdPet => ({ id: pet.id, name: pet.name, size: pet.size, isActive: pet.status === "active" });
+
+const householdOf = (client: Pick<ClientRow, "id" | "name" | "phone" | "pets">): Household => ({
+  id: client.id,
+  name: client.name,
+  phone: client.phone,
+  pets: client.pets.map(bookablePet),
+});
+
 // ── Who it is for ───────────────────────────────────────────────────────────
 
-function Finder({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
+function Finder({ model, onAdd }: { model: BookingModel; onAdd: () => void }) {
   const id = useId();
   const { households, search } = model;
   return (
@@ -168,7 +196,7 @@ function Finder({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
           onChange={(event) => void model.find(event.target.value)}
         />
       </div>
-      {onAdd ? <LinkButton onClick={onAdd}>{t("New client")}</LinkButton> : null}
+      <LinkButton onClick={onAdd}>{t("New client")}</LinkButton>
       <div className="found" aria-busy={model.isSearching}>
         {model.searchFailure ? (
           <Unread notice={unread(model.searchFailure)} onRetry={() => void model.find(search)} />

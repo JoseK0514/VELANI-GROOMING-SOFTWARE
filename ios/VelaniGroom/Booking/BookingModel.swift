@@ -166,7 +166,8 @@ final class BookingModel {
             if let firstCustomerId {
                 await choose(try await booking.household(firstCustomerId, of: salon.businessId))
             } else {
-                await find("")
+                // The person may have typed while the rules were read.
+                await find(search)
             }
         } catch {
             failure = noted(error)
@@ -187,17 +188,18 @@ final class BookingModel {
         await readTimes(of: pets.map(\.id))
     }
 
-    /// Shows the household just made in another screen, with its pet chosen.
-    func start(_ customerId: String, petId: String? = nil) async {
-        firstPetId = petId
-        isSearching = true
-        defer { isSearching = false }
-        do {
-            await choose(try await session.desk.booking.household(customerId, of: salon.businessId))
-            searchFailure = nil
-        } catch {
-            searchFailure = noted(error)
-        }
+    /// Takes a household the server just saved. The list that was read before is out of date.
+    func chooseNew(_ household: Household) async {
+        households = nil
+        await choose(household)
+    }
+
+    /// Adds a pet the server just saved to this household, and to the booking. What was chosen for the others stays.
+    func addNew(_ pet: HouseholdPet) async {
+        guard household != nil, household?.pets.contains(where: { $0.id == pet.id }) == false else { return }
+        household?.pets.append(pet)
+        households = nil
+        await toggle(pet)
     }
 
     /// Searches households by name, phone, email or pet. Nothing typed lists them by name.

@@ -1,0 +1,171 @@
+// Walks the clients scenes: search, a new client, a contact, a pet, a file and a signature.
+export default async function add({ walk, open, desktop, phone }) {
+  const gone = (page) => page.getByRole("dialog").waitFor({ state: "detached", timeout: 6000 });
+  const says = (page, text) => page.getByRole("dialog").getByRole("button", { name: text }).waitFor({ timeout: 4000 });
+
+  await walk("clients: a search finds an owner by a pet's name, and the page opens beside the list", desktop, async (page) => {
+    await open(page, "clients");
+    await page.getByRole("searchbox", { name: "Search clients" }).fill("Toby");
+    await page.getByRole("button", { name: /^María Santiago/ }).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /^Elena Cruz/ }).click();
+    await page.getByRole("heading", { level: 1, name: "Elena Cruz" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Clients" }).waitFor();
+  });
+
+  await walk("clients: a search with no match starts the new client's form", desktop, async (page) => {
+    await open(page, "clients");
+    await page.getByRole("searchbox", { name: "Search clients" }).fill("787 555 0133");
+    await page.getByRole("heading", { name: /No client matches/ }).waitFor();
+    await page.getByRole("button", { name: "Add a client" }).last().click();
+    const dialog = page.getByRole("dialog");
+    if ((await dialog.getByLabel("Phone").inputValue()) !== "787 555 0133") throw new Error("the phone number did not come along");
+    const add = dialog.getByRole("button", { name: "Add client" });
+    if (!(await add.isDisabled())) throw new Error("the button is on with no name");
+    await dialog.getByLabel("Name", { exact: true }).fill("Gloria Marrero");
+    await dialog.getByLabel("Pet's name").fill("Canela");
+    await dialog.getByRole("radio", { name: "Small" }).click();
+    await add.click();
+    await says(page, "Gloria Marrero is a client now");
+    await gone(page);
+    await page.getByRole("heading", { level: 1, name: "Gloria Marrero" }).waitFor();
+    await page.getByRole("button", { name: /^Canela/ }).waitFor();
+  });
+
+  await walk("clients: a phone number that is taken shows whose it is, and opens them", desktop, async (page) => {
+    await open(page, "clientsNew");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Phone").fill("7875550177");
+    await dialog.getByRole("button", { name: /^María Santiago/ }).click();
+    await gone(page);
+    await page.getByRole("heading", { level: 1, name: "María Santiago" }).waitFor();
+  });
+
+  await walk("clients: a contact is saved, said so in place, and the page shows it", desktop, async (page) => {
+    await open(page, "clientsClient");
+    await page.getByRole("button", { name: "Edit Carlos Santiago" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill("Carlos Santiago Ruiz");
+    const button = dialog.getByRole("button", { name: "Save" });
+    const before = await button.boundingBox();
+    await button.click();
+    const saved = dialog.getByRole("button", { name: "Contact saved" });
+    await saved.waitFor();
+    const after = await saved.boundingBox();
+    if (before.height !== after.height || before.width !== after.width) throw new Error("the button changed size");
+    await gone(page);
+    await page.getByRole("button", { name: "Edit Carlos Santiago Ruiz" }).waitFor();
+  });
+
+  await walk("clients: a pet's alert is added and removed", desktop, async (page) => {
+    await open(page, "clientsPet");
+    await page.getByRole("button", { name: "Add an alert" }).click();
+    let dialog = page.getByRole("dialog");
+    if (await dialog.getByRole("radio", { name: "Bites" }).isVisible()) throw new Error("an alert the pet has is offered again");
+    await dialog.getByRole("radio", { name: "Seizures" }).click();
+    await dialog.getByRole("button", { name: "Add alert" }).click();
+    await says(page, "Alert added");
+    await gone(page);
+    await page.getByRole("button", { name: "Remove Seizures" }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Remove alert" }).click();
+    await says(page, "Alert removed");
+    await gone(page);
+    await page.getByRole("button", { name: "Remove Seizures" }).waitFor({ state: "detached" });
+  });
+
+  await walk("clients: a document is chosen, sent and waits for review", desktop, async (page) => {
+    await open(page, "clientsPetNew");
+    await page.getByRole("button", { name: "Add a document" }).click();
+    const dialog = page.getByRole("dialog");
+    const file = dialog.locator("input[type=file]").last();
+    await file.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a record") });
+    await dialog.getByText("Not a photo or PDF.").waitFor();
+    await file.setInputFiles({ name: "record.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 made up") });
+    await dialog.getByRole("button", { name: "Save the document" }).click();
+    await says(page, "Document saved");
+    await gone(page);
+    await page.getByText("Waiting for review").waitFor();
+  });
+
+  await walk("clients: a client signs with the mouse, can clear it, and it is saved", desktop, async (page) => {
+    await open(page, "clientsSign");
+    const dialog = page.getByRole("dialog");
+    const save = dialog.getByRole("button", { name: "Save the signature" });
+    const pad = dialog.getByRole("img", { name: /Signature pad/ });
+    const draw = async () => {
+      await pad.scrollIntoViewIfNeeded();
+      const box = await pad.boundingBox();
+      await page.mouse.move(box.x + 40, box.y + 90);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 120, box.y + 40, { steps: 6 });
+      await page.mouse.move(box.x + 220, box.y + 110, { steps: 6 });
+      await page.mouse.up();
+    };
+    if (!(await save.isDisabled())) throw new Error("the button is on with no signature");
+    await draw();
+    await dialog.getByRole("img", { name: "Signature pad, signed" }).waitFor();
+    await dialog.getByRole("button", { name: "Clear" }).click();
+    if (!(await save.isDisabled())) throw new Error("the button stays on after Clear");
+    await draw();
+    await save.click();
+    await says(page, "Signed by María Santiago");
+    await gone(page);
+    await page.getByText("Signed by María Santiago").waitFor();
+  });
+
+  await walk("clients: a groomer gets no action the server refuses", desktop, async (page) => {
+    await open(page, "clientsClientGroomer");
+    await page.getByRole("link", { name: "Call María Santiago" }).waitFor();
+    for (const name of ["Edit", "Add a contact", "Add a pet", "Merge with a duplicate", "Archive the client", "Add a client"]) {
+      if (await page.getByRole("button", { name, exact: true }).isVisible()) throw new Error(`${name} is offered`);
+    }
+    await open(page, "clientsPetGroomer");
+    await page.getByRole("button", { name: "Add an alert" }).waitFor();
+    for (const name of ["Edit", "Remove Bites"]) {
+      if (await page.getByRole("button", { name, exact: true }).first().isVisible()) throw new Error(`${name} is offered`);
+    }
+  });
+
+  await walk("clients: on a phone a page takes the list's place, and going back returns to the same name", phone, async (page) => {
+    await open(page, "clients");
+    const rosa = page.getByRole("button", { name: /^Rosa Vélez/ });
+    await rosa.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => window.scrollY);
+    await rosa.click();
+    await page.getByRole("heading", { level: 1, name: "Rosa Vélez" }).waitFor();
+    if (await page.getByRole("heading", { level: 1, name: "Clients" }).isVisible()) throw new Error("the list still shows");
+    if ((await page.evaluate(() => window.scrollY)) !== 0) throw new Error("the page did not open at its top");
+    await page.getByRole("button", { name: /^Simba/ }).click();
+    await page.getByRole("heading", { level: 1, name: "Simba" }).waitFor().catch(() => page.getByText("This pet is not in your list.").waitFor());
+    await page.locator(".back").click();
+    await page.getByRole("heading", { level: 1, name: "Rosa Vélez" }).waitFor();
+    await page.locator("main").getByRole("button", { name: "Clients" }).click();
+    await rosa.waitFor();
+    const after = await page.evaluate(() => window.scrollY);
+    if (Math.abs(after - before) > 2) throw new Error(`the list moved from ${before} to ${after}`);
+  });
+
+  for (const [name, width] of [["390", 390], ["320", 320]]) {
+    await walk(`clients: nothing is wider than a ${name} px screen, or cut`, { width, height: 720 }, async (page) => {
+      for (const scene of ["clients", "clientsLongNames", "clientsPetLongNames", "clientsClient", "clientsPet", "clientsNewSamePhone", "clientsPrices", "clientsSign", "clientsDocumentFailed", "clientsContactSaved"]) {
+        for (const language of ["en", "es"]) {
+          await page.goto(page.url().startsWith("http") ? new URL(`/scenes/${scene}?lang=${language}`, page.url()).href : "about:blank");
+          if (page.url() === "about:blank") await open(page, scene);
+          await page.waitForLoadState("networkidle");
+          const found = await page.evaluate(() => {
+            const wide = document.documentElement.scrollWidth - window.innerWidth;
+            const cut = [...document.querySelectorAll(".main *, dialog *")].filter((element) => {
+              const text = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
+              if (!text || element.closest(".hidden-words") || element.closest("svg")) return false;
+              const box = element.getBoundingClientRect();
+              return box.width > 0 && (element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).display !== "inline" || box.right > window.innerWidth + 1 || box.left < -1);
+            });
+            return { wide, cut: cut.slice(0, 3).map((element) => element.textContent.trim().slice(0, 60)) };
+          });
+          if (found.wide > 0) throw new Error(`${scene} in ${language} is ${found.wide}px wider than the screen`);
+          if (found.cut.length > 0) throw new Error(`${scene} in ${language} cuts: ${found.cut.join(" | ")}`);
+        }
+      }
+    });
+  }
+}

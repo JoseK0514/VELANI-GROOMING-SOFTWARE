@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { at, exact, friday, newBooking, ortiz, rivera, rules, thursday, window } from "./bookingFixtures";
 import { after, frontDesk } from "./fixtures";
 
@@ -33,6 +33,16 @@ describe("New booking", () => {
     expect(model.households?.map((one) => one.name)).toEqual(["Ortiz"]);
   });
 
+  it("keeps what the person typed while the salon's rules were read", async () => {
+    const { model } = await newBooking();
+    const reading = model.load();
+    const typing = model.find("nala");
+    await Promise.all([reading, typing]);
+    await vi.waitFor(() => expect(model.isSearching).toBe(false));
+    expect(model.search).toBe("nala");
+    expect(model.households?.map((one) => one.name)).toEqual(["Ortiz"]);
+  });
+
   it("chooses the only pet of a household, and none of several", async () => {
     const { model } = await newBooking();
     await model.choose(ortiz);
@@ -47,6 +57,28 @@ describe("New booking", () => {
     expect(model.household?.name).toBe("Rivera");
     expect(model.pets.map((entry) => entry.pet.name)).toEqual(["Coco"]);
     expect(model.day).toBe(friday);
+  });
+
+  it("takes a client that was just added, with its pet chosen, and reads the list again later", async () => {
+    const { model } = await newBooking();
+    await model.find("");
+    await model.chooseNew({ id: "c-new", name: "Elena Cruz", pets: [{ id: "p-new", name: "Toby", size: "small", isActive: true }] });
+    expect(model.pets.map((entry) => entry.pet.name)).toEqual(["Toby"]);
+    model.leaveHousehold();
+    expect(model.households).toBeUndefined();
+    await vi.waitFor(() => expect(model.households?.map((one) => one.name)).toEqual(["Rivera", "Ortiz"]));
+  });
+
+  it("adds a new pet to the booking and keeps what was chosen for the others", async () => {
+    const { model } = await newBooking();
+    await model.choose(rivera);
+    await model.toggle(max);
+    await model.toggleService(max.id, "s-1");
+    const kira = { id: "p-new", name: "Kira", size: "small" as const, isActive: true };
+    await model.addNew(kira);
+    await model.addNew(kira);
+    expect(model.bookable.map((pet) => pet.name)).toEqual(["Max", "Coco", "Kira"]);
+    expect(model.pets.map((entry) => [entry.pet.name, entry.services])).toEqual([["Max", ["s-1"]], ["Kira", []]]);
   });
 
   it("offers the services that have a price for the pet, with the price agreed for it", async () => {

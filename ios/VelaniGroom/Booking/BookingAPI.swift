@@ -106,9 +106,7 @@ struct DayPlaces: Equatable, Sendable {
 }
 
 struct HouseholdPet: Equatable, Identifiable, Sendable {
-    enum Size: String, Equatable, Sendable, CaseIterable {
-        case small, medium, large, extraLarge
-    }
+    typealias Size = PetSize
 
     let id: String
     var name: String
@@ -122,6 +120,23 @@ struct Household: Equatable, Identifiable, Sendable {
     var name: String
     var phone: String?
     var pets: [HouseholdPet]
+}
+
+extension HouseholdPet {
+    init(_ pet: PetRow) {
+        self.init(id: pet.id, name: pet.name, size: pet.size, isActive: pet.status == .active)
+    }
+}
+
+extension Household {
+    init(_ client: ClientRow) {
+        self.init(id: client.id, name: client.name, phone: client.phone, pets: client.pets.map(HouseholdPet.init))
+    }
+
+    /// A client the server just saved, with its first pet.
+    init(_ client: ClientDetail, _ pet: PetRow) {
+        self.init(id: client.id, name: client.name, phone: client.contacts.first(where: \.isPrimary)?.phone, pets: [HouseholdPet(pet)])
+    }
 }
 
 struct HouseholdPage: Equatable, Sendable {

@@ -1,0 +1,695 @@
+import Foundation
+import HTTPTypes
+import Testing
+@testable import VelaniGroom
+
+/// Clients, their pets and their files, against a salon that follows the server's rules.
+private enum Sample {
+    static let max = PetRow(id: "p-1", name: "Max", species: .dog, size: .large, alerts: [.bites])
+    static let maria = ClientDetail(
+        id: "c-1",
+        name: "María Santiago",
+        version: 1,
+        contacts: [
+            contact("k-1", "María Santiago", phone: "+17875550142"),
+            ClientContact(
+                id: "k-2", name: "Carlos Santiago", phone: "+17875550177", language: .en,
+                isPrimary: false, mayPickUp: true, isEmergency: false, version: 3
+            ),
+        ],
+        pets: [max],
+        noShows: 1
+    )
+    static let maxInFull = PetDetail(
+        pet: PetFacts(id: "p-1", clientId: "c-1", name: "Max", species: .dog, size: .large, weightGrams: 28_000, version: 2),
+        alerts: [PetAlertRecord(id: "x-1", alert: PetAlert(code: .bites))],
+        prices: [PetPrice(serviceId: "s-old", priceCents: 3000)],
+        documents: [PetDocument(id: "d-1", kind: .vaccinationRecord, state: .submitted, addedAt: Fixture.morning)],
+        required: [RequiredPaper(kind: .vaccinationRecord, state: .submitted)]
+    )
+
+    static func contact(_ id: String, _ name: String, phone: String) -> ClientContact {
+        ClientContact(
+            id: id, name: name, phone: phone, channel: .sms, language: .es,
+            isPrimary: true, mayPickUp: true, isEmergency: false, version: 1
+        )
+    }
+
+    static func named(_ id: String, _ name: String, phone: String = "+17875550100") -> ClientDetail {
+        ClientDetail(id: id, name: name, version: 1, contacts: [contact("k-\(id)", name, phone: phone)], pets: [])
+    }
+}
+
+@MainActor
+private struct Setup {
+    let api: ScriptedClients
+    let session: Session
+    let membership: Membership
+    let facts: SalonFacts
+
+    init(roles: Roles = Roles(owner: true), clients: [ClientDetail] = [Sample.maria], pageSize: Int = 50) {
+        var membership = Fixture.salon
+        membership.roles = roles
+        api = ScriptedClients(.init(
+            clients: clients,
+            pets: [Sample.maxInFull],
+            visits: ["c-1": [
+                Fixture.visit("a-1", .completed, minutes: -60 * 24 * 40),
+                Fixture.visit("a-2", .noShow, minutes: -60 * 24 * 10),
+                Fixture.visit("a-3", .inProgress),
+                Fixture.visit("a-4", .scheduled, minutes: 60 * 24 * 7),
+            ]],
+            pageSize: pageSize
+        ))
+        let account = ScriptedAccount(person: Fixture.person(salons: [membership]))
+        session = Session(
+            account: account,
+            salon: ScriptedSalon(locations: [Fixture.sanJuan], staff: [Fixture.kiara, Fixture.sonia]),
+            desk: Desk(clients: api),
+            tokens: MemoryTokenStore(token: "stored-token"),
+            defaults: Fixture.defaults(),
+            phase: .signedIn(account.person)
+        )
+        self.membership = membership
+        facts = SalonFacts(session: session, salon: membership)
+    }
+
+    func newClient(_ change: (inout ClientDraft) -> Void = { _ in }) -> NewClientModel {
+        var draft = ClientDraft()
+        draft.name = "Elena Cruz"
+        draft.phone = "787 555 0184"
+        draft.pet = PetDraft(name: "Toby", species: .dog, size: .small)
+        change(&draft)
+        return NewClientModel(session: session, salon: membership, draft: draft)
+    }
+
+    func client(now: @escaping () -> Date = { Fixture.morning }) async -> ClientModel {
+        let model = ClientModel(session: session, salon: membership, clientId: "c-1", facts: facts, now: now)
+        await model.load()
+        return model
+    }
+
+    func pet() async -> PetModel {
+        let model = PetModel(session: session, salon: membership, petId: "p-1", facts: facts, now: { Fixture.morning })
+        await model.load()
+        return model
+    }
+
+    func file() async -> FileModel {
+        let model = FileModel(session: session, salon: membership, purpose: .document, redraw: { _, _ in nil })
+        await model.choose(Data(count: 100), type: "image/jpeg")
+        return model
+    }
+}
+
+@Suite("What staff type about a client")
+struct ClientsFormsTests {
+    @Test("A phone number is kept the way the server wants it")
+    func phone() {
+        #expect(ClientEntry.phoneNumber("787-555-0142") == "+17875550142")
+        #expect(ClientEntry.phoneNumber("(787) 555-0142") == "+17875550142")
+        #expect(ClientEntry.phoneNumber("1 787 555 0142") == "+17875550142")
+        #expect(ClientEntry.phoneNumber("+34 600 555 010") == "+34600555010")
+        #expect(ClientEntry.phoneNumber("555-0142") == nil)
+        #expect(ClientEntry.phoneNumber("087 555 0142") == nil)
+        #expect(ClientEntry.phoneNumber("") == nil)
+    }
+
+    @Test("What was searched starts the form, as a phone number or a name")
+    func draftFromSearch() {
+        #expect(ClientDraft(search: "787 555 01").phone == "787 555 01")
+        #expect(ClientDraft(search: "787 555 01").name == "")
+        #expect(ClientDraft(search: " Elena ").name == "Elena")
+        #expect(ClientDraft(search: "").language == .es)
+    }
+
+    @Test("Messages need the phone or the email they go to")
+    func channel() {
+        var draft = ContactDraft(nil, language: .es)
+        draft.name = "Ana"
+        draft.channel = .whatsapp
+        #expect(draft.problems == [.channel])
+        draft.phone = "787"
+        #expect(draft.problems == [.phone])
+        draft.phone = "7875550163"
+        #expect(draft.fields?.phone == "+17875550163")
+        draft.phone = ""
+        draft.channel = .email
+        draft.email = "ana"
+        #expect(draft.problems == [.email])
+        draft.email = "ana@rivera.example"
+        #expect(draft.problems == [])
+    }
+
+    @Test("Pounds and dollars become grams and cents, and anything else is refused")
+    func numbers() {
+        #expect(ClientEntry.grams(pounds: "62") == 28_123)
+        #expect(ClientEntry.grams(pounds: "7,5") == 3402)
+        #expect(ClientEntry.grams(pounds: "heavy") == nil)
+        #expect(ClientEntry.grams(pounds: "0") == nil)
+        #expect(ClientEntry.cents(dollars: "45") == 4500)
+        #expect(ClientEntry.cents(dollars: "$45.5") == 4550)
+        #expect(ClientEntry.cents(dollars: "45.505") == nil)
+        #expect(ClientEntry.cents(dollars: "-4") == nil)
+    }
+
+    @Test("A weight nobody touched goes back as it was, and an empty field is cleared")
+    func weight() {
+        var pet = Sample.maxInFull.pet
+        pet.breed = "Goldendoodle"
+        var draft = PetFactsDraft(pet, language: .es)
+        #expect(draft.pounds == "61.7")
+        draft.breed = " "
+        let fields = draft.fields(before: pet, today: "2026-12-24")
+        #expect(fields?.weightGrams == 28_000)
+        #expect(fields != nil && fields?.breed == nil)
+        draft.pounds = "50"
+        #expect(draft.fields(before: pet, today: "2026-12-24")?.weightGrams == 22_680)
+    }
+
+    @Test("No pet is born after today")
+    func birthDate() {
+        var draft = PetFactsDraft(Sample.maxInFull.pet, language: .es)
+        draft.birthDate = "2026-12-25"
+        #expect(draft.problems(today: "2026-12-24") == [.birthDate])
+        draft.birthDate = "2026-02-30"
+        #expect(draft.problems(today: "2026-12-24") == [.birthDate])
+        draft.birthDate = "2021-04-30"
+        #expect(draft.problems(today: "2026-12-24") == [])
+    }
+
+    @Test("Saving prices keeps the ones for services that are not on screen")
+    func prices() {
+        let lines = [PriceLineDraft(serviceId: "s-1", dollars: "50"), PriceLineDraft(serviceId: "s-2")]
+        #expect(PriceLineDraft.prices(lines, before: Sample.maxInFull.prices) == [
+            PetPrice(serviceId: "s-old", priceCents: 3000),
+            PetPrice(serviceId: "s-1", priceCents: 5000),
+        ])
+        #expect(PriceLineDraft.prices([PriceLineDraft(serviceId: "s-1", dollars: "a lot")], before: []) == nil)
+    }
+
+    @Test("An age is in months until two years, then in years")
+    func age() {
+        func age(_ birthDate: String, isApproximate: Bool = false) -> String {
+            ClientWords.age(birthDate: birthDate, today: "2026-12-24", isApproximate: isApproximate)
+        }
+        let months = 17
+        let years = 5
+        #expect(age("2025-06-30") == String(localized: "\(months) months"))
+        #expect(age("2021-04-30") == String(localized: "\(years) years"))
+        let five = String(localized: "\(years) years")
+        #expect(age("2021-04-30", isApproximate: true) == String(localized: "Around \(five)"))
+    }
+}
+
+@MainActor
+@Suite("The list of clients")
+struct ClientListTests {
+    @Test("Names go under their letter, with or without an accent")
+    func letters() async {
+        let setup = Setup(clients: [
+            Sample.named("1", "Ángel Torres"), Sample.named("2", "Ana Rivera"), Sample.named("3", "3 Patas"), Sample.named("4", "Rosa Vélez"),
+        ])
+        let model = ClientListModel(session: setup.session, salon: setup.membership)
+        await model.load()
+        #expect(ClientListModel.letter(of: "Ángel") == "A")
+        #expect(model.sections.map(\.letter) == ["A", "R", "#"])
+        #expect(model.sections.first?.rows.map(\.name) == ["Ana Rivera", "Ángel Torres"])
+    }
+
+    @Test("The list reads page after page, and stops at the last one")
+    func pages() async {
+        let setup = Setup(clients: ["Ana", "Bea", "Carla", "Dina", "Eva"].map { Sample.named($0, $0) }, pageSize: 2)
+        let model = ClientListModel(session: setup.session, salon: setup.membership)
+        await model.load()
+        #expect(model.rows?.count == 2)
+        await model.loadMore()
+        await model.loadMore()
+        #expect(model.rows?.map(\.name) == ["Ana", "Bea", "Carla", "Dina", "Eva"])
+        #expect(!model.hasMore)
+        await model.loadMore()
+        #expect(setup.api.searches.count == 3)
+    }
+
+    @Test("An answer to an older search never replaces a newer one")
+    func older() async {
+        let setup = Setup(clients: [Sample.maria, Sample.named("2", "Rosa Vélez")])
+        let model = ClientListModel(session: setup.session, salon: setup.membership)
+        setup.api.hold(.clients)
+        model.search = "Rosa"
+        let older = Task { await model.load() }
+        while !model.isLoading { await Task.yield() }
+        model.search = "Max"
+        let newer = Task { await model.load() }
+        for _ in 0..<20 { await Task.yield() }
+        setup.api.release(.clients)
+        await older.value
+        await newer.value
+        #expect(model.rows?.map(\.name) == ["María Santiago"])
+        #expect(model.shownSearch == "Max")
+    }
+
+    @Test("A list that cannot be read again stays on screen")
+    func stays() async {
+        let setup = Setup()
+        let model = ClientListModel(session: setup.session, salon: setup.membership)
+        await model.load()
+        setup.api.fail(.clients, with: .offline)
+        await model.load()
+        #expect(model.rows?.count == 1)
+        #expect(model.failure == .offline)
+    }
+}
+
+@MainActor
+@Suite("A new client")
+struct NewClientTests {
+    @Test("The form needs a name, a phone number and a pet with its size")
+    func needs() {
+        let model = Setup().newClient()
+        #expect(model.canSave)
+        model.draft.pet.size = nil
+        #expect(!model.canSave)
+        model.draft.pet.size = .small
+        model.draft.phone = "787"
+        #expect(!model.canSave)
+        #expect(model.isPhoneWrong)
+    }
+
+    @Test("A phone number that another client has shows who has it, and the new client can still be added")
+    func samePhone() async {
+        let model = Setup().newClient { $0.phone = "(787) 555-0177" }
+        await model.checkPhone()
+        #expect(model.matches.map(\.name) == ["María Santiago"])
+        #expect(await model.save())
+        #expect(model.created?.client.name == "Elena Cruz")
+        #expect(model.created?.pet.name == "Toby")
+    }
+
+    @Test("Changing the phone number forgets the match")
+    func forgets() async {
+        let model = Setup().newClient { $0.phone = "7875550142" }
+        await model.checkPhone()
+        #expect(model.matches.count == 1)
+        model.draft.phone = "787555014"
+        #expect(model.matches == [])
+    }
+
+    @Test("The answers are saved after the client, for the contact who gave them")
+    func answers() async {
+        let setup = Setup()
+        let model = setup.newClient {
+            $0.messages = .yes
+            $0.channel = .whatsapp
+            $0.photos = .no
+        }
+        #expect(await model.save())
+        let contact = model.created?.client.contacts.first
+        #expect(contact?.channel == .whatsapp)
+        #expect(setup.api.received.count == 4)
+        let clientId = model.created?.client.id ?? ""
+        func answer(_ kind: ConsentKind, _ granted: Bool, _ contactId: String?) -> ScriptedClients.Received.What {
+            .change(.recordConsent(clientId: clientId, consent: kind, granted: granted, source: .inPerson, contactId: contactId))
+        }
+        #expect(setup.api.received.dropFirst().map(\.what) == [
+            answer(.appointmentMessages, true, contact?.id),
+            answer(.reportCardPhotos, false, nil),
+            answer(.marketingPhotos, false, nil),
+        ])
+    }
+
+    @Test("A question nobody asked records nothing")
+    func notAsked() async {
+        let setup = Setup()
+        let model = setup.newClient()
+        #expect(await model.save())
+        #expect(setup.api.received.count == 1)
+        #expect(model.created?.client.contacts.first?.channel == nil)
+    }
+
+    @Test("When an answer does not go through, the client stays saved and only the answers are sent again")
+    func answersLeft() async {
+        let setup = Setup()
+        let model = setup.newClient {
+            $0.messages = .yes
+            $0.photos = .yes
+        }
+        setup.api.fail(.apply, with: .offline)
+        #expect(await model.save() == false)
+        #expect(model.created?.client.name == "Elena Cruz")
+        #expect(model.sender.trouble == ClientsTrouble(work: .savingAnswers, failure: .offline))
+        setup.api.succeed(.apply)
+        #expect(await model.save())
+        #expect(setup.api.calls.filter { $0 == .createClient }.count == 1)
+        #expect(setup.api.received.count == 4)
+    }
+
+    @Test("A client whose answer was lost is not made twice, even when the form changed")
+    func lostAnswer() async {
+        let setup = Setup()
+        let model = setup.newClient()
+        setup.api.loseAnswers(1)
+        #expect(await model.save() == false)
+        #expect(model.created == nil)
+        model.draft.name = "Elena Cruz Vega"
+        #expect(await model.save())
+        // The first try is the one that was saved.
+        #expect(model.created?.client.name == "Elena Cruz")
+    }
+
+    @Test("A pet is added to a client once, however often it is sent")
+    func pet() async {
+        let setup = Setup()
+        let model = NewPetModel(
+            session: setup.session, salon: setup.membership, clientId: "c-1", draft: PetDraft(name: "Luna", species: .cat, size: .small)
+        )
+        setup.api.loseAnswers(1)
+        #expect(await model.save() == false)
+        #expect(await model.save())
+        #expect(model.created?.name == "Luna")
+        #expect(setup.api.received.first?.attempt == setup.api.received.last?.attempt)
+        #expect(setup.api.detail(ofClient: "c-1")?.pets.map(\.name) == ["Max", "Luna"])
+    }
+}
+
+@MainActor
+@Suite("A client's page")
+struct ClientPageTests {
+    private func fields(_ contact: ClientContact, _ change: (inout ContactDraft) -> Void) throws -> ContactFields {
+        var draft = ContactDraft(contact, language: .es)
+        change(&draft)
+        return try #require(draft.fields)
+    }
+
+    @Test("Visits to come are apart from past ones, the latest past visit first")
+    func visits() async {
+        let model = await Setup().client()
+        #expect(model.coming.map(\.id) == ["a-3", "a-4"])
+        #expect(model.past.map(\.id) == ["a-2", "a-1"])
+    }
+
+    @Test("A groomer reads the page and changes nothing")
+    func groomer() async {
+        let model = await Setup(roles: Roles(groomer: true)).client()
+        #expect(model.client?.name == "María Santiago")
+        #expect(!model.canEdit)
+    }
+
+    @Test("A contact that somebody else changed first is not overwritten")
+    func conflict() async throws {
+        let setup = Setup()
+        let model = await setup.client()
+        let carlos = model.contacts[1]
+        var changed = Sample.maria
+        changed.contacts[1].name = "Carlos S."
+        changed.contacts[1].version = 4
+        setup.api.set(changed)
+        let edited = try fields(carlos) { $0.name = "Carlitos" }
+        #expect(await model.save(edited, before: carlos) == false)
+        #expect(model.sender.trouble?.notice.head == String(localized: "Already changed."))
+        #expect(model.contacts[1].name == "Carlos S.")
+    }
+
+    @Test("The main contact cannot be removed until another one takes the place")
+    func mainContact() async throws {
+        let model = await Setup().client()
+        let maria = try #require(model.primary)
+        #expect(await model.remove(maria) == false)
+        #expect(model.sender.trouble?.notice.detail == String(localized: "Make another person the main contact first."))
+        let carlos = model.contacts[1]
+        let edited = try fields(carlos) { $0.isPrimary = true }
+        #expect(await model.save(edited, before: carlos))
+        await model.afterChange?.value
+        #expect(model.primary?.name == "Carlos Santiago")
+    }
+
+    @Test("The answer about messages is the main contact's, and the latest one counts")
+    func answer() async throws {
+        let clock = Clock()
+        let model = await Setup().client(now: { clock.now })
+        #expect(model.consent(.appointmentMessages) == nil)
+        #expect(await model.answer(.appointmentMessages, granted: true, source: .phone))
+        await model.afterChange?.value
+        #expect(model.consent(.appointmentMessages)?.granted == true)
+        #expect(model.consent(.appointmentMessages)?.source == .phone)
+        #expect(model.consent(.appointmentMessages)?.contactId == "k-1")
+        clock.now += 300
+        #expect(await model.answer(.appointmentMessages, granted: false, source: .inPerson))
+        await model.afterChange?.value
+        #expect(model.consent(.appointmentMessages)?.granted == false)
+        // Another main contact has not been asked.
+        let carlos = model.contacts[1]
+        let edited = try fields(carlos) { $0.isPrimary = true }
+        #expect(await model.save(edited, before: carlos))
+        await model.afterChange?.value
+        #expect(model.consent(.appointmentMessages) == nil)
+    }
+
+    @Test("Merging moves everything to the client on screen")
+    func merge() async throws {
+        var twin = Sample.named("c-2", "Maria S.", phone: "+17875550142")
+        twin.pets = [PetRow(id: "p-9", name: "Luna", species: .dog, size: .large)]
+        let setup = Setup(clients: [Sample.maria, twin])
+        let model = await setup.client()
+        let found = try await model.duplicates()
+        #expect(found.map(\.name) == ["Maria S."])
+        let other = try #require(found.first)
+        #expect(await model.takeOver(other))
+        await model.afterChange?.value
+        #expect(model.client?.pets.map(\.name) == ["Max", "Luna"])
+        #expect(model.primary?.name == "María Santiago")
+        #expect(setup.api.detail(ofClient: "c-2")?.mergedInto == "c-1")
+    }
+
+    @Test("A change made right after another one starts from what the first one saved")
+    func inOrder() async {
+        let model = await Setup().client()
+        #expect(await model.rename("María S."))
+        #expect(await model.rename("María Santiago Vega"))
+        await model.afterChange?.value
+        #expect(model.client?.name == "María Santiago Vega")
+    }
+
+    @MainActor
+    private final class Clock {
+        var now = Fixture.morning
+    }
+}
+
+@MainActor
+@Suite("A pet's page")
+struct PetPageTests {
+    @Test("New photos belong to the latest visit that has begun")
+    func photos() async {
+        let model = await Setup().pet()
+        #expect(model.latestVisit?.visitId == "a-3")
+    }
+
+    @Test("An alert is offered once, except one the salon writes itself")
+    func alerts() async {
+        let model = await Setup().pet()
+        #expect(!model.codesLeft.contains(.bites))
+        #expect(model.codesLeft.contains(.other))
+        #expect(await model.addAlert(.bites, detail: "", language: .es) == false)
+        #expect(model.sender.trouble?.notice.detail == String(localized: "This pet already has that alert."))
+    }
+
+    @Test("Only an owner sets a pet's prices, and a groomer edits no facts")
+    func roles() async {
+        let owner = await Setup().pet()
+        #expect(owner.canSetPrices)
+        let desk = await Setup(roles: Roles(frontDesk: true)).pet()
+        #expect(!desk.canSetPrices)
+        #expect(desk.canEdit)
+        let groomer = await Setup(roles: Roles(groomer: true)).pet()
+        #expect(!groomer.canEdit)
+    }
+
+    @Test("A vaccination record is accepted with the date it expires")
+    func review() async {
+        let model = await Setup().pet()
+        #expect(await model.acceptDocument("d-1", expiresOn: nil) == false)
+        #expect(model.sender.trouble?.notice.detail == String(localized: "Write the date the record expires."))
+        #expect(await model.acceptDocument("d-1", expiresOn: "2027-04-30"))
+        await model.afterChange?.value
+        #expect(model.detail?.documents.first?.state == .accepted)
+        #expect(model.detail?.required.first?.state == .accepted)
+    }
+
+    @Test("A later answer about photos counts over an earlier one")
+    func consent() async {
+        let setup = Setup()
+        let model = await setup.pet()
+        #expect(!model.allows(.reportCardPhotos))
+        var changed = Sample.maria
+        changed.consents = [
+            Consent(kind: .reportCardPhotos, granted: true, source: .inPerson, at: Fixture.morning.addingTimeInterval(60)),
+            Consent(kind: .reportCardPhotos, granted: false, source: .inPerson, at: Fixture.morning),
+        ]
+        setup.api.set(changed)
+        await model.load()
+        #expect(model.allows(.reportCardPhotos))
+    }
+}
+
+@MainActor
+@Suite("Files")
+struct ClientFilesTests {
+    @Test("A file the server would refuse is drawn again smaller, or turned down with the reason")
+    func ready() async {
+        let photo = Data(count: 100)
+        let drawn = ReadyFile(data: Data(count: 10), type: .jpeg)
+        let small: ReadyFile.Redraw = { _, _ in Data(count: 10) }
+        let none: ReadyFile.Redraw = { _, _ in nil }
+        func make(
+            _ data: Data, _ type: String, _ purpose: FilePurpose, _ redraw: ReadyFile.Redraw, limit: Int = ReadyFile.largest
+        ) async -> Result<ReadyFile, FileRefusal> {
+            await ReadyFile.make(data, type: type, for: purpose, limit: limit, redraw: redraw)
+        }
+        #expect(await make(photo, "image/jpeg", .photo, none) == .success(ReadyFile(data: photo, type: .jpeg)))
+        #expect(await make(photo, "image/jpeg", .photo, small, limit: 50) == .success(drawn))
+        #expect(await make(photo, "image/jpeg", .photo, none, limit: 50) == .failure(FileRefusal(.tooLarge)))
+        #expect(await make(photo, "image/webp", .photo, small) == .success(drawn))
+        #expect(await make(photo, "image/webp", .photo, none) == .failure(FileRefusal(.wrongType)))
+        #expect(await make(photo, "image/heic", .photo, small) == .success(drawn))
+        #expect(await make(photo, "image/heic", .photo, none) == .success(ReadyFile(data: photo, type: .heic)))
+        #expect(await make(photo, "application/pdf", .document, none) == .success(ReadyFile(data: photo, type: .pdf)))
+        #expect(await make(photo, "application/pdf", .document, none, limit: 50) == .failure(FileRefusal(.tooLarge)))
+        #expect(await make(photo, "application/pdf", .photo, none) == .failure(FileRefusal(.wrongType)))
+        #expect(await make(photo, "text/plain", .document, none) == .failure(FileRefusal(.wrongType)))
+        #expect(await make(Data(), "image/jpeg", .photo, none) == .failure(FileRefusal(.unreadable)))
+        #expect(ReadyFile.type("", name: "record.HEIC") == "image/heic")
+    }
+
+    private func document(_ uploadId: String) -> ClientsChange {
+        .addDocument(petId: "p-1", document: .vaccinationRecord, uploadId: uploadId, label: nil, expiresOn: nil)
+    }
+
+    @Test("A file is sent first, and then the record that keeps it")
+    func order() async {
+        let setup = Setup()
+        let model = await setup.file()
+        #expect(model.step == .ready)
+        #expect(await model.send(document))
+        #expect(model.step == .saved)
+        #expect(setup.api.calls == [.openUpload, .sendFile, .apply])
+    }
+
+    @Test("When the connection drops the file stays, and trying again finishes it")
+    func dropped() async {
+        let setup = Setup()
+        let model = await setup.file()
+        setup.api.fail(.sendFile, with: .noAnswer)
+        #expect(await model.send(document) == false)
+        #expect(model.step == .failed)
+        #expect(model.file != nil)
+        setup.api.succeed(.sendFile)
+        #expect(await model.send(document))
+        // The address still worked, so it was asked for once.
+        #expect(setup.api.opened.count == 1)
+    }
+
+    @Test("A file that arrived is not sent again when only its record failed")
+    func recordOnly() async {
+        let setup = Setup()
+        let model = await setup.file()
+        setup.api.loseAnswers(1)
+        #expect(await model.send(document) == false)
+        #expect(await model.send(document))
+        #expect(setup.api.calls.filter { $0 == .sendFile }.count == 1)
+        #expect(setup.api.received.first?.attempt == setup.api.received.last?.attempt)
+        #expect(setup.api.detail(ofPet: "p-1")?.documents.count == 2)
+    }
+
+    @Test("A file the server cannot find goes up again from the start")
+    func again() async {
+        let setup = Setup()
+        let model = await setup.file()
+        setup.api.fail(.apply, with: .invalid(fields: ["uploadId"]))
+        #expect(await model.send(document) == false)
+        setup.api.succeed(.apply)
+        #expect(await model.send(document))
+        #expect(Set(setup.api.opened).count == 2)
+    }
+}
+
+@Suite("Client calls")
+struct LiveClientsTests {
+    private static let attempt = Attempt(key: "0b7f6c1e-2d4a-4a57-9f0e-6f0f3a2f1c11", at: Date(timeIntervalSince1970: 1_798_117_500))
+
+    private func live(_ answer: StubTransport.Answer) -> (LiveClients, StubTransport) {
+        let transport = StubTransport(answer)
+        return (LiveClients(client: Backend.client(token: { "token-123" }, transport: transport)), transport)
+    }
+
+    /// Sends one change and returns the request that left. The answer does not matter here.
+    private func request(_ change: ClientsChange) async throws -> StubTransport.Sent {
+        let (clients, transport) = live(.json(500, "{}"))
+        await #expect(throws: APIFailure.self) { try await clients.apply(change, of: "b-1", attempt: Self.attempt) }
+        return try #require(await transport.sent.first)
+    }
+
+    private func address(_ sent: StubTransport.Sent) -> String {
+        "\(sent.request.method.rawValue) \(sent.request.path ?? "")"
+    }
+
+    @Test("Each change goes to its own address, and a new record is named by the try")
+    func addresses() async throws {
+        let merge = try await request(.mergeClient(clientId: "c-2", intoId: "c-1"))
+        #expect(address(merge).hasSuffix("/businesses/b-1/customers/c-2/merge"))
+        #expect(merge.json as? [String: String] == ["intoCustomerId": "c-1"])
+        let remove = try await request(.removeAlert(petId: "p-1", alertId: "x-1"))
+        #expect(address(remove).hasSuffix("/businesses/b-1/pets/p-1/alerts/x-1/remove"))
+        let refuse = try await request(.refuseDocument(documentId: "d-1", reason: "Blurry"))
+        #expect(address(refuse).hasSuffix("/businesses/b-1/documents/d-1/review"))
+        #expect(refuse.json as? [String: String] == ["decision": "rejected", "rejectionReason": "Blurry"])
+        let photo = try await request(.addPhoto(petId: "p-1", photo: .condition, uploadId: "u-1", visitId: "a-1"))
+        #expect(photo.json as? [String: String] == [
+            "id": Self.attempt.key,
+            "kind": "condition",
+            "uploadId": "u-1",
+            "takenAt": "2026-12-24T13:05:00.000Z",
+            "appointmentId": "a-1",
+        ])
+    }
+
+    @Test("A cleared field is sent as nothing, so the server forgets it")
+    func cleared() async throws {
+        var draft = ContactDraft(Sample.maria.contacts[0], language: .es)
+        draft.email = ""
+        draft.channel = nil
+        let contact = try #require(draft.fields)
+        let edited = try await request(.editContact(clientId: "c-1", contactId: "k-1", version: 1, contact: contact)).json
+        #expect(edited["email"] is NSNull)
+        #expect(edited["channel"] is NSNull)
+        #expect(edited["phone"] as? String == "+17875550142")
+
+        // Taking a contact away says nothing about their phone.
+        let removed = try await request(.removeContact(clientId: "c-1", contactId: "k-1", version: 1)).json
+        #expect(removed.keys.sorted() == ["archived", "version"])
+
+        let max = Sample.maxInFull.pet
+        let pet = try #require(PetFactsDraft(max, language: .es).fields(before: max, today: "2026-12-24"))
+        let facts = try await request(.editPet(petId: "p-1", version: 2, pet: pet)).json
+        #expect(facts["breed"] is NSNull)
+        #expect(facts["preferencesLanguage"] == nil)
+
+        let prices = try await request(.setPrices(petId: "p-1", prices: [PetPrice(serviceId: "s-1", priceCents: 5000)]))
+        #expect(address(prices).hasPrefix("PUT "))
+        let line = try #require((prices.json["prices"] as? [[String: Any]])?.first)
+        #expect(line["durationMinutes"] is NSNull)
+        #expect((line["priceCents"] as? NSNumber)?.intValue == 5000)
+    }
+
+    @Test("The search and the page go in the address, and empty ones are left out")
+    func search() async throws {
+        let answer = #"{"items":[{"id":"c-1","name":"Ana","archivedAt":null,"primaryContact":null,"pets":[]}],"nextCursor":null}"#
+        let (clients, transport) = live(.json(200, answer))
+        let page = try await clients.clients(matching: "Ana & Max", after: "next", of: "b-1")
+        _ = try await clients.clients(matching: "", after: nil, of: "b-1")
+        #expect(page == ListPage(items: [ClientRow(id: "c-1", name: "Ana")], next: nil))
+        let paths = await transport.sent.map { $0.request.path ?? "" }
+        #expect(paths.first?.hasSuffix("/businesses/b-1/customers?search=Ana%20%26%20Max&cursor=next") == true)
+        #expect(paths.last?.hasSuffix("/businesses/b-1/customers") == true)
+    }
+}

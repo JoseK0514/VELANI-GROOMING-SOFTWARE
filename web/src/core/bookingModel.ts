@@ -168,7 +168,8 @@ export class BookingModel extends Model {
       if (this.purpose === "walkIn" || !this.day || this.day < today) this.day = today;
       if (!this.failure && this.gaps.length === 0 && !this.household) {
         if (this.firstCustomerId) await this.choose(await booking.household(this.firstCustomerId, this.salon.businessId));
-        else void this.find("");
+        // The person may have typed while the rules were read.
+        else void this.find(this.search);
       }
     } catch (error) {
       this.failure = this.noted(error);
@@ -187,19 +188,18 @@ export class BookingModel extends Model {
     await Promise.all(this.pets.map((entry) => this.readTimes(entry.pet.id)));
   }
 
-  /** Shows the household just made in another screen, with its pet chosen. */
-  async start(customerId: string, petId?: string): Promise<void> {
-    this.firstPetId = petId;
-    this.isSearching = true;
-    this.changed();
-    try {
-      await this.choose(await this.session.desk.booking.household(customerId, this.salon.businessId));
-      this.searchFailure = undefined;
-    } catch (error) {
-      this.searchFailure = this.noted(error);
-    }
-    this.isSearching = false;
-    this.changed();
+  /** Takes a household the server just saved. The list that was read before is out of date. */
+  async chooseNew(household: Household): Promise<void> {
+    this.households = undefined;
+    await this.choose(household);
+  }
+
+  /** Adds a pet the server just saved to this household, and to the booking. What was chosen for the others stays. */
+  async addNew(pet: HouseholdPet): Promise<void> {
+    if (!this.household || this.household.pets.some((one) => one.id === pet.id)) return;
+    this.household = { ...this.household, pets: [...this.household.pets, pet] };
+    this.households = undefined;
+    await this.toggle(pet);
   }
 
   /** Searches households by name, phone, email or pet. Nothing typed lists them by name. */

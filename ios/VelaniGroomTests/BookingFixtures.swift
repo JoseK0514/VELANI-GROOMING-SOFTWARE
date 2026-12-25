@@ -46,6 +46,7 @@ enum BookingFixture {
 
     static let max = HouseholdPet(id: "p-max", name: "Max", size: .small, isActive: true)
     static let coco = HouseholdPet(id: "p-coco", name: "Coco", size: .large, isActive: true)
+    static let toby = HouseholdPet(id: "p-toby", name: "Toby", size: .small, isActive: true)
     static let rivera = Household(
         id: "c-1",
         name: "Rivera",
