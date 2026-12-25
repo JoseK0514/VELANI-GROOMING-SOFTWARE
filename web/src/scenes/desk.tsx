@@ -6,6 +6,7 @@ import type { BookingModel } from "@/core/bookingModel";
 import { stepsFrom } from "@/core/scripted";
 import { booking, type BookingScene, calendar, change, forMax, maxOnly } from "./booking";
 import * as book from "./bookingSample";
+import { reviewScenes } from "./deskReview";
 import * as sample from "./sample";
 import { today, visitPath } from "./stage";
 
@@ -51,6 +52,7 @@ const tomorrow = {
 
 /** Pictures of the front desk's own screens. List each name in scripts/scenes/desk.txt too. */
 export const deskScenes: Record<string, () => ReactNode> = {
+  ...reviewScenes,
   deskNobodyFree: () => busy(),
   deskLaterChosen: () => busy(comesBack),
   deskLaterBooked: () =>

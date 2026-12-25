@@ -8,6 +8,7 @@ import { PlainMemory } from "@/core/memory";
 import { markPlayed } from "@/core/motion";
 import { ScriptedPayments } from "@/core/paymentsScript";
 import type { SalonDay, VisitDetail } from "@/core/salon";
+import { ScriptedReview } from "@/core/reviewScripted";
 import { noSetup } from "@/core/setup";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
 import { type Phase, Session } from "@/core/session";
@@ -36,7 +37,7 @@ export function world(person: Person, phase?: Phase, day: SalonDay = sample.busy
   markPlayed(memory, "welcome", person.id);
   const me = person.salons[0];
   const payments = new ScriptedPayments(salon, me?.memberId ?? "", me?.roles.owner ?? false);
-  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, setup: noSetup, ...desk }), salon, account, memory };
+  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, setup: noSetup, review: new ScriptedReview(), ...desk }), salon, account, memory };
 }
 
 export interface TodayScene {
@@ -103,7 +104,7 @@ export function today(scene: TodayScene = {}): ReactNode {
 
 export const visitPath = (detail: VisitDetail) => `/today/visits/${detail.visit.id}`;
 
-export function place(path: string, as: Membership = sample.owner, salons: Membership[] = [as], desk: Partial<Desk> = {}): ReactNode {
-  const made = world(sample.person({ salons }), undefined, sample.busyDay, sample.everyVisit, desk);
+export function place(path: string, as: Membership = sample.owner, salons: Membership[] = [as], desk: Partial<Desk> = {}, visits: VisitDetail[] = sample.everyVisit): ReactNode {
+  const made = world(sample.person({ salons }), undefined, sample.busyDay, visits, desk);
   return <Shell session={made.session} salon={as} router={new Router(path)} memory={made.memory} />;
 }

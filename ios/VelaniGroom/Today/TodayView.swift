@@ -441,7 +441,7 @@ struct AttentionRow: View {
                     .font(.headline)
                     .foregroundStyle(Palette.text.color)
                 if item.visits.isEmpty {
-                    Text("A step was not saved because the visit had already changed.")
+                    Text("Not saved, because the visit had already changed.")
                         .font(.subheadline)
                         .foregroundStyle(Palette.secondaryText.color)
                 } else {

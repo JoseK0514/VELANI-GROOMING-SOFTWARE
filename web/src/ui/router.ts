@@ -3,7 +3,7 @@ import { type AttentionKind, attentionKinds } from "@/core/salon";
 
 /** Where a person is inside a salon. Each place has an address, so the browser's back button and a reload both work. */
 export type Route =
-  | { place: "today"; visitId?: string; attention?: AttentionKind; /** A page of the salon's setup that a step on Today opened, such as ["hours"]. */ setup?: string[] }
+  | { place: "today"; visitId?: string; /** With `visitId`, the visit is open beside this list. */ attention?: AttentionKind; /** A page of the salon's setup that a step on Today opened, such as ["hours"]. */ setup?: string[] }
   /** `rest` is the address after the place. Each feature reads its own, such as /clients/<id>. */
   | { place: "calendar" | "clients" | "more"; rest?: string[] };
 
@@ -22,16 +22,18 @@ export function routeFrom(path: string): Route {
   if (first === "today" && second === "visits" && third) return { place: "today", visitId: third };
   if (first === "today" && second === "setup" && third) return { place: "today", setup: parts.slice(2) };
   if (first === "today" && second === "attention" && (attentionKinds as readonly string[]).includes(third ?? "")) {
-    return { place: "today", attention: third as AttentionKind };
+    const visitId = parts[3] === "visits" ? parts[4] : undefined;
+    return { place: "today", attention: third as AttentionKind, ...(visitId ? { visitId } : {}) };
   }
   return { place: "today" };
 }
 
 export function pathOf(route: Route): string {
   if (route.place !== "today") return `/${[route.place, ...(route.rest ?? []).map(encodeURIComponent)].join("/")}`;
-  if (route.visitId) return `/today/visits/${encodeURIComponent(route.visitId)}`;
+  const visit = route.visitId ? `/visits/${encodeURIComponent(route.visitId)}` : "";
+  if (route.attention) return `/today/attention/${route.attention}${visit}`;
+  if (visit) return `/today${visit}`;
   if (route.setup) return `/${["today", "setup", ...route.setup.map(encodeURIComponent)].join("/")}`;
-  if (route.attention) return `/today/attention/${route.attention}`;
   return "/today";
 }
 

@@ -1,6 +1,7 @@
 import { type BookingAPI, liveBooking } from "./booking";
 import { type ClientsAPI, liveClients } from "./clients";
 import { type PaymentsAPI, livePayments } from "./payments";
+import { liveReview, type ReviewAPI } from "./review";
 import { liveSetup, type SetupAPI } from "./setup";
 
 /**
@@ -14,6 +15,7 @@ export interface Desk {
   clients: ClientsAPI;
   booking: BookingAPI;
   setup: SetupAPI;
+  review: ReviewAPI;
 }
 
-export const liveDesk: Desk = { payments: livePayments, clients: liveClients, booking: liveBooking, setup: liveSetup };
+export const liveDesk: Desk = { payments: livePayments, clients: liveClients, booking: liveBooking, setup: liveSetup, review: liveReview };

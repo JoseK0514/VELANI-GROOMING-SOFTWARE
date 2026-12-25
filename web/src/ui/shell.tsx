@@ -4,6 +4,7 @@ import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 import type { Membership } from "@/core/account";
 import { rolesText } from "@/core/dayWords";
 import type { Memory } from "@/core/memory";
+import type { DayVisit } from "@/core/salon";
 import type { Session } from "@/core/session";
 import { TodayModel } from "@/core/todayModel";
 import { t } from "@/core/words";
@@ -14,6 +15,7 @@ import { SignOut } from "./entry";
 import { CalendarIcon, DogIcon, ListIcon, MoreIcon } from "./icons";
 import { Card, Fact, GroupTitle, LinkButton, useModel } from "./parts";
 import type { PlaceProps } from "./place";
+import { isOffice, Review, ReviewRow } from "./review";
 import { pathOf, type Route, type Router } from "./router";
 import { Setup, SetupSections } from "./setup";
 import { Today } from "./today";
@@ -101,7 +103,7 @@ export function Shell({
           (place === "today" ? (
             <Today session={session} model={today} router={router} />
           ) : place === "more" ? (
-            <More session={session} salon={salon} router={router} memory={memory} />
+            <More session={session} salon={salon} router={router} memory={memory} onChange={(visit) => today.took(visit)} />
           ) : place === "calendar" ? (
             <Calendar session={session} salon={salon} router={router} memory={memory} onChange={(visit) => today.took(visit)} />
           ) : (
@@ -112,10 +114,24 @@ export function Shell({
   );
 }
 
-export function More({ session, salon, router, memory }: PlaceProps) {
+export function More({ session, salon, router, memory, onChange }: PlaceProps & { /** Tells Today that a visit was changed here. */ onChange?: (visit: DayVisit) => void }) {
   const person = session.person;
   if (!person) return null;
-  if (router.route.place === "more" && router.route.rest) return <Setup session={session} salon={salon} router={router} memory={memory} />;
+  const rest = router.route.place === "more" ? router.route.rest : undefined;
+  if (rest?.[0] === "review" && isOffice(salon)) {
+    return (
+      <Review
+        session={session}
+        salon={salon}
+        visitId={rest[1] === "visits" ? rest[2] : undefined}
+        from={t("More")}
+        onBack={() => router.go({ place: "more" })}
+        onVisit={(id) => router.go({ place: "more", rest: id ? ["review", "visits", id] : ["review"] })}
+        onChange={onChange}
+      />
+    );
+  }
+  if (rest) return <Setup session={session} salon={salon} router={router} memory={memory} />;
   return (
     <div className="list">
       <header className="page-head">
@@ -130,6 +146,7 @@ export function More({ session, salon, router, memory }: PlaceProps) {
           <Fact label={t("Your role")} value={rolesText(salon.roles)} />
         </Card>
       </section>
+      {isOffice(salon) ? <ReviewRow session={session} salon={salon} onOpen={() => router.go({ place: "more", rest: ["review"] })} /> : null}
       <SetupSections session={session} salon={salon} router={router} memory={memory} />
       <div className="more-steps">
         {person.salons.length > 1 ? <LinkButton onClick={() => session.leaveSalon()}>{t("Switch salon")}</LinkButton> : null}

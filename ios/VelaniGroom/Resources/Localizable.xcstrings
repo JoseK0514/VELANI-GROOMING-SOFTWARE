@@ -55,12 +55,32 @@
         }
       }
     },
+    "%@ changed the visit of %@ at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cambió la visita de %@ a %@"
+          }
+        }
+      }
+    },
     "%@ changed this visit at %@. This screen shows where it stands now." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "A %2$@, %1$@ cambió esta visita. Esta pantalla muestra cómo está ahora."
+          }
+        }
+      }
+    },
+    "%@ checked %@ in at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ registró la llegada de %@ a %@"
           }
         }
       }
@@ -275,6 +295,16 @@
         }
       }
     },
+    "%@ marked %@ ready at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ marcó a %@ para recoger a %@"
+          }
+        }
+      }
+    },
     "%@ no longer comes" : {
       "localizations" : {
         "es" : {
@@ -315,12 +345,42 @@
         }
       }
     },
+    "%@ recorded a price for %@ at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ registró un precio para %@ a %@"
+          }
+        }
+      }
+    },
+    "%@ recorded the pickup of %@ at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ registró la entrega de %@ a %@"
+          }
+        }
+      }
+    },
     "%@ returns to Arriving. The check-in stays in the history." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ vuelve a Por llegar. La llegada queda en el historial."
+          }
+        }
+      }
+    },
+    "%@ started grooming %@ at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ empezó el grooming de %@ a %@"
           }
         }
       }
@@ -765,16 +825,6 @@
         }
       }
     },
-    "A step was not saved because the visit had already changed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un paso no se guardó porque la visita ya había cambiado."
-          }
-        }
-      }
-    },
     "A window is offered on the days you are open for all of it." : {
       "localizations" : {
         "es" : {
@@ -861,6 +911,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sobre las llegadas"
+          }
+        }
+      }
+    },
+    "About changes to review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre los cambios por revisar"
           }
         }
       }
@@ -3385,6 +3445,16 @@
         }
       }
     },
+    "Every step your team took is on its visit." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada paso que dio su equipo está en su visita."
+          }
+        }
+      }
+    },
     "Everyone has gone home." : {
       "localizations" : {
         "es" : {
@@ -3625,6 +3695,16 @@
         }
       }
     },
+    "Getting older changes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando cambios anteriores"
+          }
+        }
+      }
+    },
     "Getting older notes" : {
       "localizations" : {
         "es" : {
@@ -3671,6 +3751,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscando el calendario"
+          }
+        }
+      }
+    },
+    "Getting the changes to review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando los cambios por revisar"
           }
         }
       }
@@ -3951,6 +4041,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El grooming no puede empezar hasta que el salón los tenga. Un dueño puede empezar sin ellos si escribe el motivo."
+          }
+        }
+      }
+    },
+    "Grooming had not started." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El grooming no había comenzado."
           }
         }
       }
@@ -4305,6 +4405,16 @@
         }
       }
     },
+    "It was not applied. %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se aplicó. %@"
+          }
+        }
+      }
+    },
     "Join %@" : {
       "localizations" : {
         "es" : {
@@ -4615,6 +4725,16 @@
         }
       }
     },
+    "Mark as reviewed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar revisado"
+          }
+        }
+      }
+    },
     "Mark ready" : {
       "localizations" : {
         "es" : {
@@ -4665,6 +4785,16 @@
         }
       }
     },
+    "Marked as reviewed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcado como revisado"
+          }
+        }
+      }
+    },
     "Marked ready" : {
       "localizations" : {
         "es" : {
@@ -4691,6 +4821,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marcando como confirmada"
+          }
+        }
+      }
+    },
+    "Marking it as reviewed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcarlo como revisado"
           }
         }
       }
@@ -6085,6 +6225,16 @@
         }
       }
     },
+    "Not saved, because the visit had already changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin guardar, porque la visita ya había cambiado."
+          }
+        }
+      }
+    },
     "Not saved." : {
       "localizations" : {
         "es" : {
@@ -6175,6 +6325,16 @@
         }
       }
     },
+    "Note (optional)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota (opcional)"
+          }
+        }
+      }
+    },
     "Note not saved." : {
       "localizations" : {
         "es" : {
@@ -6241,6 +6401,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No queda nada por pagar."
+          }
+        }
+      }
+    },
+    "Nothing to review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada por revisar"
           }
         }
       }
@@ -6371,6 +6541,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir el archivo"
+          }
+        }
+      }
+    },
+    "Open the visit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir la visita"
+          }
+        }
+      }
+    },
+    "Open the visit and see where it stands. If something is missing, add it there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra la visita y vea cómo está. Si falta algo, añádalo ahí."
           }
         }
       }
@@ -6771,6 +6961,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se entregó a %@"
+          }
+        }
+      }
+    },
+    "Picked up by" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recoge"
           }
         }
       }
@@ -8085,6 +8285,16 @@
         }
       }
     },
+    "Show older changes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver cambios anteriores"
+          }
+        }
+      }
+    },
     "Show older notes" : {
       "localizations" : {
         "es" : {
@@ -8301,6 +8511,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otra persona cambió esta visita primero. Esta pantalla muestra cómo está ahora."
+          }
+        }
+      }
+    },
+    "Someone took a step without a connection, and the visit had changed before the step arrived. It was not applied, and it waits here so nobody's work is lost." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien dio un paso sin conexión y la visita cambió antes de que ese paso llegara. No se aplicó, y espera aquí para que no se pierda el trabajo de nadie."
           }
         }
       }
@@ -8635,6 +8855,16 @@
         }
       }
     },
+    "The appointment had been cancelled." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cita se había cancelado."
+          }
+        }
+      }
+    },
     "The busiest time" : {
       "localizations" : {
         "es" : {
@@ -8671,6 +8901,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La cámara está desactivada para PomBop"
+          }
+        }
+      }
+    },
+    "The change leaves this list. The visit does not change." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cambio sale de esta lista. La visita no cambia."
+          }
+        }
+      }
+    },
+    "The changes show here once the connection is back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios aparecen aquí en cuanto vuelva la conexión."
           }
         }
       }
@@ -8901,6 +9151,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los pagos de esta visita cambiaron mientras esto estaba abierto. Ahora debe %@."
+          }
+        }
+      }
+    },
+    "The pet had already been picked up." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mascota ya se había entregado."
+          }
+        }
+      }
+    },
+    "The pet was already ready for pickup." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mascota ya estaba lista para recoger."
+          }
+        }
+      }
+    },
+    "The pet was not checked in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se había registrado la llegada de la mascota."
+          }
+        }
+      }
+    },
+    "The pet was not ready for pickup." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mascota no estaba lista para recoger."
           }
         }
       }
@@ -9295,6 +9585,26 @@
         }
       }
     },
+    "The visit had already changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La visita ya había cambiado."
+          }
+        }
+      }
+    },
+    "The visit had been marked as a no-show." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La visita se había marcado como ausencia."
+          }
+        }
+      }
+    },
     "These are the salon's details now." : {
       "localizations" : {
         "es" : {
@@ -9471,6 +9781,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este cliente se unió a otro, con todas sus mascotas y visitas."
+          }
+        }
+      }
+    },
+    "This does not change the visit." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto no cambia la visita."
           }
         }
       }
@@ -10075,6 +10395,16 @@
         }
       }
     },
+    "Visit now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visita ahora"
+          }
+        }
+      }
+    },
     "Visits" : {
       "localizations" : {
         "es" : {
@@ -10235,6 +10565,16 @@
         }
       }
     },
+    "What to do" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué hacer"
+          }
+        }
+      }
+    },
     "What to know" : {
       "localizations" : {
         "es" : {
@@ -10251,6 +10591,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lo que se guardó"
+          }
+        }
+      }
+    },
+    "What you found or fixed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que encontró o arregló"
           }
         }
       }
@@ -10401,6 +10751,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por qué puede empezar"
+          }
+        }
+      }
+    },
+    "Why they are here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por qué están aquí"
           }
         }
       }
@@ -10645,6 +11005,16 @@
         }
       }
     },
+    "Yesterday" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayer"
+          }
+        }
+      }
+    },
     "You add it to a visit's price when it is needed. It is never added by itself." : {
       "localizations" : {
         "es" : {
@@ -10771,6 +11141,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su trabajo"
+          }
+        }
+      }
+    },
+    "a pet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una mascota"
           }
         }
       }

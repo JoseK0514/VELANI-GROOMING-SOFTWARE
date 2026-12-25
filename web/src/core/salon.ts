@@ -138,6 +138,8 @@ export interface VisitEvent {
   from?: VisitStatus;
   /** When it happened, which can be earlier than when it was recorded. */
   at: Date;
+  /** When the server heard of it. */
+  recordedAt?: Date;
   actorId: string;
   /** Set when this entry corrects an earlier one. */
   correctionReason?: string;
@@ -307,6 +309,7 @@ export function detailFrom(appointment: Schemas["Appointment"]): VisitDetail {
       status: event.toStatus,
       from: event.fromStatus ?? undefined,
       at: new Date(event.occurredAt),
+      recordedAt: new Date(event.recordedAt),
       actorId: event.actorId,
       correctionReason: event.correctionReason ?? undefined,
     })),

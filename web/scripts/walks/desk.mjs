@@ -38,4 +38,30 @@ export default async function desk({ walk, open, desktop, phone }) {
     await checkIn.waitFor();
     if ((await page.getByText("Only an appointment for today can be checked in.").count()) > 0) throw new Error("it still says it is not for today");
   });
+
+  await walk("changes to review: from More, a change is opened, compared with its visit and marked as reviewed", phone, async (page) => {
+    await open(page, "deskMore");
+    await page.getByRole("button", { name: "Changes to review 4" }).click();
+    await page.getByRole("button", { name: /^Kiara Vega checked Nala in/ }).click();
+    const sheet = page.getByRole("dialog", { name: /^Kiara Vega checked Nala in/ });
+    await sheet.getByRole("button", { name: "Open the visit" }).click();
+    await page.getByRole("heading", { name: "Nala" }).waitFor();
+    await page.getByRole("button", { name: "Changes to review" }).click();
+    await page.getByRole("button", { name: /^Kiara Vega checked Nala in/ }).click();
+    await sheet.getByLabel("Note (optional)").fill("She came later");
+    await sheet.getByRole("button", { name: "Mark as reviewed" }).click();
+    await sheet.getByText("Marked as reviewed").first().waitFor();
+    await sheet.waitFor({ state: "detached" });
+    await page.getByText(/checked Nala in/).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "More", exact: true }).first().click();
+    await page.getByRole("button", { name: "Changes to review 3" }).waitFor();
+  });
+
+  await walk("changes to review: Today leads to them on a day with no visits", desktop, async (page) => {
+    await open(page, "deskReviewOnToday");
+    await page.getByRole("button", { name: /^Changes to review/ }).click();
+    await page.getByRole("heading", { name: "Changes to review", level: 1 }).waitFor();
+    await page.getByRole("button", { name: "Today" }).first().click();
+    await page.getByRole("heading", { name: "No appointments today" }).waitFor();
+  });
 }
