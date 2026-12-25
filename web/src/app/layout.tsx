@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./info.css";
 import "./booking.css";
 import "./clients.css";
 import "./payments.css";

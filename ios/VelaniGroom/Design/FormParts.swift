@@ -199,6 +199,7 @@ struct SheetPage<Content: View>: View {
     var notice: Notice?
     /// Replaces "Cancel" once something in the sheet was saved.
     let closeTitle: String?
+    var info: ScreenInfo?
     let onAct: () -> Void
     let content: Content
 
@@ -212,6 +213,7 @@ struct SheetPage<Content: View>: View {
         working: String? = nil,
         notice: Notice? = nil,
         closeTitle: String? = nil,
+        info: ScreenInfo? = nil,
         onAct: @escaping () -> Void,
         @ViewBuilder content: () -> Content
     ) {
@@ -222,6 +224,7 @@ struct SheetPage<Content: View>: View {
         self.working = working
         self.notice = notice
         self.closeTitle = closeTitle
+        self.info = info
         self.onAct = onAct
         self.content = content()
     }
@@ -261,6 +264,9 @@ struct SheetPage<Content: View>: View {
                     Button(closeTitle ?? String(localized: "Cancel")) { dismiss() }
                         .tint(Palette.accentText.color)
                         .disabled(working != nil)
+                }
+                if let info {
+                    ToolbarItem(placement: .primaryAction) { InfoButton(info) }
                 }
             }
         }
