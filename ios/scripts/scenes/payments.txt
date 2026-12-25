@@ -1,24 +1,24 @@
-# One scene a line. "large" also takes it at the largest text size.
+# One scene a line. The words after a name are explained in scripts/screenshots.sh.
 paymentsReady
-paymentsPickup
+paymentsPickup small
 paymentsPickupMissing
-paymentsPickupFilled large
+paymentsPickupFilled large small keyboard=2
 paymentsPickupEnd large
 paymentsPickupOwes
 paymentsPickupOwesEnd
 paymentsPickupLater
-paymentsPickupSomeoneElse
+paymentsPickupSomeoneElse small keyboard=3
 paymentsPickupSomeoneElseEnd
-paymentsPickupCardNumber
+paymentsPickupCardNumber small keyboard=2
 paymentsPickupSplit
 paymentsPickupSaving
 paymentsPickupOffline
 paymentsPickupRefused
 paymentsPickupChanged
 paymentsPickupNotConfirmed
-paymentsPickupPartSaved large
+paymentsPickupPartSaved large small
 paymentsPickupRetrying
-paymentsPickupDone large
+paymentsPickupDone large small
 paymentsPickupOvertaken
 paymentsOwesAfter
 paymentsTake
@@ -31,10 +31,10 @@ paymentsEntry
 paymentsEntryRefunded
 paymentsUndoSaving
 paymentsUndoDone
-paymentsRefund
+paymentsRefund small keyboard
 paymentsRefundSaving
 paymentsRefundDone
-paymentsLongNames
+paymentsLongNames small
 paymentsLongNamesEnd large
-paymentsLongNamesPickup large
+paymentsLongNamesPickup large small
 paymentsLongNamesPickupEnd

@@ -1,25 +1,25 @@
-# One scene a line. "large" also takes it at the largest text size.
-signInEmail
-signInCode large
-signInWrongCode large
+# One scene a line. The words after a name are explained in scripts/screenshots.sh.
+signInEmail small
+signInCode large small
+signInWrongCode large small
 signInChecking
 signInOffline
-invitation large
+invitation large small
 noSalon
-createSalon large
+createSalon large small keyboard=2
 salonPicker
 starting
 unreachable
-today large
+today large small
 todayGroomer
 todayStale large
-todayLate large
-todayEmpty large
-todayAllGone large
+todayLate large small
+todayEmpty large small
+todayAllGone large small
 todayReading
 todayUnread
 attentionList
-visit large
+visit large small
 visitUnread
 visitReady
 calendar
@@ -27,15 +27,15 @@ more
 visitArriving
 visitCheckingIn
 visitCheckedIn
-visitCheckedInLong large
+visitCheckedInLong large small
 visitSavingReady
 visitSavedReady
-visitNotSaved large
+visitNotSaved large small
 visitOvertaken large
-visitPrice large
+visitPrice large small
 visitPriceNotSaved
 visitStart
-visitUndo
-visitOwnerStart
+visitUndo small keyboard
+visitOwnerStart small keyboard
 visitGrooming
-visitReadySheet large
+visitReadySheet large small

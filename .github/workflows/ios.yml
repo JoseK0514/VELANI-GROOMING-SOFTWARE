@@ -123,7 +123,7 @@ jobs:
       - name: Take a picture of every screen in every state
         run: |
           tar -xzf app.tgz
-          SCENE_GROUPS="${{ matrix.group }}" scripts/screenshots.sh "$(python3 scripts/pick_simulator.py)" VelaniGroom.app screenshots
+          SCENE_GROUPS="${{ matrix.group }}" scripts/screenshots.sh "$(python3 scripts/pick_simulator.py)" VelaniGroom.app screenshots "$(python3 scripts/pick_simulator.py small)"
 
       - name: Keep the pictures
         if: always()

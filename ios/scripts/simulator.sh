@@ -5,6 +5,8 @@ NOT_DRAWN=""
 start_simulator() {
   xcrun simctl bootstatus "$SIMULATOR" -b
   xcrun simctl install "$SIMULATOR" "$APP"
+  # A new simulator covers the keyboard with a tip about sliding a finger over it.
+  xcrun simctl spawn "$SIMULATOR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
   xcrun simctl status_bar "$SIMULATOR" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
   DRAWN="$(xcrun simctl get_app_container "$SIMULATOR" "$BUNDLE" data)/tmp/drawn"
 }
@@ -21,6 +23,11 @@ launch() {
   xcrun simctl launch "$SIMULATOR" "$BUNDLE" "$@" -drawnMark "$mark" >/dev/null
   local launched=$((SECONDS - began))
   while [ "$(cat "$DRAWN" 2>/dev/null || true)" != "$mark" ]; do
+    if [ "$(cat "$DRAWN" 2>/dev/null || true)" = "$mark without a keyboard" ]; then
+      echo "::error::$name: the keyboard did not open"
+      NOT_DRAWN="$NOT_DRAWN $name"
+      return
+    fi
     if [ $((SECONDS - began)) -gt 120 ]; then
       echo "::error::$name: nothing was drawn in 120 seconds"
       NOT_DRAWN="$NOT_DRAWN $name"

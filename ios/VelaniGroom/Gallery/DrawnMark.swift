@@ -6,6 +6,10 @@ import SwiftUI
 /// in its temporary folder once it is active and two frames have been shown.
 /// A picture taken after a fixed wait instead catches the empty launch screen
 /// whenever the machine is slow.
+///
+/// With `-keyboard 2` as well, it first opens the keyboard in the second text
+/// field from the top of the front screen, and writes the text once the
+/// keyboard is up. When that cannot be done it writes so after the text.
 struct DrawnMark: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @State private var frames = FrameCounter()
@@ -13,11 +17,69 @@ struct DrawnMark: ViewModifier {
     func body(content: Content) -> some View {
         content.onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active, let mark = UserDefaults.standard.string(forKey: "drawnMark") else { return }
+            let field = UserDefaults.standard.integer(forKey: "keyboard")
             frames.count(2) {
-                let file = FileManager.default.temporaryDirectory.appending(path: "drawn")
-                try? Data(mark.utf8).write(to: file, options: .atomic)
+                guard field > 0 else { return Self.write(mark) }
+                Task {
+                    let isOpen = await SceneKeyboard().open(field: field)
+                    Self.write(isOpen ? mark : "\(mark) without a keyboard")
+                }
             }
         }
+    }
+
+    private static func write(_ mark: String) {
+        let file = FileManager.default.temporaryDirectory.appending(path: "drawn")
+        try? Data(mark.utf8).write(to: file, options: .atomic)
+    }
+}
+
+/// Opens the keyboard in one field of whatever is on the screen, as a tap would,
+/// so no scene needs its own code for it.
+@MainActor
+private final class SceneKeyboard {
+    private var isUp = false
+
+    /// Waits for the field, because a sheet may still be opening, and then for the keyboard.
+    func open(field number: Int) async -> Bool {
+        let watcher = NotificationCenter.default.addObserver(
+            forName: UIResponder.keyboardDidShowNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isUp = true }
+        }
+        defer { NotificationCenter.default.removeObserver(watcher) }
+        guard await wait({ self.fields.count >= number }) else { return false }
+        // The front screen has come to rest before the field is asked to type.
+        try? await Task.sleep(for: .seconds(1))
+        guard fields.count >= number else { return false }
+        fields[number - 1].becomeFirstResponder()
+        return await wait { self.isUp }
+    }
+
+    private func wait(_ isReady: () -> Bool) async -> Bool {
+        for _ in 0..<150 {
+            if isReady() { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return false
+    }
+
+    /// The text fields of the front screen, from top to bottom.
+    private var fields: [UIView] {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        guard var front = windows.first?.rootViewController else { return [] }
+        while let next = front.presentedViewController { front = next }
+        return found(in: front.view).sorted { top(of: $0) < top(of: $1) }
+    }
+
+    private func found(in view: UIView) -> [UIView] {
+        if view.isHidden { return [] }
+        if view is UITextField || (view as? UITextView)?.isEditable == true { return [view] }
+        return view.subviews.flatMap { found(in: $0) }
+    }
+
+    private func top(of view: UIView) -> CGFloat {
+        view.convert(view.bounds, to: nil).minY
     }
 }
 

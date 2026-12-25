@@ -47,6 +47,11 @@ tests in an iPhone simulator, and saves pictures of the gallery and of every
 scene in English, Spanish, light, dark and the largest text size. The pictures
 are attached to the run as `gallery-screenshots`.
 
+A word after a scene's name in `scripts/scenes/*.txt` asks for more pictures of
+it: `large` for the largest text, `small` for the smallest iPhone that runs
+iOS 18, and `keyboard` or `keyboard=2` with the keyboard open in the first or
+second text field. `scripts/screenshots.sh` says what each picture is called.
+
 To look at one state yourself, launch a debug build with `-scene` and a name
 from `Gallery/DebugScene.swift`, such as `-scene signInWrongCode`. A scene
 never touches the server or the Keychain. `-galleryPage 0` opens the catalog.
