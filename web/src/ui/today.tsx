@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import * as words from "@/core/dayWords";
 import { type AttentionKind, type DayVisit } from "@/core/salon";
 import type { Session } from "@/core/session";
@@ -11,6 +11,7 @@ import { t } from "@/core/words";
 import { Arrow, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
 import { GroupTitle, LinkButton, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
 import type { Router } from "./router";
+import { SetupSteps } from "./setup";
 import { Visit, type VisitSheet } from "./visit";
 
 /**
@@ -75,7 +76,9 @@ export function Today({
         {route.attention ? (
           <AttentionList model={model} kind={route.attention} zone={zone} openId={openId} onOpen={open} onBack={() => router.go({ place: "today" })} />
         ) : (
-          <DayList model={model} zone={zone} openId={openId} onOpen={open} onAttention={(kind) => router.go({ place: "today", attention: kind })} />
+          <DayList model={model} zone={zone} openId={openId} onOpen={open} onAttention={(kind) => router.go({ place: "today", attention: kind })}>
+            <SetupSteps session={session} salon={model.salon} router={router} />
+          </DayList>
         )}
       </div>
       <div className="pane">
@@ -96,12 +99,15 @@ function DayList({
   openId,
   onOpen,
   onAttention,
+  children,
 }: {
   model: TodayModel;
   zone: string;
   openId?: string;
   onOpen: (id: string) => void;
   onAttention: (kind: AttentionKind) => void;
+  /** What comes before the day. */
+  children?: ReactNode;
 }) {
   const day = model.day;
   const places = day ? words.places(day.occupancy) : undefined;
@@ -129,6 +135,7 @@ function DayList({
         ) : null}
         {places ? <p className={`places-line numbers ${places.tone}`}>{places.text}</p> : null}
       </header>
+      {children}
 
       {day && model.failure ? <Stale model={model} zone={zone} /> : null}
 

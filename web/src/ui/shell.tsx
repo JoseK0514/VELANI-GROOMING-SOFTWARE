@@ -14,7 +14,7 @@ import { CalendarIcon, ListIcon, MoreIcon, PawIcon } from "./icons";
 import { Card, Fact, GroupTitle, LinkButton, useModel, Wordmark } from "./parts";
 import type { PlaceProps } from "./place";
 import type { Route, Router } from "./router";
-import { SetupSections } from "./setup";
+import { Setup, SetupSections } from "./setup";
 import { Today } from "./today";
 
 const places: { place: Route["place"]; icon: ReactNode; title: () => string }[] = [
@@ -94,6 +94,7 @@ export function Shell({
 export function More({ session, salon, router, memory }: PlaceProps) {
   const person = session.person;
   if (!person) return null;
+  if (router.route.place === "more" && router.route.rest) return <Setup session={session} salon={salon} router={router} memory={memory} />;
   return (
     <div className="list">
       <header className="page-head">

@@ -1,0 +1,296 @@
+import type { Membership } from "./account";
+import { serviceDate } from "./dayWords";
+import { type Failure, failureOf } from "./failure";
+import { newId } from "./http";
+import { Model } from "./model";
+import type { Attempt } from "./salon";
+import type { Session } from "./session";
+import type { ComingVisits, SetupBook, SetupChange, SetupLocation, TeamMember } from "./setup";
+import { type SetupProgress, setupProgress } from "./setupProgress";
+
+/** What is on its way to the server. */
+export type SetupWork =
+  | "salon"
+  | "hours"
+  | "arrival"
+  | "service"
+  | "serviceRetired"
+  | "serviceBack"
+  | "charge"
+  | "chargeRetired"
+  | "chargeBack"
+  | "agreement"
+  | "agreementRetired"
+  | "agreementBack"
+  | "rules"
+  | "invite"
+  | "groomer"
+  | "roles"
+  | "shifts"
+  | "performs"
+  | "pay"
+  | "timeOff"
+  | "timeOffEnded"
+  | "removal";
+
+/** How a save ended, for the dialog that asked for it. */
+export type SetupOutcome =
+  /** The server confirmed all of it. */
+  | "saved"
+  /** Not all of it was confirmed. The reason is in `trouble`, and the rest can be sent again. */
+  | "notSaved"
+  /** Someone else changed the same thing first. The screen shows what the salon has now. */
+  | "overtaken";
+
+export interface SetupTrouble {
+  work: SetupWork;
+  /** Why, unless coming visits stand in the way. */
+  failure: Failure | undefined;
+  /** Some of what was sent is saved. The rest is not. */
+  isPartly: boolean;
+  /** Visits that keep a person from being removed. */
+  visits?: ComingVisits;
+}
+
+/** What the server confirmed last, for the screen to say so. */
+export interface SetupSaved {
+  work: SetupWork;
+  /** Who or what it was about, such as a service's name. */
+  about: string;
+  /** This was the last thing the salon needed before its first booking. */
+  opensBookings: boolean;
+  /** Raised on each save, so saving the same thing twice says so twice. */
+  count: number;
+}
+
+export interface SetupStart {
+  book?: SetupBook;
+  failure?: Failure;
+  working?: SetupWork;
+  about?: string;
+  trouble?: SetupTrouble;
+  saved?: SetupSaved;
+  now?: () => Date;
+}
+
+/**
+ * Everything the salon has set up, read whole and changed one save at a time.
+ *
+ * One save can take several requests, such as a person's role, shifts and
+ * services. They go one after another. When one fails, the ones before it
+ * stay saved, the screen says so, and saving again sends only what is
+ * missing. A request that got no answer is sent again as the same try, so the
+ * server applies it once.
+ */
+export class SetupModel extends Model {
+  book: SetupBook | undefined;
+  failure: Failure | undefined;
+  isLoading = false;
+  working: SetupWork | undefined;
+  /** Who or what the latest save is about, such as a service's name. */
+  about = "";
+  trouble: SetupTrouble | undefined;
+  saved: SetupSaved | undefined;
+
+  private readonly now: () => Date;
+  /** The tries that may have reached the server, by what they said. */
+  private unsent = new Map<string, Attempt>();
+
+  constructor(
+    private readonly session: Session,
+    private readonly given: Membership,
+    start: SetupStart = {},
+  ) {
+    super();
+    this.book = start.book;
+    this.failure = start.failure;
+    this.working = start.working;
+    this.about = start.about ?? "";
+    this.trouble = start.trouble;
+    this.saved = start.saved;
+    this.now = start.now ?? (() => new Date());
+  }
+
+  /** The person's place in the salon as it stands now. An owner can change their own roles here. */
+  get salon(): Membership {
+    return this.session.person?.salons.find((salon) => salon.businessId === this.given.businessId) ?? this.given;
+  }
+
+  /** Only an owner changes what the salon has set up. */
+  get canEdit(): boolean {
+    return this.salon.roles.owner;
+  }
+
+  /** Owners and front desk keep everyone's days off. */
+  get canPlanDaysOff(): boolean {
+    return this.salon.roles.owner || this.salon.roles.frontDesk;
+  }
+
+  /** The locations in use. Archived ones stay out of the way. */
+  get locations(): SetupLocation[] {
+    return this.book?.locations.filter((location) => !location.isArchived) ?? [];
+  }
+
+  get team(): TeamMember[] {
+    return this.book?.members.filter((member) => member.status !== "removed") ?? [];
+  }
+
+  get me(): TeamMember | undefined {
+    return this.book?.members.find((member) => member.id === this.salon.memberId);
+  }
+
+  /** How far a new salon is. Only for an owner, because nobody else can take the steps. */
+  get progress(): SetupProgress | undefined {
+    return this.book && this.canEdit ? setupProgress(this.book) : undefined;
+  }
+
+  /** Today at the salon, as the server writes days. */
+  get today(): string {
+    return serviceDate(this.now(), this.locations[0]?.timeZone ?? "UTC");
+  }
+
+  async load(): Promise<void> {
+    if (this.isLoading) return;
+    this.isLoading = true;
+    this.changed();
+    await this.read();
+    this.isLoading = false;
+    this.changed();
+  }
+
+  /** @param about Who or what it is about, for the words once it is saved. */
+  async save(changes: SetupChange[], work: SetupWork, about = ""): Promise<SetupOutcome> {
+    // A second press while the first is on its way does nothing.
+    if (this.working !== undefined) return "notSaved";
+    this.begin(work, about);
+    const wasReady = this.progress?.isDone;
+    let confirmed = 0;
+    try {
+      for (const change of changes) {
+        const written = JSON.stringify(change);
+        await this.session.desk.setup.apply(change, this.given.businessId, this.attempt(written));
+        confirmed += 1;
+      }
+      this.unsent.clear();
+      await this.read();
+      await this.refreshPerson(changes);
+      // The one save that makes a new salon bookable says so.
+      this.confirm(work, wasReady === false && this.progress?.isDone === true);
+      return "saved";
+    } catch (error) {
+      return await this.stopped(failureOf(error), work, confirmed > 0);
+    } finally {
+      this.working = undefined;
+      this.changed();
+    }
+  }
+
+  /** Takes a person off the team, unless visits still name them. */
+  async remove(member: TeamMember): Promise<SetupOutcome> {
+    if (this.working !== undefined) return "notSaved";
+    this.begin("removal", member.name);
+    try {
+      const visits = await this.session.desk.setup.remove(member.id, this.given.businessId, this.attempt(`remove ${member.id}`));
+      this.unsent.clear();
+      if (visits) {
+        this.trouble = { work: "removal", failure: undefined, isPartly: false, visits };
+        return "notSaved";
+      }
+      await this.read();
+      this.confirm("removal", false);
+      return "saved";
+    } catch (error) {
+      return await this.stopped(failureOf(error), "removal", false);
+    } finally {
+      this.working = undefined;
+      this.changed();
+    }
+  }
+
+  /** Forgets how the last save ended, once the person has moved on. */
+  settle(): void {
+    if (!this.saved && !this.trouble) return;
+    this.saved = undefined;
+    this.trouble = undefined;
+    this.changed();
+  }
+
+  private begin(work: SetupWork, about: string): void {
+    this.working = work;
+    this.about = about;
+    this.trouble = undefined;
+    this.saved = undefined;
+    this.changed();
+  }
+
+  private confirmations = 0;
+  private confirm(work: SetupWork, opensBookings: boolean): void {
+    this.confirmations += 1;
+    this.saved = { work, about: this.about, opensBookings, count: this.confirmations };
+  }
+
+  private attempt(written: string): Attempt {
+    const attempt = this.unsent.get(written) ?? { key: newId(), at: this.now() };
+    this.unsent.set(written, attempt);
+    return attempt;
+  }
+
+  private async stopped(failure: Failure, work: SetupWork, isPartly: boolean): Promise<SetupOutcome> {
+    switch (failure.kind) {
+      case "signedOut":
+        this.session.expire();
+        return "notSaved";
+      case "conflict":
+      case "notFound":
+        this.unsent.clear();
+        this.trouble = { work, failure, isPartly };
+        await this.read();
+        return "overtaken";
+      default:
+        this.trouble = { work, failure, isPartly };
+        // What was saved shows as saved, and saving again leaves it out.
+        if (isPartly) await this.read();
+        return "notSaved";
+    }
+  }
+
+  private reads = 0;
+  private async read(): Promise<void> {
+    // An answer that a later read has overtaken would show what a save just changed.
+    this.reads += 1;
+    const mine = this.reads;
+    try {
+      const book = await this.session.desk.setup.book(this.given.businessId, (zone) => serviceDate(this.now(), zone));
+      if (mine !== this.reads) return;
+      this.book = book;
+      this.failure = undefined;
+    } catch (error) {
+      if (mine !== this.reads) return;
+      const failure = failureOf(error);
+      if (failure.kind === "signedOut") this.session.expire();
+      else this.failure = failure;
+    }
+  }
+
+  /** The rest of the app knows the salon's name and the person's roles from the account, so it is read again when they changed. */
+  private async refreshPerson(changes: SetupChange[]): Promise<void> {
+    const isOurs = changes.some((change) => change.kind === "salon" || (change.kind === "member" && change.member.id === this.given.memberId));
+    if (!isOurs) return;
+    try {
+      this.session.update(await this.session.account.me());
+    } catch {
+      // The save itself is confirmed. The name and roles follow when the app next starts.
+    }
+  }
+}
+
+const models = new WeakMap<Session, Map<string, SetupModel>>();
+
+/** The one model of a salon's setup in a session, so Today and More show the same and nothing is read twice. */
+export function setupOf(session: Session, salon: Membership, start?: SetupStart): SetupModel {
+  const bySalon = models.get(session) ?? new Map<string, SetupModel>();
+  models.set(session, bySalon);
+  const model = bySalon.get(salon.businessId) ?? new SetupModel(session, salon, start);
+  bySalon.set(salon.businessId, model);
+  return model;
+}
