@@ -128,6 +128,8 @@ export function StatusNote({
 export interface Saving {
   working: string;
   done: string;
+  /** What else there is to say once it is saved. */
+  detail?: string;
   /** True only once the server has confirmed it. */
   isDone: boolean;
 }

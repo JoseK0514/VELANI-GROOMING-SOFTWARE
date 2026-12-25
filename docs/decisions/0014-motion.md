@@ -57,6 +57,9 @@ answer from the server sets it. The line stands where the button was. When there
 a next step, its button opens under the line in the place of the last one as soon as
 the check has closed, and can be pressed at once. In a sheet the line stays for
 `confirmationHold` and leaves with the sheet, and Close or a swipe leaves earlier.
+What was saved reads the same everywhere: a green check, the first sentence in bold
+in the color of the text, any more in the quieter color, all of it starting where the
+words of the page start.
 Payments, clients, setup and booking keep their own confirmation, and draw this
 check in it.
 

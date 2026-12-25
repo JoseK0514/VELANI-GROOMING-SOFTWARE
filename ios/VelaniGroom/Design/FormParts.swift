@@ -141,6 +141,8 @@ struct AmountStepper: View {
 struct Saving: Equatable {
     let working: String
     let done: String
+    /// What else there is to say once it is saved.
+    var detail: String?
     /// True only once the server has confirmed it.
     let isDone: Bool
 }
@@ -181,10 +183,10 @@ struct ActionBar: View {
                 NoteInBar { DoneNote(notice: done) }
             }
             if let saving {
-                SavingLine(working: saving.working, done: saving.done, isDone: saving.isDone)
+                SavingLine(working: saving.working, done: saving.done, detail: saving.detail, isDone: saving.isDone)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
             } else if let working {
-                WorkingLine(verbatim: working)
+                SavingLine(working: working, done: "", isDone: false)
             }
             if let title, !isBusy, isOpen || saving == nil {
                 Button(action: action) {
