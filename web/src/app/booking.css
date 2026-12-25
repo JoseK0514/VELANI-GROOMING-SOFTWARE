@@ -48,6 +48,15 @@
   position: relative;
   transition: background-color var(--motion-swap);
 }
+/* Keeps room for the bold word, so choosing a segment moves nothing beside it. */
+.segments button::before {
+  content: attr(data-title);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
 /* The area a finger can hit is a little taller than the segment looks. */
 .segments button::after {
   content: "";

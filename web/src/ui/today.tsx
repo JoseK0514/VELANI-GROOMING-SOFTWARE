@@ -361,7 +361,7 @@ function AttentionRow({ item, onOpen, onAttention }: { item: Attention; onOpen: 
       <span className="row-main">
         <strong>{words.attentionTitle(item.kind)}</strong>
         <span className="quiet">
-          {item.visits.length === 0 ? t("Reviewing these is not built here yet.") : item.visits.map((visit) => visit.petName).join(", ")}
+          {item.visits.length === 0 ? t("A step was not saved because the visit had already changed.") : item.visits.map((visit) => visit.petName).join(", ")}
         </span>
       </span>
       {showsCount(item) ? <span className="quiet numbers">{item.count}</span> : null}

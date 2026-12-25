@@ -15,7 +15,7 @@ export function Segments<T extends string>({ label, options, chosen, onChoose }:
   return (
     <div className="segments" role="group" aria-label={label}>
       {options.map((option) => (
-        <button key={option.id} type="button" aria-pressed={option.id === chosen} onClick={() => onChoose(option.id)}>
+        <button key={option.id} type="button" data-title={option.title} aria-pressed={option.id === chosen} onClick={() => onChoose(option.id)}>
           {option.title}
         </button>
       ))}

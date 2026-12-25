@@ -735,6 +735,16 @@
         }
       }
     },
+    "A step was not saved because the visit had already changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un paso no se guardó porque la visita ya había cambiado."
+          }
+        }
+      }
+    },
     "A window is offered on the days you are open for all of it." : {
       "localizations" : {
         "es" : {
@@ -7221,16 +7231,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Devuelto con"
-          }
-        }
-      }
-    },
-    "Reviewing these is not built here yet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revisarlos aquí todavía no está listo."
           }
         }
       }

@@ -18,6 +18,16 @@ export default async function booking({ walk, open, desktop, phone }) {
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-day") === "2026-12-24");
   });
 
+  await walk("calendar: choosing the month moves neither button", { width: 390, height: 844 }, async (page) => {
+    await open(page, "bookingWeek");
+    await page.goto(page.url().replace("lang=en", "lang=es"), { waitUntil: "networkidle" });
+    const places = () => page.locator(".segments button").evaluateAll((all) => all.map((one) => [one.getBoundingClientRect().x, one.getBoundingClientRect().width]).join());
+    const before = await places();
+    await page.getByRole("button", { name: "Mes", exact: true }).click();
+    await page.waitForTimeout(300);
+    if ((await places()) !== before) throw new Error(`the buttons moved from ${before} to ${await places()}`);
+  });
+
   await walk("calendar: the month is one press away, and so is today", desktop, async (page) => {
     await open(page, "bookingWeek");
     await page.getByRole("button", { name: "Month", exact: true }).click();
