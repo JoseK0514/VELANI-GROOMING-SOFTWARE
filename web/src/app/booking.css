@@ -187,6 +187,7 @@
 
 /* The line keeps its place while it is read. */
 .quote-line {
+  text-wrap: balance;
   min-height: 1.3125rem;
 }
 .wait-card {
