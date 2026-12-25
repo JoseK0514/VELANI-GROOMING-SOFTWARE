@@ -101,6 +101,7 @@ struct ClientsSheet<Content: View>: View {
     }
 
     private var isBusy: Bool { progress.working != nil || done != nil }
+    private var hasFoot: Bool { action != nil || progress.notice != nil }
 
     var body: some View {
         NavigationStack {
@@ -124,15 +125,14 @@ struct ClientsSheet<Content: View>: View {
                 }
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)
-                .padding(.bottom, Metrics.space8)
+                .padding(.bottom, hasFoot ? 0 : Metrics.space16)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
             .brings(showing, anchor: nil, after: .milliseconds(350))
             .background(Palette.screen.color)
-            // The space keeps the field being typed in clear of the bar when the keyboard is open.
-            .safeAreaInset(edge: .bottom, spacing: Metrics.space16) {
-                if action != nil || progress.notice != nil { foot }
+            .barAtFoot(isShown: hasFoot) {
+                if hasFoot { foot }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

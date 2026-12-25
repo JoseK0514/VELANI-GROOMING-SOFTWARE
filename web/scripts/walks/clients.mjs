@@ -40,6 +40,28 @@ export default async function add({ walk, open, desktop, phone }) {
     await page.getByRole("heading", { level: 1, name: "María Santiago" }).waitFor();
   });
 
+  await walk("clients: with little room, whose phone it is comes into view while the field is still in use", { width: 375, height: 400 }, async (page) => {
+    await open(page, "clientsNew");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Phone").fill("7875550177");
+    const note = dialog.getByText("This phone number already belongs to a client.");
+    await note.waitFor();
+    await page.waitForTimeout(700);
+    const [said, field, body] = [await note.boundingBox(), await dialog.getByLabel("Phone").boundingBox(), await dialog.locator(".sheet-body").boundingBox()];
+    if (said.y + said.height > body.y + body.height) throw new Error("the bar covers whose phone it is");
+    if (field.y < body.y) throw new Error("the phone field left the page");
+    if (!(await dialog.getByLabel("Phone").evaluate((input) => input === document.activeElement))) throw new Error("the field lost the keyboard");
+  });
+
+  await walk("clients: a contact is removed from the end of its form, away from the button that saves", phone, async (page) => {
+    await open(page, "clientsContact");
+    const dialog = page.getByRole("dialog");
+    const remove = dialog.getByRole("button", { name: "Remove the contact" });
+    if ((await dialog.locator(".action-bar").getByRole("button").count()) !== 1) throw new Error("the bar holds more than the button that saves");
+    await remove.click();
+    await dialog.getByRole("heading", { name: /Remove Carlos Santiago/ }).waitFor();
+  });
+
   await walk("clients: a contact is saved, said so in place, and the page shows it", desktop, async (page) => {
     await open(page, "clientsClient");
     await page.getByRole("button", { name: "Edit Carlos Santiago" }).click();
