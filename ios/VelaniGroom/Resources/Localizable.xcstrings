@@ -705,6 +705,16 @@
         }
       }
     },
+    "Everyone has gone home." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya todos se fueron a casa."
+          }
+        }
+      }
+    },
     "Extra charges" : {
       "localizations" : {
         "es" : {
