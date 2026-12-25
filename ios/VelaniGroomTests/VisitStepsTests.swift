@@ -222,6 +222,8 @@ struct VisitStepsTests {
     @Test("A second tap while the first is on its way sends nothing")
     func repeatedTaps() async {
         let s = setup(detail(.scheduled))
+        // The answer takes a moment, so the second tap falls while the first is on its way.
+        s.salon.takes(.milliseconds(100))
         async let first = s.model.checkIn()
         async let second = s.model.checkIn()
         let outcomes = await [first, second]
