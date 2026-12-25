@@ -48,7 +48,7 @@ struct MotionCurve: Equatable, Sendable {
 /// The timings every transition in the app shares, and how long each drawn
 /// moment lasts. The web app holds the same values in `src/core/motion.ts`.
 ///
-///     withAnimation(Motion.row.animation) { … }
+///     Motion.moveRows(reduceMotion: reduceMotion) { … }
 ///     content.motion(Motion.swap, value: isSaving)
 ///
 /// Decision record: docs/decisions/0014-motion.md.
