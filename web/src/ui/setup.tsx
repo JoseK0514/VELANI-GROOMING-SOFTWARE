@@ -12,7 +12,7 @@ import * as words from "@/core/setupWords";
 import { currentLanguage, t } from "@/core/words";
 import { ChosenIcon, NotChosenIcon } from "./icons";
 import type { ScreenInfo } from "./info";
-import { AmountStepper, Arrow, Ask, Card, Fact, Field, GroupTitle, LinkButton, PrimaryButton, StatusNote, useModel } from "./parts";
+import { AmountStepper, Arrow, Ask, Card, Fact, Field, GroupTitle, LinkButton, PrimaryButton, showNote, StatusNote, useModel } from "./parts";
 import type { PlaceProps } from "./place";
 import { Noted, Rooms, showMissing, useRoom } from "./rooms";
 import { agreementInfo, invitedInfo, rulesInfo } from "./setupInfo";
@@ -626,7 +626,7 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
 
 /** Once, when it appears. It returns nothing, because React would call what a ref returns. */
 const bringIntoView = (element: HTMLElement | null): void => {
-  element?.scrollIntoView({ block: "nearest" });
+  showNote(element);
 };
 
 /** Where an invited person stands, and the email about it, which an owner can send again. */
