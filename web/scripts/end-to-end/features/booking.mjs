@@ -1,0 +1,92 @@
+// The calendar and booking against the real server: two pets of one client in
+// one booking, a move, a cancellation, a no-show, and a pet that is booked and
+// checked in at the counter.
+import { randomUUID } from "node:crypto";
+import { openSalon } from "../salon.mjs";
+
+const salon = await openSalon({ web: process.argv[2], mail: process.env.CAPTURE_FILE });
+const { page, api, must, log, base, location } = salon;
+const shot = async (name) => process.argv[3] && (await page.screenshot({ path: `${process.argv[3]}/${name}.png` }));
+const says = (text) => page.getByText(text, { exact: false }).first().waitFor();
+
+await page.getByRole("button", { name: "Calendar" }).click();
+await page.getByRole("heading", { name: "This salon cannot take bookings yet" }).waitFor();
+if (await page.getByRole("button", { name: "New appointment" }).count()) throw new Error("a salon with nothing set up offers a booking");
+log("ok   a salon with nothing set up says what is missing");
+
+await salon.makeBookable();
+await must("windows", api("PUT", `${base}/locations/${location.id}/drop-off-windows`, { windows: [{ id: randomUUID(), opensAt: "09:00", closesAt: "11:00" }] }));
+const household = (name, phone, pets) =>
+  must(name, api("POST", `${base}/customers`, {
+    id: randomUUID(), name,
+    contacts: [{ id: randomUUID(), name, phone, language: "es", mayPickUp: true }],
+    pets: pets.map((pet) => ({ id: randomUUID(), name: pet, species: "dog", size: "medium" })),
+  }));
+await household("Ana Rivera", "+17875550163", ["Coco", "Canela"]);
+await household("Luis Ortiz", "+17875550127", ["Nala"]);
+
+await page.reload({ waitUntil: "networkidle" });
+await page.getByRole("button", { name: "New appointment" }).click();
+const dialog = page.getByRole("dialog");
+await dialog.getByLabel("Client or pet").fill("Coco");
+await dialog.getByRole("button", { name: /^Luis Ortiz/ }).waitFor({ state: "detached" });
+await dialog.getByRole("button", { name: /^Ana Rivera/ }).click();
+log("ok   a household is found by its pet's name");
+await dialog.getByRole("checkbox", { name: "Coco" }).click();
+await dialog.getByRole("checkbox", { name: "Canela" }).click();
+await dialog.getByRole("button", { name: "Next week" }).click();
+const timesFor = (index) => dialog.locator("[data-times]").nth(index).locator(".time-choice:not(:disabled)");
+await timesFor(1).first().waitFor();
+await timesFor(0).filter({ hasText: "2:00 PM" }).first().click();
+await timesFor(1).filter({ hasText: "2:00 PM" }).first().click();
+await dialog.getByRole("button", { name: "Book 2 pets" }).click();
+await dialog.getByText("Canela is not booked.").waitFor();
+await dialog.getByText("Already booked").waitFor();
+await shot("booking-one-refused");
+log("ok   the groomer has one place at that time, so one pet is booked and the other is refused, each by name");
+await timesFor(0).filter({ hasText: "9:00" }).first().click();
+await dialog.getByRole("button", { name: "Book", exact: true }).click();
+await dialog.getByRole("heading", { name: "Appointments booked" }).waitFor();
+await shot("booking-done");
+await dialog.getByRole("button", { name: "Close" }).click();
+await page.getByRole("button", { name: /^Canela/ }).waitFor();
+const from = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+const to = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+const list = async () => (await must("GET appointments", api("GET", `${base}/appointments?from=${from}&to=${to}&locationId=${location.id}&limit=100`))).items;
+const booked = await list();
+if (booked.length !== 2) throw new Error(`${booked.length} visits were saved, not 2`);
+const full = await Promise.all(booked.map((one) => must("GET visit", api("GET", `${base}/appointments/${one.id}`))));
+if (!full[0].groupId || full[0].groupId !== full[1].groupId) throw new Error("the two visits are not joined by one group");
+log("ok   both visits are saved once and joined by one group");
+
+await page.getByRole("button", { name: /^Coco/ }).click();
+await page.getByRole("heading", { level: 1, name: "Coco" }).waitFor();
+await page.getByRole("button", { name: "Mark as confirmed" }).click();
+await says("Marked as confirmed.");
+await page.getByRole("button", { name: "Move", exact: true }).click();
+await dialog.locator(".time-choice:not(:disabled)").filter({ hasText: "4:00 PM" }).first().click();
+await dialog.getByRole("button", { name: "Move", exact: true }).click();
+await says("Moved.");
+await shot("booking-moved");
+log("ok   the visit is confirmed, then moved");
+await page.getByRole("button", { name: "Cancel the appointment" }).click();
+await dialog.getByRole("radio", { name: "Pet is sick" }).click();
+await dialog.getByRole("button", { name: "Cancel the appointment" }).click();
+await says("Appointment cancelled.");
+await page.getByRole("heading", { name: "Cancelled and no-shows" }).waitFor();
+log("ok   the visit is cancelled with a reason, and the calendar shows it apart");
+
+await page.getByRole("button", { name: "Today" }).first().click();
+await page.getByRole("button", { name: "Book and check in" }).click();
+await dialog.getByRole("button", { name: /^Luis Ortiz/ }).click();
+await dialog.getByRole("radio").first().waitFor();
+await shot("booking-walk-in");
+await dialog.getByRole("button", { name: "Book and check in" }).click();
+await dialog.getByRole("heading", { name: "Booked and checked in" }).waitFor();
+await dialog.getByRole("button", { name: "Close" }).click();
+await page.getByRole("heading", { level: 1, name: "Nala" }).waitFor();
+await page.getByRole("button", { name: "Confirm price" }).waitFor();
+await page.getByRole("button", { name: /^Nala/ }).first().waitFor();
+await shot("booking-walk-in-done");
+log("ok   a pet at the counter is booked and checked in, and Today shows it");
+await salon.finish();

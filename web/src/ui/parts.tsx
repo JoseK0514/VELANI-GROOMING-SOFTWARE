@@ -349,6 +349,8 @@ export function Sheet({
   onAct,
   onClose,
   children,
+  closeTitle = t("Cancel"),
+  mark,
 }: {
   title: string;
   text?: string;
@@ -359,6 +361,10 @@ export function Sheet({
   onAct: () => void;
   onClose: () => void;
   children?: ReactNode;
+  /** What the way out is called. Null leaves only the main button. */
+  closeTitle?: string | null;
+  /** A picture above the title. */
+  mark?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -388,12 +394,15 @@ export function Sheet({
         }}
       >
         <div className="sheet-head">
-          <LinkButton onClick={onClose} disabled={working !== undefined}>
-            {t("Cancel")}
-          </LinkButton>
+          {closeTitle === null ? null : (
+            <LinkButton onClick={onClose} disabled={working !== undefined}>
+              {closeTitle}
+            </LinkButton>
+          )}
         </div>
         <div className="sheet-body">
           <div className="sheet-intro">
+            {mark}
             <h2 className="sheet-title" id={heading} tabIndex={-1}>
               {title}
             </h2>

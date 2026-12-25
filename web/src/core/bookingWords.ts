@@ -1,0 +1,225 @@
+import type { DropOff, Gap } from "./booking";
+import { endOf, startOf } from "./booking";
+import type { BookingRefusal } from "./bookingRefusals";
+import type { BookingModel, PetBooking } from "./bookingModel";
+import type { ChangeTrouble, ChangeWork } from "./changesModel";
+import { clock, dateLine, price, timeWindow } from "./dayWords";
+import type { Failure } from "./failure";
+import type { DayVisit } from "./salon";
+import { type Notice, refusalText } from "./stepWords";
+import { currentLocale, t } from "./words";
+
+// ── Days ────────────────────────────────────────────────────────────────────
+
+const inside = (date: string): Date => new Date(`${date}T12:00:00Z`);
+const format = (date: string, options: Intl.DateTimeFormatOptions): string =>
+  new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: "UTC" }).format(inside(date));
+const capital = (text: string): string => text.charAt(0).toLocaleUpperCase(currentLocale()) + text.slice(1);
+
+/** "December 2026" */
+export const monthTitle = (date: string): string => capital(format(date, { month: "long", year: "numeric" }));
+/** "Thursday, December 24" */
+export const dayTitle = (date: string): string => dateLine(inside(date), "UTC");
+/** "Thu", for the head of a column. */
+export const weekdayShort = (date: string): string => capital(format(date, { weekday: "short" }).replace(".", ""));
+
+/** What a day says to somebody who cannot see its place in the week. */
+export function dayLabel(date: string, count: number | undefined, closed: boolean): string {
+  if (closed) return t("%@. Closed.", dayTitle(date));
+  if (count === undefined) return dayTitle(date);
+  return t("%@. Pets booked: %lld.", dayTitle(date), count);
+}
+
+// ── Times ───────────────────────────────────────────────────────────────────
+
+export const timeOf = (dropOff: DropOff, zone: string): string => timeWindow(startOf(dropOff), endOf(dropOff), zone);
+
+/** "Thursday, December 24, 9:00 AM with Kiara Vega" */
+export function whenAndWho(visit: DayVisit, zone: string): string {
+  const when = `${dateLine(visit.dropOffFrom, zone)}, ${timeWindow(visit.dropOffFrom, visit.dropOffTo, zone)}`;
+  return visit.groomer ? t("%@ with %@", when, visit.groomer.name) : when;
+}
+
+export const estimate = (fromCents: number, toCents: number, minutes: number): string => t("%@, about %lld minutes", price(fromCents, toCents), minutes);
+
+// ── What is missing ─────────────────────────────────────────────────────────
+
+export function gapText(gap: Gap): string {
+  switch (gap) {
+    case "hours":
+      return t("Opening hours");
+    case "dropOffTimes":
+      return t("Drop-off windows or exact times");
+    case "services":
+      return t("Services");
+    case "prices":
+      return t("Prices for the services");
+    case "groomers":
+      return t("At least one groomer");
+    case "groomerServices":
+      return t("Which services each groomer does");
+    case "shifts":
+      return t("The hours each groomer works");
+  }
+}
+
+// ── What went wrong ─────────────────────────────────────────────────────────
+
+export function refusedBecause(reason: BookingRefusal, pet: string): string {
+  switch (reason) {
+    case "full":
+      return t("That time just filled. Choose another time.");
+    case "petBusy":
+      return t("%@ already has a visit at that time. Choose another time.", pet);
+    case "petNotBookable":
+      return t("The record of %@ is archived, so it cannot be booked.", pet);
+    case "serviceRetired":
+      return t("The salon stopped offering one of these services. Choose the services again.");
+    case "noPrice":
+      return t("One of these services has no price for a pet this size. Choose another service, or ask an owner to add the price.");
+    case "cannotDoService":
+      return t("That groomer does not do all of these services. Choose another time.");
+    case "outsideShift":
+      return t("The groomer does not work at that time. Choose another time.");
+    case "wayNotOffered":
+      return t("The salon changed how it takes bookings. Choose another time.");
+    case "depositNeeded":
+      return t("This client missed too many visits. Add a deposit, or ask an owner to book.");
+    case "past":
+      return t("That day has passed. Choose another day.");
+    case "closed":
+      return t("The salon is closed that day. Choose another day.");
+  }
+}
+
+/** The reason alone, for anything that is not an answer that got lost. */
+function because(failure: Failure, pet: string): string | undefined {
+  switch (failure.kind) {
+    case "booking":
+      return refusedBecause(failure.reason, pet);
+    case "refused":
+      return refusalText(failure.reason);
+    case "offline":
+      return t("This device has no connection.");
+    case "wait":
+      return t("The server is busy. Try again in a moment.");
+    case "notFound":
+      return t("The salon no longer has this record.");
+    case "invalid":
+    case "conflict":
+      return t("The server did not accept it. Close this and start again.");
+    default:
+      return undefined;
+  }
+}
+
+/** Why one pet is not booked, or booked and not checked in. */
+export function petTrouble(entry: PetBooking): Notice | undefined {
+  const { trouble, pet } = entry;
+  if (!trouble) return undefined;
+  const reason = because(trouble, pet.name);
+  if (entry.saved) return { head: t("%@ is booked, not checked in.", pet.name), detail: reason ?? t("The server did not answer. Trying again cannot save it twice.") };
+  if (reason) return { head: t("%@ is not booked.", pet.name), detail: reason };
+  // The request left and nothing came back, so the visit may exist.
+  return { head: t("Not sure %@ is booked.", pet.name), detail: t("The server did not answer. Trying again cannot save it twice.") };
+}
+
+/** Why the open times could not be read. */
+export function readTrouble(failure: Failure): Notice {
+  if (failure.kind === "booking") return { head: t("No times to show."), detail: refusedBecause(failure.reason, "") };
+  if (failure.kind === "refused") return { head: t("No times to show."), detail: refusalText(failure.reason) };
+  return unread(failure);
+}
+
+export function unread(failure: Failure): Notice {
+  if (failure.kind === "offline") return { head: t("No connection."), detail: t("This device has no connection.") };
+  if (failure.kind === "refused") return { head: t("Not available."), detail: refusalText(failure.reason) };
+  return { head: t("The server did not answer."), detail: t("Try again in a moment.") };
+}
+
+// ── A booking ───────────────────────────────────────────────────────────────
+
+/** The button that sends the booking. */
+export function sendTitle(model: BookingModel): string {
+  const waiting = model.pets.filter((entry) => !entry.saved);
+  if (model.pets.length > 0 && waiting.length === 0) return t("Check in");
+  if (model.purpose === "walkIn") return t("Book and check in");
+  return waiting.length > 1 ? t("Book %lld pets", waiting.length) : t("Book");
+}
+
+export function sendingLine(model: BookingModel): string | undefined {
+  if (!model.working) return undefined;
+  return model.working.kind === "booking" ? t("Booking %@", model.working.pet) : t("Checking in %@", model.working.pet);
+}
+
+// ── A change to a visit ─────────────────────────────────────────────────────
+
+export function changeLine(work: ChangeWork, pet: string): string {
+  switch (work) {
+    case "move":
+      return t("Moving %@", pet);
+    case "reassign":
+      return t("Changing the groomer");
+    case "confirm":
+      return t("Marking as confirmed");
+    case "cancel":
+      return t("Cancelling the appointment");
+    case "noShow":
+      return t("Marking the no-show");
+  }
+}
+
+function changeNotDone(work: ChangeWork): string {
+  switch (work) {
+    case "move":
+      return t("Not moved.");
+    case "reassign":
+      return t("The groomer did not change.");
+    case "confirm":
+      return t("Not marked as confirmed.");
+    case "cancel":
+      return t("Not cancelled.");
+    case "noShow":
+      return t("Not marked as a no-show.");
+  }
+}
+
+export const isOvertakenChange = (trouble: ChangeTrouble): boolean =>
+  trouble.failure.kind === "moved" || trouble.failure.kind === "conflict" || trouble.failure.kind === "notFound";
+
+export function changeTrouble(trouble: ChangeTrouble, pet: string, zone: string): Notice {
+  const { failure } = trouble;
+  if (failure.kind === "notFound") return { head: t("Not found."), detail: t("This visit is no longer in your list.") };
+  if (failure.kind === "moved" || failure.kind === "conflict") {
+    const by = failure.kind === "moved" ? failure.conflict : undefined;
+    return {
+      head: t("Already changed."),
+      detail:
+        by?.byName && by.at
+          ? t("%@ changed this visit at %@. This screen shows where it stands now.", by.byName, clock(by.at, zone))
+          : t("Someone else changed this visit first. This screen shows where it stands now."),
+    };
+  }
+  return { head: changeNotDone(trouble.work), detail: because(failure, pet) ?? t("The server did not answer. Trying again cannot save it twice.") };
+}
+
+/** What the server just saved, in words that name it. */
+export function changeSaved(work: ChangeWork, visit: DayVisit, zone: string): Notice {
+  switch (work) {
+    case "move":
+      return { head: t("Moved."), detail: whenAndWho(visit, zone) };
+    case "reassign":
+      return { head: t("Groomer changed."), detail: visit.groomer?.name ?? t("No groomer") };
+    case "confirm":
+      return { head: t("Marked as confirmed."), detail: whenAndWho(visit, zone) };
+    case "cancel":
+      return { head: t("Appointment cancelled."), detail: t("The place is open for another pet.") };
+    case "noShow":
+      return { head: t("Marked as a no-show."), detail: t("The place is open for another pet.") };
+  }
+}
+
+/** The reasons an appointment gets cancelled. The chosen one stays with the visit as written here. */
+export function cancelReasons(): string[] {
+  return [t("Customer asked"), t("Pet is sick"), t("Salon cannot take it that day")];
+}

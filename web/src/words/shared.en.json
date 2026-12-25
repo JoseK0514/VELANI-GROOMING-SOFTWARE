@@ -1,4 +1,8 @@
 {
+  "%lld places": {
+    "one": "%lld place",
+    "other": "%lld places"
+  },
   "Try again in %lld minutes.": {
     "one": "Try again in %lld minute.",
     "other": "Try again in %lld minutes."

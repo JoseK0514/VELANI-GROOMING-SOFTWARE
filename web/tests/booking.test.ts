@@ -1,0 +1,253 @@
+import { describe, expect, it } from "vitest";
+import { at, exact, friday, newBooking, ortiz, rivera, rules, thursday, window } from "./bookingFixtures";
+import { after, frontDesk } from "./fixtures";
+
+const kiara = { id: "m-1", name: "Kiara Vega" };
+const sonia = { id: "m-2", name: "Sonia Rosario" };
+const [max, coco] = rivera.pets as [(typeof rivera.pets)[0], (typeof rivera.pets)[0]];
+
+/** Max and Coco, each with a service and the same window with a groomer of their own. */
+async function both(...start: Parameters<typeof newBooking>) {
+  const made = await newBooking(...start);
+  const { model } = made;
+  await model.choose(rivera);
+  await model.toggle(max);
+  await model.toggle(coco);
+  await model.toggleService(max.id, "s-1");
+  await model.toggleService(coco.id, "s-1");
+  model.chooseTime(max.id, { groomer: sonia, dropOff: window(thursday) });
+  model.chooseTime(coco.id, { groomer: kiara, dropOff: window(thursday) });
+  return made;
+}
+
+describe("New booking", () => {
+  it("lists households, and searches as the person types", async () => {
+    const { model, booking } = await newBooking();
+    await Promise.resolve();
+    await model.find("");
+    expect(model.households?.map((one) => one.name)).toEqual(["Rivera", "Ortiz"]);
+    const first = model.find("na");
+    const second = model.find("nala");
+    await Promise.all([first, second]);
+    expect(booking.searches).not.toContain("na");
+    expect(model.households?.map((one) => one.name)).toEqual(["Ortiz"]);
+  });
+
+  it("chooses the only pet of a household, and none of several", async () => {
+    const { model } = await newBooking();
+    await model.choose(ortiz);
+    expect(model.pets.map((entry) => entry.pet.name)).toEqual(["Nala"]);
+    await model.choose(rivera);
+    expect(model.pets).toEqual([]);
+    expect(model.bookable.map((pet) => pet.name)).toEqual(["Max", "Coco"]);
+  });
+
+  it("starts from a household and a pet", async () => {
+    const { model } = await newBooking({ customerId: "c-1", petId: "p-coco", day: friday });
+    expect(model.household?.name).toBe("Rivera");
+    expect(model.pets.map((entry) => entry.pet.name)).toEqual(["Coco"]);
+    expect(model.day).toBe(friday);
+  });
+
+  it("offers the services that have a price for the pet, with the price agreed for it", async () => {
+    const { model } = await newBooking();
+    await model.choose(rivera);
+    await model.toggle(max);
+    await model.toggle(coco);
+    expect(model.servicesFor(max.id).map((offer) => offer.price.fromCents)).toEqual([4500, 2500, 1000]);
+    // No price for nails on a large dog, so it is not offered.
+    expect(model.servicesFor(coco.id).map((offer) => offer.service.id)).toEqual(["s-1", "s-2"]);
+  });
+
+  it("chooses the only main service", async () => {
+    const [groom, , nails] = rules.services;
+    const { model } = await newBooking({}, { rules: { ...rules, services: [groom!, nails!] } });
+    await model.choose(ortiz);
+    expect(model.pets[0]?.services).toEqual(["s-1"]);
+    expect(model.pets[0]?.open?.price).toEqual({ fromCents: 4500, toCents: 6000 });
+  });
+
+  it("shows every open time with the pet's usual groomer first", async () => {
+    const { model, booking } = await newBooking();
+    booking.take("m-1", window(thursday));
+    await model.choose(rivera);
+    await model.toggle(max);
+    await model.toggleService(max.id, "s-1");
+    const groomers = model.entry(max.id)?.open?.groomers;
+    expect(groomers?.map((entry) => entry.groomer.name)).toEqual(["Sonia Rosario", "Kiara Vega"]);
+    expect(groomers?.map((entry) => entry.times.length)).toEqual([3, 2]);
+  });
+
+  it("asks for the times again when the day changes, and forgets the time chosen", async () => {
+    const { model, booking } = await both();
+    await model.chooseDay(friday);
+    expect(model.pets.every((entry) => entry.choice === undefined)).toBe(true);
+    expect(model.canSend).toBe(false);
+    expect(booking.questions.at(-1)?.serviceDate).toBe(friday);
+  });
+
+  it("does not go to a day that has passed", async () => {
+    const { model } = await newBooking({ day: "2026-12-01" });
+    expect(model.day).toBe(thursday);
+    await model.chooseDay("2026-12-23");
+    expect(model.day).toBe(thursday);
+  });
+
+  it("books each pet as its own visit, joined as one booking", async () => {
+    const { model, booking, saved } = await both();
+    expect(model.canSend).toBe(true);
+    await model.send();
+    expect(model.isDone).toBe(true);
+    expect(booking.bookings.map((sent) => sent.visit.petId)).toEqual(["p-max", "p-coco"]);
+    const [first, second] = booking.bookings;
+    expect(first?.visit.groupId).toBeTruthy();
+    expect(first?.visit.groupId).toBe(second?.visit.groupId);
+    expect(first?.visit.id).not.toBe(second?.visit.id);
+    expect(saved.map((visit) => visit.petName)).toEqual(["Max", "Coco"]);
+  });
+
+  it("sends no group for one pet", async () => {
+    const { model, booking } = await newBooking();
+    await model.choose(ortiz);
+    await model.toggleService("p-nala", "s-1");
+    model.chooseTime("p-nala", { groomer: kiara, dropOff: exact(thursday, 13) });
+    await model.send();
+    expect(booking.bookings[0]?.visit.groupId).toBeUndefined();
+    expect(booking.bookings[0]?.visit.dropOff).toEqual(exact(thursday, 13));
+  });
+
+  it("says which pet is booked and which is not, and books only the one that is left", async () => {
+    const { model, booking } = await both();
+    booking.take("m-1", window(thursday));
+    await model.send();
+    expect(model.entry(max.id)?.saved?.visit.petName).toBe("Max");
+    expect(model.entry(coco.id)?.saved).toBeUndefined();
+    expect(model.entry(coco.id)?.trouble).toEqual({ kind: "booking", reason: "full" });
+    expect(model.entry(coco.id)?.choice).toBeUndefined();
+    expect(model.isDone).toBe(false);
+    model.chooseTime(coco.id, { groomer: kiara, dropOff: exact(thursday, 13) });
+    await model.send();
+    expect(model.isDone).toBe(true);
+    expect(booking.bookings.map((sent) => sent.visit.petId)).toEqual(["p-max", "p-coco", "p-coco"]);
+  });
+
+  it("sends the same try again when no answer came, so the pet is booked once", async () => {
+    const { model, booking } = await both();
+    booking.loseAnswers(1);
+    await model.send();
+    expect(model.entry(max.id)?.trouble).toEqual({ kind: "noAnswer" });
+    // The one after it is not tried while the server does not answer.
+    expect(booking.bookings).toHaveLength(1);
+    expect(model.canDrop(max.id)).toBe(false);
+    expect(model.canLeaveHousehold).toBe(false);
+    await model.send();
+    expect(model.isDone).toBe(true);
+    expect(booking.bookings[1]?.attempt.key).toBe(booking.bookings[0]?.attempt.key);
+    expect(await booking.visits(thursday, thursday)).toHaveLength(2);
+  });
+
+  it("finds the visit an unanswered try had saved, instead of booking the pet again at another time", async () => {
+    const { model, booking } = await both();
+    booking.loseAnswers(1);
+    await model.send();
+    model.chooseTime(max.id, { groomer: sonia, dropOff: exact(thursday, 13) });
+    await model.send();
+    expect(model.isDone).toBe(true);
+    expect(model.entry(max.id)?.wasSavedBefore).toBe(true);
+    expect(model.entry(max.id)?.saved?.visit.dropOffFrom).toEqual(at(thursday, 9));
+    expect(await booking.visits(thursday, thursday)).toHaveLength(2);
+  });
+
+  it("asks front desk for a deposit when the household needs one", async () => {
+    const { model, booking } = await both({}, {}, frontDesk);
+    booking.refuse("p-max", "depositNeeded");
+    await model.send();
+    expect(model.needsDeposit).toBe(true);
+    expect(model.canSend).toBe(false);
+    // The time chosen stays: only the deposit is missing.
+    expect(model.entry(max.id)?.choice).toBeDefined();
+    booking.accept("p-max");
+    model.setDeposit(2000);
+    await model.send();
+    expect(model.isDone).toBe(true);
+    expect(booking.bookings.at(-1)?.visit.depositCents).toBe(2000);
+  });
+
+  it("drops a service the salon stopped offering", async () => {
+    const { model, booking } = await both();
+    booking.refuse("p-max", "serviceRetired");
+    booking.script = { ...booking.script, rules: { ...rules, services: rules.services.slice(1) } };
+    await model.send();
+    expect(model.entry(max.id)?.trouble).toEqual({ kind: "booking", reason: "serviceRetired" });
+    expect(model.entry(max.id)?.services).toEqual([]);
+    expect(model.entry(max.id)?.choice).toBeUndefined();
+  });
+
+  it("does nothing more on a second press while it is saving", async () => {
+    const { model, booking } = await both();
+    await Promise.all([model.send(), model.send()]);
+    expect(booking.bookings).toHaveLength(2);
+  });
+});
+
+describe("Walk-in", () => {
+  const walkIn = { purpose: "walkIn" as const };
+
+  async function maxIsHere(script: Parameters<typeof newBooking>[1] = {}, minutes = 7) {
+    const made = await newBooking(walkIn, script);
+    made.clock.now = after(minutes);
+    await made.model.choose(rivera);
+    await made.model.toggle(max);
+    await made.model.toggleService(max.id, "s-1");
+    return made;
+  }
+
+  it("books for this minute and checks the pet in, as two saves", async () => {
+    const { model, booking, salon, saved } = await maxIsHere();
+    expect(model.entry(max.id)?.choice?.groomer.name).toBe("Sonia Rosario");
+    await model.send();
+    expect(booking.bookings[0]?.visit.dropOff).toEqual(exact(thursday, 9, 7));
+    expect(salon.received).toHaveLength(1);
+    expect(model.isDone).toBe(true);
+    expect(saved.map((visit) => visit.status)).toEqual(["scheduled", "checked_in"]);
+  });
+
+  it("takes the open window when the salon gives no exact times", async () => {
+    const { model, booking } = await maxIsHere({ rules: { ...rules, offersExactTimes: false }, dropOffs: (day) => [window(day)] });
+    await model.send();
+    expect(booking.bookings[0]?.visit.dropOff).toEqual(window(thursday));
+  });
+
+  it("offers nobody when no groomer has a place soon", async () => {
+    const { model } = await maxIsHere({ dropOffs: (day) => [exact(day, 13)] });
+    expect(model.entry(max.id)?.choice).toBeUndefined();
+    expect(model.canSend).toBe(false);
+  });
+
+  it("says the pet is booked when the check-in fails, and sends only the check-in again", async () => {
+    const { model, booking, salon } = await maxIsHere();
+    salon.fail("apply", { kind: "offline" });
+    await model.send();
+    const entry = model.entry(max.id);
+    expect(entry?.saved?.visit.status).toBe("scheduled");
+    expect(entry?.trouble).toEqual({ kind: "offline" });
+    expect(model.isDone).toBe(false);
+    salon.succeed("apply");
+    await model.send();
+    expect(model.isDone).toBe(true);
+    expect(booking.bookings).toHaveLength(1);
+  });
+
+  it("accepts that someone else checked the pet in first", async () => {
+    const { model, booking, salon } = await maxIsHere();
+    salon.fail("apply", { kind: "offline" });
+    await model.send();
+    salon.succeed("apply");
+    salon.fail("apply", { kind: "moved", conflict: { status: "checked_in" } });
+    const entry = model.entry(max.id)!;
+    booking.setStatus(entry.visitId, "checked_in");
+    await model.send();
+    expect(model.isDone).toBe(true);
+    expect(model.entry(max.id)?.wasSavedBefore).toBe(false);
+  });
+});

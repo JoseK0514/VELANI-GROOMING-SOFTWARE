@@ -78,13 +78,13 @@ export class VisitModel extends Model {
   /** How many steps the server has confirmed from this screen. */
   saves = 0;
 
-  private readonly now: () => Date;
+  readonly now: () => Date;
   private readonly onChange: (visit: DayVisit) => void;
   /** The last try that did not go through, kept to send again as it was. */
   private unsent: { step: string; attempt: Attempt; statusThen?: VisitStatus; acceptedThen: boolean } | undefined;
 
   constructor(
-    private readonly session: Session,
+    readonly session: Session,
     readonly salon: Membership,
     readonly visitId: string,
     start: VisitStart = {},
@@ -211,6 +211,14 @@ export class VisitModel extends Model {
       this.working = undefined;
       this.changed();
     }
+  }
+
+  /** Shows the visit as the server last described it, after a booking change saved elsewhere. */
+  take(fresh: VisitDetail): void {
+    this.show(fresh);
+    this.failure = undefined;
+    this.saves += 1;
+    this.changed();
   }
 
   private show(fresh: VisitDetail): void {

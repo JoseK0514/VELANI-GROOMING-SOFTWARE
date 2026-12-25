@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import * as words from "@/core/dayWords";
 import { type AttentionKind, type DayVisit } from "@/core/salon";
 import type { Session } from "@/core/session";
@@ -12,6 +12,7 @@ import { Arrow, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
 import { GroupTitle, LinkButton, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
 import type { Router } from "./router";
 import { Visit, type VisitSheet } from "./visit";
+import { WalkIn } from "./walkIn";
 
 /**
  * Today: the day's visits in groups, with the visit that is open beside the
@@ -75,7 +76,14 @@ export function Today({
         {route.attention ? (
           <AttentionList model={model} kind={route.attention} zone={zone} openId={openId} onOpen={open} onBack={() => router.go({ place: "today" })} />
         ) : (
-          <DayList model={model} zone={zone} openId={openId} onOpen={open} onAttention={(kind) => router.go({ place: "today", attention: kind })} />
+          <DayList
+            model={model}
+            zone={zone}
+            openId={openId}
+            onOpen={open}
+            onAttention={(kind) => router.go({ place: "today", attention: kind })}
+            action={model.location ? <WalkIn session={session} salon={model.salon} locationId={model.location.id} onSaved={(saved) => model.took(saved)} onOpen={open} /> : null}
+          />
         )}
       </div>
       <div className="pane">
@@ -96,12 +104,15 @@ function DayList({
   openId,
   onOpen,
   onAttention,
+  action,
 }: {
   model: TodayModel;
   zone: string;
   openId?: string;
   onOpen: (id: string) => void;
   onAttention: (kind: AttentionKind) => void;
+  /** Under the head of the list. */
+  action?: ReactNode;
 }) {
   const day = model.day;
   const places = day ? words.places(day.occupancy) : undefined;
@@ -128,6 +139,7 @@ function DayList({
           </select>
         ) : null}
         {places ? <p className={`places-line numbers ${places.tone}`}>{places.text}</p> : null}
+        {action}
       </header>
 
       {day && model.failure ? <Stale model={model} zone={zone} /> : null}
@@ -178,7 +190,7 @@ function DayList({
   );
 }
 
-function DayRow({
+export function DayRow({
   visit,
   zone,
   showsGroomer,

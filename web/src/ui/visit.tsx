@@ -19,6 +19,7 @@ import { isOvertaken, methodName, type Notice, outcomeName, troubleNotice, undoR
 import type { MainStep, VisitModel, Work } from "@/core/visitModel";
 import { currentLanguage, t } from "@/core/words";
 import { Arrow, CareIcon } from "./icons";
+import { VisitChanges, type VisitChangesStart } from "./visitChanges";
 import { ActionBar, AmountStepper, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, PickGroup, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 
 export type VisitSheet = "price" | "ready" | "undoCheckIn" | "startAnyway";
@@ -52,12 +53,18 @@ export function Visit({
   staff,
   onBack,
   opening,
+  backTitle,
+  changes,
 }: {
   model: VisitModel;
   zone: string;
   staff: StaffMember[];
   onBack: () => void;
   opening?: VisitSheet;
+  /** The screen the visit was opened from. Today, when nothing is said. */
+  backTitle?: string;
+  /** For scenes: how the changes to the booking start. */
+  changes?: VisitChangesStart;
 }) {
   const model = useModel(given);
   const [sheet, setSheet] = useState<VisitSheet | undefined>(opening);
@@ -74,7 +81,7 @@ export function Visit({
     return (
       <div className="visit">
         <div className="visit-body">
-          <BackLink onBack={onBack} />
+          <BackLink onBack={onBack} title={backTitle} />
           {model.failure ? <RestFailed model={model} /> : <WorkingLine>{t("Getting the rest of the visit")}</WorkingLine>}
         </div>
       </div>
@@ -106,12 +113,12 @@ export function Visit({
     if (model.trouble && !isOvertaken(model.trouble)) model.dismissTrouble();
   };
   const status = words.statusLine(visit, zone);
-  const after = visit.status === "scheduled" ? t("Cancelling, moving and no-shows are not built here yet.") : visit.status === "ready" ? t("Pickup and payment are not built here yet.") : undefined;
+  const after = visit.status === "ready" ? t("Pickup and payment are not built here yet.") : undefined;
 
   return (
     <article className="visit">
       <div className="visit-body">
-        <BackLink onBack={onBack} />
+        <BackLink onBack={onBack} title={backTitle} />
         <header className="visit-head">
           <h1 ref={title} tabIndex={-1}>
             {visit.petName}
@@ -182,6 +189,7 @@ export function Visit({
                 tone={visit.dueCents > 0 && visit.status === "completed" ? "bad" : undefined}
               />
             ) : null}
+            {words.serviceDate(visit.dropOffFrom, zone) === words.serviceDate(model.now(), zone) ? null : <Fact label={t("Day")} value={words.dateLine(visit.dropOffFrom, zone)} />}
             <Fact label={t("Drop-off")} value={words.timeWindow(visit.dropOffFrom, visit.dropOffTo, zone)} />
             <Fact label={t("Pickup, about")} value={words.time(visit.expectedPickupAt, zone)} />
             <Fact label={t("Groomer")} value={visit.groomer?.name ?? t("No groomer")} />
@@ -190,6 +198,8 @@ export function Visit({
             {model.detail?.cancellationReason ? <Fact label={t("Reason")} value={model.detail.cancellationReason} /> : null}
           </Card>
         </section>
+
+        <VisitChanges visit={model} zone={zone} start={changes} />
 
         {visit.status !== "ready" && model.detail ? <Contacts detail={model.detail} /> : null}
 
@@ -251,11 +261,11 @@ export function Visit({
   );
 }
 
-function BackLink({ onBack }: { onBack: () => void }) {
+function BackLink({ onBack, title = t("Today") }: { onBack: () => void; title?: string }) {
   return (
     <LinkButton className="back" onClick={onBack}>
       <Arrow />
-      {t("Today")}
+      {title}
     </LinkButton>
   );
 }

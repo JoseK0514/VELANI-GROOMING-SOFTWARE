@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import { bookingRefusal } from "./bookingRefusals";
 import { APIError, type Failure, fail, type StatusConflict, type VisitStatus } from "./failure";
 
 type Problem = components["schemas"]["Problem"];
@@ -57,6 +58,8 @@ export async function call<T>(method: string, path: string, options: CallOptions
 
 /** Turns a refusal into the reason the app works with. */
 export function failureFrom(problem: Problem | undefined, status: number, retryAfter?: string | null): Failure {
+  const booking = bookingRefusal(problem);
+  if (booking) return { kind: "booking", reason: booking };
   switch (problem?.code) {
     case "invalid_code":
       return { kind: "wrongCode" };
