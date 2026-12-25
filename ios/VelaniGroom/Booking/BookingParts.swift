@@ -401,18 +401,6 @@ private struct TimeChipStyle: ButtonStyle {
 
 // MARK: Saved, and not read
 
-/// What the server just saved, in words that name it.
-struct SavedNote: View {
-    let notice: Notice
-
-    var body: some View {
-        DoneNote(notice: notice)
-            .padding(.horizontal, Metrics.space16)
-            .padding(.vertical, Metrics.space12)
-            .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-    }
-}
-
 /// A part of a page that could not be read, with a way to try again.
 struct UnreadPart: View {
     let notice: Notice

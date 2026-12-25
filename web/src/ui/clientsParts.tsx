@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ClientsAPI, FileRef } from "@/core/clients";
 import { type ClientsSender, type ClientsWork } from "@/core/clientsSend";
 import { clientsNotice, clientsWorkLine, isClientsOvertaken, languageName, unreadNotice } from "@/core/clientsWords";
@@ -10,41 +10,12 @@ import type { Notice } from "@/core/stepWords";
 import { type Language, t } from "@/core/words";
 import { Arrow } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
-import { PawCheck } from "./motion";
-import { LinkButton, Paw, PickGroup, StatusNote } from "./parts";
-
-const leavingMs = timings.sheetOut.seconds * 1000;
+import { SavingLine } from "./motion";
+import { LinkButton, PickGroup, PrimaryButton, StatusNote, useDialog, useSteadyHeight } from "./parts";
 
 /**
- * The one main button of a dialog. It stays the same box from the press to
- * the server's answer: first the step, then the work, then what was saved.
- */
-export function StepButton({ title, enabled, working, done, destructive = false }: { title: string; enabled: boolean; working?: string; done?: string; destructive?: boolean }) {
-  const state = done ? " done" : working ? " busy" : "";
-  return (
-    <>
-      <button
-        type="submit"
-        className={`primary step-button${destructive && !state ? " destructive" : ""}${state}`}
-        disabled={!enabled && !state}
-        // The button keeps the keyboard's place while it works. Pressing it again does nothing.
-        aria-disabled={state ? true : undefined}
-      >
-        <span key={state} className="step-label">
-          {done ? <PawCheck done play /> : working ? <Paw /> : null}
-          <span>{done ?? working ?? title}</span>
-        </span>
-      </button>
-      <span className="hidden-words" role="status">
-        {done ?? working ?? ""}
-      </span>
-    </>
-  );
-}
-
-/**
- * A dialog for one change. After the server confirms, the button says what
- * was saved, and then the dialog leaves the way it came. A dialog with no
+ * A dialog for one change. After the server confirms, the line in the
+ * button's place says what was saved, and then the dialog leaves by itself. A dialog with no
  * action only shows something.
  */
 export function ClientsSheet({
@@ -90,22 +61,19 @@ export function ClientsSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  const [leaving, setLeaving] = useState(false);
   const busy = working !== undefined || done !== undefined;
   // A scene opens with the confirmation already there, and keeps it.
   const [stays] = useState(done !== undefined);
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    element?.querySelector<HTMLElement>(".sheet-title")?.focus();
-    return () => element?.close();
-  }, []);
+  useDialog(dialog, ".sheet-title");
+  useSteadyHeight(dialog, busy);
 
-  const leave = useCallback((then: () => void) => {
-    setLeaving(true);
-    return window.setTimeout(then, leavingMs);
-  }, []);
+  // The button gives way to a line while it works, so the keyboard waits there, and is back on the button after a failure.
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement !== document.body) return;
+    (busy ? bar.current : bar.current?.querySelector<HTMLElement>(".primary"))?.focus();
+  }, [busy]);
 
   const after = useRef(onDone ?? onClose);
   useEffect(() => {
@@ -113,22 +81,18 @@ export function ClientsSheet({
   });
   useEffect(() => {
     if (done === undefined || stays) return;
-    let last = 0;
-    const first = window.setTimeout(() => (last = leave(() => after.current())), confirmationHold * 1000);
-    return () => {
-      window.clearTimeout(first);
-      window.clearTimeout(last);
-    };
-  }, [done, stays, leave]);
+    const timer = window.setTimeout(() => after.current(), confirmationHold * 1000);
+    return () => window.clearTimeout(timer);
+  }, [done, stays]);
 
   return (
     <dialog
       ref={dialog}
-      className={`sheet clients-sheet${leaving ? " leaving" : ""}`}
+      className="sheet clients-sheet"
       aria-labelledby={heading}
       onCancel={(event) => {
         event.preventDefault();
-        if (!busy && !leaving) leave(onClose);
+        if (!busy) onClose();
       }}
     >
       <form
@@ -136,11 +100,11 @@ export function ClientsSheet({
         method="dialog"
         onSubmit={(event) => {
           event.preventDefault();
-          if (action && canAct && !busy && !review && !leaving) onAct?.();
+          if (action && canAct && !busy && !review) onAct?.();
         }}
       >
         <div className="sheet-head">
-          <LinkButton onClick={() => leave(onClose)} disabled={busy || leaving}>
+          <LinkButton onClick={onClose} disabled={busy}>
             {action && !review ? t("Cancel") : t("Close")}
           </LinkButton>
           {info ? <InfoButton info={info} /> : null}
@@ -155,14 +119,19 @@ export function ClientsSheet({
           {children}
         </div>
         {action || notice ? (
-          <div className="action-bar">
+          <div className="action-bar" ref={bar} tabIndex={-1}>
             {notice && !busy ? (
               <div className="arriving">
                 <StatusNote kind={review ? "review" : "failed"} notice={notice} />
               </div>
             ) : null}
             {warning ? <p className="warning-line arriving">{warning}</p> : null}
-            {action ? <StepButton title={action} enabled={canAct && !review} working={working} done={done} destructive={destructive} /> : null}
+            {action && busy ? <SavingLine working={working ?? ""} done={done ?? ""} isDone={done !== undefined} /> : null}
+            {action && !busy ? (
+              <PrimaryButton submit destructive={destructive} disabled={!canAct || review}>
+                {action}
+              </PrimaryButton>
+            ) : null}
             {extra}
           </div>
         ) : null}

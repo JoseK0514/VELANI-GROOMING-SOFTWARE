@@ -15,7 +15,7 @@ async function walk() {
   const dialog = page.getByRole("dialog");
   const main = page.locator(".pane");
   const saved = async (words) => {
-    await dialog.getByRole("button", { name: words }).waitFor();
+    await dialog.getByRole("status").filter({ hasText: words }).waitFor();
     await dialog.waitFor({ state: "detached" });
   };
   const equal = (what, got, wanted) => {

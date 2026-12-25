@@ -504,50 +504,12 @@
 .under-button {
   align-self: center;
 }
-/* It keeps its place while the confirmation shows, so the button above does not move. */
-.step-button.done ~ .under-button {
+/* It keeps its place while the confirmation shows, so the line above does not move. */
+.motion-saving.done ~ .under-button {
   visibility: hidden;
 }
-
-/* The button keeps its box from the press to the confirmation. */
-
-.step-button {
-  overflow: hidden;
-}
-/* What is being saved and what was saved are plain lines, as at the foot of every other screen. */
-.primary.step-button:is(.busy, .done) {
-  background: none;
-  color: var(--secondary);
-  font: var(--body);
-  opacity: 1;
-  cursor: default;
-}
-.step-label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-12);
-  animation: motion-fading var(--motion-swap);
-}
-.primary.step-button.done {
-  color: var(--positive);
-  font-weight: 500;
-}
-.clients-sheet.leaving {
-  opacity: 0;
-  transition: opacity var(--motion-sheet-out);
-}
-.clients-sheet.leaving::backdrop {
-  opacity: 0;
-  transition: opacity var(--motion-sheet-out);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .clients-sheet.leaving {
-    translate: 0 1.5rem;
-    transition:
-      opacity var(--motion-sheet-out),
-      translate var(--motion-sheet-out);
-  }
+.clients-sheet .action-bar:focus {
+  outline: none;
 }
 
 .held-page {

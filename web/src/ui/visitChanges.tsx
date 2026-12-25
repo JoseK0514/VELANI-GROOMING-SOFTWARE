@@ -62,14 +62,14 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
   return (
     <section className="changes" ref={place} tabIndex={-1} aria-label={t("Change the appointment")}>
       {here && model.trouble ? (
-        <div className="opens" key={`${model.trouble.work}-trouble`}>
+        <div className="note-room" key={`${model.trouble.work}-trouble`}>
           <div>
             <StatusNote kind={isOvertakenChange(model.trouble) ? "review" : "failed"} notice={changeTrouble(model.trouble, pet, zone)} />
           </div>
         </div>
       ) : null}
       {here && model.saved && !model.trouble ? (
-        <div className="opens" key={model.saved}>
+        <div className="note-room" key={model.saved}>
           <div>
             <SavedNote notice={changeSaved(model.saved, shown, zone)} />
           </div>

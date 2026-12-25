@@ -31,14 +31,15 @@ struct VisitChangesView: View {
             let trouble = sheet == nil ? model.trouble : nil
             let saved = sheet == nil && trouble == nil ? model.saved : nil
             let notice = trouble?.notice(pet: shown.petName, in: zone)
-            VStack(alignment: .leading, spacing: Metrics.space8) {
+            VStack(alignment: .leading, spacing: Metrics.space16) {
                 if let trouble, let notice {
                     StatusNote(trouble.isOvertaken ? .review : .failed, notice: notice)
                         .padding(.horizontal, Metrics.space4)
                         .transition(.arriving)
                 }
                 if let saved {
-                    SavedNote(notice: saved.savedNotice(shown, in: zone))
+                    DoneNote(notice: saved.savedNotice(shown, in: zone))
+                        .padding(.horizontal, Metrics.space4)
                         .id(saved)
                         .transition(.arriving)
                 }

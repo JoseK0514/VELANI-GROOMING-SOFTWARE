@@ -1,7 +1,7 @@
 // Walks the clients scenes: search, a new client, a contact, a pet, a file and a signature.
 export default async function add({ walk, open, desktop, phone }) {
   const gone = (page) => page.getByRole("dialog").waitFor({ state: "detached", timeout: 6000 });
-  const says = (page, text) => page.getByRole("dialog").getByRole("button", { name: text }).waitFor({ timeout: 4000 });
+  const says = (page, text) => page.getByRole("dialog").getByRole("status").filter({ hasText: text }).waitFor({ timeout: 4000 });
 
   await walk("clients: a search finds an owner by a pet's name, and the page opens beside the list", desktop, async (page) => {
     await open(page, "clients");
@@ -48,10 +48,9 @@ export default async function add({ walk, open, desktop, phone }) {
     const button = dialog.getByRole("button", { name: "Save" });
     const before = await button.boundingBox();
     await button.click();
-    const saved = dialog.getByRole("button", { name: "Contact saved" });
-    await saved.waitFor();
-    const after = await saved.boundingBox();
-    if (before.height !== after.height || before.width !== after.width) throw new Error("the button changed size");
+    await says(page, "Contact saved");
+    const after = await dialog.locator(".motion-saving").boundingBox();
+    if (Math.abs(before.y - after.y) > 1 || before.height !== after.height || before.width !== after.width) throw new Error("the line does not take the button's place");
     await gone(page);
     await page.getByRole("button", { name: "Edit Carlos Santiago Ruiz" }).waitFor();
   });
@@ -217,6 +216,8 @@ export default async function add({ walk, open, desktop, phone }) {
   await walk("clients: the bar of a sheet keeps its height, and what was saved is a plain line in it", phone, async (page) => {
     const bar = async (scene) => {
       await open(page, scene);
+      // The sheet has arrived.
+      await page.waitForTimeout(500);
       const { y, height } = await page.getByRole("dialog").locator(".action-bar").boundingBox();
       return `${y} ${height}`;
     };
@@ -224,10 +225,9 @@ export default async function add({ walk, open, desktop, phone }) {
     const ready = await bar("clientsContact");
     const saved = await bar("clientsContactSaved");
     if (ready !== waiting || ready !== saved) throw new Error(`the bar went from ${ready} to ${waiting} to ${saved}`);
-    for (const scene of ["clientsContactSaving", "clientsContactSaved", "clientsNewSaved", "clientsSigned", "clientsPhotoSaved", "clientsAlertRemoved"]) {
+    for (const scene of ["clientsContactSaved", "clientsNewSaved", "clientsSigned", "clientsPhotoSaved", "clientsAlertRemoved"]) {
       await open(page, scene);
-      const fill = await page.locator(".step-button").evaluate((button) => getComputedStyle(button).backgroundColor);
-      if (fill !== "rgba(0, 0, 0, 0)") throw new Error(`${scene} fills the line with ${fill}`);
+      if (!(await page.getByRole("dialog").locator(".action-bar .motion-saving.done").count())) throw new Error(`${scene} does not say what was saved in the shared line`);
     }
   });
 

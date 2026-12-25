@@ -210,14 +210,6 @@
 .booking .link {
   align-self: flex-start;
 }
-/* A line shows where the page passes under the button. */
-.sheet:has(.booking) .action-bar {
-  border-top: 1px solid var(--separator);
-}
-/* Every heading of the form starts at the same place. */
-.booking .field > .field-label {
-  padding: 0 var(--space-4);
-}
 .which-pets {
   padding-top: var(--space-8);
 }
@@ -392,9 +384,7 @@
 /* Saved */
 
 .saved-note {
-  padding: var(--space-12) var(--space-16);
-  border-radius: var(--radius);
-  background: var(--card);
+  padding: 0 var(--space-4);
 }
 .saved-note strong {
   font-weight: 600;
@@ -431,25 +421,25 @@
   }
 }
 /* Something that arrives in the middle of a page opens its own room, and does not push the rest at once. */
-.opens {
+.note-room {
   display: grid;
-  padding-bottom: var(--space-8);
+  padding-bottom: var(--space-16);
 }
-.opens > div {
+.note-room > div {
   min-width: 0;
   min-height: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .opens {
-    animation: opens var(--motion-notice-in);
+  .note-room {
+    animation: note-room var(--motion-notice-in);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .opens {
+  .note-room {
     animation: motion-fading var(--motion-fade);
   }
 }
-@keyframes opens {
+@keyframes note-room {
   from {
     grid-template-rows: 0fr;
     padding-bottom: 0;

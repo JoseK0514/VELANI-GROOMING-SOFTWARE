@@ -19,90 +19,6 @@ extension ClientsSender {
     }
 }
 
-/// The one main button of a sheet. It stays the same box from the press to
-/// the server's answer: first the step, then the work, then what was saved.
-struct ClientsStepButton: View {
-    let title: String
-    var isEnabled = true
-    var isDestructive = false
-    var working: String?
-    var done: String?
-    let action: () -> Void
-
-    private var rests: Bool { working != nil || done != nil }
-
-    var body: some View {
-        Button {
-            if !rests { action() }
-        } label: {
-            HStack(spacing: Metrics.space12) {
-                if done != nil {
-                    PawCheck(isDone: true, plays: true)
-                } else if working != nil {
-                    PawProgress(size: 22)
-                }
-                Text(verbatim: done ?? working ?? title)
-            }
-            .id(done ?? working ?? title)
-            .transition(.opacity)
-        }
-        .buttonStyle(ClientsStepStyle(isDestructive: isDestructive, rests: rests, isDone: done != nil))
-        .disabled(!isEnabled && !rests)
-        .motion(Motion.swap, value: done ?? working)
-        .onChange(of: done) { _, done in
-            if let done { AccessibilityNotification.Announcement(done).post() }
-        }
-    }
-}
-
-private struct ClientsStepStyle: ButtonStyle {
-    let isDestructive: Bool
-    let rests: Bool
-    let isDone: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        ClientsStepBody(isDestructive: isDestructive, rests: rests, isDone: isDone, configuration: configuration)
-    }
-}
-
-private struct ClientsStepBody: View {
-    let isDestructive: Bool
-    let rests: Bool
-    let isDone: Bool
-    let configuration: ButtonStyleConfiguration
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        configuration.label
-            .font(rests ? .body : .headline)
-            .fontWeight(isDone ? .medium : nil)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(label)
-            .padding(.horizontal, Metrics.space16)
-            .padding(.vertical, Metrics.space12)
-            .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight)
-            .background(fill, in: shape)
-            .contentShape(shape)
-            .opacity(configuration.isPressed && !rests ? 0.7 : 1)
-    }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous) }
-
-    private var fill: Color {
-        // What is being saved and what was saved are plain lines, as at the foot of every other screen.
-        if rests { return .clear }
-        if !isEnabled { return Palette.fill.color }
-        return isDestructive ? Palette.dangerFill.color : Palette.brand.color
-    }
-
-    private var label: Color {
-        if isDone { return Palette.positive.color }
-        if rests { return Palette.secondaryText.color }
-        if !isEnabled { return Palette.onFill.color }
-        return isDestructive ? Palette.onDangerFill.color : Palette.onBrand.color
-    }
-}
-
 /// A second choice under the button of a sheet.
 struct ClientsExtra {
     let title: LocalizedStringKey
@@ -110,9 +26,9 @@ struct ClientsExtra {
     let action: () -> Void
 }
 
-/// A sheet for one change. After the server confirms, the button says what
-/// was saved, and then the sheet leaves by itself. A sheet with no action
-/// only shows something.
+/// A sheet for one change. After the server confirms, the line in the button's
+/// place says what was saved, and then the sheet leaves by itself. A sheet
+/// with no action only shows something.
 struct ClientsSheet<Content: View>: View {
     let title: String
     let text: String?
@@ -259,14 +175,19 @@ struct ClientsSheet<Content: View>: View {
                     .transition(.opacity)
             }
             if let action {
-                ClientsStepButton(
-                    title: action,
-                    isEnabled: canAct && !progress.isReview,
-                    isDestructive: isDestructive,
-                    working: progress.working,
-                    done: done
-                ) {
-                    Task { await onAct() }
+                if progress.working != nil || done != nil {
+                    // As tall as the button it stands in for, so the sheet stays still.
+                    SavingLine(working: progress.working ?? "", done: done ?? "", isDone: done != nil)
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                } else {
+                    Button {
+                        Task { await onAct() }
+                    } label: {
+                        Text(verbatim: action)
+                    }
+                    .buttonStyle(PrimaryButtonStyle(kind: isDestructive ? .destructive : .brand))
+                    .disabled(!canAct || progress.isReview)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
             }
             if let extra {
@@ -289,6 +210,7 @@ struct ClientsSheet<Content: View>: View {
         }
         .motion(Motion.noticeIn, value: notice)
         .motion(Motion.noticeIn, value: warning)
+        .motion(Motion.swap, value: isBusy)
         .announces(notice)
     }
 }

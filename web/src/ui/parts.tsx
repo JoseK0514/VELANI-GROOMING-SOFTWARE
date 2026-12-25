@@ -389,7 +389,7 @@ export function AmountStepper({
  * picture of the dialog as it stood, so the page is free at once and its next
  * step can be pressed while the picture fades.
  */
-function useDialog(dialog: RefObject<HTMLDialogElement | null>, startsAt?: string) {
+export function useDialog(dialog: RefObject<HTMLDialogElement | null>, startsAt?: string) {
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -437,7 +437,7 @@ function pictureOf(element: HTMLDialogElement): HTMLElement {
  * Keeps a dialog's height while a save runs, and moves it to a new height when
  * its inside changes, so neither the button nor the title jumps.
  */
-function useSteadyHeight(dialog: RefObject<HTMLDialogElement | null>, isBusy: boolean) {
+export function useSteadyHeight(dialog: RefObject<HTMLDialogElement | null>, isBusy: boolean) {
   const last = useRef<number>(undefined);
   useEffect(() => {
     const element = dialog.current;
