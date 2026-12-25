@@ -11,7 +11,7 @@ import { problem, Refusal } from "./problem";
 export function route<A extends unknown[]>(
   work: (request: Request, ...rest: A) => Promise<Response>,
 ): (request: Request, ...rest: A) => Promise<Response> {
-  return async (request, ...rest) => {
+  const answer = async (request: Request, rest: A): Promise<Response> => {
     try {
       return await work(request, ...rest);
     } catch (error) {
@@ -19,6 +19,12 @@ export function route<A extends unknown[]>(
       console.error(`${request.method} ${new URL(request.url).pathname} failed`, loggable(error));
       return problem(500, "internal_error");
     }
+  };
+  return async (request, ...rest) => {
+    const response = await answer(request, rest);
+    // Answers name clients and hold links to their files. Without this a phone may keep a copy on its disk.
+    response.headers.set("cache-control", "no-store");
+    return response;
   };
 }
 

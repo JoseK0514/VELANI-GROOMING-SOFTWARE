@@ -7410,7 +7410,7 @@ export interface operations {
                 groomerId?: string;
                 /** @description The bather who would take the bath part. Named, a time is listed only when the bather also has room for it. */
                 batherId?: string;
-                /** @description The appointment being moved. The places it holds now are counted as free, so its own time and day stay open to it. */
+                /** @description The appointment being moved. The places it holds now are counted as free, so its own time and day stay open to it. The services it already has keep the time and the price quoted when they were booked, even when one has left the catalog since. */
                 movingAppointmentId?: string;
             };
             header?: never;

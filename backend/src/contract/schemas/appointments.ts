@@ -501,7 +501,7 @@ export const getAvailabilityQuerySchema = z.object({
   }),
   movingAppointmentId: idSchema.optional().openapi({
     description:
-      "The appointment being moved. The places it holds now are counted as free, so its own time and day stay open to it.",
+      "The appointment being moved. The places it holds now are counted as free, so its own time and day stay open to it. The services it already has keep the time and the price quoted when they were booked, even when one has left the catalog since.",
   }),
 });
 

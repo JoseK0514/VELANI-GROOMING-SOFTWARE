@@ -562,7 +562,22 @@ export const getAvailability = salonRoute(
     const business = await businessOf(tx, businessId);
     const location = await openLocation(tx, businessId, query.locationId, "locationId");
     const pet = await bookablePet(tx, businessId, query.petId, "petId");
-    const services = await quote(tx, businessId, pet, query.serviceIds);
+    const [moving] = query.movingAppointmentId
+      ? await tx
+          .select({ id: s.appointments.id, units: s.appointments.capacityUnits })
+          .from(s.appointments)
+          .where(
+            and(
+              eq(s.appointments.businessId, businessId),
+              eq(s.appointments.id, query.movingAppointmentId),
+              eq(s.appointments.petId, pet.id),
+            ),
+          )
+      : [];
+    if (query.movingAppointmentId && !moving) throw invalid("movingAppointmentId");
+    // A move keeps what was booked, so a service that changed or left the catalog since then still has times.
+    const kept = moving ? await storedServices(tx, businessId, moving.id) : [];
+    const services = await quote(tx, businessId, pet, query.serviceIds, kept);
     const members = [query.groomerId, query.batherId].filter((id): id is string => id !== undefined);
     const known = members.length
       ? await tx
@@ -579,26 +594,13 @@ export const getAvailability = salonRoute(
       : [];
     if (query.groomerId && !known.some((member) => member.id === query.groomerId)) throw invalid("groomerId");
     if (query.batherId && !known.some((member) => member.id === query.batherId)) throw invalid("batherId");
-    if (query.movingAppointmentId) {
-      const [moving] = await tx
-        .select({ id: s.appointments.id })
-        .from(s.appointments)
-        .where(
-          and(
-            eq(s.appointments.businessId, businessId),
-            eq(s.appointments.id, query.movingAppointmentId),
-            eq(s.appointments.petId, pet.id),
-          ),
-        );
-      if (!moving) throw invalid("movingAppointmentId");
-    }
     const asking: Load = {
       id: "",
       locationId: location.id,
       serviceDate: query.serviceDate,
       groomerId: "",
       batherId: query.batherId ?? null,
-      units: unitsFor(business, pet),
+      units: moving?.units ?? unitsFor(business, pet),
       from: new Date(0),
       to: new Date(0),
       bathMinutes: total(services, "bathMinutes"),

@@ -880,6 +880,34 @@ describe("moving an appointment", () => {
     await refusal(await move(other.appointment, { serviceDate: day, dropOff: { exactTime: pr(day, "09:30") } }), 404, "not_found");
   });
 
+  it("offers times for the visit as it was booked, after its service left the catalog or changed", async () => {
+    await withSetting("businesses", "large_dogs_count_double", true, async () => {
+      const [groomer, other2] = [await staff(null, 2), await staff(null, 2)];
+      const day = nextDay();
+      const service = randomUUID();
+      await owner.query("INSERT INTO services (business_id, id, name_en, name_es, kind, bath_minutes, finish_minutes) VALUES ($1, $2, 'Spa', 'Spa', 'main', 30, 30)", [salon.business, service]);
+      await owner.query("INSERT INTO service_prices (business_id, service_id, size, price_from_cents, price_to_cents) VALUES ($1, $2, 'small', 3000, 3500)", [salon.business, service]);
+      for (const one of [groomer, other2]) await performs(one, [service]);
+      const { petId } = await pet("small");
+      const booked = await book({ petId, groomerId: groomer, day, serviceIds: [service] });
+      expect(booked).toMatchObject({ quotedFromCents: 3000, quotedToCents: 3500 });
+
+      // The service takes longer now and is no longer sold, and the pet is written down as large, with no price for it.
+      await owner.query("UPDATE services SET finish_minutes = 200, retired_at = now() WHERE id = $1", [service]);
+      await owner.query("UPDATE pets SET size = 'large' WHERE id = $1", [petId]);
+      // One small pet beside it: room for one more place, and not for two.
+      await book({ groomerId: other2, day, time: "13:00" });
+
+      const ask = { serviceDate: day, petId, serviceIds: service };
+      await refusal(await openTimes(ask), 409, "service_retired");
+      const open = await ok(await openTimes({ ...ask, movingAppointmentId: booked.id }), 200, availabilitySchema);
+      expect(open).toMatchObject({ quotedFromCents: 3000, quotedToCents: 3500, totalMinutes: 60 });
+      const beside = open.groomers.find((entry) => entry.groomer.id === other2)!;
+      expect(beside.exactTimes.map((time) => time.exactTime)).toContain(pr(day, "13:00"));
+      // What is offered is what the move takes.
+      await ok(await move(booked.id, { serviceDate: day, dropOff: { exactTime: pr(day, "13:00") }, groomerId: other2 }), 200, appointmentSchema);
+    });
+  });
   it("moves only an appointment that is still scheduled, and says who changed it", async () => {
     const booked = await book();
     await ok(await cancel(booked.id), 200, appointmentSchema);

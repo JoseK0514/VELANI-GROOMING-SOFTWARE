@@ -379,6 +379,15 @@ describe("services", () => {
   const update = (id: string, body: Record<string, unknown>, options: Options = as("owner")) =>
     at(serviceRoutes.PATCH, "PATCH", `/services/${id}`, { ...options, params: { serviceId: id }, body });
 
+  it("tells whoever receives an answer or a refusal to keep no copy of it", async () => {
+    const answered = await at(servicesRoutes.GET, "GET", "/services", as("groomer"));
+    expect(answered.status).toBe(200);
+    expect(answered.headers.get("cache-control")).toBe("no-store");
+    const refused = await at(servicesRoutes.POST, "POST", "/services", as("groomer", { body: newService() }));
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("adds a service at the end of the list, with a price for each size sent", async () => {
     const body = newService({
       prices: [
