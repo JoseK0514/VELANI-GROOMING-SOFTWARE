@@ -74,19 +74,18 @@ jobs:
           path: ios/app.tgz
           retention-days: 3
 
-      # A feature's branch photographs its own screens. Any other branch
-      # photographs everything, one simulator for each part of the app.
+      # A branch named after parts of the app, such as claude/feature-booking or
+      # claude/polish-base-payments, photographs those. Any other branch
+      # photographs everything, one simulator for each part.
       - name: Choose what to photograph
         id: choose
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
-          group="${BRANCH#claude/feature-}"
-          if [ "$group" != "$BRANCH" ] && [ -f "scripts/scenes/$group.txt" ]; then
-            echo "groups=[\"$group\"]" >> "$GITHUB_OUTPUT"
-          else
-            echo "groups=$(cd scripts/scenes && grep -lv '^#' *.txt | sed 's/\.txt$//' | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
-          fi
+          named="$(echo "${BRANCH#claude/*-}" | tr '-' '\n')"
+          for group in $named; do [ -f "scripts/scenes/$group.txt" ] || named=""; done
+          all="$(cd scripts/scenes && grep -lv '^#' *.txt | sed 's/\.txt$//')"
+          echo "groups=$(echo "${named:-$all}" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
 
       - name: Check that every string in the code has Spanish
         run: |
@@ -138,7 +137,7 @@ jobs:
   videos:
     name: Videos of the moments
     needs: build-and-test
-    if: contains(fromJSON('["claude/feature-motion", "claude/place-moments"]'), github.head_ref || github.ref_name)
+    if: contains(fromJSON('["claude/feature-motion", "claude/polish-base-payments"]'), github.head_ref || github.ref_name)
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
