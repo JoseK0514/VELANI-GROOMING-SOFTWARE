@@ -68,11 +68,14 @@ just removed the only groomer.
 - A walk in a real browser against the real server: a person alone finishes
   the three steps through the screens, and two pets are then booked with them,
   one in a window and one at an exact time.
-- Pictures of every page, wait, confirmation and failure on both apps, in both
-  languages, light and dark, at 390 and 320 points and with large text.
+- Pictures of every page, wait, confirmation and failure on both apps: English
+  in light and Spanish in dark. Six iPhone screens also at the largest text.
+- A check that nothing on the web is cut at 390 and 320 points, in both
+  languages.
 
 ## Not checked
 
 - Nothing was sent to the staging server, and no one used it on a phone.
 - No Rams review has run on these screens.
 - No groomer has read the Spanish.
+- The smallest iPhone, and the iPhone with its keyboard open.
