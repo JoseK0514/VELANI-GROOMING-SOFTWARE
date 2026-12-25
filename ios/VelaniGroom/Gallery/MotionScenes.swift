@@ -211,6 +211,7 @@ private struct MotionReadyCard: View {
 /// Every moment started for real. A picture taken a few seconds later shows
 /// that each one stopped on its last frame.
 private struct MotionPlaying: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDone = false
     /// A video waits here until the launch is over, with `-playAfter <seconds>`.
     @State private var hasOpened = UserDefaults.standard.double(forKey: "playAfter") == 0
@@ -224,7 +225,7 @@ private struct MotionPlaying: View {
             try? await Task.sleep(for: .seconds(UserDefaults.standard.double(forKey: "playAfter")))
             hasOpened = true
             try? await Task.sleep(for: .seconds(0.6))
-            withAnimation(Motion.row.animation) { isDone = true }
+            Motion.moveRows(reduceMotion: reduceMotion) { isDone = true }
         }
     }
 

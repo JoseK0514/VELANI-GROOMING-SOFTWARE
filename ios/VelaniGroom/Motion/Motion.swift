@@ -80,6 +80,18 @@ enum Motion {
         static let firstBrush = 2.3
     }
 
+    /// Makes a change that moves rows between groups marked with
+    /// `movesBetweenGroups`. With Reduce Motion on nothing travels: every row is
+    /// in its place at once, and the one that changed group fades in.
+    @MainActor
+    static func moveRows(reduceMotion: Bool, _ change: () -> Void) {
+        if reduceMotion {
+            change()
+        } else {
+            withAnimation(row.animation, change)
+        }
+    }
+
     /// A moment that plays rarely. `whose` and `when` say how rarely.
     enum Rare: String, Sendable {
         /// Once for each person. `whose` is the person.
@@ -135,8 +147,7 @@ extension View {
     }
 
     /// Lets a row travel from its old group to its new one when both changes
-    /// are made inside `withAnimation(Motion.row.animation)`. Give every group
-    /// the same namespace. With Reduce Motion on, the row fades out and in.
+    /// are made inside `Motion.moveRows`. Give every group the same namespace.
     /// The groups must not clip their rows, or the row is cut off on its way.
     func movesBetweenGroups(_ id: String, in space: Namespace.ID) -> some View {
         modifier(MovingRow(id: id, space: space))
@@ -163,7 +174,7 @@ private struct MovingRow: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if reduceMotion {
-            content.transition(.opacity)
+            content.transition(.asymmetric(insertion: .opacity.animation(Motion.fade.animation), removal: .identity))
         } else {
             content
                 // It passes over other rows, and their words must not show through.
