@@ -46,6 +46,8 @@ export default async function add({ walk, open, desktop, phone }) {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Carlos Santiago Ruiz");
     const button = dialog.getByRole("button", { name: "Save" });
+    // The dialog has arrived.
+    await page.waitForTimeout(500);
     const before = await button.boundingBox();
     await button.click();
     await says(page, "Contact saved");
