@@ -40,6 +40,8 @@ export class PetModel extends Model {
   services: SalonService[] | undefined;
   /** The latest visit that has begun. New photos belong to it. Undefined when there is none. */
   latestVisit: VisitPhotos | undefined;
+  /** Whether that visit was looked for, so the page can say that there are no photos. */
+  hasReadVisits = false;
   restFailure: Failure | undefined;
   isLoadingNotes = false;
   readonly sender: ClientsSender;
@@ -123,6 +125,7 @@ export class PetModel extends Model {
       this.services = services;
       const begun = visits.filter(hasBegun).at(-1);
       this.latestVisit = begun ? { visitId: begun.id, at: begun.dropOffFrom, photos: await clients.visitPhotos(begun.id, businessId) } : undefined;
+      this.hasReadVisits = true;
       this.restFailure = undefined;
     } catch (error) {
       this.restFailure = this.fell(error);

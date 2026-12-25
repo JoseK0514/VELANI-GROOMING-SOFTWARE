@@ -8,6 +8,7 @@ import type { Failure } from "@/core/failure";
 import type { Notice } from "@/core/stepWords";
 import { type Language, t } from "@/core/words";
 import { Arrow } from "./icons";
+import { InfoButton, type ScreenInfo } from "./info";
 import { LinkButton, Paw, PickGroup, StatusNote } from "./parts";
 
 /** How long a confirmation stays before the dialog closes by itself. */
@@ -65,6 +66,8 @@ export function ClientsSheet({
   working,
   notice,
   review = false,
+  warning,
+  info,
   done,
   extra,
   onAct,
@@ -81,6 +84,10 @@ export function ClientsSheet({
   notice?: Notice;
   /** Somebody else changed it first: the notice asks for a look and the button rests. */
   review?: boolean;
+  /** What to know before a step that cannot be undone. It stands right over the button. */
+  warning?: string;
+  /** What the (i) across from Cancel explains. */
+  info?: ScreenInfo;
   /** What the server confirmed, in the words shown to the person. */
   done?: string;
   /** A second choice under the button. */
@@ -146,6 +153,7 @@ export function ClientsSheet({
           <LinkButton onClick={() => leave(onClose)} disabled={busy || leaving}>
             {action && !review ? t("Cancel") : t("Close")}
           </LinkButton>
+          {info ? <InfoButton info={info} /> : null}
         </div>
         <div className="sheet-body">
           <div className="sheet-intro">
@@ -163,6 +171,7 @@ export function ClientsSheet({
                 <StatusNote kind={review ? "review" : "failed"} notice={notice} />
               </div>
             ) : null}
+            {warning ? <p className="warning-line arriving">{warning}</p> : null}
             {action ? <StepButton title={action} enabled={canAct && !review} working={working} done={done} destructive={destructive} /> : null}
             {extra}
           </div>
@@ -189,7 +198,6 @@ export function ClientField({
   onChange,
   kind = "text",
   placeholder,
-  note,
   problem,
   maxLength,
   focus = false,
@@ -200,7 +208,6 @@ export function ClientField({
   onChange: (text: string) => void;
   kind?: "text" | "lines" | "phone" | "email" | "date" | "number";
   placeholder?: string;
-  note?: string;
   problem?: string;
   maxLength?: number;
   focus?: boolean;
@@ -211,7 +218,6 @@ export function ClientField({
   useEffect(() => {
     if (focus) input.current?.focus();
   }, [focus]);
-  const under = problem ?? note;
   const shared = {
     ref: input as RefObject<HTMLInputElement & HTMLTextAreaElement>,
     id,
@@ -220,7 +226,7 @@ export function ClientField({
     maxLength,
     onBlur: onLeave,
     "aria-invalid": problem ? true : undefined,
-    "aria-describedby": under ? `${id}-note` : undefined,
+    "aria-describedby": problem ? `${id}-note` : undefined,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
   };
   return (
@@ -239,9 +245,9 @@ export function ClientField({
           autoCapitalize={kind === "email" ? "none" : undefined}
         />
       )}
-      {under ? (
-        <p className={`field-note${problem ? " bad" : ""}`} id={`${id}-note`}>
-          {under}
+      {problem ? (
+        <p className="field-note bad arriving" id={`${id}-note`}>
+          {problem}
         </p>
       ) : null}
     </div>

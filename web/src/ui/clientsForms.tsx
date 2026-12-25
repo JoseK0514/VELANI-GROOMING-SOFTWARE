@@ -64,6 +64,10 @@ export function NewClientForm({
       action={created ? t("Save the answers") : t("Add client")}
       canAct={model.canSave}
       {...progress}
+      info={{
+        title: t("About a new client"),
+        items: [{ head: t("Messages and photos"), text: t("The answer about photos covers the report card and the salon's posts. Each answer can change later on the client's page.") }],
+      }}
       done={done}
       onAct={() => void save()}
       onDone={finish}
@@ -123,15 +127,12 @@ export function NewClientForm({
           />
         </div>
       ) : null}
-      <div className="group">
-        <PickGroup
-          label={t("May we take photos of the pet and use them?")}
-          options={answers.map((id) => ({ id, title: answerName(id) }))}
-          chosen={draft.photos}
-          onChoose={(photos) => model.change({ photos })}
-        />
-        <p className="group-note">{t("For the report card and the salon's posts. Each answer can change later on the client's page.")}</p>
-      </div>
+      <PickGroup
+        label={t("May we take photos of the pet and use them?")}
+        options={answers.map((id) => ({ id, title: answerName(id) }))}
+        chosen={draft.photos}
+        onChoose={(photos) => model.change({ photos })}
+      />
     </ClientsSheet>
   );
 }

@@ -154,7 +154,8 @@ async function walk() {
   const shown = () => page.waitForFunction(() => [...document.querySelectorAll("dialog .picture img")].some((image) => image.complete && image.naturalWidth === 640));
   await shown();
   const accept = dialog.getByRole("button", { name: "Accept the document" });
-  if (!(await accept.isDisabled())) throw new Error("a vaccination record could be accepted with no date");
+  await accept.click();
+  await dialog.getByText("Write the date the record expires.").waitFor();
   await dialog.getByLabel("Expires on").fill("2031-04-30");
   await picture("5-review");
   await accept.click();

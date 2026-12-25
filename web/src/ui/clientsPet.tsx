@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   alertCodes,
-  type DocumentState,
   type NoteKind,
   noteKinds,
   type PastVisit,
@@ -44,6 +43,7 @@ import { currentLanguage, type Language, t } from "@/core/words";
 import { FileField, fileProgress, redrawInBrowser } from "./clientsFiles";
 import { BackTo, ClientField, ClientsSheet, HeldPage, HeldRows, LanguagePick, MovingRows, Part, progressOf, StoredPicture, Unread } from "./clientsParts";
 import { Arrow, CareIcon } from "./icons";
+import { InfoButton } from "./info";
 import { Card, CheckRow, Fact, LinkButton, PickGroup, useModel } from "./parts";
 
 export type PetSheet =
@@ -121,9 +121,20 @@ export function PetPage({
       <div className="visit-body">
         {back}
         <header className="visit-head">
-          <h1 ref={title} tabIndex={-1}>
-            {pet.name}
-          </h1>
+          <div className="title-line">
+            <h1 ref={title} tabIndex={-1}>
+              {pet.name}
+            </h1>
+            <InfoButton
+              info={{
+                title: t("About this page"),
+                items: [
+                  { head: t("Photos"), text: t("A photo belongs to a visit. The first one can be added once the pet checks in.") },
+                  { head: t("Prices"), text: t("A service with no price here has the salon's price for the pet's size.") },
+                ],
+              }}
+            />
+          </div>
           <p className="client">{petLine(facts ?? pet)}</p>
           {status ? <p className="quiet">{status}</p> : null}
         </header>
@@ -215,8 +226,8 @@ export function PetPage({
                   <p className="group-note">{t("No photos of this visit yet.")}</p>
                 )}
               </>
-            ) : model.card ? (
-              <p className="group-note">{t("A photo belongs to a visit. The first one can be added once %@ checks in.", pet.name)}</p>
+            ) : model.hasReadVisits ? (
+              <p className="group-note">{t("No photos yet.")}</p>
             ) : model.restFailure ? null : (
               <HeldRows count={1} label={t("Getting the photos")} />
             )}
@@ -386,19 +397,16 @@ function Prices({ services, prices }: { services: SalonService[]; prices: PetPri
   });
   if (own.length === 0) return <p className="group-note">{t("The salon's prices for this size.")}</p>;
   return (
-    <>
-      <Card list>
-        {own.map(({ price, service }) => (
-          <Fact
-            key={service.id}
-            label={nameIn(service.name, currentLanguage())}
-            value={price.priceCents === undefined ? t("The salon's price") : words.money(price.priceCents)}
-            note={price.minutes === undefined ? undefined : t("%lld minutes", price.minutes)}
-          />
-        ))}
-      </Card>
-      <p className="group-note">{t("Every other service has the salon's price for this size.")}</p>
-    </>
+    <Card list>
+      {own.map(({ price, service }) => (
+        <Fact
+          key={service.id}
+          label={nameIn(service.name, currentLanguage())}
+          value={price.priceCents === undefined ? t("The salon's price") : words.money(price.priceCents)}
+          note={price.minutes === undefined ? undefined : t("%lld minutes", price.minutes)}
+        />
+      ))}
+    </Card>
   );
 }
 
@@ -492,7 +500,6 @@ function AlertSheet({ model, done: given, onClose }: SheetProps) {
   return (
     <ClientsSheet
       title={t("Add an alert")}
-      text={t("Everyone at the salon sees it before they touch the pet.")}
       action={t("Add alert")}
       canAct={code !== undefined && (code !== "other" || detail.trim() !== "")}
       {...progressOf(model.sender, "addingAlert")}
@@ -507,7 +514,7 @@ function AlertSheet({ model, done: given, onClose }: SheetProps) {
         value={detail}
         onChange={setDetail}
         maxLength={500}
-        note={code === "other" ? undefined : t("Such as when it happens and what helps.")}
+        placeholder={code === "other" ? undefined : t("When it happens, what helps")}
       />
       {detail.trim() ? <LanguagePick label={t("Written in")} chosen={language} onChoose={setLanguage} /> : null}
     </ClientsSheet>
@@ -573,7 +580,7 @@ function PricesSheet({ model, done: given, onClose }: SheetProps) {
   return (
     <ClientsSheet
       title={t("Prices for %@", model.detail?.pet.name ?? "")}
-      text={t("Leave a field empty to use the salon's price or time.")}
+      info={{ title: t("About these prices"), items: [{ text: t("Leave a field empty to use the salon's price or time.") }] }}
       action={t("Save the prices")}
       canAct={prices !== undefined}
       {...progressOf(model.sender, "savingPrices")}
@@ -622,7 +629,6 @@ function DocumentSheet({ model, file: given, done: givenDone, onClose }: SheetPr
   return (
     <ClientsSheet
       title={t("Add a document")}
-      text={t("A photo of the certificate is enough.")}
       action={t("Save the document")}
       canAct={file.file !== undefined && !file.isBusy && (kind !== "other" || label.trim() !== "")}
       {...fileProgress(file, "addingDocument")}
@@ -630,10 +636,10 @@ function DocumentSheet({ model, file: given, done: givenDone, onClose }: SheetPr
       onAct={() => void save()}
       onClose={onClose}
     >
-      <FileField model={file} label={t("File")} takesPDF />
+      <FileField model={file} label={t("Photo or PDF")} takesPDF />
       <PickGroup label={t("What it is")} options={(["vaccination_record", "other"] as const).map((id) => ({ id, title: words.documentName(id) }))} chosen={kind} onChoose={setKind} />
       {kind === "other" ? <ClientField label={t("Name of the document")} value={label} onChange={setLabel} maxLength={500} /> : null}
-      <ClientField label={t("Expires on")} kind="date" value={expiresOn} onChange={setExpiresOn} note={t("If the paper says it. It can be added when the document is reviewed.")} />
+      <ClientField label={t("Expires on (optional)")} kind="date" value={expiresOn} onChange={setExpiresOn} />
     </ClientsSheet>
   );
 }
@@ -643,11 +649,13 @@ function ReviewSheet({ model, document, done: given, onClose }: SheetProps & { d
   const [reason, setReason] = useState("");
   const [refusing, setRefusing] = useState(false);
   const [done, setDone] = useState(given);
-  const needsDate = document.kind === "vaccination_record";
-  const settled: DocumentState[] = ["accepted", "rejected", "expired"];
+  const [tried, setTried] = useState(false);
+  const lacksDate = document.kind === "vaccination_record" && dateFrom(expiresOn) === undefined;
   const save = async () => {
     if (refusing) {
       if (await model.refuseDocument(document.id, reason)) setDone(t("Marked as not accepted"));
+    } else if (lacksDate) {
+      setTried(true);
     } else if (await model.acceptDocument(document.id, dateFrom(expiresOn))) {
       setDone(t("Document accepted"));
     }
@@ -656,10 +664,10 @@ function ReviewSheet({ model, document, done: given, onClose }: SheetProps & { d
   return (
     <ClientsSheet
       title={documentTitle(document)}
-      text={settled.includes(document.state) ? line.text : t("Look at it, then accept it or say what is wrong.")}
+      text={line.text}
       action={refusing ? t("Do not accept") : t("Accept the document")}
       destructive={refusing}
-      canAct={refusing ? reason.trim() !== "" : !needsDate || dateFrom(expiresOn) !== undefined}
+      canAct={!refusing || reason.trim() !== ""}
       {...progressOf(model.sender, "reviewing")}
       done={done}
       extra={
@@ -679,7 +687,7 @@ function ReviewSheet({ model, document, done: given, onClose }: SheetProps & { d
         </div>
       ) : (
         <div className="arriving" key="date">
-          <ClientField label={t("Expires on")} kind="date" value={expiresOn} onChange={setExpiresOn} note={needsDate ? t("The record counts until this day.") : undefined} />
+          <ClientField label={t("Expires on")} kind="date" value={expiresOn} onChange={setExpiresOn} problem={tried && lacksDate ? t("Write the date the record expires.") : undefined} />
         </div>
       )}
     </ClientsSheet>
@@ -731,7 +739,7 @@ function StatusSheet({ model, status, done: given, onClose }: SheetProps & { sta
   return (
     <ClientsSheet
       title={back ? t("Does %@ come again?", name) : status === "archived" ? t("%@ no longer comes?", name) : t("%@ passed away?", name)}
-      text={back ? t("New visits can be booked for %@.", name) : t("No new visits can be booked for %@. Every visit and document stays on file.", name)}
+      text={back ? undefined : t("No new visits can be booked for %@. Every visit and document stays on file.", name)}
       action={t("Save")}
       {...progressOf(model.sender, "savingPet")}
       done={done}

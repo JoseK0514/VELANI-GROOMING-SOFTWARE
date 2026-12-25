@@ -184,7 +184,7 @@ function ClientList({ model: given, openId, onOpen, onNew }: { model: ClientList
   return (
     <div className="list">
       <header className="page-head">
-        <div className="title-line">
+        <div className="clients-head">
           <h1>{t("Clients")}</h1>
           {office ? (
             <LinkButton className="with-icon" onClick={onNew}>
@@ -258,7 +258,6 @@ function NobodyFound({ search, office, onNew }: { search: string; office: boolea
     return (
       <div className="center arriving">
         <h2>{t("No client matches “%@”", search)}</h2>
-        <p>{t("Search by owner, pet or phone.")}</p>
         {office ? <LinkButton onClick={onNew}>{t("Add a client")}</LinkButton> : null}
       </div>
     );
@@ -266,7 +265,7 @@ function NobodyFound({ search, office, onNew }: { search: string; office: boolea
   return (
     <div className="center">
       <h2>{office ? t("No clients yet") : t("No clients for you yet")}</h2>
-      <p>{office ? t("Add the first one with their phone number and one pet.") : t("A client shows here once you have a visit with their pet.")}</p>
+      {office ? null : <p>{t("A client shows here once you have a visit with their pet.")}</p>}
       {office ? <PrimaryButton onClick={onNew}>{t("Add a client")}</PrimaryButton> : null}
     </div>
   );

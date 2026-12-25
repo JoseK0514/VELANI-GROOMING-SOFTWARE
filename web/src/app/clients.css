@@ -2,7 +2,7 @@
 
 /* The list */
 
-.title-line {
+.clients-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -329,9 +329,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  padding: var(--space-12) var(--space-16) var(--space-4);
+  padding: var(--space-4) var(--space-16);
   border-radius: var(--radius);
   background: var(--card);
+}
+.file-preview,
+.file-line {
+  margin-top: var(--space-8);
 }
 .file-line {
   display: flex;
@@ -567,4 +571,19 @@
 /* A line shows where the page passes under the button. */
 .clients-sheet .action-bar {
   border-top: 1px solid var(--separator);
+}
+
+/* A long name takes as many lines as it needs, and the (i) stays by the first one. */
+.visit-head .title-line {
+  align-items: flex-start;
+}
+.visit-head .title-line h1 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What cannot be undone is said over the button, so the list above it stays where it was. */
+.warning-line {
+  padding: 0 var(--space-4) var(--space-12);
 }

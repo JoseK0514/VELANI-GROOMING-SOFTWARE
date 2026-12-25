@@ -66,9 +66,7 @@ export function FileField({ model: given, label, takesPDF = false }: { model: Fi
             {/* The bar has its place before anything is sent, so the dialog does not grow under a finger. */}
             <progress className={onItsWay ? "on" : ""} max={1} value={model.progress} aria-label={t("Sent")} aria-hidden={onItsWay ? undefined : true} />
           </>
-        ) : (
-          <p className="file-line quiet">{takesPDF ? t("A photo or a PDF, up to 20 MB.") : t("A photo, up to 20 MB.")}</p>
-        )}
+        ) : null}
         <div className="file-ways">
           <LinkButton className="camera-way" disabled={model.isBusy || onItsWay} onClick={() => camera.current?.click()}>
             {t("Take a photo")}

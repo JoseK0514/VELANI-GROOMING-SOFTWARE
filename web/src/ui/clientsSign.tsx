@@ -56,6 +56,7 @@ export function SignSheet({
       action={t("Save the signature")}
       canAct={contact !== undefined && file.file !== undefined && !file.isBusy}
       {...progress}
+      info={{ title: t("About signing"), items: [{ text: t("Sign with a finger or the mouse. If that is hard, sign on paper and add a photo of it.") }] }}
       done={done}
       onAct={() => void save()}
       onClose={onClose}
@@ -120,7 +121,7 @@ function SignaturePad({ model, name }: { model: FileModel; name: string }) {
   const strokes = useRef<Point[][]>([]);
   const drawing = useRef(false);
   const [isEmpty, setIsEmpty] = useState(true);
-  const locked = model.isBusy || model.step === "saved";
+  const locked = model.step === "sending" || model.step === "saving" || model.step === "saved";
 
   const redraw = useCallback(() => {
     const element = canvas.current;
@@ -195,7 +196,6 @@ function SignaturePad({ model, name }: { model: FileModel; name: string }) {
         onPointerUp={end}
         onPointerCancel={end}
       />
-      <p className="group-note">{t("Sign with a finger or the mouse. If that is hard, sign on paper and add a photo of it.")}</p>
     </div>
   );
 }

@@ -24,6 +24,7 @@ import { NewPetForm } from "./clientsForms";
 import { BackTo, ClientField, ClientsSheet, HeldPage, HeldRows, LanguagePick, MovingRows, Part, progressOf, Unread } from "./clientsParts";
 import { SignSheet } from "./clientsSign";
 import { Arrow } from "./icons";
+import { InfoButton } from "./info";
 import { CheckRow, LinkButton, PickGroup, useModel } from "./parts";
 
 export type ClientSheet =
@@ -106,9 +107,20 @@ export function ClientPage({
       <div className="visit-body">
         <BackTo title={t("Clients")} onBack={onBack} />
         <header className="visit-head">
-          <h1 ref={title} tabIndex={-1}>
-            {name}
-          </h1>
+          <div className="title-line">
+            <h1 ref={title} tabIndex={-1}>
+              {name}
+            </h1>
+            <InfoButton
+              info={{
+                title: t("About this page"),
+                items: [
+                  { head: t("Main contact"), text: t("The main contact gets the salon's messages. A client has one.") },
+                  { head: t("Agreements"), text: t("Earlier signatures cannot be listed here yet. A visit says which agreement is still missing.") },
+                ],
+              }}
+            />
+          </div>
           {client?.isArchived ? <p className="quiet">{t("Archived")}</p> : null}
           {client && client.noShows > 0 ? <p className="quiet">{t("No-shows: %lld", client.noShows)}</p> : null}
           {model.canEdit ? (
@@ -157,9 +169,6 @@ export function ClientPage({
                 </li>
               ))}
             </ul>
-            {model.consent("appointment_messages")?.granted && !model.primary?.channel ? (
-              <p className="group-note">{t("The main contact has no way to get messages yet. Choose one under the contact.")}</p>
-            ) : null}
           </Part>
         ) : null}
 
@@ -167,16 +176,13 @@ export function ClientPage({
           <Part title={t("Agreements")}>
             {model.agreements ? (
               model.agreements.length > 0 ? (
-                <>
-                  <ul className="card">
-                    {model.agreements.map((agreement) => (
-                      <li key={agreement.id}>
-                        <AgreementRow agreement={agreement} signedBy={model.signed.get(agreement.id)} onOpen={edit({ kind: "sign", agreement })} />
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="group-note">{t("Earlier signatures cannot be listed here yet. A visit says which agreement is still missing.")}</p>
-                </>
+                <ul className="card">
+                  {model.agreements.map((agreement) => (
+                    <li key={agreement.id}>
+                      <AgreementRow agreement={agreement} signedBy={model.signed.get(agreement.id)} onOpen={edit({ kind: "sign", agreement })} />
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <p className="group-note">{t("The salon has no agreements yet.")}</p>
               )
@@ -396,7 +402,7 @@ function NameSheet({ model, done: given, onClose }: SheetProps) {
       onAct={() => void save()}
       onClose={onClose}
     >
-      <ClientField label={t("Name")} value={name} onChange={setName} maxLength={120} focus note={t("The name the salon knows this client by. Each contact has their own.")} />
+      <ClientField label={t("Name")} value={name} onChange={setName} maxLength={120} focus />
     </ClientsSheet>
   );
 }
@@ -419,6 +425,10 @@ function ContactSheet({ model, contact, done: given, onRemove, onClose }: SheetP
       action={contact ? t("Save") : t("Add contact")}
       canAct={fields !== undefined}
       {...progressOf(model.sender, "savingContact")}
+      info={{
+        title: t("About contacts"),
+        items: [{ head: t("Main contact"), text: t("The main contact gets the salon's messages. A client has one. To change it, make another person the main contact.") }],
+      }}
       done={done}
       onAct={() => void save()}
       onClose={onClose}
@@ -459,17 +469,10 @@ function ContactSheet({ model, contact, done: given, onRemove, onClose }: SheetP
         />
         {problems.includes("channel") ? <p className="group-note bad arriving">{t("Messages need the phone or the email they go to.")}</p> : null}
       </div>
-      <div className="group">
-        <div className="card">
-          <CheckRow title={t("May pick up the pets")} checked={draft.mayPickUp} onToggle={() => change({ mayPickUp: !draft.mayPickUp })} />
-          <CheckRow title={t("Call in an emergency")} checked={draft.isEmergency} onToggle={() => change({ isEmergency: !draft.isEmergency })} />
-          {contact?.isPrimary ? null : <CheckRow title={t("Main contact")} checked={draft.isPrimary} onToggle={() => change({ isPrimary: !draft.isPrimary })} />}
-        </div>
-        <p className="group-note">
-          {contact?.isPrimary
-            ? t("This is the main contact, who gets the salon's messages. To change that, make another person the main contact.")
-            : t("The main contact gets the salon's messages. A client has one.")}
-        </p>
+      <div className="card">
+        <CheckRow title={t("May pick up the pets")} checked={draft.mayPickUp} onToggle={() => change({ mayPickUp: !draft.mayPickUp })} />
+        <CheckRow title={t("Call in an emergency")} checked={draft.isEmergency} onToggle={() => change({ isEmergency: !draft.isEmergency })} />
+        {contact?.isPrimary ? null : <CheckRow title={t("Main contact")} checked={draft.isPrimary} onToggle={() => change({ isPrimary: !draft.isPrimary })} />}
       </div>
     </ClientsSheet>
   );
@@ -506,7 +509,8 @@ function ConsentSheet({ model, kind, done: given, onClose }: SheetProps & { kind
   return (
     <ClientsSheet
       title={consentQuestion(kind)}
-      text={forMessages && model.primary ? t("Ask %@, who gets the messages.", model.primary.name) : undefined}
+      // Messages go to one person, so the answer has to be theirs.
+      text={forMessages ? model.primary?.name : undefined}
       action={t("Save the answer")}
       canAct={answer !== undefined}
       {...progressOf(model.sender, "savingAnswers")}
@@ -566,11 +570,8 @@ function MergeSheet({ model, done: given, onClose }: SheetProps) {
   return (
     <ClientsSheet
       title={t("Merge with a duplicate")}
-      text={
-        chosen
-          ? t("The pets, visits, records and balance of %@ move to %@. The duplicate is removed. This cannot be undone.", chosen.name, name)
-          : t("Choose the duplicate. Everything it has moves to %@.", name)
-      }
+      text={name}
+      warning={chosen ? t("The pets, visits, records and balance of %@ move to %@. The duplicate is removed. This cannot be undone.", chosen.name, name) : undefined}
       action={t("Merge")}
       destructive
       canAct={chosen !== undefined}
@@ -585,7 +586,7 @@ function MergeSheet({ model, done: given, onClose }: SheetProps) {
       ) : !shown ? (
         <HeldRows count={1} label={t("Looking for clients with the same phone")} />
       ) : shown.length === 0 ? (
-        <p className="group-note">{text ? t("No client matches “%@”", text) : t("No other client has this phone number. Search for the duplicate.")}</p>
+        <p className="group-note">{text ? t("No client matches “%@”", text) : t("No other client has this phone number.")}</p>
       ) : (
         <div className="group">
           <h3 className="field-label group-note">{text ? t("Clients") : t("Same phone")}</h3>
@@ -624,7 +625,7 @@ function ArchiveSheet({ model, done: given, onClose }: SheetProps) {
   return (
     <ClientsSheet
       title={wasArchived ? t("Restore %@?", name) : t("Archive %@?", name)}
-      text={wasArchived ? t("New visits can be booked for this client again.") : t("Nothing is erased. The client shows as archived until someone restores it.")}
+      text={wasArchived ? undefined : t("Nothing is erased. The client shows as archived until someone restores it.")}
       action={wasArchived ? t("Restore the client") : t("Archive the client")}
       destructive={!wasArchived}
       {...progressOf(model.sender, "savingClient")}
