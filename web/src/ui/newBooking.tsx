@@ -13,6 +13,7 @@ import { currentLanguage, t } from "@/core/words";
 import { type AddClientScreen, addClientScreen } from "./bookingHook";
 import { Days, DrawnCheck, MissingSetup, Times, Unread } from "./bookingParts";
 import { Arrow } from "./icons";
+import type { ScreenInfo } from "./info";
 import { AmountStepper, CheckRow, Fact, GroupTitle, LinkButton, PickGroup, Sheet, useModel, WorkingLine } from "./parts";
 
 export interface NewBookingProps {
@@ -95,6 +96,7 @@ export function NewBooking({ session, salon, model: given, onClose, addClient: A
       onAct={send}
       onClose={close}
       closeTitle={model.isDone ? null : booked.length > 0 ? t("Close") : t("Cancel")}
+      info={model.needsDeposit && !model.isDone ? aboutDeposit() : undefined}
       mark={model.isDone ? <DrawnCheck large /> : undefined}
     >
       <div className="booking" ref={body} inert={model.working !== undefined}>
@@ -196,7 +198,7 @@ function Finder({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
                 </li>
               ))}
             </ul>
-            {model.hasMore ? <p className="group-note">{t("There are more. Type a name or a phone number to find one.")}</p> : null}
+            {model.hasMore ? <p className="group-note numbers">{t("Showing the first %lld", households.length)}</p> : null}
           </>
         )}
       </div>
@@ -393,6 +395,10 @@ function WhoIsFree({ model, entry, zone }: { model: BookingModel; entry: PetBook
 }
 
 const depositStep = 500;
+const aboutDeposit = (): ScreenInfo => ({
+  title: t("About the deposit"),
+  items: [{ text: t("This client missed too many visits, so the salon asks for a deposit. An owner can book without one.") }],
+});
 
 function Deposit({ model }: { model: BookingModel }) {
   return (
@@ -408,7 +414,6 @@ function Deposit({ model }: { model: BookingModel }) {
           onRaise={() => model.setDeposit(model.depositCents + depositStep)}
         />
       </div>
-      <p className="group-note">{t("This client missed too many visits, so the salon asks for a deposit. An owner can book without one.")}</p>
     </section>
   );
 }
@@ -429,11 +434,11 @@ function Confirmed({ model, zone }: { model: BookingModel; zone: string }) {
             <Fact label={t("Groomer")} value={detail.visit.groomer?.name ?? t("No groomer")} />
             <Fact label={t("Services")} value={detail.visit.services.map((name) => nameIn(name, currentLanguage())).join(", ")} />
             <Fact label={t("Estimate")} value={price(detail.visit.quotedFromCents, detail.visit.quotedToCents)} />
+            {model.needsDeposit && model.depositCents > 0 ? <Fact label={t("Deposit to collect")} value={money(model.depositCents)} /> : null}
           </dl>
           {wasSavedBefore ? <p className="group-note">{t("The first try had been saved, so this is the time it has.")}</p> : null}
         </section>
       ))}
-      {model.needsDeposit && model.depositCents > 0 ? <p className="group-note">{t("Deposit to collect for each visit: %@", money(model.depositCents))}</p> : null}
     </div>
   );
 }

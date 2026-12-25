@@ -175,6 +175,16 @@
         }
       }
     },
+    "A cancelled appointment cannot be brought back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cita cancelada no se puede recuperar."
+          }
+        }
+      }
+    },
     "A required agreement is not signed." : {
       "localizations" : {
         "es" : {
@@ -191,6 +201,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Falta un documento requerido."
+          }
+        }
+      }
+    },
+    "About moving" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre el cambio de hora"
+          }
+        }
+      }
+    },
+    "About the calendar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre el calendario"
+          }
+        }
+      }
+    },
+    "About the deposit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre el depósito"
           }
         }
       }
@@ -965,12 +1005,12 @@
         }
       }
     },
-    "Deposit to collect for each visit: %@" : {
+    "Deposit to collect" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Depósito por cobrar en cada visita: %@"
+            "value" : "Depósito por cobrar"
           }
         }
       }
@@ -1351,6 +1391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historial"
+          }
+        }
+      }
+    },
+    "How many pets are booked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuántas mascotas hay reservadas."
           }
         }
       }
@@ -2005,12 +2055,12 @@
         }
       }
     },
-    "No place at %@: %@" : {
+    "No place at %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin espacio en %1$@: %2$@"
+            "value" : "Sin espacio a esta hora: %@"
           }
         }
       }
@@ -2785,6 +2835,16 @@
         }
       }
     },
+    "Showing the first %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestran los primeros %lld"
+          }
+        }
+      }
+    },
     "Sign in" : {
       "localizations" : {
         "es" : {
@@ -2985,6 +3045,16 @@
         }
       }
     },
+    "The busiest time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La hora de más citas"
+          }
+        }
+      }
+    },
     "The calendar needs a connection to read the appointments." : {
       "localizations" : {
         "es" : {
@@ -3035,12 +3105,32 @@
         }
       }
     },
-    "The number under a day is how many pets are booked." : {
+    "The moment of the day with the most pets booked at once." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El número debajo de un día indica cuántas mascotas hay reservadas."
+            "value" : "El momento del día con más mascotas reservadas a la vez."
+          }
+        }
+      }
+    },
+    "The no-show stays on the client's record. It cannot be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ausencia queda en el expediente del cliente. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "The number under a day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El número debajo de un día"
           }
         }
       }
@@ -3061,26 +3151,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El espacio queda libre para otra mascota."
-          }
-        }
-      }
-    },
-    "The place opens for another pet, and the no-show stays on the client's record. It cannot be undone." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El espacio queda libre para otra mascota y la ausencia queda en el historial del cliente. No se puede deshacer."
-          }
-        }
-      }
-    },
-    "The place opens for another pet. A cancelled appointment cannot be brought back." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El espacio queda libre para otra mascota. Una cita cancelada no se puede recuperar."
           }
         }
       }
@@ -3251,16 +3321,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El servidor está ocupado. Intente de nuevo en un momento."
-          }
-        }
-      }
-    },
-    "There are more. Type a name or a phone number to find one." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hay más. Escriba un nombre o un teléfono para encontrar uno."
           }
         }
       }
@@ -3621,6 +3681,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quién tiene espacio ahora"
+          }
+        }
+      }
+    },
+    "Who is not on the list" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quién no está en la lista"
           }
         }
       }

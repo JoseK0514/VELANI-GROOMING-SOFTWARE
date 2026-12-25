@@ -112,6 +112,7 @@ function MoveSheet(props: SheetProps) {
       text={t("Now %@", whenAndWho(visit, zone))}
       action={t("Move")}
       canAct={model.choice !== undefined && !model.staysAsItIs && !model.isReading}
+      info={visit.isConfirmed ? { title: t("About moving"), items: [{ text: t("If the time changes, the client has to confirm again.") }] } : undefined}
       onAct={() => void onSave(model.move())}
       onClose={onClose}
       {...progress(props, "move")}
@@ -150,7 +151,6 @@ function MoveSheet(props: SheetProps) {
           empty={model.isClosed(day) ? t("The salon is closed that day. Choose another day.") : t("No groomer has an open time this day. Choose another day.")}
         />
       ) : null}
-      {visit.isConfirmed ? <p className="group-note">{t("If the time changes, the client has to confirm again.")}</p> : null}
     </Sheet>
   );
 }
@@ -169,6 +169,7 @@ function GroomerSheet(props: SheetProps) {
       text={visit.groomer ? t("Now %@", visit.groomer.name) : undefined}
       action={t("Change the groomer")}
       canAct={chosen !== undefined && free.some((groomer) => groomer.id === chosen)}
+      info={full.length > 0 ? { title: t("Who is not on the list"), items: [{ head: t("No place at %@", time), text: full.map((groomer) => groomer.name).join(", ") }] } : undefined}
       onAct={() => chosen && void onSave(model.reassign(chosen))}
       onClose={onClose}
       {...progress(props, "reassign")}
@@ -179,15 +180,10 @@ function GroomerSheet(props: SheetProps) {
         <div className="card wait-card">
           <WorkingLine>{t("Getting the groomers")}</WorkingLine>
         </div>
+      ) : free.length > 0 ? (
+        <PickGroup label={t("Groomer")} options={free.map((groomer) => ({ id: groomer.id, title: groomer.name }))} chosen={chosen} onChoose={setChosen} />
       ) : (
-        <>
-          {free.length > 0 ? (
-            <PickGroup label={t("Groomer")} options={free.map((groomer) => ({ id: groomer.id, title: groomer.name }))} chosen={chosen} onChoose={setChosen} />
-          ) : (
-            <p className="group-note">{t("Nobody else who works that day can take this visit.")}</p>
-          )}
-          {full.length > 0 ? <p className="group-note">{t("No place at %@: %@", time, full.map((groomer) => groomer.name).join(", "))}</p> : null}
-        </>
+        <p className="group-note">{t("Nobody else who works that day can take this visit.")}</p>
       )}
     </Sheet>
   );
@@ -208,7 +204,7 @@ function CancelSheet(props: SheetProps) {
       {...progress(props, "cancel")}
     >
       <PickGroup label={t("Reason")} options={cancelReasons().map((text) => ({ id: text, title: text }))} chosen={reason} onChoose={setReason} />
-      <p className="group-note">{t("The place opens for another pet. A cancelled appointment cannot be brought back.")}</p>
+      <p className="group-note">{t("A cancelled appointment cannot be brought back.")}</p>
     </Sheet>
   );
 }
@@ -224,7 +220,7 @@ function NoShowSheet(props: SheetProps) {
       onClose={onClose}
       {...progress(props, "noShow")}
     >
-      <p className="group-note">{t("The place opens for another pet, and the no-show stays on the client's record. It cannot be undone.")}</p>
+      <p className="group-note">{t("The no-show stays on the client's record. It cannot be undone.")}</p>
     </Sheet>
   );
 }

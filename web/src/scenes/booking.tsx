@@ -47,6 +47,9 @@ function setting({ script, as = sample.owner, before }: Setting): World & { book
   return { ...made, booking };
 }
 
+/** For a scene of the whole app, so that its calendar never asks a real server. */
+export const madeUpBooking = (): ScriptedBooking => setting({}).booking;
+
 function calendar({ path = "/calendar", start, ...rest }: Setting & { path?: string; start?: CalendarProps["start"] } = {}): ReactNode {
   const made = setting(rest);
   const router = new Router(path);

@@ -6,8 +6,9 @@ import { InvitationModel } from "@/core/invitationModel";
 import { SignInModel } from "@/core/signInModel";
 import { type Language, setLanguage } from "@/core/words";
 import { CreateSalon, InvitationPage, NoSalon, SalonPicker, SignIn, Starting, Unreachable } from "@/ui/entry";
-import { bookingScenes } from "./booking";
+import { bookingScenes, madeUpBooking } from "./booking";
 import { clientsScenes } from "./clients";
+import { infoScenes } from "./info";
 import { paymentsScenes } from "./payments";
 import * as sample from "./sample";
 import { setupScenes } from "./setup";
@@ -17,6 +18,7 @@ import { place, today, visitPath, world } from "./stage";
 const scenes: Record<string, () => ReactNode> = {
   ...bookingScenes,
   ...clientsScenes,
+  ...infoScenes,
   ...paymentsScenes,
   ...setupScenes,
 
@@ -99,7 +101,7 @@ const scenes: Record<string, () => ReactNode> = {
   visitReady: () => today({ path: visitPath(sample.bellaInFull) }),
   visitUnread: () => today({ path: visitPath(sample.cocoInFull), visitFails: { kind: "offline" } }),
 
-  calendar: () => place("/calendar"),
+  calendar: () => place("/calendar", undefined, undefined, { booking: madeUpBooking() }),
   more: () => place("/more", sample.groomer, sample.twoSalons),
 };
 

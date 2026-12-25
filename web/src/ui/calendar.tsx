@@ -11,6 +11,7 @@ import { Days, MissingSetup, Segments, Unread } from "./bookingParts";
 import { NewBooking } from "./newBooking";
 import { NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
 import { GroupTitle, LinkButton, PrimaryButton, StatusNote, useModel, WorkingLine } from "./parts";
+import { InfoButton, type ScreenInfo } from "./info";
 import type { PlaceProps } from "./place";
 import { DayRow } from "./today";
 import { Visit } from "./visit";
@@ -74,7 +75,10 @@ export function Calendar({ session, salon, router: givenRouter, memory, onChange
       <div className="list-scroll">
         <div className="list">
           <header className="page-head calendar-head">
-            <h1>{t("Calendar")}</h1>
+            <div className="title-line">
+              <h1>{t("Calendar")}</h1>
+              {model.location ? <InfoButton info={aboutCalendar(model.places !== undefined)} /> : null}
+            </div>
             {model.canBook && model.location && model.gaps.length === 0 ? <PrimaryButton onClick={() => setBooking(true)}>{t("New appointment")}</PrimaryButton> : null}
             {(model.rules?.locations.length ?? 0) > 1 && model.location ? (
               <select className="location" aria-label={t("Location")} value={model.location.id} onChange={(event) => void model.chooseLocation(event.target.value)}>
@@ -115,6 +119,14 @@ export function Calendar({ session, salon, router: givenRouter, memory, onChange
     </div>
   );
 }
+
+const aboutCalendar = (hasPlaces: boolean): ScreenInfo => ({
+  title: t("About the calendar"),
+  items: [
+    { head: t("The number under a day"), text: t("How many pets are booked.") },
+    ...(hasPlaces ? [{ head: t("The busiest time"), text: t("The moment of the day with the most pets booked at once.") }] : []),
+  ],
+});
 
 function Body({ model, zone, openId, isOwner, onOpen }: { model: CalendarModel; zone: string; openId?: string; isOwner: boolean; onOpen: (id: string) => void }) {
   const day = model.day;
@@ -158,7 +170,6 @@ function Body({ model, zone, openId, isOwner, onOpen }: { model: CalendarModel; 
           previous={model.span === "week" ? t("Previous week") : t("Previous month")}
           next={model.span === "week" ? t("Next week") : t("Next month")}
         />
-        <p className="group-note">{t("The number under a day is how many pets are booked.")}</p>
       </section>
       {model.failure ? (
         <div className="stale enter">

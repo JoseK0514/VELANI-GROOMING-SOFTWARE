@@ -43,7 +43,7 @@ await walk("desktop: a row opens its visit beside the list, and the list stays",
 
 await walk("desktop: check in moves the visit and offers the price next", desktop, async (page) => {
   await open(page, "visitArriving");
-  await page.getByRole("button", { name: "Check in" }).click();
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
   await page.getByRole("button", { name: "Confirm price" }).waitFor();
   await expectText(page, "Checked in");
 });

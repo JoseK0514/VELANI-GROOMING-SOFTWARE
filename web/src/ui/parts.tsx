@@ -5,6 +5,7 @@ import type { Model } from "@/core/model";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
 import { Arrow, AttentionIcon, ChosenIcon, DoneIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
+import { InfoButton, type ScreenInfo } from "./info";
 
 /** Draws the screen again each time the model says it changed. */
 export function useModel<M extends Model>(model: M): M {
@@ -346,6 +347,7 @@ export function Sheet({
   canAct = true,
   working,
   notice,
+  info,
   onAct,
   onClose,
   children,
@@ -358,6 +360,8 @@ export function Sheet({
   canAct?: boolean;
   working?: string;
   notice?: Notice;
+  /** What the (i) across from Cancel explains. */
+  info?: ScreenInfo;
   onAct: () => void;
   onClose: () => void;
   children?: ReactNode;
@@ -399,6 +403,7 @@ export function Sheet({
               {closeTitle}
             </LinkButton>
           )}
+          {info ? <InfoButton info={info} /> : null}
         </div>
         <div className="sheet-body">
           <div className="sheet-intro">

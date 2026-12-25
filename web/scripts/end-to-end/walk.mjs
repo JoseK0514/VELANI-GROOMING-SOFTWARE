@@ -129,7 +129,7 @@ async function walk() {
   await page.getByRole("heading", { level: 1, name: "Coco" }).waitFor();
   await page.getByText("History").waitFor();
   await picture("2-arriving.png");
-  await page.getByRole("button", { name: "Check in" }).click();
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
   await page.getByRole("button", { name: "Confirm price" }).waitFor();
   log("ok   Check in: the server confirmed, and the next step is Confirm price");
   await page.getByText("Places taken: 1 of 4").waitFor({ timeout: 5000 });
