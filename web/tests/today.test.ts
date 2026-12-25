@@ -197,7 +197,7 @@ describe("Today", () => {
     expect(occupancyLevel({ holdingPlaces: 8, occupiedPlaces: 3 })).toBe("room");
     expect(occupancyLevel({ holdingPlaces: 8, occupiedPlaces: 8 })).toBe("full");
     expect(occupancyLevel({ holdingPlaces: 8, occupiedPlaces: 9 })).toBe("over");
-    expect(words.places({ holdingPlaces: 8, occupiedPlaces: 3 })).toEqual({ text: "Places taken: 3 of 8", tone: "quiet" });
+    expect(words.places({ holdingPlaces: 8, occupiedPlaces: 3 })).toEqual({ text: "Places taken: 3\u00a0of\u00a08", tone: "quiet" });
     expect(words.places({ holdingPlaces: 8, occupiedPlaces: 9 }).tone).toBe("bad");
   });
 

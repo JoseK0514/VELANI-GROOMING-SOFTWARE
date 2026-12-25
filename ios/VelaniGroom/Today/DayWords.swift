@@ -78,11 +78,16 @@ enum DayWords {
     static func places(_ occupancy: Occupancy) -> String {
         let taken = occupancy.occupiedPlaces
         let places = occupancy.holdingPlaces
-        switch occupancy.level {
-        case .room: return String(localized: "Places taken: \(taken) of \(places)")
-        case .full: return String(localized: "Places taken: \(taken) of \(places). Full.")
-        case .over: return String(localized: "Places taken: \(taken) of \(places). Over the limit.")
+        return switch occupancy.level {
+        case .room: together(String(localized: "Places taken: \(taken) of \(places)"))
+        case .full: together(String(localized: "Places taken: \(taken) of \(places). Full."))
+        case .over: together(String(localized: "Places taken: \(taken) of \(places). Over the limit."))
         }
+    }
+
+    /// "4 of 8" stays on one line, so the last number never stands alone.
+    private static func together(_ text: String) -> String {
+        text.replacing(#/(\d) (\p{L}+) (\d)/#) { "\($0.1)\u{00A0}\($0.2)\u{00A0}\($0.3)" }
     }
 }
 

@@ -12,12 +12,14 @@ import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
 import { Arrow, NoAnswerIcon, NoConnectionIcon } from "./icons";
 import { FirstBrush, PlayedOnce } from "./motion";
-import { AmountStepper, Ask, Card, Fact, Field, LinkButton, Paw, PrimaryButton, StatusNote, useModel, Wordmark, WorkingLine } from "./parts";
+import { AmountStepper, Ask, Card, Fact, Field, LinkButton, Paw, PrimaryButton, showNote, StatusNote, useModel, Wordmark, WorkingLine } from "./parts";
 
-/** What went wrong. It comes into view, also when the largest text or the keyboard had it out of sight. */
+/** What went wrong. It comes into view, also when the largest text had it out of sight. */
 function EntryNote({ notice }: { notice: Notice }) {
   const place = useRef<HTMLDivElement>(null);
-  useEffect(() => place.current?.scrollIntoView({ block: "nearest" }), [notice.head, notice.detail]);
+  useEffect(() => {
+    showNote(place.current);
+  }, [notice.head, notice.detail]);
   return (
     <div ref={place}>
       <StatusNote kind="failed" notice={notice} />

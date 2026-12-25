@@ -17,7 +17,7 @@ struct SignInView: View {
             field
             if let notice {
                 StatusNote(.failed, notice: notice)
-                    .id(EntryPart.notice)
+                    .comesIntoView(as: EntryPart.notice)
             }
             actions
         }

@@ -121,9 +121,12 @@ struct MoneySheet: View {
                     let anchor: UnitPoint = need == .method || need == .taker ? .bottom : .center
                     withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(need, anchor: anchor) }
                 }
-                .onChange(of: shown.done) { _, done in
+                .task(id: shown.done) {
                     // Brings what was just saved into view, when the sheet stays open for one more payment.
-                    guard done != nil else { return }
+                    guard shown.done != nil else { return }
+                    // It cannot be scrolled to before it has its place.
+                    try? await Task.sleep(for: .milliseconds(80))
+                    guard !Task.isCancelled else { return }
                     withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(PaymentForm.saved, anchor: .bottom) }
                 }
         }
