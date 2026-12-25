@@ -1,6 +1,8 @@
 import Foundation
+import os
 import SwiftUI
 import Testing
+import UIKit
 @testable import VelaniGroom
 
 struct MotionTests {
@@ -166,6 +168,38 @@ struct MotionTests {
         #expect(!Motion.firstTime(.homewardPet, whose: "norte", when: "2026-12-25", in: defaults))
         #expect(Motion.firstTime(.homewardPet, whose: "norte", when: "2026-12-26", in: defaults))
         defaults.removePersistentDomain(forName: suite)
+    }
+
+    /// A picture of the end cannot tell a drawing that played from one that jumped there.
+    @MainActor
+    @Test func aDrawingOnTheScreenPlaysFromItsStartToItsEnd() async throws {
+        let seconds = 1.5
+        let seen = OSAllocatedUnfairLock<[Double]>(initialState: [])
+        let drawing = MotionDrawing(
+            box: MotionDrawings.Box.firstBrush,
+            width: 40,
+            seconds: seconds,
+            drawing: { time in
+                seen.withLock { $0.append(time) }
+                return []
+            }
+        )
+        var scene: UIWindowScene?
+        for _ in 0..<100 where scene == nil {
+            scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            if scene == nil { try await Task.sleep(for: .seconds(0.1)) }
+        }
+        let window = UIWindow(windowScene: try #require(scene))
+        window.rootViewController = UIHostingController(rootView: drawing)
+        window.isHidden = false
+        for _ in 0..<100 where seen.withLock({ $0.last }) != seconds {
+            try await Task.sleep(for: .seconds(0.1))
+        }
+        window.isHidden = true
+        let times = seen.withLock { $0 }
+        #expect(times.first == 0)
+        #expect(times.contains { $0 > 0 && $0 < seconds })
+        #expect(times.last == seconds)
     }
 
     @Test func liesDownOnTheFirstLookAtAnEmptyDayForEachPersonSalonAndDate() throws {

@@ -241,12 +241,12 @@ private struct MotionPlaying: View {
     @ViewBuilder
     private var groups: some View {
         Text(verbatim: "In the salon").font(.headline)
-        RowCard {
+        EntryCard {
             if !isDone { row("Toby", isReady: false) }
             row("Luna", isReady: false)
         }
         Text(verbatim: "Ready for pickup").font(.headline)
-        RowCard {
+        EntryCard {
             if isDone { row("Toby", isReady: true).combed(when: true) }
             row("Bella", isReady: true)
         }

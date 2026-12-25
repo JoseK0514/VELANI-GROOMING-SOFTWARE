@@ -3,7 +3,7 @@ import SwiftUI
 /// A drawn moment: it plays once when it appears, stops, and then costs
 /// nothing. With Reduce Motion on it fades in on its last frame. It is
 /// decoration: put words beside it.
-private struct MotionDrawing: View {
+struct MotionDrawing: View {
     let box: CGRect
     let width: CGFloat
     let seconds: Double
@@ -15,7 +15,7 @@ private struct MotionDrawing: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var began: Date?
+    @State private var began: Date? = nil
     @State private var isOver = false
     @State private var isShown = false
 
@@ -34,11 +34,13 @@ private struct MotionDrawing: View {
         .opacity(waitsToFade ? 0 : 1)
         .accessibilityHidden(true)
         .onAppear {
-            if moves { began = .now }
             withAnimation(Motion.fade.animation) { isShown = true }
         }
-        .task(id: began) {
-            guard began != nil else { return }
+        .task {
+            guard moves else { return }
+            // Set here and not in onAppear: a task with `began` as its id is
+            // cancelled by this change, and a cancelled sleep ends the moment.
+            began = .now
             // Also over when the view goes away and the sleep is cut short.
             try? await Task.sleep(for: .seconds(seconds))
             isOver = true
@@ -256,9 +258,12 @@ struct PawCheck: View {
                     drawing: { time in MotionDrawings.pawCheck(time) }
                 )
                 .foregroundStyle(Palette.positive.color)
+                // It starts on the paw that was there, so the two must not fade across.
+                .transition(.identity)
             } else {
                 PawProgress(size: size)
                     .onAppear { hasWorked = true }
+                    .transition(.identity)
             }
         }
         .sensoryFeedback(.success, trigger: isDone) { before, now in !before && now }
@@ -333,19 +338,24 @@ private struct Combed: ViewModifier {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var began: Date?
+    /// Coming back to the screen does not comb the same row again.
+    @State private var isCombed = false
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) { CombedLine(began: began, at: at) }
             // Also on the first look: a row that changes group is a new view there.
-            .onChange(of: isJustReady, initial: true) { _, now in
-                guard now, at == nil, !reduceMotion else { return }
-                began = Date.now.addingTimeInterval(Motion.row.seconds)
-            }
-            .task(id: began) {
-                guard began != nil else { return }
+            .task(id: isJustReady) {
+                guard isJustReady else {
+                    isCombed = false
+                    return
+                }
+                guard at == nil, !reduceMotion, !isCombed else { return }
+                isCombed = true
+                let start = Date.now.addingTimeInterval(Motion.row.seconds)
+                began = start
                 try? await Task.sleep(for: .seconds(Motion.row.seconds + Motion.Length.combedLine))
-                began = nil
+                if began == start { began = nil }
             }
     }
 }

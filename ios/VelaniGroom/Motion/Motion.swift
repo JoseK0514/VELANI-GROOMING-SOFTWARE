@@ -137,6 +137,7 @@ extension View {
     /// Lets a row travel from its old group to its new one when both changes
     /// are made inside `withAnimation(Motion.row.animation)`. Give every group
     /// the same namespace. With Reduce Motion on, the row fades out and in.
+    /// The groups must not clip their rows, or the row is cut off on its way.
     func movesBetweenGroups(_ id: String, in space: Namespace.ID) -> some View {
         modifier(MovingRow(id: id, space: space))
     }
@@ -165,9 +166,21 @@ private struct MovingRow: ViewModifier {
             content.transition(.opacity)
         } else {
             content
+                // It passes over other rows, and their words must not show through.
+                .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                // Without this each line of text finds its own way, and crosses the next one.
+                .geometryGroup()
                 .matchedGeometryEffect(id: id, in: space)
-                .transition(.opacity)
+                .transition(StaysWhole())
         }
+    }
+}
+
+/// The row that leaves and the one that arrives lie on each other all the way,
+/// so neither fades. The difference nobody sees keeps both there until they arrive.
+private struct StaysWhole: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.opacity(phase.isIdentity ? 1 : 0.999)
     }
 }
 

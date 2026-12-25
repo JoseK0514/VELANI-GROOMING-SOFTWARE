@@ -91,6 +91,12 @@ takes the focus and that joining works while the brush plays, then opens it agai
 and finds no brush and a sleeping pet. The iPhone build films the first sign-in
 and every moment (`ios/scripts/videos.sh`), also with Reduce Motion on.
 
+A picture of the end cannot show that a moment played. The first films did: on
+the iPhone every drawing jumped to its last frame, and the words of a moving row
+crossed each other. A test now watches a drawing on the screen from its first
+frame to its last. A row that changes group must not be clipped by its card, so
+`RowCard` on Today has to stop clipping before a row there can travel.
+
 ## Not checked
 
 Only the first brush is on a real screen so far. A simulator cannot show how
