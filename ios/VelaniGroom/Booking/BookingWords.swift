@@ -1,0 +1,235 @@
+import Foundation
+
+/// The words the calendar and booking show.
+enum BookingWords {
+    // MARK: Days
+
+    /// "December 2026"
+    static func monthTitle(_ date: String, locale: Locale = .autoupdatingCurrent) -> String {
+        capital(format(date, Date.FormatStyle(locale: locale).month(.wide).year()), locale)
+    }
+
+    /// "Thursday, December 24"
+    static func dayTitle(_ date: String, locale: Locale = .autoupdatingCurrent) -> String {
+        DayWords.dateLine(BookingDates.moment(date), in: .gmt, locale: locale)
+    }
+
+    /// "Thu", for the head of a column.
+    static func weekdayShort(_ date: String, locale: Locale = .autoupdatingCurrent) -> String {
+        capital(format(date, Date.FormatStyle(locale: locale).weekday(.abbreviated)).replacingOccurrences(of: ".", with: ""), locale)
+    }
+
+    /// What a day says to somebody who cannot see its place in the week.
+    static func dayLabel(_ date: String, count: Int?, isClosed: Bool) -> String {
+        let title = dayTitle(date)
+        if isClosed { return String(localized: "\(title). Closed.") }
+        guard let count else { return title }
+        return String(localized: "\(title). Pets booked: \(count).")
+    }
+
+    private static func format(_ date: String, _ style: Date.FormatStyle) -> String {
+        var style = style
+        style.timeZone = .gmt
+        return BookingDates.moment(date).formatted(style)
+    }
+
+    private static func capital(_ text: String, _ locale: Locale) -> String {
+        text.prefix(1).uppercased(with: locale) + text.dropFirst()
+    }
+
+    // MARK: Times
+
+    static func time(_ dropOff: DropOff, in zone: TimeZone) -> String {
+        DayWords.window(from: dropOff.start, to: dropOff.end, in: zone)
+    }
+
+    /// "Thursday, December 24, 9:00 AM with Kiara Vega"
+    static func whenAndWho(_ visit: DayVisit, in zone: TimeZone) -> String {
+        let when = "\(DayWords.dateLine(visit.dropOffFrom, in: zone)), \(DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))"
+        guard let groomer = visit.groomer?.name else { return when }
+        return String(localized: "\(when) with \(groomer)")
+    }
+
+    static func estimate(_ open: OpenTimes) -> String {
+        let price = DayWords.price(from: open.price.fromCents, to: open.price.toCents)
+        return String(localized: "\(price), about \(open.minutes) minutes")
+    }
+
+    static func placesLeft(_ count: Int) -> String {
+        String(localized: "\(count) places")
+    }
+
+    /// How full the chosen day gets, or that nobody works that day.
+    static func dayLine(isClosed: Bool, places: DayPlaces?) -> String? {
+        if isClosed { return String(localized: "The salon is closed this day.") }
+        guard let places else { return nil }
+        let (taken, all) = (places.plannedPlaces, places.holdingPlaces)
+        if taken >= all { return String(localized: "Full at the busiest time: \(taken) of \(all) places.") }
+        return String(localized: "Places taken at the busiest time: \(taken) of \(all)")
+    }
+
+    // MARK: What went wrong
+
+    /// The reason alone. Nil for an answer that got lost.
+    static func because(_ failure: APIFailure, pet: String) -> String? {
+        switch failure {
+        case .booking(let reason): reason.text(pet: pet)
+        case .refused(let reason): reason.text
+        case .offline: String(localized: "The phone has no connection.")
+        case .wait: String(localized: "The server is busy. Try again in a moment.")
+        case .notFound: String(localized: "The salon no longer has this record.")
+        case .invalid, .conflict: String(localized: "The server did not accept it. Close this and start again.")
+        default: nil
+        }
+    }
+
+    static var maybeSaved: String { String(localized: "The server did not answer. Trying again cannot save it twice.") }
+
+    /// Why the open times could not be read.
+    static func readTrouble(_ failure: APIFailure) -> Notice {
+        switch failure {
+        case .booking(let reason): Notice(head: String(localized: "No times to show."), detail: reason.text(pet: ""))
+        case .refused(let reason): Notice(head: String(localized: "No times to show."), detail: reason.text)
+        default: unread(failure)
+        }
+    }
+
+    static func unread(_ failure: APIFailure) -> Notice {
+        switch failure {
+        case .offline: Notice(head: String(localized: "No connection."), detail: String(localized: "The phone has no connection."))
+        case .refused(let reason): Notice(head: String(localized: "Not available."), detail: reason.text)
+        default: Notice(head: String(localized: "The server did not answer."), detail: String(localized: "Try again in a moment."))
+        }
+    }
+}
+
+extension BookingRules.Gap {
+    var text: String {
+        switch self {
+        case .hours: String(localized: "Opening hours")
+        case .dropOffTimes: String(localized: "Drop-off windows or exact times")
+        case .services: String(localized: "Services")
+        case .prices: String(localized: "Prices for the services")
+        case .groomers: String(localized: "At least one groomer")
+        case .groomerServices: String(localized: "Which services each groomer does")
+        case .shifts: String(localized: "The hours each groomer works")
+        }
+    }
+}
+
+extension BookingRefusal {
+    func text(pet: String) -> String {
+        switch self {
+        case .full: String(localized: "That time just filled. Choose another time.")
+        case .petBusy: String(localized: "\(pet) already has a visit at that time. Choose another time.")
+        case .petNotBookable: String(localized: "The record of \(pet) is archived, so it cannot be booked.")
+        case .serviceRetired: String(localized: "The salon stopped offering one of these services. Choose the services again.")
+        case .noPrice:
+            String(localized: "One of these services has no price for a pet this size. Choose another service, or ask an owner to add the price.")
+        case .cannotDoService: String(localized: "That groomer does not do all of these services. Choose another time.")
+        case .outsideShift: String(localized: "The groomer does not work at that time. Choose another time.")
+        case .wayNotOffered: String(localized: "The salon changed how it takes bookings. Choose another time.")
+        case .depositNeeded: String(localized: "This client missed too many visits. Add a deposit, or ask an owner to book.")
+        case .past: String(localized: "That day has passed. Choose another day.")
+        case .closed: String(localized: "The salon is closed that day. Choose another day.")
+        }
+    }
+}
+
+extension PetBooking {
+    /// Why this pet is not booked, or booked and not checked in.
+    var notice: Notice? {
+        guard let trouble else { return nil }
+        let reason = BookingWords.because(trouble, pet: pet.name)
+        if saved != nil {
+            return Notice(head: String(localized: "\(pet.name) is booked, not checked in."), detail: reason ?? BookingWords.maybeSaved)
+        }
+        if let reason { return Notice(head: String(localized: "\(pet.name) is not booked."), detail: reason) }
+        // The request left and nothing came back, so the visit may exist.
+        return Notice(head: String(localized: "Not sure \(pet.name) is booked."), detail: BookingWords.maybeSaved)
+    }
+}
+
+extension BookingModel {
+    /// The button that sends the booking.
+    var sendTitle: String {
+        let waiting = pets.count { $0.saved == nil }
+        if !pets.isEmpty && waiting == 0 { return String(localized: "Check in") }
+        if purpose == .walkIn { return String(localized: "Book and check in") }
+        return waiting > 1 ? String(localized: "Book \(waiting) pets") : String(localized: "Book")
+    }
+
+    var sendingLine: String? {
+        switch working {
+        case .booking(let pet): String(localized: "Booking \(pet)")
+        case .checkingIn(let pet): String(localized: "Checking in \(pet)")
+        case nil: nil
+        }
+    }
+}
+
+extension ChangesModel.Work {
+    func line(pet: String) -> String {
+        switch self {
+        case .move: String(localized: "Moving \(pet)")
+        case .reassign: String(localized: "Changing the groomer")
+        case .confirm: String(localized: "Marking as confirmed")
+        case .cancel: String(localized: "Cancelling the appointment")
+        case .noShow: String(localized: "Marking the no-show")
+        }
+    }
+
+    var notDone: String {
+        switch self {
+        case .move: String(localized: "Not moved.")
+        case .reassign: String(localized: "The groomer did not change.")
+        case .confirm: String(localized: "Not marked as confirmed.")
+        case .cancel: String(localized: "Not cancelled.")
+        case .noShow: String(localized: "Not marked as a no-show.")
+        }
+    }
+
+    /// What the server just saved, in words that name it.
+    func savedNotice(_ visit: DayVisit, in zone: TimeZone) -> Notice {
+        switch self {
+        case .move: Notice(head: String(localized: "Moved."), detail: BookingWords.whenAndWho(visit, in: zone))
+        case .reassign: Notice(head: String(localized: "Groomer changed."), detail: visit.groomer?.name ?? String(localized: "No groomer"))
+        case .confirm: Notice(head: String(localized: "Marked as confirmed."), detail: BookingWords.whenAndWho(visit, in: zone))
+        case .cancel: Notice(head: String(localized: "Appointment cancelled."), detail: String(localized: "The place is open for another pet."))
+        case .noShow: Notice(head: String(localized: "Marked as a no-show."), detail: String(localized: "The place is open for another pet."))
+        }
+    }
+}
+
+extension ChangesModel.Trouble {
+    /// True when someone else changed the visit first, so there is nothing to try again.
+    var isOvertaken: Bool {
+        switch failure {
+        case .moved, .conflict, .notFound: true
+        default: false
+        }
+    }
+
+    func notice(pet: String, in zone: TimeZone) -> Notice {
+        if isOvertaken {
+            // The same words as for a step of the visit that came too late.
+            return VisitModel.Trouble(work: .checkingIn, failure: failure).notice(in: zone)
+        }
+        return Notice(head: work.notDone, detail: BookingWords.because(failure, pet: pet) ?? BookingWords.maybeSaved)
+    }
+}
+
+/// The reasons an appointment gets cancelled. The chosen one stays with the visit as written here.
+enum CancelReason: CaseIterable, Sendable {
+    case customerAsked
+    case petIsSick
+    case salonCannot
+
+    var text: String {
+        switch self {
+        case .customerAsked: String(localized: "Customer asked")
+        case .petIsSick: String(localized: "Pet is sick")
+        case .salonCannot: String(localized: "Salon cannot take it that day")
+        }
+    }
+}

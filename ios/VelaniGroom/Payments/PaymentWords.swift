@@ -179,6 +179,8 @@ extension PaymentsModel.Trouble {
             return String(localized: "The server did not accept it. Pull down to read the visit again, then try.")
         case .refused(let refusal):
             return refusal.text
+        case .booking(let refusal):
+            return refusal.text(pet: "")
         case .noAnswer, .unexpected, .signedOut, .wrongCode, .tooManyTries:
             return isUnconfirmed
                 ? String(localized: "The server did not answer. Trying again cannot save it twice.")

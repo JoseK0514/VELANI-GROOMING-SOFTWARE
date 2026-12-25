@@ -12,14 +12,17 @@ const { chromium } = createRequire(import.meta.url)("playwright");
  * `api` calls the server the way the app does, through the web's own address
  * with the person's cookie. `must` fails the walk when an answer has another
  * status. `finish` closes the browser and fails if it logged an error.
+ * `refusals` are the statuses the walk makes the server refuse with, which the
+ * browser logs too.
  */
-export async function openSalon({ web, mail, viewport = { width: 1440, height: 900 }, name = "Salón Patitas" }) {
+export async function openSalon({ web, mail, viewport = { width: 1440, height: 900 }, name = "Salón Patitas", refusals = [] }) {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport, deviceScaleFactor: 2, locale: "en-US", timezoneId: "America/Puerto_Rico" });
   const page = await context.newPage();
   const errors = [];
   // Asking who is signed in while nobody is gets a 401, and the browser logs it.
-  page.on("console", (m) => m.type() === "error" && !m.text().includes("status of 401") && errors.push(m.text()));
+  const expected = [401, ...refusals].map((status) => `status of ${status}`);
+  page.on("console", (m) => m.type() === "error" && !expected.some((one) => m.text().includes(one)) && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
   const log = (line) => console.log(line);
   const api = (method, path, body) =>

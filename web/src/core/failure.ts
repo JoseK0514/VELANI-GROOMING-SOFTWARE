@@ -1,3 +1,5 @@
+import type { BookingRefusal } from "./bookingRefusals";
+
 /** A visit status as the server names it. */
 export type VisitStatus = "scheduled" | "checked_in" | "in_progress" | "ready" | "completed" | "cancelled" | "no_show";
 
@@ -41,6 +43,8 @@ export type Failure =
   /** Someone else moved the visit first, so the step no longer applies. */
   | { kind: "moved"; conflict: StatusConflict }
   | { kind: "refused"; reason: Refusal }
+  /** The server refused a booking or a change to one. */
+  | { kind: "booking"; reason: BookingRefusal }
   /** An answer the contract does not describe. */
   | { kind: "unexpected"; status: number };
 

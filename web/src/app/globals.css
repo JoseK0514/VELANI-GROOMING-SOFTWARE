@@ -551,10 +551,8 @@ a.row:active {
 }
 .row-side .who {
   color: var(--secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .arrow {
   flex: none;
@@ -1069,12 +1067,17 @@ dialog.ask .link {
   font: var(--foot);
   color: var(--secondary);
 }
+/* Large text or a narrow screen moves the number, or the time, under the words. */
 .contact {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-12);
+  gap: 0 var(--space-12);
   min-height: 3.75rem;
   padding: var(--space-8) var(--space-16);
+}
+.contact .row-main {
+  flex: 1 1 9rem;
 }
 .contact .row-main small {
   font: var(--sub);
@@ -1097,10 +1100,14 @@ dialog.ask .link {
 }
 .history {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-16);
+  gap: 0 var(--space-16);
   padding: var(--space-12) var(--space-16);
+}
+.history > span {
+  flex: 1 1 9rem;
 }
 .history small {
   display: block;

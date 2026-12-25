@@ -243,11 +243,14 @@ export function PickGroup<T extends string>({
   options,
   chosen,
   onChoose,
+  hidesLabel = false,
 }: {
   label: string;
   options: { id: T; title: string; value?: string }[];
   chosen: T | undefined;
   onChoose: (id: T) => void;
+  /** For a group right under a heading that already names it. */
+  hidesLabel?: boolean;
 }) {
   const move = (event: React.KeyboardEvent, index: number) => {
     const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
@@ -262,7 +265,7 @@ export function PickGroup<T extends string>({
   const tabStop = options.some((option) => option.id === chosen) ? chosen : options[0]?.id;
   return (
     <div className="group">
-      <h3 className="field-label group-note">{label}</h3>
+      {hidesLabel ? null : <h3 className="field-label group-note">{label}</h3>}
       <div className="card" role="radiogroup" aria-label={label}>
         {options.map((option, index) => (
           <button
@@ -350,14 +353,12 @@ export function Sheet({
   info,
   onAct,
   onClose,
-  closeTitle,
   children,
+  closeTitle = t("Cancel"),
 }: {
   title: string;
   text?: string;
   action: string;
-  /** Replaces "Cancel" once something in the dialog was saved. */
-  closeTitle?: string;
   canAct?: boolean;
   working?: string;
   notice?: Notice;
@@ -366,6 +367,8 @@ export function Sheet({
   onAct: () => void;
   onClose: () => void;
   children?: ReactNode;
+  /** Replaces "Cancel", once something was saved for one. Null leaves only the main button. */
+  closeTitle?: string | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -395,9 +398,11 @@ export function Sheet({
         }}
       >
         <div className="sheet-head">
-          <LinkButton onClick={onClose} disabled={working !== undefined}>
-            {closeTitle ?? t("Cancel")}
-          </LinkButton>
+          {closeTitle === null ? null : (
+            <LinkButton onClick={onClose} disabled={working !== undefined}>
+              {closeTitle}
+            </LinkButton>
+          )}
           {info ? <InfoButton info={info} /> : null}
         </div>
         <div className="sheet-body">

@@ -137,11 +137,13 @@ export class TodayModel extends Model {
   took(visit: DayVisit): void {
     if (!this.day) return;
     const index = this.day.visits.findIndex((item) => item.id === visit.id);
-    if (index < 0) return;
-    const visits = [...this.day.visits];
-    visits[index] = visit;
-    this.day = { ...this.day, visits };
-    this.changed();
+    // A visit that was just booked is not in the list yet. The read below brings it if it is for today.
+    if (index >= 0) {
+      const visits = [...this.day.visits];
+      visits[index] = visit;
+      this.day = { ...this.day, visits };
+      this.changed();
+    }
     void this.readAfterChange();
   }
 

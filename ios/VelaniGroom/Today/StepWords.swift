@@ -65,6 +65,8 @@ extension VisitModel.Trouble {
             )
         case .refused(let reason):
             return Notice(head: work.notDone, detail: reason.text)
+        case .booking(let reason):
+            return Notice(head: work.notDone, detail: reason.text(pet: ""))
         case .noAnswer, .unexpected, .signedOut, .wrongCode, .tooManyTries:
             return Notice(
                 head: work.notDone,

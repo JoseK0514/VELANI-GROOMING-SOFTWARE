@@ -219,10 +219,11 @@ struct TodayModelTests {
         #expect(model.day?.attention == [])
         #expect(salon.calls.filter { $0 == .day }.count == 2)
 
-        // A visit that is not on this day changes nothing and reads nothing.
-        model.took(Fixture.visit("z-9", .ready))
+        // A visit that is not in the list may have been booked just now, so the day is read again.
+        model.took(Fixture.visit("z-9"))
         #expect(model.day?.visits.count == 2)
-        #expect(salon.calls.filter { $0 == .day }.count == 2)
+        await model.reading?.value
+        #expect(salon.calls.filter { $0 == .day }.count == 3)
     }
 
     @Test("How full the salon is has three levels")

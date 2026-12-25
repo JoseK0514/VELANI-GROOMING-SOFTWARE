@@ -165,7 +165,7 @@ enum DebugScene: String, CaseIterable {
         case .visitReadySheet:
             Self.visitScreen(SampleDay.toby, salon: SampleDay.salon(), detail: SampleDay.tobyInFull, opening: .ready)
         case .calendar:
-            Self.tabs(salon: SampleDay.salon(), start: .calendar)
+            Self.tabs(salon: SampleDay.salon(), desk: BookingScenes.desk(), start: .calendar)
         case .more:
             Self.tabs(salon: SampleDay.salon(), start: .more)
         }

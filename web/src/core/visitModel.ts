@@ -84,13 +84,13 @@ export class VisitModel extends Model {
   /** How many times another part of the screen brought a newer visit. */
   private taken = 0;
 
-  private readonly now: () => Date;
+  readonly now: () => Date;
   private readonly onChange: (visit: DayVisit) => void;
   /** The last try that did not go through, kept to send again as it was. */
   private unsent: { step: string; attempt: Attempt; statusThen?: VisitStatus; acceptedThen: boolean } | undefined;
 
   constructor(
-    private readonly session: Session,
+    readonly session: Session,
     readonly salon: Membership,
     readonly visitId: string,
     start: VisitStart = {},
@@ -223,7 +223,7 @@ export class VisitModel extends Model {
     }
   }
 
-  /** Shows a visit that the payments part read or changed, and tells Today. */
+  /** Shows a visit that another part of the screen read or changed, and tells Today. */
   take(fresh: VisitDetail): void {
     this.taken += 1;
     this.failure = undefined;

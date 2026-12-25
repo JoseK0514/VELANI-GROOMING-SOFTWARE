@@ -1,0 +1,38 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSCameraUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VELANI uses the camera to take photos of pets, vaccination records and signed papers."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VELANI usa la cámara para tomar fotos de mascotas, certificados de vacunas y papeles firmados."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VELANI reads the photos you choose, to keep them with a pet or a document."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VELANI lee las fotos que usted elige, para guardarlas con una mascota o un documento."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

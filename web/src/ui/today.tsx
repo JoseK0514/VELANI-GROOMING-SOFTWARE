@@ -13,6 +13,7 @@ import { GroupTitle, LinkButton, Paw, PrimaryButton, StatusNote, useModel } from
 import type { Router } from "./router";
 import { SetupSteps } from "./setup";
 import { Visit, type VisitSheet } from "./visit";
+import { WalkIn } from "./walkIn";
 
 /**
  * Today: the day's visits in groups, with the visit that is open beside the
@@ -76,7 +77,14 @@ export function Today({
         {route.attention ? (
           <AttentionList model={model} kind={route.attention} zone={zone} openId={openId} onOpen={open} onBack={() => router.go({ place: "today" })} />
         ) : (
-          <DayList model={model} zone={zone} openId={openId} onOpen={open} onAttention={(kind) => router.go({ place: "today", attention: kind })}>
+          <DayList
+            model={model}
+            zone={zone}
+            openId={openId}
+            onOpen={open}
+            onAttention={(kind) => router.go({ place: "today", attention: kind })}
+            action={model.location ? <WalkIn session={session} salon={model.salon} locationId={model.location.id} onSaved={(saved) => model.took(saved)} onOpen={open} /> : null}
+          >
             <SetupSteps session={session} salon={model.salon} router={router} />
           </DayList>
         )}
@@ -99,6 +107,7 @@ function DayList({
   openId,
   onOpen,
   onAttention,
+  action,
   children,
 }: {
   model: TodayModel;
@@ -106,6 +115,8 @@ function DayList({
   openId?: string;
   onOpen: (id: string) => void;
   onAttention: (kind: AttentionKind) => void;
+  /** Under the head of the list. */
+  action?: ReactNode;
   /** What comes before the day. */
   children?: ReactNode;
 }) {
@@ -134,6 +145,7 @@ function DayList({
           </select>
         ) : null}
         {places ? <p className={`places-line numbers ${places.tone}`}>{places.text}</p> : null}
+        {action}
       </header>
       {children}
 
@@ -185,7 +197,7 @@ function DayList({
   );
 }
 
-function DayRow({
+export function DayRow({
   visit,
   zone,
   showsGroomer,

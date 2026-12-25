@@ -1,1 +1,39 @@
-# One scene a line. "large" also takes it at the largest text size.
+clients
+clientsLoading
+clientsEmpty
+clientsNoMatch
+clientsOffline
+clientsGroomerEmpty
+clientsNew
+clientsNewSamePhone large
+clientsNewSaving
+clientsNewSaved
+clientsNewAnswersLeft
+clientsClient
+clientsClientLoading
+clientsClientGroomer
+clientsLongNames large
+clientsContact
+clientsContactSaving
+clientsContactSaved large
+clientsAnswer
+clientsSign
+clientsSigned
+clientsMerge
+clientsPet large
+clientsPetLoading
+clientsPetNew
+clientsPetGroomer
+clientsPetLongNames large
+clientsPetEdit
+clientsAlert
+clientsAlertRemoving
+clientsAlertRemoved
+clientsPrices
+clientsReview large
+clientsDocument
+clientsDocumentSending
+clientsDocumentFailed
+clientsDocumentTooLarge
+clientsPhoto
+clientsPhotoSaved

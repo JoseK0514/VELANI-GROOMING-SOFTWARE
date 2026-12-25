@@ -57,8 +57,8 @@ final class VisitModel {
     let visitId: String
     let salon: Membership
 
-    @ObservationIgnored private let session: Session
-    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored let session: Session
+    @ObservationIgnored let now: () -> Date
     /// Tells Today that the visit moved, so its list is right the moment the person goes back.
     @ObservationIgnored private let onChange: (DayVisit) -> Void
     /// The last try that did not go through, kept to send again as it was.
@@ -207,7 +207,7 @@ final class VisitModel {
         }
     }
 
-    /// Shows a visit that the payments part read or changed, and tells Today.
+    /// Shows a visit that another part of the screen read or changed, and tells Today.
     func take(_ fresh: VisitDetail) {
         taken += 1
         failure = nil

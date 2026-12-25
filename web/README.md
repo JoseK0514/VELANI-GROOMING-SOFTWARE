@@ -25,6 +25,7 @@ Decision record: `docs/decisions/0009-web-app.md`.
 | Name | What it is |
 | --- | --- |
 | `API_ORIGIN` | The API's address, such as `https://api-staging.velanigroom.com`. |
+| `FILES_ORIGIN` | Where the API keeps photos and documents: the scheme and host of the API's `FILES_ENDPOINT`, nothing after it. The browser sends and fetches files there. |
 | `WEB_PROXY_SECRET` | At least 32 characters, the same value the API has. With it the API trusts the visitor's address the web passes on, so sign-in limits count per person and not per server. Keep it out of the repository. |
 | `SCENES` | `1` serves `/scenes/<name>`. Leave it unset in production. |
 

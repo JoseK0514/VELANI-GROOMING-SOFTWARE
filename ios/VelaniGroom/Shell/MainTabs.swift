@@ -27,7 +27,7 @@ struct MainTabs: View {
                 TodayView(session: session, model: today)
             }
             Tab("Calendar", systemImage: "calendar", value: Place.calendar) {
-                CalendarView(session: session, salon: salon)
+                CalendarView(session: session, salon: salon) { [today] visit in today.took(visit) }
             }
             Tab("Clients", systemImage: "dog", value: Place.clients) {
                 ClientsView(session: session, salon: salon)

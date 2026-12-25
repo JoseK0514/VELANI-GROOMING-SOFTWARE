@@ -22,6 +22,8 @@ enum APIFailure: Error, Equatable, Sendable {
     case moved(StatusConflict)
     /// The server refused the step for a reason the app can name.
     case refused(Refusal)
+    /// The server refused a booking or a change to one.
+    case booking(BookingRefusal)
     /// An answer the contract does not describe.
     case unexpected(status: Int)
 

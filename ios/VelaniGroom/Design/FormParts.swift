@@ -196,13 +196,18 @@ struct ActionBar: View {
 struct SheetPage<Content: View>: View {
     let title: String
     var text: String?
-    let action: String
+    /// The button that saves. Nil while there is nothing to save yet.
+    let action: String?
     var canAct = true
     var working: String?
     var notice: Notice?
     /// Replaces "Cancel" once something in the sheet was saved.
     let closeTitle: String?
     var info: ScreenInfo?
+    /// Everything is saved, so the main button is the only one.
+    var isSaved = false
+    /// The part of the page to bring into view, by its `id`. The title is `SheetPart.title`.
+    var showing: String?
     let onAct: () -> Void
     let content: Content
 
@@ -211,12 +216,14 @@ struct SheetPage<Content: View>: View {
     init(
         title: String,
         text: String? = nil,
-        action: String,
+        action: String?,
         canAct: Bool = true,
         working: String? = nil,
         notice: Notice? = nil,
         closeTitle: String? = nil,
         info: ScreenInfo? = nil,
+        isSaved: Bool = false,
+        showing: String? = nil,
         onAct: @escaping () -> Void,
         @ViewBuilder content: () -> Content
     ) {
@@ -228,6 +235,8 @@ struct SheetPage<Content: View>: View {
         self.notice = notice
         self.closeTitle = closeTitle
         self.info = info
+        self.isSaved = isSaved
+        self.showing = showing
         self.onAct = onAct
         self.content = content()
     }
@@ -249,6 +258,8 @@ struct SheetPage<Content: View>: View {
                         }
                     }
                     .padding(.horizontal, Metrics.space4)
+                    .padding(.top, isSaved ? Metrics.space24 : 0)
+                    .id(SheetPart.title)
                     content
                 }
                 .frame(maxWidth: 640, alignment: .leading)
@@ -257,16 +268,21 @@ struct SheetPage<Content: View>: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .brings(showing)
             .background(Palette.screen.color)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                ActionBar(title: action, isEnabled: canAct, working: working, notice: notice, action: onAct)
+                if action != nil {
+                    ActionBar(title: action, isEnabled: canAct, working: working, notice: notice, action: onAct)
+                }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(closeTitle ?? String(localized: "Cancel")) { dismiss() }
-                        .tint(Palette.accentText.color)
-                        .disabled(working != nil)
+                if !isSaved {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(closeTitle ?? String(localized: "Cancel")) { dismiss() }
+                            .tint(Palette.accentText.color)
+                            .disabled(working != nil)
+                    }
                 }
                 if let info {
                     ToolbarItem(placement: .primaryAction) { InfoButton(info) }

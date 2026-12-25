@@ -82,7 +82,7 @@ export function Shell({
           ) : place === "more" ? (
             <More session={session} salon={salon} router={router} memory={memory} />
           ) : place === "calendar" ? (
-            <Calendar session={session} salon={salon} router={router} memory={memory} />
+            <Calendar session={session} salon={salon} router={router} memory={memory} onChange={(visit) => today.took(visit)} />
           ) : (
             <Clients session={session} salon={salon} router={router} memory={memory} />
           ))}
