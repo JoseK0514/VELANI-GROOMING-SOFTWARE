@@ -110,8 +110,11 @@ final class TodayModel {
     /// Puts a visit that just moved into the list at once, then reads the day
     /// again: the places taken and what needs attention are the server's to say.
     func took(_ visit: DayVisit) {
-        guard let index = day?.visits.firstIndex(where: { $0.id == visit.id }) else { return }
-        day?.visits[index] = visit
+        guard day != nil else { return }
+        // A visit that was just booked is not in the list yet. The read below brings it if it is for today.
+        if let index = day?.visits.firstIndex(where: { $0.id == visit.id }) {
+            day?.visits[index] = visit
+        }
         reading = Task { await readAfterChange() }
     }
 

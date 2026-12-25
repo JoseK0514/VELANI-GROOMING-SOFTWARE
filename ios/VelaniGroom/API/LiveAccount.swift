@@ -137,6 +137,10 @@ struct LiveAccount: AccountAPI {
 extension APIFailure {
     /// From a refusal the server described.
     init(_ problem: Components.Schemas.Problem?, status: Int) {
+        if let booking = BookingRefusal(problem) {
+            self = .booking(booking)
+            return
+        }
         switch problem?.code {
         case .invalidCode: self = .wrongCode
         case .codeAttemptsExceeded: self = .tooManyTries

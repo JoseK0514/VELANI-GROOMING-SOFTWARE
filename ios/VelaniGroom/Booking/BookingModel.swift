@@ -1,0 +1,615 @@
+import Foundation
+import Observation
+
+/// A groomer and a time with them.
+struct TimeChoice: Equatable, Sendable {
+    var groomer: PersonRef
+    var dropOff: DropOff
+}
+
+/// One pet of the booking: its own services, price, time and visit.
+struct PetBooking: Equatable, Identifiable, Sendable {
+    let pet: HouseholdPet
+    /// Fixed from the start, so this pet can never be booked twice however often the booking is sent.
+    let visitId: String
+    var file: PetFile?
+    var services: [String] = []
+    var open: OpenTimes?
+    var isReading = true
+    /// Why its times could not be read.
+    var readFailure: APIFailure?
+    var choice: TimeChoice?
+    /// The visit as the server saved it.
+    var saved: VisitDetail?
+    /// The first try had been saved although its answer was lost, so what was chosen after it does not count.
+    var wasSavedBefore = false
+    /// Why it was not booked, or booked and not checked in.
+    var trouble: APIFailure?
+
+    var id: String { pet.id }
+}
+
+extension OpenTimes {
+    /// The groomer the pet usually sees, then those with a time, then those who are full. The server's order otherwise.
+    func usualFirst(_ usualId: String?) -> OpenTimes {
+        func rank(_ entry: GroomerTimes) -> Int {
+            entry.groomer.id == usualId ? 0 : entry.times.isEmpty ? 2 : 1
+        }
+        var sorted = self
+        sorted.groomers = groomers.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
+        return sorted
+    }
+
+    func contains(_ choice: TimeChoice) -> Bool {
+        groomers.contains { entry in
+            entry.groomer.id == choice.groomer.id && entry.times.contains { $0.dropOff.isSameTime(as: choice.dropOff) }
+        }
+    }
+}
+
+/// One booking: a household, one or more of its pets, a day, and for each pet
+/// its services and a time.
+///
+/// The times and the prices are the server's. Each pet becomes a visit of its
+/// own, sent one after another. A pet the server saved is never sent again; a
+/// pet it refused stays on screen with the reason, and gets another time.
+@MainActor
+@Observable
+final class BookingModel {
+    /// A booking for later, or one for a pet that is standing at the counter.
+    enum Purpose: Equatable, Sendable { case appointment, walkIn }
+
+    enum Work: Equatable, Sendable {
+        case booking(pet: String)
+        case checkingIn(pet: String)
+    }
+
+    /// What the booking begins with.
+    struct Start {
+        var purpose: Purpose = .appointment
+        /// The location the screen behind shows. The salon's first one otherwise.
+        var locationId: String?
+        /// The household to book for, when the person comes from its page.
+        var customerId: String?
+        var petId: String?
+        /// The day to start on.
+        var day: String?
+    }
+
+    let purpose: Purpose
+    let salon: Membership
+    private(set) var rules: BookingRules?
+    private(set) var location: BookingLocation?
+    /// Why the salon's rules, or the household the booking starts with, could not be read.
+    private(set) var failure: APIFailure?
+    private(set) var isLoading = false
+
+    private(set) var search = ""
+    private(set) var households: [Household]?
+    private(set) var hasMore = false
+    private(set) var isSearching = false
+    private(set) var searchFailure: APIFailure?
+
+    private(set) var household: Household?
+    private(set) var pets: [PetBooking] = []
+    private(set) var day: String?
+    private(set) var working: Work?
+    /// Front desk needs a deposit to book this household. An owner does not.
+    private(set) var needsDeposit = false
+    private(set) var depositCents = 0
+
+    @ObservationIgnored private let session: Session
+    @ObservationIgnored private let now: () -> Date
+    /// How long to wait after a letter before searching.
+    @ObservationIgnored private let pause: @Sendable () async -> Void
+    /// Tells the screens behind that the server saved a visit.
+    @ObservationIgnored private let onSaved: (DayVisit) -> Void
+    @ObservationIgnored private let groupId = UUID().uuidString.lowercased()
+    /// The first pet to tick, when the booking starts from one.
+    @ObservationIgnored private var firstPetId: String?
+    @ObservationIgnored private let firstCustomerId: String?
+    @ObservationIgnored private let firstLocationId: String?
+    @ObservationIgnored private var searches = 0
+    @ObservationIgnored private var questions: [String: Int] = [:]
+    /// Tries whose answer was lost, by pet, kept to send again as they were.
+    @ObservationIgnored private var unsent: [String: (visit: NewVisit, attempt: Attempt)] = [:]
+    /// Pets that may be booked although no answer came. They stay in the booking until the server says.
+    private var inDoubt: Set<String> = []
+    @ObservationIgnored private var checkIns: [String: Attempt] = [:]
+
+    /// How soon a walk-in has to be able to start.
+    private static let soon: TimeInterval = 30 * 60
+
+    init(
+        session: Session,
+        salon: Membership,
+        start: Start = Start(),
+        now: @escaping () -> Date = Date.init,
+        pause: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .milliseconds(250)) },
+        onSaved: @escaping (DayVisit) -> Void = { _ in }
+    ) {
+        self.session = session
+        self.salon = salon
+        self.purpose = start.purpose
+        self.firstCustomerId = start.customerId
+        self.firstPetId = start.petId
+        self.firstLocationId = start.locationId
+        self.day = start.day
+        self.now = now
+        self.pause = pause
+        self.onSaved = onSaved
+    }
+
+    // MARK: The salon and the household
+
+    func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        failure = nil
+        defer { isLoading = false }
+        let booking = session.desk.booking
+        do {
+            let found = try await booking.rules(of: salon.businessId)
+            rules = found
+            let wanted = location?.id ?? firstLocationId
+            location = found.locations.first { $0.id == wanted } ?? found.locations.first
+            guard location != nil else {
+                failure = .notFound
+                return
+            }
+            let today = today
+            if purpose == .walkIn || (day ?? "") < today { day = today }
+            guard gaps.isEmpty, household == nil else { return }
+            if let firstCustomerId {
+                await choose(try await booking.household(firstCustomerId, of: salon.businessId))
+            } else {
+                await find("")
+            }
+        } catch {
+            failure = noted(error)
+        }
+    }
+
+    func chooseLocation(_ id: String) async {
+        guard let other = rules?.locations.first(where: { $0.id == id }), other.id != location?.id, canLeaveHousehold else { return }
+        location = other
+        unsent = [:]
+        for entry in pets {
+            edit(entry.id) {
+                $0.choice = nil
+                $0.open = nil
+                $0.trouble = nil
+            }
+        }
+        await readTimes(of: pets.map(\.id))
+    }
+
+    /// Shows the household just made in another screen, with its pet chosen.
+    func start(_ customerId: String, petId: String? = nil) async {
+        firstPetId = petId
+        isSearching = true
+        defer { isSearching = false }
+        do {
+            await choose(try await session.desk.booking.household(customerId, of: salon.businessId))
+            searchFailure = nil
+        } catch {
+            searchFailure = noted(error)
+        }
+    }
+
+    /// Searches households by name, phone, email or pet. Nothing typed lists them by name.
+    func find(_ text: String) async {
+        search = text
+        searches += 1
+        let mine = searches
+        isSearching = true
+        if !text.isEmpty { await pause() }
+        guard mine == searches else { return }
+        do {
+            let page = try await session.desk.booking.households(matching: text, of: salon.businessId)
+            guard mine == searches else { return }
+            households = page.households
+            hasMore = page.hasMore
+            searchFailure = nil
+        } catch {
+            guard mine == searches else { return }
+            searchFailure = noted(error)
+        }
+        isSearching = false
+    }
+
+    /// Takes a household. Its only pet, or the one the booking started from, is chosen with it.
+    func choose(_ chosen: Household) async {
+        household = chosen
+        pets = []
+        needsDeposit = false
+        depositCents = 0
+        let active = bookable
+        let first = active.first { $0.id == firstPetId } ?? (active.count == 1 ? active.first : nil)
+        firstPetId = nil
+        if let first { await toggle(first) }
+    }
+
+    /// Goes back to the list of households. Not once a pet of this one is booked.
+    func leaveHousehold() async {
+        guard canLeaveHousehold else { return }
+        household = nil
+        pets = []
+        if households == nil { await find(search) }
+    }
+
+    var canLeaveHousehold: Bool {
+        working == nil && inDoubt.isEmpty && pets.allSatisfy { $0.saved == nil }
+    }
+
+    /// False for a pet that is booked, or may be.
+    func canDrop(_ petId: String) -> Bool {
+        working == nil && !inDoubt.contains(petId) && entry(petId)?.saved == nil
+    }
+
+    /// The household's pets that can be booked: not the archived ones, nor those that died.
+    var bookable: [HouseholdPet] { household?.pets.filter(\.isActive) ?? [] }
+
+    // MARK: What each pet comes for
+
+    func toggle(_ pet: HouseholdPet) async {
+        guard working == nil else { return }
+        if entry(pet.id) != nil {
+            guard canDrop(pet.id) else { return }
+            pets.removeAll { $0.id == pet.id }
+            return
+        }
+        pets.append(PetBooking(pet: pet, visitId: UUID().uuidString.lowercased()))
+        await readFile(pet.id)
+    }
+
+    private func readFile(_ petId: String) async {
+        do {
+            let file = try await session.desk.booking.petFile(petId, of: salon.businessId)
+            edit(petId) {
+                $0.file = file
+                $0.isReading = false
+                $0.readFailure = nil
+            }
+            // With one main service there is nothing to choose.
+            let main = services(for: petId).filter { !$0.service.isAddOn }
+            if main.count == 1, entry(petId)?.services.isEmpty == true {
+                await toggleService(main[0].service.id, for: petId)
+            }
+        } catch {
+            let failure = noted(error)
+            edit(petId) {
+                $0.isReading = false
+                $0.readFailure = failure
+            }
+        }
+    }
+
+    struct Offer: Equatable, Identifiable {
+        let service: BookableService
+        let price: PriceRange
+        var id: String { service.id }
+    }
+
+    /// The services this pet can have, each with the salon's price for it. One without a price cannot be booked.
+    func services(for petId: String) -> [Offer] {
+        guard let entry = entry(petId), let file = entry.file else { return [] }
+        return (rules?.services ?? []).compactMap { service in
+            service.price(for: entry.pet.size, file: file).map { Offer(service: service, price: $0) }
+        }
+    }
+
+    func toggleService(_ serviceId: String, for petId: String) async {
+        guard let entry = entry(petId), entry.saved == nil, working == nil else { return }
+        unsent[petId] = nil
+        edit(petId) {
+            if $0.services.contains(serviceId) {
+                $0.services.removeAll { $0 == serviceId }
+            } else {
+                $0.services.append(serviceId)
+            }
+            $0.trouble = nil
+        }
+        await readTimes(petId)
+    }
+
+    /// The day for every pet that is not booked yet.
+    func chooseDay(_ other: String) async {
+        guard other != day, other >= today, working == nil else { return }
+        day = other
+        let waiting = pets.filter { $0.saved == nil }.map(\.id)
+        for petId in waiting {
+            unsent[petId] = nil
+            edit(petId) {
+                $0.choice = nil
+                $0.trouble = nil
+            }
+        }
+        await readTimes(of: waiting)
+    }
+
+    func chooseTime(_ choice: TimeChoice, for petId: String) {
+        guard working == nil, entry(petId)?.saved == nil else { return }
+        unsent[petId] = nil
+        edit(petId) {
+            $0.choice = choice
+            $0.trouble = nil
+        }
+    }
+
+    func setDeposit(_ cents: Int) {
+        depositCents = max(0, cents)
+        for entry in pets { unsent[entry.id] = nil }
+    }
+
+    private func readTimes(of petIds: [String]) async {
+        await withTaskGroup(of: Void.self) { group in
+            for petId in petIds {
+                group.addTask { await self.readTimes(petId) }
+            }
+        }
+    }
+
+    /// Reads what the server offers for this pet, its services and the day.
+    func readTimes(_ petId: String) async {
+        guard let entry = entry(petId), let location, let day else { return }
+        guard let file = entry.file else { return await readFile(petId) }
+        let mine = (questions[petId] ?? 0) + 1
+        questions[petId] = mine
+        if entry.services.isEmpty {
+            edit(petId) {
+                $0.open = nil
+                $0.choice = nil
+                $0.isReading = false
+                $0.readFailure = nil
+            }
+            return
+        }
+        edit(petId) {
+            $0.isReading = true
+            $0.readFailure = nil
+        }
+        do {
+            let question = TimesQuestion(locationId: location.id, serviceDate: day, petId: petId, serviceIds: entry.services)
+            let open = try await session.desk.booking.openTimes(question, of: salon.businessId).usualFirst(file.usualGroomerId)
+            guard questions[petId] == mine else { return }
+            let chosen = self.entry(petId)?.choice
+            let kept: TimeChoice? = purpose == .walkIn
+                ? now(with: chosen?.groomer.id, in: open) ?? hereNow(open).first
+                : chosen.flatMap { open.contains($0) ? $0 : nil }
+            edit(petId) {
+                $0.open = open
+                $0.isReading = false
+                $0.choice = kept
+            }
+        } catch {
+            guard questions[petId] == mine else { return }
+            let failure = noted(error)
+            edit(petId) {
+                $0.isReading = false
+                $0.open = nil
+                $0.choice = nil
+                $0.readFailure = failure
+            }
+        }
+    }
+
+    // MARK: A pet that is already here
+
+    /// The groomers who can take the pet now, the usual one first, each with the drop-off to book.
+    func hereNow(_ open: OpenTimes) -> [TimeChoice] {
+        open.groomers.compactMap { entry in
+            dropOffNow(entry).map { TimeChoice(groomer: entry.groomer, dropOff: $0) }
+        }
+    }
+
+    private func now(with groomerId: String?, in open: OpenTimes) -> TimeChoice? {
+        hereNow(open).first { $0.groomer.id == groomerId }
+    }
+
+    /// This minute, when the salon takes exact times and the groomer is in and
+    /// has a place in the next half hour. Otherwise the drop-off window that is
+    /// open, or the next one today.
+    private func dropOffNow(_ entry: GroomerTimes) -> DropOff? {
+        let minute = Date(timeIntervalSince1970: (now().timeIntervalSince1970 / 60).rounded(.down) * 60)
+        let soon = entry.times.first { !$0.dropOff.isWindow && $0.dropOff.start.timeIntervalSince(minute) <= Self.soon }
+        if let soon { return isIn(entry.groomer.id, at: minute) ? .exact(minute) : soon.dropOff }
+        return entry.times.first { $0.dropOff.isWindow && $0.dropOff.end >= minute }?.dropOff
+    }
+
+    /// True while the salon is open and the groomer works.
+    private func isIn(_ groomerId: String, at moment: Date) -> Bool {
+        guard let location else { return false }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = location.timeZone
+        let parts = calendar.dateComponents([.weekday, .hour, .minute], from: moment)
+        let weekday = (parts.weekday ?? 1) - 1
+        let clock = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+        guard let hours = location.hours.first(where: { $0.weekday == weekday }), hours.opensAt <= clock, clock < hours.closesAt else { return false }
+        let shifts = rules?.groomers.first { $0.id == groomerId }?.shifts ?? []
+        return shifts.contains { $0.locationId == location.id && $0.weekday == weekday && $0.startsAt <= clock && clock < $0.endsAt }
+    }
+
+    // MARK: Sending it
+
+    var canSend: Bool {
+        guard working == nil, !pets.isEmpty, !isDone else { return false }
+        if needsDeposit && depositCents == 0 { return false }
+        return pets.allSatisfy { $0.saved != nil || ($0.choice != nil && !$0.services.isEmpty) }
+    }
+
+    /// Every pet is booked, and checked in when it is already here.
+    var isDone: Bool {
+        !pets.isEmpty && pets.allSatisfy { $0.saved != nil && !awaitsCheckIn($0) }
+    }
+
+    func awaitsCheckIn(_ entry: PetBooking) -> Bool {
+        purpose == .walkIn && entry.saved?.visit.status == .scheduled
+    }
+
+    /// Books each pet that is not booked yet, and checks in one that is already here.
+    func send() async {
+        guard canSend else { return }
+        defer { working = nil }
+        for petId in pets.map(\.id) {
+            if entry(petId)?.saved == nil {
+                guard await book(petId) else { break }
+            }
+            if let entry = entry(petId), awaitsCheckIn(entry) {
+                guard await checkIn(entry) else { break }
+            }
+        }
+    }
+
+    /// - Returns: False when the pets after this one should not be tried either.
+    private func book(_ petId: String) async -> Bool {
+        guard let entry = entry(petId), let choice = entry.choice, let location, let day else { return true }
+        working = .booking(pet: entry.pet.name)
+        edit(petId) { $0.trouble = nil }
+        let (visit, attempt) = unsent[petId] ?? (newVisit(entry, choice, at: location.id, on: day), Attempt(at: now()))
+        do {
+            saved(petId, try await session.desk.booking.book(visit, of: salon.businessId, attempt: attempt))
+            return true
+        } catch {
+            let failure = noted(error)
+            unsent[petId] = nil
+            switch failure {
+            case .signedOut:
+                return false
+            case .booking(let reason):
+                inDoubt.remove(petId)
+                if reason == .depositNeeded { needsDeposit = true }
+                edit(petId) {
+                    $0.trouble = failure
+                    if reason.needsAnotherTime { $0.choice = nil }
+                }
+                if reason == .serviceRetired || reason == .noPrice {
+                    await readServicesAgain(petId)
+                } else if reason.needsAnotherTime {
+                    await readTimes(petId)
+                }
+                // A household that needs a deposit needs it for each of its pets.
+                return reason != .depositNeeded
+            case .invalid(let fields) where fields.contains("id"):
+                return await findSaved(petId, wasSavedBefore: true)
+            case .invalid, .notFound:
+                edit(petId) { $0.trouble = failure }
+                return true
+            case .refused, .conflict:
+                edit(petId) { $0.trouble = failure }
+                return false
+            default:
+                edit(petId) { $0.trouble = failure }
+                unsent[petId] = (visit, attempt)
+                inDoubt.insert(petId)
+                return false
+            }
+        }
+    }
+
+    private func newVisit(_ entry: PetBooking, _ choice: TimeChoice, at locationId: String, on day: String) -> NewVisit {
+        let here = purpose == .walkIn ? entry.open.flatMap { now(with: choice.groomer.id, in: $0) } : nil
+        return NewVisit(
+            id: entry.visitId,
+            locationId: locationId,
+            petId: entry.id,
+            serviceIds: entry.services,
+            groomerId: choice.groomer.id,
+            serviceDate: day,
+            dropOff: here?.dropOff ?? choice.dropOff,
+            depositCents: needsDeposit && depositCents > 0 ? depositCents : nil,
+            groupId: pets.count > 1 ? groupId : nil
+        )
+    }
+
+    /// Reads a visit the server says it already has.
+    /// - Parameter wasSavedBefore: An earlier try was saved and its answer was lost.
+    private func findSaved(_ petId: String, wasSavedBefore: Bool = false) async -> Bool {
+        guard let entry = entry(petId) else { return true }
+        do {
+            let found = try await session.desk.booking.booked(entry.visitId, of: salon.businessId)
+            edit(petId) { $0.wasSavedBefore = wasSavedBefore }
+            saved(petId, found.detail)
+            return true
+        } catch {
+            let failure = noted(error)
+            edit(petId) { $0.trouble = failure }
+            return false
+        }
+    }
+
+    private func checkIn(_ entry: PetBooking) async -> Bool {
+        working = .checkingIn(pet: entry.pet.name)
+        edit(entry.id) { $0.trouble = nil }
+        let attempt = checkIns[entry.id] ?? Attempt(at: now())
+        checkIns[entry.id] = attempt
+        do {
+            saved(entry.id, try await session.salon.apply(.checkIn, to: entry.visitId, of: salon.businessId, attempt: attempt))
+            return true
+        } catch {
+            let failure = noted(error)
+            switch failure {
+            case .moved, .conflict:
+                // Someone at the salon got to the visit first. Where it stands now decides.
+                return await findSaved(entry.id)
+            default:
+                edit(entry.id) { $0.trouble = failure }
+                return failure != .signedOut
+            }
+        }
+    }
+
+    private func saved(_ petId: String, _ detail: VisitDetail) {
+        unsent[petId] = nil
+        inDoubt.remove(petId)
+        edit(petId) {
+            $0.saved = detail
+            $0.trouble = nil
+        }
+        onSaved(detail.visit)
+    }
+
+    private func readServicesAgain(_ petId: String) async {
+        do {
+            rules = try await session.desk.booking.rules(of: salon.businessId)
+        } catch {
+            _ = noted(error)
+        }
+        let offered = Set(services(for: petId).map(\.id))
+        edit(petId) {
+            $0.services.removeAll { !offered.contains($0) }
+            $0.choice = nil
+        }
+        await readTimes(petId)
+    }
+
+    // MARK: What the screen asks
+
+    func entry(_ petId: String) -> PetBooking? { pets.first { $0.id == petId } }
+
+    var zone: TimeZone { location?.timeZone ?? .gmt }
+
+    var today: String { TodayModel.serviceDate(at: now(), in: zone) }
+
+    var gaps: [BookingRules.Gap] {
+        guard let rules, let location else { return [] }
+        return rules.gaps(at: location)
+    }
+
+    func isClosed(_ day: String) -> Bool {
+        location?.hours.allSatisfy { $0.weekday != BookingDates.weekday(of: day) } ?? false
+    }
+
+    private func edit(_ petId: String, _ change: (inout PetBooking) -> Void) {
+        guard let index = pets.firstIndex(where: { $0.id == petId }) else { return }
+        change(&pets[index])
+    }
+
+    /// What went wrong. A session that ended closes the app.
+    private func noted(_ failure: APIFailure) -> APIFailure {
+        if failure == .signedOut { session.expire() }
+        return failure
+    }
+}

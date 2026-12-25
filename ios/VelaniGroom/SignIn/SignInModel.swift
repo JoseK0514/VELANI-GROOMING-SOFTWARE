@@ -153,7 +153,7 @@ extension SignInModel.Problem {
         case .tooManyTries: self = .tooManyTries
         case .invalid: self = .emailRefused
         case .wait(let seconds): self = .wait(minutes: seconds.map { max(1, Int((Double($0) / 60).rounded(.up))) })
-        case .noAnswer, .signedOut, .conflict, .notFound, .moved, .refused, .unexpected: self = .noAnswer
+        case .noAnswer, .signedOut, .conflict, .notFound, .moved, .refused, .booking, .unexpected: self = .noAnswer
         }
     }
 }

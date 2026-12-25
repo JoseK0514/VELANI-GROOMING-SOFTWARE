@@ -53,8 +53,8 @@ final class VisitModel {
     let visitId: String
     let salon: Membership
 
-    @ObservationIgnored private let session: Session
-    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored let session: Session
+    @ObservationIgnored let now: () -> Date
     /// Tells Today that the visit moved, so its list is right the moment the person goes back.
     @ObservationIgnored private let onChange: (DayVisit) -> Void
     /// The last try that did not go through, kept to send again as it was.
@@ -197,6 +197,13 @@ final class VisitModel {
                 return .notSaved
             }
         }
+    }
+
+    /// Shows the visit as the server last described it, after a booking change saved elsewhere.
+    func take(_ fresh: VisitDetail) {
+        show(fresh)
+        failure = nil
+        saves += 1
     }
 
     private func show(_ fresh: VisitDetail) {

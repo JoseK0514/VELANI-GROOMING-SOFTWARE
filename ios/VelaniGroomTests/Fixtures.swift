@@ -50,6 +50,7 @@ enum Fixture {
     static func session(
         _ account: ScriptedAccount,
         salon: any SalonAPI = NoSalon(),
+        desk: Desk = Desk(),
         token: String? = "stored-token",
         signedIn: Bool = true
     ) -> (Session, MemoryTokenStore) {
@@ -57,6 +58,7 @@ enum Fixture {
         let session = Session(
             account: account,
             salon: salon,
+            desk: desk,
             tokens: tokens,
             defaults: defaults(),
             phase: signedIn ? .signedIn(account.person) : .signedOut
