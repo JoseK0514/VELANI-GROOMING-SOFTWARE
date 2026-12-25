@@ -634,6 +634,9 @@ function Problem({ text, id }: { text?: string; id?: string }) {
   );
 }
 
+/** As wide as the digits typed, so the dollar sign stays beside the amount. A dot or a comma takes half the room of a digit. */
+const widthOf = (amount: string) => `${amount.length - 0.5 * (amount.match(/[.,]/g)?.length ?? 0) + 0.1}ch`;
+
 /** An amount of money typed on one line. */
 function AmountRow({
   label,
@@ -663,8 +666,7 @@ function AmountRow({
           enterKeyHint="done"
           value={value}
           placeholder={placeholder}
-          // As wide as its digits, so the dollar sign stays beside the amount.
-          style={{ width: `${(value || placeholder || "0").length + 0.25}ch` }}
+          style={{ width: widthOf(value || placeholder || "0") }}
           maxLength={12}
           aria-invalid={problem !== undefined}
           aria-describedby={`${id}-problem`}

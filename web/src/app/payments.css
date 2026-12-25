@@ -131,6 +131,12 @@
 .money-said {
   margin-top: var(--space-12);
 }
+/* A card cuts what leaves its edge, so the ring is drawn inside the row. */
+.money-form .card :focus-visible,
+.money-row:focus-visible {
+  outline-offset: -2px;
+}
+
 .money-link {
   align-self: flex-start;
   text-align: left;
