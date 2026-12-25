@@ -191,6 +191,7 @@ struct SheetPage<Content: View>: View {
     var canAct = true
     var working: String?
     var notice: Notice?
+    var info: ScreenInfo?
     let onAct: () -> Void
     let content: Content
 
@@ -203,6 +204,7 @@ struct SheetPage<Content: View>: View {
         canAct: Bool = true,
         working: String? = nil,
         notice: Notice? = nil,
+        info: ScreenInfo? = nil,
         onAct: @escaping () -> Void,
         @ViewBuilder content: () -> Content
     ) {
@@ -212,6 +214,7 @@ struct SheetPage<Content: View>: View {
         self.canAct = canAct
         self.working = working
         self.notice = notice
+        self.info = info
         self.onAct = onAct
         self.content = content()
     }
@@ -251,6 +254,9 @@ struct SheetPage<Content: View>: View {
                     Button("Cancel") { dismiss() }
                         .tint(Palette.accentText.color)
                         .disabled(working != nil)
+                }
+                if let info {
+                    ToolbarItem(placement: .primaryAction) { InfoButton(info) }
                 }
             }
         }
