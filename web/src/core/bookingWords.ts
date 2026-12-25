@@ -3,7 +3,7 @@ import { endOf, startOf } from "./booking";
 import type { BookingRefusal } from "./bookingRefusals";
 import type { BookingModel, PetBooking } from "./bookingModel";
 import type { ChangeTrouble, ChangeWork } from "./changesModel";
-import { clock, dateLine, price, timeWindow } from "./dayWords";
+import { clock, dateLine, timeWindow } from "./dayWords";
 import type { Failure } from "./failure";
 import type { DayVisit } from "./salon";
 import { type Notice, refusalText } from "./stepWords";
@@ -38,13 +38,24 @@ export const dropOffTime = (from: Date, to: Date, zone: string): string =>
 
 export const timeOf = (dropOff: DropOff, zone: string): string => dropOffTime(startOf(dropOff), endOf(dropOff), zone);
 
+/** A time that follows a word, such as "Book for 3:30 PM". */
+const spokenTime = (dropOff: DropOff, zone: string): string => (dropOff.kind === "exact" ? clock(dropOff.at, zone) : timeOf(dropOff, zone));
+
 /** "Thursday, December 24, 9:00 AM with Kiara Vega" */
 export function whenAndWho(visit: DayVisit, zone: string): string {
   const when = `${dateLine(visit.dropOffFrom, zone)}, ${dropOffTime(visit.dropOffFrom, visit.dropOffTo, zone)}`;
   return visit.groomer ? t("%@ with %@", when, visit.groomer.name) : when;
 }
 
-export const estimate = (fromCents: number, toCents: number, minutes: number): string => t("%@, about %lld minutes", price(fromCents, toCents), minutes);
+/** "About 2 hours", or "About 1 hour 30 minutes". Past an hour, to the nearest quarter of one. */
+export function duration(minutes: number): string {
+  const step = minutes < 58 ? 5 : 15;
+  const whole = Math.max(step, Math.round(minutes / step) * step);
+  const rest = whole % 60;
+  if (whole < 60) return t("About %lld minutes", whole);
+  const hours = t("%lld hours", Math.floor(whole / 60));
+  return rest === 0 ? t("About %@", hours) : t("About %@ %lld minutes", hours, rest);
+}
 
 // ── What is missing ─────────────────────────────────────────────────────────
 
@@ -147,7 +158,12 @@ export function unread(failure: Failure): Notice {
 export function sendTitle(model: BookingModel): string {
   const waiting = model.pets.filter((entry) => !entry.saved);
   if (model.pets.length > 0 && waiting.length === 0) return t("Check in");
-  if (model.purpose === "walkIn") return t("Book and check in");
+  const later = waiting.filter((entry) => entry.choice?.isLater);
+  const [only] = later;
+  if (only?.choice && waiting.length === 1) return t("Book for %@", spokenTime(only.choice.dropOff, model.zone));
+  if (model.purpose === "walkIn" && later.length === 0 && !model.isForLater) return t("Book and check in");
+  // Some of them stay and some come back later.
+  if (later.length > 0 && later.length < waiting.length) return t("Book %lld pets, check in %lld", waiting.length, waiting.length - later.length);
   return waiting.length > 1 ? t("Book %lld pets", waiting.length) : t("Book");
 }
 

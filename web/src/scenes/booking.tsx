@@ -62,7 +62,7 @@ function calendar({ path = "/calendar", start, ...rest }: Setting & { path?: str
 }
 
 /** A booking, taken as far as `steps` goes. */
-interface BookingScene extends Setting {
+export interface BookingScene extends Setting {
   start?: BookingStart;
   steps?: (model: BookingModel, booking: ScriptedBooking, made: World) => Promise<void>;
 }
@@ -82,7 +82,7 @@ function Booking({ start, steps, ...rest }: BookingScene) {
     </Shell>
   );
 }
-const booking = (scene: BookingScene): ReactNode => <Booking {...scene} />;
+export const booking = (scene: BookingScene): ReactNode => <Booking {...scene} />;
 
 const deskOnly: Membership = { ...sample.owner, memberId: sample.andres.id, roles: { owner: false, frontDesk: true, groomer: false } };
 const forRivera: BookingStart = { customerId: book.rivera.id };
@@ -99,8 +99,8 @@ async function bothPets(model: BookingModel): Promise<void> {
   model.chooseTime(canela.id, { groomer: { id: sample.kiara.id, name: sample.kiara.name }, dropOff: book.window(book.friday) });
 }
 
-const forMax: BookingStart = { customerId: book.santiagoOnly.id, petId: "scene-pet-max" };
-async function maxOnly(model: BookingModel): Promise<void> {
+export const forMax: BookingStart = { customerId: book.santiagoOnly.id, petId: "scene-pet-max" };
+export async function maxOnly(model: BookingModel): Promise<void> {
   await model.toggleService("scene-pet-max", "scene-groom");
   if (model.purpose === "appointment") model.chooseTime("scene-pet-max", { groomer: { id: sample.kiara.id, name: sample.kiara.name }, dropOff: book.exact(book.friday, 9, 30) });
 }

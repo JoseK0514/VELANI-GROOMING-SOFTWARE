@@ -1,4 +1,8 @@
 {
+  "%lld hours": {
+    "one": "%lld hour",
+    "other": "%lld hours"
+  },
   "%lld minutes": {
     "one": "%lld minute",
     "other": "%lld minutes"

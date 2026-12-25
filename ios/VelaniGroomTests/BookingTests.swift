@@ -50,9 +50,9 @@ private struct Booking {
     }
 
     /// Max stands at the counter a few minutes after nine.
-    static func maxIsHere(script: ScriptedBooking.Script = F.script()) async -> Booking {
+    static func maxIsHere(script: ScriptedBooking.Script = F.script(), minutes: Double = 7) async -> Booking {
         let made = await Booking(.init(purpose: .walkIn), script: script)
-        made.clock.now = Fixture.morning.addingTimeInterval(7 * 60)
+        made.clock.now = Fixture.morning.addingTimeInterval(minutes * 60)
         await made.model.choose(F.rivera)
         await made.model.toggle(F.max)
         await made.model.toggleService("s-1", for: F.max.id)
@@ -318,11 +318,106 @@ struct WalkInTests {
         #expect(b.booking.bookings.first?.visit.dropOff == F.window(F.thursday))
     }
 
-    @Test("Offers nobody when no groomer has a place soon")
-    func nobody() async {
-        let b = await Booking.maxIsHere(script: F.script { $0.dropOffs = { [F.exact($0, 13)] } })
+    @Test("Offers the next times today when nobody is free, the nearest first and at most five")
+    func laterToday() async throws {
+        let b = await Booking.maxIsHere(
+            script: F.script { $0.dropOffs = { [F.window($0), F.exact($0, 15), F.exact($0, 13), F.exact($0, 14)] } },
+            minutes: 150
+        )
+        let open = try #require(b.model.entry(F.max.id)?.open)
+        #expect(b.model.hereNow(open).isEmpty)
         #expect(b.model.entry(F.max.id)?.choice == nil)
         #expect(!b.model.canSend)
+        #expect(!b.model.needsAnotherDay)
+        #expect(b.model.laterToday(open) == [
+            TimeChoice(groomer: F.sonia, dropOff: F.exact(F.thursday, 13), isLater: true),
+            TimeChoice(groomer: F.kiara, dropOff: F.exact(F.thursday, 13), isLater: true),
+            TimeChoice(groomer: F.sonia, dropOff: F.exact(F.thursday, 14), isLater: true),
+            TimeChoice(groomer: F.kiara, dropOff: F.exact(F.thursday, 14), isLater: true),
+            TimeChoice(groomer: F.sonia, dropOff: F.exact(F.thursday, 15), isLater: true),
+        ])
+    }
+
+    @Test("A window that opens hours from now is for later, not for now")
+    func laterWindow() async throws {
+        let afternoon = DropOff.window(id: "w-2", from: F.at(F.thursday, 13), to: F.at(F.thursday, 15))
+        let b = await Booking.maxIsHere(script: F.script { $0.dropOffs = { _ in [afternoon] } })
+        let open = try #require(b.model.entry(F.max.id)?.open)
+        #expect(b.model.hereNow(open).isEmpty)
+        #expect(b.model.laterToday(open).map(\.dropOff) == [afternoon, afternoon])
+    }
+
+    @Test("Books a later time today and does not check the pet in, even when it is sent close to that time")
+    func comesBack() async throws {
+        let b = await Booking.maxIsHere(script: F.script { $0.dropOffs = { [F.exact($0, 13)] } })
+        #expect(b.model.sendTitle == String(localized: "Book"))
+        let open = try #require(b.model.entry(F.max.id)?.open)
+        b.model.chooseTime(try #require(b.model.laterToday(open).first), for: F.max.id)
+        #expect(b.model.sendTitle == String(localized: "Book for \(DayWords.clock(F.at(F.thursday, 13), in: b.model.zone))"))
+        b.clock.now = F.at(F.thursday, 12, 45)
+        await b.model.send()
+        #expect(b.booking.bookings.first?.visit.serviceDate == F.thursday)
+        #expect(b.booking.bookings.first?.visit.dropOff == F.exact(F.thursday, 13))
+        #expect(b.salon.received.isEmpty)
+        #expect(b.model.isDone)
+        #expect(b.model.entry(F.max.id)?.saved?.visit.status == .scheduled)
+    }
+
+    @Test("With one pet that stays and one that comes back, says so and checks in only the first")
+    func oneStays() async {
+        let b = await Booking.maxIsHere()
+        await b.model.toggle(F.coco)
+        await b.model.toggleService("s-1", for: F.coco.id)
+        b.model.chooseTime(TimeChoice(groomer: F.kiara, dropOff: F.exact(F.thursday, 13), isLater: true), for: F.coco.id)
+        #expect(b.model.sendTitle == String(localized: "Book \(2) pets, check in \(1)"))
+        await b.model.send()
+        #expect(b.salon.received.map(\.visitId) == [b.model.entry(F.max.id)?.visitId])
+        #expect(b.model.isDone)
+    }
+
+    @Test("With no time left today, goes on to the next open day and keeps what was chosen")
+    func dayFull() async {
+        let b = await Booking.maxIsHere(script: F.script { $0.dropOffs = { $0 == F.thursday ? [] : [F.exact($0, 9, 30)] } })
+        #expect(b.model.needsAnotherDay)
+        await b.model.chooseAnotherDay()
+        #expect(b.model.purpose == .appointment)
+        #expect(b.model.day == F.friday)
+        #expect(!b.model.needsAnotherDay)
+        #expect(b.model.household?.id == F.rivera.id)
+        #expect(b.model.entry(F.max.id)?.services == ["s-1"])
+        #expect(b.model.entry(F.max.id)?.choice == nil)
+        b.model.chooseTime(TimeChoice(groomer: F.kiara, dropOff: F.exact(F.friday, 9, 30)), for: F.max.id)
+        #expect(b.model.sendTitle == String(localized: "Book"))
+        await b.model.send()
+        #expect(b.booking.bookings.first?.visit.serviceDate == F.friday)
+        #expect(b.booking.bookings.first?.visit.dropOff == F.exact(F.friday, 9, 30))
+        #expect(b.model.isDone)
+    }
+
+    @Test("On a closed day, goes on to the next day the salon opens")
+    func closed() async {
+        // Sunday. The salon opens again on Tuesday.
+        let b = await Booking(.init(purpose: .walkIn))
+        b.clock.now = F.at("2026-12-27", 10)
+        await b.model.load()
+        await b.model.choose(F.rivera)
+        await b.model.toggle(F.max)
+        await b.model.toggleService("s-1", for: F.max.id)
+        #expect(b.model.needsAnotherDay)
+        await b.model.chooseAnotherDay()
+        #expect(b.model.day == "2026-12-29")
+    }
+
+    @Test("A pet whose check-in failed is still checked in after another one moves to another day")
+    func stillHere() async {
+        let b = await Booking.maxIsHere()
+        b.salon.fail(.apply, with: .offline)
+        await b.model.send()
+        b.salon.succeed(.apply)
+        await b.model.chooseAnotherDay()
+        #expect(b.model.sendTitle == String(localized: "Check in"))
+        await b.model.send()
+        #expect(b.model.entry(F.max.id)?.saved?.visit.status == .checkedIn)
     }
 
     @Test("Says the pet is booked when the check-in fails, and sends only the check-in again")
@@ -351,5 +446,19 @@ struct WalkInTests {
         await b.model.send()
         #expect(b.model.isDone)
         #expect(b.model.entry(F.max.id)?.wasSavedBefore == false)
+    }
+}
+
+@Suite("How long it takes")
+struct DurationTests {
+    @Test("To the nearest five minutes, and past an hour to the nearest quarter of one", arguments: [
+        (30, 0, 30), (44, 0, 45), (60, 1, 0), (90, 1, 30), (100, 1, 45), (120, 2, 0), (150, 2, 30),
+    ])
+    func words(minutes: Int, hours: Int, rest: Int) {
+        let whole = String(localized: "\(hours) hours")
+        let expected = hours == 0
+            ? String(localized: "About \(rest) minutes")
+            : rest == 0 ? String(localized: "About \(whole)") : String(localized: "About \(whole) \(rest) minutes")
+        #expect(BookingWords.duration(minutes) == expected)
     }
 }

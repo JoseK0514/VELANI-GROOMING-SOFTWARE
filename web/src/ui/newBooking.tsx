@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { Membership } from "@/core/account";
-import { BookingModel, type BookingPurpose, type PetBooking } from "@/core/bookingModel";
-import { dropOffTime, estimate, petTrouble, readTrouble, sendingLine, sendTitle, timeOf, unread, whenAndWho } from "@/core/bookingWords";
+import { BookingModel, type BookingPurpose, type PetBooking, type TimeChoice } from "@/core/bookingModel";
+import { dropOffTime, duration, petTrouble, readTrouble, sendingLine, sendTitle, timeOf, unread, whenAndWho } from "@/core/bookingWords";
 import { addDays, weekOf } from "@/core/bookingDates";
-import type { Household, HouseholdPet } from "@/core/booking";
+import { type Household, type HouseholdPet, startOf } from "@/core/booking";
 import type { ClientRow, PetRow } from "@/core/clients";
-import { dateLine, money, phone, price } from "@/core/dayWords";
+import { dateLine, money, phone, price, time } from "@/core/dayWords";
 import type { DayVisit } from "@/core/salon";
 import { nameIn } from "@/core/salon";
 import type { Session } from "@/core/session";
@@ -50,7 +50,7 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
   const body = useRef<HTMLDivElement>(null);
   useSteadyEnd(body);
   const language = currentLanguage();
-  const zone = model.location?.timeZone ?? "UTC";
+  const { zone } = model;
   const walkIn = model.purpose === "walkIn";
 
   useEffect(() => {
@@ -81,19 +81,32 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
     body.current?.querySelector(`[data-times="${refused}"]`)?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   }, [refused, model.working]);
 
-  const send = () => (model.isDone ? close() : void model.send());
+  // The days take the place of the groomers, so reading goes on there.
+  const cameForNow = useRef(walkIn);
+  useEffect(() => {
+    if (walkIn || !cameForNow.current) return;
+    cameForNow.current = false;
+    const days = body.current?.querySelector<HTMLElement>('[data-part="day"]');
+    days?.focus({ preventScroll: true });
+    days?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [walkIn]);
+
+  const { needsAnotherDay } = model;
+  const send = () => (model.isDone ? close() : needsAnotherDay ? void model.chooseAnotherDay() : void model.send());
   // The same booking can go again after a failure. After a refusal it is a new one.
   const retry = trouble !== undefined && model.pets.every((entry) => entry.trouble?.kind !== "booking");
-  const done = walkIn ? t("Booked and checked in") : booked.length > 1 ? t("Appointments booked") : t("Appointment booked");
-  const title = model.isDone ? done : walkIn ? t("Book and check in") : t("New appointment");
+  const next = needsAnotherDay ? t("Choose another day") : retry ? t("Try again") : sendTitle(model);
+  const arrived = booked.filter((visit) => visit.status !== "scheduled");
+  const done = arrived.length > 0 && arrived.length === booked.length ? t("Booked and checked in") : booked.length > 1 ? t("Appointments booked") : t("Appointment booked");
+  const title = model.isDone ? done : walkIn && !model.isForLater ? t("Book and check in") : t("New appointment");
   const ready = model.household !== undefined && !model.failure && model.gaps.length === 0;
 
   return (
     <>
       <Sheet
         title={title}
-        action={model.isDone ? t("Close") : ready ? (retry ? t("Try again") : sendTitle(model)) : ""}
-        canAct={model.isDone || model.canSend}
+        action={model.isDone ? t("Close") : ready ? next : ""}
+        canAct={model.isDone || needsAnotherDay || model.canSend}
         working={sendingLine(model)}
         notice={trouble}
         onAct={send}
@@ -330,16 +343,30 @@ function Services({ model, entry, language }: { model: BookingModel; entry: PetB
               onToggle={() => void model.toggleService(pet.id, service.id)}
             />
           ))}
+          {entry.services.length > 0 && !entry.readFailure ? <Total entry={entry} /> : null}
         </div>
       )}
     </section>
   );
 }
 
+/** What the chosen services come to, and how long they take. It keeps its place while the server works it out. */
+function Total({ entry: { open, isReading } }: { entry: PetBooking }) {
+  return (
+    <div className={`total quote${isReading ? " reading" : ""}`} aria-live="polite" aria-busy={isReading}>
+      <span>{t("Total")}</span>
+      <span className="total-side">
+        {open ? price(open.price.fromCents, open.price.toCents) : "\u00a0"}
+        <span className="quiet">{open ? duration(open.minutes) : "\u00a0"}</span>
+      </span>
+    </div>
+  );
+}
+
 function WhichDay({ model }: { model: BookingModel }) {
   const day = model.day ?? model.today;
   return (
-    <section className="group">
+    <section className="group which-day" data-part="day" tabIndex={-1} aria-label={t("Day")}>
       <GroupTitle title={t("Day")} />
       <Days
         days={weekOf(day)}
@@ -365,7 +392,6 @@ function WhichTime({ model, entry, zone }: { model: BookingModel; entry: PetBook
   return (
     <section className="group" data-times={pet.id}>
       <GroupTitle title={about(model, t("Drop-off"), t("Drop-off for %@", pet.name))} />
-      <p className="group-note numbers quote-line">{open ? estimate(open.price.fromCents, open.price.toCents, open.minutes) : null}</p>
       {entry.readFailure ? (
         <Unread notice={readTrouble(entry.readFailure)} onRetry={() => void model.readTimes(pet.id)} />
       ) : (
@@ -384,25 +410,24 @@ function WhichTime({ model, entry, zone }: { model: BookingModel; entry: PetBook
   );
 }
 
-/** For a pet that is already here: only who can take it now. */
+/** For a pet that is already here: who can take it now or, when nobody can, the next times today. */
 function WhoIsFree({ model, entry, zone }: { model: BookingModel; entry: PetBooking; zone: string }) {
   const { pet, open } = entry;
   const free = open ? model.hereNow(open) : [];
+  const later = open && free.length === 0 ? model.laterToday(open) : [];
+  const idOf = ({ groomer, dropOff }: TimeChoice) => `${groomer.id}/${startOf(dropOff).getTime()}`;
   return (
     <section className="group" data-times={pet.id}>
       <GroupTitle title={about(model, t("Groomer"), t("Groomer for %@", pet.name))} />
-      <p className="group-note numbers quote-line">{open ? estimate(open.price.fromCents, open.price.toCents, open.minutes) : null}</p>
       {entry.readFailure ? (
         <Unread notice={readTrouble(entry.readFailure)} onRetry={() => void model.readTimes(pet.id)} />
       ) : !open ? (
         <div className="card wait-card">
           <WorkingLine>{t("Looking for a groomer with a place")}</WorkingLine>
         </div>
-      ) : free.length === 0 ? (
-        <p className="group-note">
-          {model.day && model.isClosed(model.day) ? t("The salon is closed today.") : t("No groomer has a place right now. Book a later time in the calendar.")}
-        </p>
-      ) : (
+      ) : model.isClosed(model.today) || (free.length === 0 && later.length === 0) ? (
+        <p className="card card-line">{model.isClosed(model.today) ? t("The salon is closed today.") : t("No one has an open time left today.")}</p>
+      ) : free.length > 0 ? (
         <div className={entry.isReading ? "reading" : undefined}>
           <PickGroup
             label={t("Who has a place now")}
@@ -411,6 +436,20 @@ function WhoIsFree({ model, entry, zone }: { model: BookingModel; entry: PetBook
             chosen={entry.choice?.groomer.id}
             onChoose={(id) => {
               const choice = free.find((one) => one.groomer.id === id);
+              if (choice) model.chooseTime(pet.id, choice);
+            }}
+          />
+        </div>
+      ) : (
+        <div className={entry.isReading ? "reading" : undefined}>
+          <PickGroup
+            label={t("The next open times today")}
+            hidesLabel
+            line={t("No one is free right now")}
+            options={later.map((choice) => ({ id: idOf(choice), title: timeOf(choice.dropOff, zone), value: choice.groomer.name }))}
+            chosen={entry.choice && idOf(entry.choice)}
+            onChoose={(id) => {
+              const choice = later.find((one) => idOf(one) === id);
               if (choice) model.chooseTime(pet.id, choice);
             }}
           />
@@ -449,12 +488,15 @@ function Deposit({ model }: { model: BookingModel }) {
 /** Everything the server saved, one card for each pet. */
 function Confirmed({ model, zone }: { model: BookingModel; zone: string }) {
   const saved = model.pets.flatMap((entry) => (entry.saved ? [{ ...entry, saved: entry.saved }] : []));
+  // The title says it for all of them, unless only some stayed.
+  const someStayed = new Set(saved.map((entry) => entry.isHere === true)).size > 1;
   return (
     <div className="booked-pets" role="status">
       {saved.map(({ pet, saved: detail, wasSavedBefore }) => (
         <section className="group" key={pet.id}>
           <h3>{pet.name}</h3>
           <dl className="card">
+            {someStayed && detail.visit.status !== "scheduled" ? <Fact label={t("Checked in")} value={time(detail.visit.statusSince, zone)} /> : null}
             <Fact label={t("Day")} value={dateLine(detail.visit.dropOffFrom, zone)} />
             <Fact label={t("Drop-off")} value={dropOffTime(detail.visit.dropOffFrom, detail.visit.dropOffTo, zone)} />
             <Fact label={t("Groomer")} value={detail.visit.groomer?.name ?? t("No groomer")} />

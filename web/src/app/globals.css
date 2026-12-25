@@ -821,6 +821,12 @@ a.row:active {
   font-variant-numeric: tabular-nums;
 }
 
+/* A sentence as a row of a card. */
+.card-line {
+  padding: var(--space-12) var(--space-16);
+  color: var(--secondary);
+}
+
 /* The one main step, with what went wrong above it. */
 
 .action-bar {

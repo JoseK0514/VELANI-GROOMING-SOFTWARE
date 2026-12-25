@@ -1,0 +1,6 @@
+deskNobodyFree
+deskLaterChosen
+deskLaterBooked
+deskDayFull
+deskClosedToday
+deskAnotherDay

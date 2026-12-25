@@ -50,9 +50,19 @@ enum BookingWords {
         return String(localized: "\(when) with \(groomer)")
     }
 
-    static func estimate(_ open: OpenTimes) -> String {
-        let price = DayWords.price(from: open.price.fromCents, to: open.price.toCents)
-        return String(localized: "\(price), about \(open.minutes) minutes")
+    /// A time that follows a word, such as "Book for 3:30 PM".
+    static func spokenTime(_ dropOff: DropOff, in zone: TimeZone) -> String {
+        dropOff.isWindow ? time(dropOff, in: zone) : DayWords.clock(dropOff.start, in: zone)
+    }
+
+    /// "About 2 hours", or "About 1 hour 30 minutes". Past an hour, to the nearest quarter of one.
+    static func duration(_ minutes: Int) -> String {
+        let step = minutes < 58 ? 5 : 15
+        let whole = max(step, (minutes + step / 2) / step * step)
+        guard whole >= 60 else { return String(localized: "About \(whole) minutes") }
+        let hours = String(localized: "\(whole / 60) hours")
+        let rest = whole % 60
+        return rest == 0 ? String(localized: "About \(hours)") : String(localized: "About \(hours) \(rest) minutes")
     }
 
     static func placesLeft(_ count: Int) -> String {
@@ -153,10 +163,18 @@ extension PetBooking {
 extension BookingModel {
     /// The button that sends the booking.
     var sendTitle: String {
-        let waiting = pets.count { $0.saved == nil }
-        if !pets.isEmpty && waiting == 0 { return String(localized: "Check in") }
-        if purpose == .walkIn { return String(localized: "Book and check in") }
-        return waiting > 1 ? String(localized: "Book \(waiting) pets") : String(localized: "Book")
+        let waiting = pets.filter { $0.saved == nil }
+        if !pets.isEmpty && waiting.isEmpty { return String(localized: "Check in") }
+        let later = waiting.compactMap(\.choice).filter(\.isLater)
+        if waiting.count == 1, let only = later.first {
+            return String(localized: "Book for \(BookingWords.spokenTime(only.dropOff, in: zone))")
+        }
+        if purpose == .walkIn && later.isEmpty && !isForLater { return String(localized: "Book and check in") }
+        // Some of them stay and some come back later.
+        if !later.isEmpty && later.count < waiting.count {
+            return String(localized: "Book \(waiting.count) pets, check in \(waiting.count - later.count)")
+        }
+        return waiting.count > 1 ? String(localized: "Book \(waiting.count) pets") : String(localized: "Book")
     }
 
     var sendingLine: String? {

@@ -19,6 +19,25 @@ struct PartNote: View {
     }
 }
 
+/// A sentence as a row of a card.
+struct CardLine: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.body)
+            .foregroundStyle(Palette.secondaryText.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Metrics.space16)
+            .padding(.vertical, Metrics.space12)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+    }
+}
+
 /// A card that holds the place of one still being read.
 struct WaitingCard: View {
     let title: LocalizedStringKey

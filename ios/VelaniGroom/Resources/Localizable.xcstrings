@@ -405,16 +405,6 @@
         }
       }
     },
-    "%@, about %lld minutes" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, unos %2$lld minutos"
-          }
-        }
-      }
-    },
     "%@, from" : {
       "localizations" : {
         "es" : {
@@ -461,6 +451,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@. Mascotas reservadas: %2$lld."
+          }
+        }
+      }
+    },
+    "%lld hours" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hours"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hora"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld horas"
+                }
+              }
+            }
           }
         }
       }
@@ -780,7 +810,27 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Datos de %@"
+            "value" : "Cerca de %@"
+          }
+        }
+      }
+    },
+    "About %@ %lld minutes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca de %1$@ y %2$lld minutos"
+          }
+        }
+      }
+    },
+    "About %lld minutes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca de %lld minutos"
           }
         }
       }
@@ -1805,12 +1855,32 @@
         }
       }
     },
+    "Book %lld pets, check in %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservar para %1$lld y registrar llegada de %2$lld"
+          }
+        }
+      }
+    },
     "Book and check in" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reservar y registrar llegada"
+          }
+        }
+      }
+    },
+    "Book for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservar para %@"
           }
         }
       }
@@ -2381,6 +2451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elija un salón"
+          }
+        }
+      }
+    },
+    "Choose another day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir otro día"
           }
         }
       }
@@ -3121,6 +3201,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ventanas de llegada, pero no hay ninguna"
+          }
+        }
+      }
+    },
+    "Each client takes a window or a time. A pet can walk in at any hour you are open." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada cliente escoge una ventana o una hora. Una mascota puede llegar sin cita a cualquier hora en que el salón esté abierto."
           }
         }
       }
@@ -5325,16 +5415,6 @@
         }
       }
     },
-    "No groomer has a place right now. Book a later time in the calendar." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ningún groomer tiene espacio ahora. Reserve una hora más tarde en el calendario."
-          }
-        }
-      }
-    },
     "No groomer has an open time this day. Choose another day." : {
       "localizations" : {
         "es" : {
@@ -5451,6 +5531,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todavía no hay notas."
+          }
+        }
+      }
+    },
+    "No one has an open time left today." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no quedan horas disponibles hoy."
+          }
+        }
+      }
+    },
+    "No one is free right now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nadie disponible ahora"
           }
         }
       }

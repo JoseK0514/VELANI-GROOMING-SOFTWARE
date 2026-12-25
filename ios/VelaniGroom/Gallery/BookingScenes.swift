@@ -129,13 +129,13 @@ enum BookingScenes {
 
     // MARK: A salon with a calendar
 
-    private struct Made {
+    struct Made {
         let session: Session
         let booking: ScriptedBooking
         let salon: ScriptedSalon
     }
 
-    private static func script(_ edit: (inout ScriptedBooking.Script) -> Void = { _ in }) -> ScriptedBooking.Script {
+    static func script(_ edit: (inout ScriptedBooking.Script) -> Void = { _ in }) -> ScriptedBooking.Script {
         var script = ScriptedBooking.Script(
             rules: S.rules,
             households: S.households,
@@ -192,18 +192,19 @@ enum BookingScenes {
 
     private static let forRivera = BookingModel.Start(customerId: S.rivera.id)
     private static let forMax = BookingModel.Start(customerId: S.santiago.id, petId: "scene-pet-max")
-    private static let maxIsHere = BookingModel.Start(purpose: .walkIn, customerId: S.santiago.id, petId: "scene-pet-max")
+    static let maxIsHere = BookingModel.Start(purpose: .walkIn, customerId: S.santiago.id, petId: "scene-pet-max")
 
-    private static func booking(
+    static func booking(
         _ start: BookingModel.Start = .init(),
         as salon: Membership = DebugScene.ownerSalon,
         _ script: ScriptedBooking.Script = script(),
+        now: Date = S.now,
         steps: @escaping @MainActor (BookingModel, Made) async -> Void = { _, _ in }
     ) -> AnyView {
         let made = make(script, as: salon)
         var start = start
         start.day = S.friday
-        let model = BookingModel(session: made.session, salon: salon, start: start, now: { S.now }, pause: {})
+        let model = BookingModel(session: made.session, salon: salon, start: start, now: { now }, pause: {})
         return AnyView(
             InTab { CalendarView(session: made.session, salon: salon, model: calendarModel(made, salon)) }
                 .sheet(isPresented: .constant(true)) {
@@ -226,7 +227,7 @@ enum BookingScenes {
         model.chooseTime(TimeChoice(groomer: S.kiara, dropOff: S.window(S.friday)), for: S.canela.id)
     }
 
-    private static func maxOnly(_ model: BookingModel) async {
+    static func maxOnly(_ model: BookingModel) async {
         await model.toggleService("scene-groom", for: "scene-pet-max")
         if model.purpose == .appointment {
             model.chooseTime(TimeChoice(groomer: S.kiara, dropOff: S.exact(S.friday, 9, 30)), for: "scene-pet-max")
