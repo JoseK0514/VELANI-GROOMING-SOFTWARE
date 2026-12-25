@@ -53,7 +53,7 @@ export default async function ({ walk, open, desktop, phone }) {
     await dialog.waitFor({ state: "detached" });
     await page.getByText("Monday to Friday").waitFor();
     await backToToday(page);
-    await page.getByRole("button", { name: /^Set your hours.*Done/ }).waitFor();
+    await page.getByRole("button", { name: /^Set your hours.*Finished/ }).waitFor();
   });
 
   await walk("setup: a service cannot be added without a price", desktop, async (page) => {
@@ -81,7 +81,7 @@ export default async function ({ walk, open, desktop, phone }) {
     await page.getByRole("dialog").waitFor({ state: "detached" });
     await backToToday(page);
     await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
-    await page.getByRole("button", { name: /^Say who grooms.*Done/ }).waitFor();
+    await page.getByRole("button", { name: /^Say who grooms.*Finished/ }).waitFor();
     const gone = page.getByText("Before your first booking").waitFor({ state: "detached" });
     const { day } = await watch(page, { day: page.getByText("No appointments today") }, () => gone, 2600);
     slides("the day under the steps", day);

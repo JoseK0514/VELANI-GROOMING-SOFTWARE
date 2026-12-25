@@ -3385,6 +3385,16 @@
         }
       }
     },
+    "Finished" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminado"
+          }
+        }
+      }
+    },
     "First and last name" : {
       "localizations" : {
         "es" : {

@@ -55,7 +55,7 @@ struct SetupPage<Content: View, Foot: View>: View {
             .frame(maxWidth: 640, alignment: .leading)
             .padding(.horizontal, Metrics.space16)
             .padding(.top, Metrics.space8)
-            .padding(.bottom, Metrics.space24)
+            .padding(.bottom, hasFoot ? Metrics.space8 : Metrics.space24)
             .frame(maxWidth: .infinity)
             .motion(Motion.swap, value: model.book == nil)
             .motion(overtaken == nil ? Motion.noticeOut : Motion.noticeIn, value: overtaken)
@@ -64,7 +64,8 @@ struct SetupPage<Content: View, Foot: View>: View {
         .showsNotes(after: tries)
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.screen.color)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // The space keeps the field being typed in whole above the bar when the keyboard is open.
+        .safeAreaInset(edge: .bottom, spacing: hasFoot ? Metrics.space16 : 0) {
             if hasFoot, model.book != nil { foot }
         }
         .refreshable { await model.load() }

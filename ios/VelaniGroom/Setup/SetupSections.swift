@@ -131,6 +131,6 @@ private struct StepRow: View {
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(gap == nil ? Text("Done") : Text(verbatim: ""))
+        .accessibilityValue(gap == nil ? Text("Finished") : Text(verbatim: ""))
     }
 }

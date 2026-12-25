@@ -133,7 +133,7 @@ export function SetupSteps({ session, salon, router }: Omit<PlaceProps, "memory"
                   {gap ? <NotChosenIcon /> : <ChosenIcon />}
                   <span className="row-main">
                     <strong>{words.stepTitle(step)}</strong>
-                    {gap ? <StepGap gap={gap} /> : <span className="hidden-words">{t("Done")}</span>}
+                    {gap ? <StepGap gap={gap} /> : <span className="hidden-words">{t("Finished")}</span>}
                   </span>
                   <Arrow />
                 </button>
