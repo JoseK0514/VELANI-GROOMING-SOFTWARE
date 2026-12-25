@@ -351,6 +351,7 @@ struct SheetPage<Content: View>: View {
                 .padding(.bottom, action == nil ? Metrics.space16 : 0)
                 .frame(maxWidth: .infinity)
             }
+            .tellsRoom()
             .scrollDismissesKeyboard(.interactively)
             .brings(showing)
             .background(Palette.screen.color)
@@ -390,6 +391,50 @@ extension View {
     /// whole field above the bar and not only its words.
     func barAtFoot<Bar: View>(isShown: Bool = true, @ViewBuilder _ bar: () -> Bar) -> some View {
         safeAreaInset(edge: .bottom, spacing: isShown ? Metrics.space16 : 0, content: bar)
+    }
+}
+
+extension EnvironmentValues {
+    /// The height in which a page can show its content at once, over its bar and the keyboard.
+    @Entry var pageRoom = CGFloat.infinity
+}
+
+extension View {
+    /// Goes on the scroll view of a page, so a note in it knows how much of it can be seen at once.
+    func tellsRoom() -> some View {
+        modifier(TellsRoom())
+    }
+
+    /// Marks a note the page scrolls to by this `id`. Of a note that is taller than
+    /// the page has room for, the start comes into view and not the end.
+    func comesIntoView(as id: some Hashable) -> some View {
+        modifier(ComesIntoView(id: id))
+    }
+}
+
+private struct TellsRoom: ViewModifier {
+    @State private var room = CGFloat.infinity
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
+            .environment(\.pageRoom, room)
+    }
+}
+
+private struct ComesIntoView<ID: Hashable>: ViewModifier {
+    let id: ID
+    @Environment(\.pageRoom) private var room
+
+    func body(content: Content) -> some View {
+        // The page scrolls to this mark, which covers no more of the note than fits.
+        content.overlay(alignment: .top) {
+            Color.clear
+                .frame(maxHeight: max(0, room - Metrics.space16))
+                .id(id)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 

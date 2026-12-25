@@ -31,7 +31,7 @@ struct InvitationView: View {
             }
             if let notice {
                 StatusNote(.failed, notice: notice)
-                    .id(EntryPart.notice)
+                    .comesIntoView(as: EntryPart.notice)
             }
             VStack(spacing: Metrics.space8) {
                 switch model.work {

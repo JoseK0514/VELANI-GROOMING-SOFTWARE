@@ -17,10 +17,10 @@ struct PaymentForm: View {
                 if let done {
                     DoneNote(notice: done.notice(pet: draft.petName))
                         .padding(.horizontal, Metrics.space4)
+                        .comesIntoView(as: Self.saved)
                         .transition(.opacity)
                 }
             }
-            .id(Self.saved)
             if draft.dueCents > 0 {
                 payment
             }

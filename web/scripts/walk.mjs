@@ -1,7 +1,7 @@
 // Walks the scenes the way a person would, with a mouse and with a keyboard,
 // and stops at the first thing that does not behave.
 // Usage: node scripts/walk.mjs <address>
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -144,6 +144,24 @@ await walk("phone: at the largest text the places and the button stay in reach",
   }
 });
 
+await walk("phone: at the largest text no screen is wider than the page", { width: 320, height: 568 }, async (page) => {
+  const lists = new URL("scenes/", import.meta.url);
+  const scenes = readdirSync(lists).flatMap((name) => readFileSync(new URL(name, lists), "utf8").split("\n").filter(Boolean));
+  const wide = [];
+  for (const scene of scenes) {
+    await page.goto(`${address}/scenes/${scene}?lang=es`, { waitUntil: "load" });
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await page.waitForTimeout(150);
+    const over = await page.evaluate(() => {
+      // A card cuts what is too wide for it, so each one is asked too.
+      const areas = [document.documentElement, ...document.querySelectorAll(".sheet-body, .card")];
+      return Math.max(...areas.map((area) => area.scrollWidth - area.clientWidth));
+    });
+    if (over > 1) wide.push(`${scene} by ${over}px`);
+  }
+  if (wide.length > 0) throw new Error(`too wide: ${wide.join(", ")}`);
+});
+
 await walk("sign in: a full code turns the button on, and a wrong one says so", desktop, async (page) => {
   await open(page, "signInCode");
   const button = page.getByRole("button", { name: "Sign in" });
@@ -161,6 +179,15 @@ await walk("sign in: after a wrong code, typing again takes the message away and
   await page.getByLabel("Code").fill("48271936");
   // Signing in itself needs the server, so the end-to-end walk does that part.
   if (await page.getByRole("button", { name: "Sign in" }).isDisabled()) throw new Error("the button stays off with a new code");
+});
+
+await walk("sign in: a message taller than the screen is shown from its first words", { width: 320, height: 568 }, async (page) => {
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = "200%")));
+  await page.goto(`${address}/scenes/signInWrongCode?lang=es`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(300);
+  const note = await page.locator(".note.failed").boundingBox();
+  if (note.height <= 568) throw new Error("the message fits, so this checks nothing");
+  if (Math.abs(note.y) > 2) throw new Error(`the message starts at ${Math.round(note.y)}px`);
 });
 
 // Each feature keeps its own walk-throughs in scripts/walks.

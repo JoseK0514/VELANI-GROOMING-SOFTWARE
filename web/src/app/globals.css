@@ -464,14 +464,23 @@ a {
   gap: 0 var(--space-16);
   min-height: var(--target);
   padding: var(--space-12) var(--space-16);
+  container-type: inline-size;
 }
 .fact dt {
   color: var(--secondary);
 }
+/* A value beside its label is one line at the right edge. One too long for that goes under the label and starts where the label does. */
 .fact dd {
-  text-align: right;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.fact dd:has(small) {
+  text-align: right;
+}
+@container (max-width: 14rem) {
+  .fact dd:has(small) {
+    text-align: left;
+  }
 }
 .fact dd small {
   display: block;
@@ -610,14 +619,18 @@ a.row:active {
 
 .stepper {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-12);
+  justify-content: flex-end;
+  gap: var(--space-8) var(--space-12);
   min-height: var(--control);
   padding: var(--space-8) var(--space-16);
 }
+/* The amount and its buttons go under the words when those would have no room left. */
 .stepper-text {
-  flex: 1;
+  flex: 1 1 6rem;
   min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
 }
