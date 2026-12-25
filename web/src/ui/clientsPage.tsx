@@ -283,7 +283,7 @@ function ContactRow({ contact, onEdit }: { contact: ClientContact; onEdit?: () =
           {contact.phone ? (
             <>
               <a className="link" href={`tel:${contact.phone}`} aria-label={t("Call %@", contact.name)}>
-                {t("Call")} <span className="numbers">{words.phone(contact.phone)}</span>
+                <span className="numbers">{t("Call %@", words.phone(contact.phone))}</span>
               </a>
               <a className="link" href={`sms:${contact.phone}`} aria-label={t("Send %@ a text message", contact.name)}>
                 {t("Send a text message")}

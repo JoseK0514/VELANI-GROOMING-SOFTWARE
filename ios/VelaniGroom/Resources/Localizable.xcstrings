@@ -1105,16 +1105,6 @@
         }
       }
     },
-    "Call" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Llamar"
-          }
-        }
-      }
-    },
     "Call %@" : {
       "localizations" : {
         "es" : {
