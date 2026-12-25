@@ -38,6 +38,12 @@ const onSite: Status[] = ["checked_in", "in_progress", "ready"];
 const oneAppointment = (businessId: string, id: string) =>
   and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, id));
 
+/** How long after the drop-off time ends staff wait before a customer who has not come is a no-show. */
+const noShowGraceMs = 15 * 60_000;
+/** A customer can be marked as a no-show from this moment on. */
+export const noShowFrom = (record: Pick<AppointmentRecord, "dropOffTo">): Date =>
+  new Date(record.dropOffTo.getTime() + noShowGraceMs);
+
 /** An appointment is on this person's assignments. */
 const assignedTo = (memberId: string) =>
   or(eq(s.appointments.groomerId, memberId), eq(s.appointments.batherId, memberId));
@@ -94,6 +100,28 @@ export function balanceOf(accepted: Accepted | undefined, entries: PaymentRecord
   };
 }
 
+/** What is owed on each of these appointments. */
+export async function balancesOf(tx: Transaction, businessId: string, ids: string[]): Promise<Map<string, Balance>> {
+  const accepted = await tx
+    .selectDistinctOn([s.priceAcceptances.appointmentId])
+    .from(s.priceAcceptances)
+    .where(and(eq(s.priceAcceptances.businessId, businessId), among(s.priceAcceptances.appointmentId, ids)))
+    .orderBy(s.priceAcceptances.appointmentId, desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id));
+  const payments = await tx
+    .select()
+    .from(s.payments)
+    .where(and(eq(s.payments.businessId, businessId), among(s.payments.appointmentId, ids)));
+  return new Map(
+    ids.map((id) => [
+      id,
+      balanceOf(
+        accepted.find((acceptance) => acceptance.appointmentId === id),
+        payments.filter((payment) => payment.appointmentId === id),
+      ),
+    ]),
+  );
+}
+
 // ── What can be done next ───────────────────────────────────────────────────
 
 /** Each step, the operation that performs it, and the statuses it starts from. */
@@ -107,9 +135,19 @@ const steps: [NextAction, string, Status[]][] = [
   ["cancel", "cancelAppointment", ["scheduled"]],
   ["mark_no_show", "markNoShow", ["scheduled"]],
   ["reschedule", "rescheduleAppointment", ["scheduled"]],
+  ["change_services", "replaceAppointmentServices", ["scheduled"]],
+  ["return_to_grooming", "returnToGrooming", ["ready"]],
+  ["lower_price", "acceptPrice", ["ready"]],
 ];
 
-function nextActions(record: AppointmentRecord, caller: Caller, now: Date): NextAction[] {
+/** What the steps depend on besides the status: the moment, the day at the location and an accepted price. */
+interface Moment {
+  now: Date;
+  today: string;
+  priceAccepted: boolean;
+}
+
+function nextActions(record: AppointmentRecord, caller: Caller, { now, today, priceAccepted }: Moment): NextAction[] {
   const roles = [
     ...(caller.isOwner ? (["owner"] as const) : []),
     ...(caller.isFrontDesk ? (["front_desk"] as const) : []),
@@ -118,8 +156,11 @@ function nextActions(record: AppointmentRecord, caller: Caller, now: Date): Next
   return steps
     .filter(([action, operation, from]) => {
       if (!from.includes(record.status)) return false;
-      // Nobody is a no-show before their drop-off time has begun.
-      if (action === "mark_no_show" && now < record.dropOffFrom) return false;
+      // A pet arrives on the day it is booked for. On any other day the appointment is moved first.
+      if (action === "check_in" && record.serviceDate !== today) return false;
+      if (action === "mark_no_show" && now < noShowFrom(record)) return false;
+      // Once the pet is ready the price only goes down, and only an owner lowers it.
+      if (action === "lower_price" && !(caller.isOwner && priceAccepted)) return false;
       return operationRule(operation).roles.some((role) => roles.includes(role));
     })
     .map(([action]) => action);
@@ -217,7 +258,11 @@ async function related(tx: Transaction, businessId: string, records: Appointment
     .from(s.appointmentEvents)
     .where(and(eq(s.appointmentEvents.businessId, businessId), among(s.appointmentEvents.appointmentId, ids)))
     .orderBy(s.appointmentEvents.appointmentId, desc(s.appointmentEvents.recordedAt), desc(s.appointmentEvents.id));
-  return { pets, alerts, customers, staff, services, acceptances, payments, latest, now: await clockNow(tx) };
+  const today = await tx
+    .select({ locationId: s.locations.id, day: sql<string>`to_char(now() at time zone ${s.locations.timeZone}, 'YYYY-MM-DD')` })
+    .from(s.locations)
+    .where(and(eq(s.locations.businessId, businessId), among(s.locations.id, [...new Set(records.map((record) => record.locationId))])));
+  return { pets, alerts, customers, staff, services, acceptances, payments, latest, today, now: await clockNow(tx) };
 }
 
 type Related = Awaited<ReturnType<typeof related>>;
@@ -263,7 +308,11 @@ function shownRow(record: AppointmentRecord, caller: Caller, all: Related): Appo
     confirmed: record.confirmedAt !== null,
     priceAccepted: acceptances.length > 0,
     dueCents: balance.dueCents,
-    nextActions: nextActions(record, caller, all.now),
+    nextActions: nextActions(record, caller, {
+      now: all.now,
+      today: all.today.find((entry) => entry.locationId === record.locationId)!.day,
+      priceAccepted: acceptances.length > 0,
+    }),
   };
 }
 

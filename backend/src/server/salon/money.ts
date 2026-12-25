@@ -14,7 +14,8 @@ import {
   shownPayment,
   wrongStatus,
 } from "./appointments";
-import { quote, storedServices } from "./booking";
+import { loadOf, type Quoted, quote, storedServices } from "./booking";
+import { pickupOf } from "./capacity";
 import { type Caller, Flagged, invalid, salonRoute, taken } from "./scope";
 import { clockNow, noLater } from "./zone";
 
@@ -66,7 +67,12 @@ function shape(lines: NewLine[]): void {
  * surcharge costs what the catalog says. A discount or an adjustment follows
  * no rule, so it always needs an owner.
  */
-async function priced(tx: Transaction, businessId: string, appointment: AppointmentRecord, lines: NewLine[]): Promise<Line[]> {
+async function priced(
+  tx: Transaction,
+  businessId: string,
+  appointment: AppointmentRecord,
+  lines: NewLine[],
+): Promise<{ lines: Line[]; booked: Quoted[]; fresh: Quoted[] }> {
   shape(lines);
   const booked = await storedServices(tx, businessId, appointment.id);
   const added = lines.flatMap((line, index) =>
@@ -96,7 +102,7 @@ async function priced(tx: Transaction, businessId: string, appointment: Appointm
         .where(and(eq(s.surcharges.businessId, businessId), inArray(s.surcharges.id, surchargeIds)))
     : [];
 
-  return lines.map((line, index) => {
+  const labelled = lines.map((line, index): Line => {
     const base = { kind: line.kind, serviceId: null, surchargeId: null, amountCents: line.amountCents, reason: line.reason ?? null };
     if (line.serviceId !== undefined) {
       const service = [...booked, ...fresh].find((entry) => entry.serviceId === line.serviceId)!;
@@ -124,6 +130,48 @@ async function priced(tx: Transaction, businessId: string, appointment: Appointm
       ? { ...base, labelEn: "Discount", labelEs: "Descuento", outside: true }
       : { ...base, labelEn: "Adjustment", labelEs: "Ajuste", outside: true };
   });
+  return { lines: labelled, booked, fresh };
+}
+
+/**
+ * The visit is for the services on the price the customer accepted: one added
+ * at the counter joins it, and one left out leaves it. The expected pickup
+ * follows. The pet is already here, so the limits are not checked again. A
+ * price with no service on it changes nothing.
+ */
+async function followPrice(
+  tx: Transaction,
+  businessId: string,
+  appointment: AppointmentRecord,
+  { lines, booked, fresh }: Awaited<ReturnType<typeof priced>>,
+): Promise<void> {
+  const wanted = lines.flatMap((line) => (line.serviceId === null ? [] : [line.serviceId]));
+  const gone = booked.filter((service) => !wanted.includes(service.serviceId));
+  if (wanted.length === 0 || (gone.length === 0 && fresh.length === 0)) return;
+  if (gone.length) {
+    await tx.delete(s.appointmentServices).where(
+      and(
+        eq(s.appointmentServices.businessId, businessId),
+        eq(s.appointmentServices.appointmentId, appointment.id),
+        inArray(
+          s.appointmentServices.serviceId,
+          gone.map((service) => service.serviceId),
+        ),
+      ),
+    );
+  }
+  if (fresh.length) {
+    await tx.insert(s.appointmentServices).values(fresh.map((service) => ({ businessId, appointmentId: appointment.id, ...service })));
+  }
+  const services = [...booked.filter((service) => wanted.includes(service.serviceId)), ...fresh];
+  await tx
+    .update(s.appointments)
+    .set({
+      expectedPickupAt: pickupOf(loadOf(appointment, services)),
+      quotedFromCents: services.reduce((sum, service) => sum + service.quotedFromCents, 0),
+      quotedToCents: services.reduce((sum, service) => sum + service.quotedToCents, 0),
+    })
+    .where(and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, appointment.id)));
 }
 
 export const acceptPrice = salonRoute(
@@ -132,8 +180,17 @@ export const acceptPrice = salonRoute(
   async ({ tx, businessId, caller, ids, body, audit }) => {
     const appointment = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     const acceptedAt = noLater(body.acceptedAt, await clockNow(tx));
+    const [inForce] = await tx
+      .select({ totalCents: s.priceAcceptances.totalCents })
+      .from(s.priceAcceptances)
+      .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.appointmentId, appointment.id)))
+      .orderBy(desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id))
+      .limit(1);
+    const inCare = appointment.status === "checked_in" || appointment.status === "in_progress";
+    // At the counter an owner can still take money off the price the customer accepted.
+    const lowering = appointment.status === "ready" && caller.isOwner && inForce !== undefined;
     // A customer's yes to a price is never let go of quietly, whatever the visit's status.
-    if (appointment.status !== "checked_in" && appointment.status !== "in_progress") {
+    if (!inCare && !lowering) {
       throw new Flagged(await wrongStatus(tx, businessId, appointment), acceptedAt);
     }
     const [existing] = await tx
@@ -148,7 +205,8 @@ export const acceptPrice = salonRoute(
       throw invalid("acceptedByContactId");
     }
 
-    const lines = await priced(tx, businessId, appointment, body.lines);
+    const price = await priced(tx, businessId, appointment, body.lines);
+    const { lines } = price;
     // A price without a main service that was booked charges less than was quoted, which is a discount by another name.
     const mains = await tx
       .select({ serviceId: s.appointmentServices.serviceId })
@@ -168,6 +226,7 @@ export const acceptPrice = salonRoute(
     const subtotalCents = sum(["service", "surcharge", "adjustment"]);
     const discountCents = -sum(["discount"]);
     if (subtotalCents < 0 || subtotalCents > most || discountCents > subtotalCents) throw invalid("lines");
+    if (lowering && subtotalCents - discountCents > inForce.totalCents) throw invalid("lines", "above_accepted");
 
     const [acceptance] = await tx
       .insert(s.priceAcceptances)
@@ -199,8 +258,9 @@ export const acceptPrice = salonRoute(
         })),
       )
       .returning();
+    if (inCare) await followPrice(tx, businessId, appointment, price);
     await audit({
-      action: "price_accepted",
+      action: lowering ? "price_lowered" : "price_accepted",
       entity: "appointment",
       entityId: appointment.id,
       changes: {
@@ -282,6 +342,10 @@ export const recordPayment = salonRoute(
       .orderBy(desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id))
       .limit(1);
     const before = balanceOf(latest, entries);
+    // Once there is a price, no more comes in than is owed on it. Anything extra is a tip or change.
+    if ((body.kind === "payment" || body.kind === "deposit") && latest && body.amountCents > before.dueCents) {
+      throw invalid("amountCents", "above_owed");
+    }
     // No more goes back than came in.
     if (body.kind === "refund" && body.amountCents > before.paidCents - before.refundedCents) throw invalid("amountCents");
     // Nor is money taken off the books once it was returned to the customer: the refund is taken back first.

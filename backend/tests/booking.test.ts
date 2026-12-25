@@ -379,7 +379,7 @@ describe("booking", () => {
       confirmed: false,
       priceAccepted: false,
       dueCents: 0,
-      nextActions: ["check_in", "cancel", "reschedule"],
+      nextActions: ["cancel", "reschedule", "change_services"],
       groupId,
       depositRequiredCents: 0,
       confirmation: null,
@@ -1051,14 +1051,30 @@ describe("confirming, cancelling and no-shows", () => {
     await refusal(await noShow(arrived.id), 409, "invalid_transition");
   });
 
-  it("records a no-show only once the drop-off time has begun, and counts it for the household", async () => {
+  it("records a no-show only once the drop-off time has passed, and counts it for the household", async () => {
     const future = await book();
     expect(future.nextActions).not.toContain("mark_no_show");
     await refusal(await noShow(future.id), 409, "invalid_transition");
+    // A few minutes late is not a no-show: staff wait until 15 minutes after the drop-off time ends.
+    const late = async (minutes: number) => {
+      const { id } = await book();
+      await owner.query(
+        `UPDATE appointments SET drop_off_from = now() - make_interval(mins => $2), drop_off_to = now() - make_interval(mins => $2),
+           expected_pickup_at = now() + interval '2 hours' WHERE id = $1`,
+        [id, minutes],
+      );
+      return id;
+    };
+    const justLate = await late(10);
+    expect((await read(justLate)).nextActions).not.toContain("mark_no_show");
+    await refusal(await noShow(justLate), 409, "invalid_transition");
+    const tooLate = await late(20);
+    expect((await read(tooLate)).nextActions).toContain("mark_no_show");
+    await ok(await noShow(tooLate), 200, appointmentSchema);
 
     const household = await pet();
     const id = await missed("scheduled", household);
-    expect((await read(id)).nextActions).toEqual(["check_in", "cancel", "mark_no_show", "reschedule"]);
+    expect((await read(id)).nextActions).toEqual(["cancel", "mark_no_show", "reschedule", "change_services"]);
     const marked = await ok(await noShow(id), 200, appointmentSchema);
     expect(marked).toMatchObject({ status: "no_show", nextActions: [] });
     expect(marked.events.at(-1)).toMatchObject({ fromStatus: "scheduled", toStatus: "no_show", actorId: people.owner.memberId });
@@ -1261,8 +1277,8 @@ describe("reading appointments", () => {
     const mine = await book({ batherId: people.groomer.memberId, groomerId: await staff(null, null) });
     const notMine = await book({ groomerId: await staff(null, null) });
     const seen = await read(mine.id, as("groomer"));
-    // A groomer is offered only the steps a groomer may take.
-    expect(seen).toMatchObject({ id: mine.id, nextActions: ["check_in"] });
+    // A groomer is offered only the steps a groomer may take, and nothing before the day of the visit.
+    expect(seen).toMatchObject({ id: mine.id, nextActions: [] });
     await refusal(await at(appointmentRoutes.GET, "GET", one(notMine.id).path, as("groomer", { params: one(notMine.id).params })), 403, "forbidden");
     await refusal(await at(appointmentRoutes.GET, "GET", one(other.appointment).path, as("owner", { params: one(other.appointment).params })), 404, "not_found");
     await refusal(await at(appointmentRoutes.GET, "GET", "/appointments/nope", as("owner", { params: { appointmentId: "nope" } })), 404, "not_found");

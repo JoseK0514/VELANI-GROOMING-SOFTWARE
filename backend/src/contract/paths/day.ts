@@ -23,11 +23,11 @@ export function registerDayPaths({ op }: Api): void {
     operationId: "checkIn",
     tag: "day",
     summary: "Records that the pet has arrived at the salon.",
-    description: `Check-in records arrival and nothing else. It is never blocked by the price, agreements or documents. ${who} ${flagged}`,
+    description: `Check-in records arrival and nothing else. It is never blocked by the price, agreements or documents. A pet arrives on the day it is booked for: on any other day at the location it is refused with \`not_today\`, and staff move the appointment first. ${who} ${flagged}`,
     roles: everyone,
     params: ids("appointmentId"),
     body: checkInBodySchema,
-    conflicts: ["invalid_transition"],
+    conflicts: ["invalid_transition", "not_today"],
     ok: { description: "The appointment, checked in.", schema: appointmentSchema },
   });
 
@@ -37,7 +37,7 @@ export function registerDayPaths({ op }: Api): void {
     operationId: "acceptPrice",
     tag: "day",
     summary: "Records that the customer accepted the final price.",
-    description: `The app sends the lines; the server works out the labels, the subtotal, the discount and the total, and returns the stored acceptance. An acceptance is never edited: work added during the groom is a new acceptance with the whole price, and the latest one is the price in force. Allowed once the pet is checked in and until it is ready; at any other time it is refused with \`invalid_transition\` and always kept as a flagged change, so that a customer's acceptance is never lost. A service booked on the appointment is held to the range quoted at booking; a service added during the visit is held to the catalog as it is now for this pet, and must have a price for it. A price that leaves out a main service booked on the appointment charges less than was quoted and counts as outside the rules; an add-on may be left out by anyone. A line outside the catalog rules (an adjustment, a discount, a service amount outside its range for this pet, or a surcharge amount that differs from the catalog) is refused with \`owner_approval_required\` unless an owner records it. ${who}`,
+    description: `The app sends the lines; the server works out the labels, the subtotal, the discount and the total, and returns the stored acceptance. An acceptance is never edited: work added during the groom is a new acceptance with the whole price, and the latest one is the price in force. The visit follows the price: a service on it that was not booked joins the appointment, a booked one left out leaves it, and the expected pickup time moves with them. Allowed once the pet is checked in and until it is ready. While the pet is ready an owner can also record a lower total than the one in force, which leaves the services as they are; a higher one is refused on \`lines\` with \`above_accepted\`. At any other time it is refused with \`invalid_transition\` and always kept as a flagged change, so that a customer's acceptance is never lost. A service booked on the appointment is held to the range quoted at booking; a service added during the visit is held to the catalog as it is now for this pet, and must have a price for it. A price that leaves out a main service booked on the appointment charges less than was quoted and counts as outside the rules; an add-on may be left out by anyone. A line outside the catalog rules (an adjustment, a discount, a service amount outside its range for this pet, or a surcharge amount that differs from the catalog) is refused with \`owner_approval_required\` unless an owner records it. ${who}`,
     roles: everyone,
     params: ids("appointmentId"),
     body: acceptPriceBodySchema,

@@ -1,11 +1,13 @@
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { type commissionReportSchema, getCommissionReportQuerySchema } from "@/contract/schemas";
+import { type commissionReportSchema, type dayMoneySchema, getCommissionReportQuerySchema } from "@/contract/schemas";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
-import { invalid, salonRoute } from "./scope";
+import { invalid, notFound, salonRoute } from "./scope";
+import { dayAfter, instantsAt } from "./zone";
 
 type CommissionReport = z.infer<typeof commissionReportSchema>;
+type DayMoney = z.infer<typeof dayMoneySchema>;
 
 /** The longest stretch one report covers. */
 const longestDays = 366;
@@ -105,6 +107,57 @@ export const getCommissionReport = salonRoute(
           tipCents: Number(tips.find((row) => row.member === member.id)?.tips ?? 0),
         };
       }),
+    };
+  },
+);
+
+export const getDayMoney = salonRoute(
+  "getDayMoney",
+  { ids: ["locationId"], days: ["serviceDate"] },
+  async ({ tx, businessId, ids }): Promise<DayMoney> => {
+    const [location] = await tx
+      .select({ id: s.locations.id, timeZone: s.locations.timeZone })
+      .from(s.locations)
+      .where(and(eq(s.locations.businessId, businessId), eq(s.locations.id, ids.locationId)));
+    if (!location) throw notFound();
+    const day = ids.serviceDate;
+    // The day runs from midnight to midnight at the location, however many hours that is.
+    const [from] = await instantsAt(tx, location.timeZone, day, ["00:00"]);
+    const [until] = await instantsAt(tx, location.timeZone, dayAfter(day), ["00:00"]);
+    const { rows } = await tx.execute<{ method: DayMoney["methods"][number]["method"]; payments: string; tips: string; refunds: string }>(sql`
+      select p.method,
+             coalesce(sum(p.amount_cents) filter (where p.kind in ('payment', 'deposit')), 0) as payments,
+             coalesce(sum(p.amount_cents) filter (where p.kind = 'tip'), 0) as tips,
+             coalesce(sum(p.amount_cents) filter (where p.kind = 'refund'), 0) as refunds
+        from payments p
+        join appointments a on a.business_id = p.business_id and a.id = p.appointment_id
+       where p.business_id = ${businessId}
+         and a.location_id = ${location.id}
+         and p.received_at >= ${from!.toISOString()}::timestamptz
+         and p.received_at < ${until!.toISOString()}::timestamptz
+         and p.kind <> 'reversal'
+         and not exists (
+           select 1 from payments r
+            where r.business_id = p.business_id and r.kind = 'reversal' and r.answers_id = p.id
+              and r.appointment_id = p.appointment_id
+         )
+       group by p.method
+       order by p.method
+    `);
+    const methods = rows.map((row) => {
+      const [paymentCents, tipCents, refundCents] = [Number(row.payments), Number(row.tips), Number(row.refunds)];
+      return { method: row.method, paymentCents, tipCents, refundCents, netCents: paymentCents + tipCents - refundCents };
+    });
+    const sum = (field: "paymentCents" | "tipCents" | "refundCents" | "netCents") =>
+      methods.reduce((total, method) => total + method[field], 0);
+    return {
+      locationId: location.id,
+      serviceDate: day,
+      methods,
+      paymentCents: sum("paymentCents"),
+      tipCents: sum("tipCents"),
+      refundCents: sum("refundCents"),
+      netCents: sum("netCents"),
     };
   },
 );

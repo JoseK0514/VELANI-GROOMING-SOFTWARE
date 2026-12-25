@@ -27,6 +27,8 @@ export const timeOfDaySchema = z
   .openapi({ description: "A time of day at the location, HH:MM in 24-hour form." });
 /** Money is whole cents. */
 export const centsSchema = z.int().min(0).max(2_000_000_000);
+/** Money that can be below zero, such as a day with more refunds than payments. */
+export const signedCentsSchema = z.int().min(-2_000_000_000).max(2_000_000_000);
 /** A count of pets or places. */
 export const countSchema = z.int().min(0);
 export const versionSchema = z.int().min(1).openapi({
@@ -159,6 +161,7 @@ export const problemCodeSchema = z
     "outside_shift",
     "booking_mode_not_offered",
     "invalid_transition",
+    "not_today",
     "correction_not_allowed",
     "price_not_accepted",
     "agreement_missing",

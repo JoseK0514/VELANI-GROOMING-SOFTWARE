@@ -10,6 +10,8 @@ import {
   memberRefSchema,
   messageEventSchema,
   messageStatusSchema,
+  paymentMethodSchema,
+  signedCentsSchema,
   pageOf,
   pageQuery,
   shortTextSchema,
@@ -139,6 +141,31 @@ export const getCommissionReportQuerySchema = z.object({
   to: calendarDaySchema.openapi({ description: "Last service date to include." }),
   memberId: idSchema.optional(),
 });
+
+/** Money that came in and went back on one day with one way of paying. */
+export const dayMethodSchema = z
+  .object({
+    method: paymentMethodSchema,
+    paymentCents: centsSchema,
+    tipCents: centsSchema,
+    refundCents: centsSchema,
+    netCents: signedCentsSchema.openapi({
+      description: "Payments and tips less refunds. Below zero when more went back than came in.",
+    }),
+  })
+  .openapi("DayMethod");
+
+export const dayMoneySchema = z
+  .object({
+    locationId: idSchema,
+    serviceDate: calendarDaySchema,
+    methods: z.array(dayMethodSchema).openapi({ description: "Only the ways of paying that were used that day." }),
+    paymentCents: centsSchema,
+    tipCents: centsSchema,
+    refundCents: centsSchema,
+    netCents: signedCentsSchema,
+  })
+  .openapi("DayMoney");
 
 /** Who changed what and when. */
 export const auditEntrySchema = z

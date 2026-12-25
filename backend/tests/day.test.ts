@@ -26,7 +26,7 @@ import { closeAuth } from "@/server/auth/auth";
 import { closeDatabase } from "@/server/db/client";
 import { call, type CallOptions, refusal } from "./fixtures/http";
 import { type Attempt, describeRoles, peopleMaker, type Person, type Role } from "./fixtures/roles";
-import { type Salon, seedSalon } from "./fixtures/salon";
+import { putOnDay, type Salon, seedSalon } from "./fixtures/salon";
 
 const sent = vi.hoisted(() => [] as { code: string }[]);
 vi.mock("@/server/auth/mailer", () => ({
@@ -151,7 +151,7 @@ async function contact(customerId: string, { mayPickUp = false, archived = false
 interface Booked extends Household {
   id: string;
 }
-/** A small dog booked with the groomer under test for a bath and haircut, quoted at $40 to $50. */
+/** A small dog that comes in today for a bath and haircut with the groomer under test, quoted at $40 to $50. */
 async function book(home?: Household, extra: Record<string, unknown> = {}): Promise<Booked> {
   const family = home ?? (await household());
   const day = nextDay();
@@ -168,7 +168,9 @@ async function book(home?: Household, extra: Record<string, unknown> = {}): Prom
       ...extra,
     },
   });
-  return { ...family, id: (await ok(response, 201, appointmentSchema)).id };
+  const { id } = await ok(response, 201, appointmentSchema);
+  await putOnDay(owner, id);
+  return { ...family, id };
 }
 
 const one = (id: string, rest = "") => ({ path: `/appointments/${id}${rest}`, params: { appointmentId: id } });
@@ -781,13 +783,58 @@ describe("accepting a price", () => {
     expect(appointment.balance.chargeCents).toBe(6000);
   });
 
+  it("moves the visit's services with the price until the pet is ready", async () => {
+    const { id } = await visit("in_progress");
+    const before = await read(id);
+    const nails = { kind: "service", serviceId: salon.nails, amountCents: 1500 };
+    await ok(await accept(id, price([bathLine(), nails]), as("groomer")), 201, priceAcceptanceSchema);
+    const added = await read(id);
+    expect(added.services.map((service) => service.serviceId).sort()).toEqual([salon.bath, salon.nails].sort());
+    expect(added.quotedToCents).toBeGreaterThan(before.quotedToCents);
+    expect(Date.parse(added.expectedPickupAt)).toBeGreaterThan(Date.parse(before.expectedPickupAt));
+    // An add-on may be left out again by anyone, and the visit is as it was.
+    await ok(await accept(id, price(), as("groomer")), 201, priceAcceptanceSchema);
+    const removed = await read(id);
+    expect(removed.services.map((service) => service.serviceId)).toEqual([salon.bath]);
+    expect(removed).toMatchObject({ quotedToCents: before.quotedToCents, expectedPickupAt: before.expectedPickupAt });
+    // A booked main service is changed for another only by an owner.
+    await refusal(await accept(id, price([nails]), as("groomer")), 403, "owner_approval_required");
+    expect((await read(id)).services.map((service) => service.serviceId)).toEqual([salon.bath]);
+    // A price with no service on it says nothing about the services.
+    await ok(await accept(id, price([{ kind: "adjustment", amountCents: 1000, reason: "Visit only" }])), 201, priceAcceptanceSchema);
+    expect((await read(id)).services.map((service) => service.serviceId)).toEqual([salon.bath]);
+  });
+
+  it("lets an owner lower it while the pet is ready, with the first price kept", async () => {
+    const { id } = await visit("ready");
+    expect((await read(id, as("owner"))).nextActions).toContain("lower_price");
+    expect((await read(id, as("front_desk"))).nextActions).not.toContain("lower_price");
+    const lower = (cents: number) => price([bathLine(), { kind: "discount", amountCents: -cents, reason: "Waited too long" }]);
+    await outOfTurn(await accept(id, lower(500), as("front_desk")), "ready");
+    await field(await accept(id, price([bathLine(4600)])), "lines", "above_accepted");
+    await ok(await accept(id, lower(500)), 201, priceAcceptanceSchema);
+    const after = await read(id);
+    expect(after).toMatchObject({ status: "ready", balance: { chargeCents: 4000, dueCents: 4000 } });
+    expect(after.priceAcceptances.map((acceptance) => acceptance.totalCents)).toEqual([4500, 4000]);
+    expect(after.priceAcceptances[1]!.lines[1]).toMatchObject({ kind: "discount", reason: "Waited too long", approvedBy: people.owner.memberId });
+    expect(await audits(id)).toContain("price_lowered");
+    // It only goes down: a smaller discount is a higher price.
+    await field(await accept(id, lower(300)), "lines", "above_accepted");
+    // A pet that became ready without a price has none to lower.
+    const { id: unpriced } = await visit("checked_in");
+    await ok(await ready(unpriced, undefined, { outcome: "not_performed", outcomeReason: "Too anxious" }), 200, appointmentSchema);
+    expect((await read(unpriced)).nextActions).not.toContain("lower_price");
+    await outOfTurn(await accept(unpriced), "ready");
+  });
+
   it("is kept for a person to look at whenever it arrives outside the visit", async () => {
     for (const status of ["scheduled", "ready", "completed", "cancelled"] as const) {
       const { id } = await visit(status);
+      const role = status === "ready" ? "front_desk" : "owner";
       const had = (await read(id)).priceAcceptances.length;
       const key = randomUUID();
       const acceptedAt = ago(30);
-      await outOfTurn(await accept(id, price(undefined, { acceptedAt }), as("owner", { key })), status);
+      await outOfTurn(await accept(id, price(undefined, { acceptedAt }), as(role, { key })), status);
       const [change] = await kept(key);
       expect(change).toMatchObject({ operation: "acceptPrice", outcome: "flagged" });
       expect(change.device_time.toISOString()).toBe(acceptedAt);
@@ -994,6 +1041,31 @@ describe("telling the customer later", () => {
 
 // ── Corrections ─────────────────────────────────────────────────────────────
 
+describe("checking in on another day", () => {
+  it("is refused, and is not offered, until the appointment is moved to today", async () => {
+    const { id } = await book();
+    expect((await read(id)).nextActions).toContain("check_in");
+    for (const day of ["2027-02-10", "2026-02-10"]) {
+      await putOnDay(owner, id, day);
+      const seen = await read(id);
+      expect(seen.serviceDate).toBe(day);
+      expect(seen.nextActions).not.toContain("check_in");
+      const key = randomUUID();
+      await refusal(await checkIn(id, as("groomer", { key })), 409, "not_today");
+      expect(await kept(key)).toEqual([]);
+      expect((await read(id)).status).toBe("scheduled");
+    }
+  });
+
+  it("counts the day it happened, for a check-in that was sent later", async () => {
+    const { id } = await book();
+    const { rows } = await owner.query("SELECT ((now() AT TIME ZONE time_zone)::date - 1)::text AS day FROM locations WHERE id = $1", [salon.location]);
+    await putOnDay(owner, id, rows[0].day);
+    await refusal(await checkIn(id), 409, "not_today");
+    await ok(await checkIn(id, undefined, { occurredAt: pr(rows[0].day, "09:10") }), 200, appointmentSchema);
+  });
+});
+
 describe("undoing a check-in", () => {
   it("returns the appointment to scheduled and keeps the whole history", async () => {
     const { id } = await visit("checked_in");
@@ -1039,6 +1111,9 @@ describe("returning a ready pet to grooming", () => {
   it("moves it back with a reason, and clears how the service went", async () => {
     const { id } = await visit("in_progress");
     await ok(await ready(id, undefined, { outcome: "partial", outcomeReason: "Ran out of time" }), 200, appointmentSchema);
+    // Offered to the people who may do it.
+    expect((await read(id, as("front_desk"))).nextActions).toEqual(["pick_up", "return_to_grooming"]);
+    expect((await read(id, as("groomer"))).nextActions).toEqual(["pick_up"]);
     const after = await ok(await back(id, as("front_desk"), { reason: "The owner asked for shorter ears" }), 200, appointmentSchema);
     expect(after).toMatchObject({ status: "in_progress", outcome: null, outcomeReason: null, messages: [] });
     expect(after.events.at(-1)).toMatchObject({
@@ -1170,21 +1245,35 @@ describe("recording money", () => {
     expect(tip.balance).toMatchObject({ tipCents: 500, paidCents: 0, dueCents: 4500, paymentStatus: "unpaid" });
   });
 
+  it("takes no more than is owed once there is a price", async () => {
+    const { id } = await visit("ready");
+    await field(await pay(id, money("payment", 4501)), "amountCents", "above_owed");
+    await paid(id, money("payment", 3000));
+    await field(await pay(id, money("deposit", 1501)), "amountCents", "above_owed");
+    // What the customer leaves on top is a tip.
+    await paid(id, money("tip", 5000, { tipForId: people.groomer.memberId }));
+    expect((await paid(id, money("payment", 1500))).balance).toMatchObject({ dueCents: 0, paymentStatus: "paid" });
+    await field(await pay(id, money("payment", 1)), "amountCents", "above_owed");
+    // Before a price is accepted there is nothing to measure a deposit against.
+    const { id: booked } = await book();
+    await paid(booked, money("deposit", 9000));
+  });
+
   it("corrects a mistake with a reversal of the whole entry, once", async () => {
     const { id } = await visit("ready");
-    const wrong = await paid(id, money("payment", 5400));
-    await field(await pay(id, money("reversal", 5400)), "answersId", "required");
-    await field(await pay(id, money("reversal", 5400, { answersId: randomUUID() })), "answersId");
-    await field(await pay(id, money("reversal", 5000, { answersId: wrong.payment.id })), "amountCents");
+    const wrong = await paid(id, money("payment", 3400));
+    await field(await pay(id, money("reversal", 3400)), "answersId", "required");
+    await field(await pay(id, money("reversal", 3400, { answersId: randomUUID() })), "answersId");
+    await field(await pay(id, money("reversal", 3000, { answersId: wrong.payment.id })), "amountCents");
     await field(await pay(id, money("payment", 100, { answersId: wrong.payment.id })), "answersId");
     const elsewhere = await visit("ready");
-    await field(await pay(elsewhere.id, money("reversal", 5400, { answersId: wrong.payment.id })), "answersId");
+    await field(await pay(elsewhere.id, money("reversal", 3400, { answersId: wrong.payment.id })), "answersId");
 
-    const reversal = await paid(id, money("reversal", 5400, { answersId: wrong.payment.id }), as("groomer"));
+    const reversal = await paid(id, money("reversal", 3400, { answersId: wrong.payment.id }), as("groomer"));
     expect(reversal.payment.answersId).toBe(wrong.payment.id);
     expect(reversal.balance).toMatchObject({ paidCents: 0, dueCents: 4500, paymentStatus: "unpaid" });
-    await field(await pay(id, money("reversal", 5400, { answersId: wrong.payment.id })), "answersId", "taken");
-    await field(await pay(id, money("reversal", 5400, { answersId: reversal.payment.id })), "answersId");
+    await field(await pay(id, money("reversal", 3400, { answersId: wrong.payment.id })), "answersId", "taken");
+    await field(await pay(id, money("reversal", 3400, { answersId: reversal.payment.id })), "answersId");
     expect(await audits(id)).toContain("payment_reversed");
     // Nothing was changed or removed: both entries are there.
     expect((await read(id)).payments.map((payment) => payment.kind)).toEqual(["payment", "reversal"]);
@@ -1274,8 +1363,12 @@ describe("recording money", () => {
     const { id } = await visit("ready");
     // The money on one appointment stays within what the totals can hold.
     const full = await visit("ready");
-    await paid(full.id, money("payment", 2_000_000_000));
-    await field(await pay(full.id, money("payment", 1)), "amountCents");
+    await quietly(
+      `INSERT INTO payments (business_id, appointment_id, kind, amount_cents, method, received_at, recorded_by)
+       VALUES ($1, $2, 'payment', 2000000000, 'cash', now(), $3)`,
+      [salon.business, full.id, salon.owner],
+    );
+    await field(await pay(full.id, money("payment", 1)), "amountCents", "above_owed");
     await field(await pay(full.id, money("tip", 1, { tipForId: people.groomer.memberId })), "amountCents");
     await field(await pay(id, money("payment", 0)), "amountCents", "too_short");
     await field(await pay(id, money("payment", 10.5)), "amountCents");

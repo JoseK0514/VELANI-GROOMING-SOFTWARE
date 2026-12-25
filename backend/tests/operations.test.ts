@@ -13,9 +13,11 @@ import * as startRoutes from "@/app/api/v1/businesses/[businessId]/appointments/
 import * as appointmentsRoutes from "@/app/api/v1/businesses/[businessId]/appointments/route";
 import * as resolveRoutes from "@/app/api/v1/businesses/[businessId]/changes/[changeId]/resolve/route";
 import * as changesRoutes from "@/app/api/v1/businesses/[businessId]/changes/route";
+import * as dayMoneyRoutes from "@/app/api/v1/businesses/[businessId]/locations/[locationId]/days/[serviceDate]/money/route";
 import * as dayRoutes from "@/app/api/v1/businesses/[businessId]/locations/[locationId]/days/[serviceDate]/route";
 import * as bundleRoutes from "@/app/api/v1/businesses/[businessId]/locations/[locationId]/offline-bundle/route";
 import * as retryRoutes from "@/app/api/v1/businesses/[businessId]/messages/[messageId]/retry/route";
+import * as customerRoutes from "@/app/api/v1/businesses/[businessId]/customers/[customerId]/route";
 import * as messagesRoutes from "@/app/api/v1/businesses/[businessId]/messages/route";
 import * as commissionRoutes from "@/app/api/v1/businesses/[businessId]/reports/commission/route";
 import {
@@ -23,6 +25,8 @@ import {
   changePageSchema,
   changeSchema,
   commissionReportSchema,
+  customerSchema,
+  dayMoneySchema,
   daySchema,
   messagePageSchema,
   messageSchema,
@@ -33,7 +37,7 @@ import { closeAuth } from "@/server/auth/auth";
 import { closeDatabase } from "@/server/db/client";
 import { call, type CallOptions, refusal } from "./fixtures/http";
 import { type Attempt, contract, describeRoles, peopleMaker, type Person, type Role } from "./fixtures/roles";
-import { type Salon, seedSalon } from "./fixtures/salon";
+import { putOnDay, type Salon, seedSalon } from "./fixtures/salon";
 
 const sent = vi.hoisted(() => [] as { code: string }[]);
 vi.mock("@/server/auth/mailer", () => ({
@@ -161,6 +165,7 @@ const pickUp = (id: string, options?: Options) =>
   post(pickupRoutes.POST, id, "/pickup", { occurredAt: ago(0), releasedToName: "Ana Rivera", releaseAuthorizedBy: "Ana Rivera" }, options);
 /** Takes a booked visit as far as ready, telling the customer when asked. */
 async function makeReady(id: string, lines?: unknown[], notifyCustomer = false) {
+  const day = await putOnDay(owner, id);
   for (const send of [
     () => post(checkInRoutes.POST, id, "/check-in", { occurredAt: ago(0) }),
     () => accept(id, lines),
@@ -169,6 +174,7 @@ async function makeReady(id: string, lines?: unknown[], notifyCustomer = false) 
   ]) {
     expect((await send()).status).toBeLessThan(300);
   }
+  await putOnDay(owner, id, day);
 }
 /** A visit the pet went home from, at the price given. */
 async function completed(lines?: unknown[], groomerId?: string): Promise<Booked> {
@@ -274,6 +280,11 @@ afterAll(async () => {
   await closeDatabase();
 });
 
+const dayMoneyPath = (day: string) => ({
+  path: `/locations/${salon.location}/days/${day}/money`,
+  params: { locationId: salon.location, serviceDate: day },
+});
+
 // ── Every role tries every operation ────────────────────────────────────────
 
 const attempts: Attempt[] = [
@@ -309,12 +320,13 @@ const attempts: Attempt[] = [
     method: "GET",
     request: async () => ({ path: "/reports/commission?from=2027-09-01&to=2027-09-30" }),
   },
+  { operationId: "getDayMoney", handler: dayMoneyRoutes.GET, method: "GET", request: async () => dayMoneyPath("2026-03-02") },
 ];
 describeRoles(attempts, () => ({ business: salon.business, people, stranger, outsider }));
 
-it("covers every message, sync and commission operation of the contract", () => {
+it("covers every message, sync and report operation of the contract", () => {
   const expected = [...contract].filter(([, rule]) => ["messages", "sync"].includes(rule.tag)).map(([id]) => id);
-  expect(attempts.map((attempt) => attempt.operationId).sort()).toEqual([...expected, "getCommissionReport"].sort());
+  expect(attempts.map((attempt) => attempt.operationId).sort()).toEqual([...expected, "getCommissionReport", "getDayMoney"].sort());
 });
 
 // ── Messages ────────────────────────────────────────────────────────────────
@@ -452,6 +464,7 @@ describe("a failed message with nothing left to say", () => {
        SELECT business_id, customer_id, appointment_id, 'booking', channel, language, 'queued' FROM message_log WHERE id = $1`,
       [failed.id],
     );
+    await putOnDay(owner, failed.appointmentId);
     expect((await post(checkInRoutes.POST, failed.appointmentId, "/check-in", { occurredAt: ago(0) })).status).toBe(200);
     expect(await statuses(failed.appointmentId)).toEqual({ reminder: "cancelled", booking: "cancelled" });
     await refusal(await retry(failed.id), 409, "message_already_sent");
@@ -669,6 +682,7 @@ describe("changes kept for a person to look at", () => {
 
   it("are not found when the change was applied, is unknown or is another salon's", async () => {
     const booked = await book();
+    await putOnDay(owner, booked.id);
     const key = randomUUID();
     expect((await post(checkInRoutes.POST, booked.id, "/check-in", { occurredAt: ago(0) }, as("owner", { key }))).status).toBe(200);
     await refusal(await resolve(key), 404, "not_found");
@@ -679,6 +693,75 @@ describe("changes kept for a person to look at", () => {
     await field(await resolve(flagged.key, { note: " " }), "note", "too_short");
     const theirs = await ok(await changes("?limit=100", { token: outsider.token, business: other.business }), 200, changePageSchema);
     expect(theirs.items).toEqual([]);
+  });
+});
+
+// ── What the household owes ─────────────────────────────────────────────────
+
+describe("what a household owes", () => {
+  const customer = async (customerId: string, role: Role = "owner") =>
+    ok(await at(customerRoutes.GET, "GET", `/customers/${customerId}`, { ...as(role), params: { customerId } }), 200, customerSchema);
+
+  it("lists finished visits with money still owed, to the office only", async () => {
+    const visit = await completed();
+    expect((await customer(visit.customerId)).unpaidVisits).toEqual([
+      { appointmentId: visit.id, serviceDate: visit.day, petName: "Luna", dueCents: 4500 },
+    ]);
+    await pay(visit.id, "payment", 2000);
+    expect((await customer(visit.customerId, "front_desk")).unpaidVisits).toMatchObject([{ dueCents: 2500 }]);
+    expect((await customer(visit.customerId, "groomer")).unpaidVisits).toBeNull();
+    await pay(visit.id, "payment", 2500);
+    expect((await customer(visit.customerId)).unpaidVisits).toEqual([]);
+    // A visit that is still open is not a debt yet.
+    const open = await book();
+    await makeReady(open.id);
+    expect((await customer(open.customerId)).unpaidVisits).toEqual([]);
+  });
+});
+
+// ── The day's money ─────────────────────────────────────────────────────────
+
+describe("the day's money", () => {
+  const read = async (day: string, role: Role = "owner") => {
+    const { path, params } = dayMoneyPath(day);
+    return ok(await at(dayMoneyRoutes.GET, "GET", path, { ...as(role), params }), 200, dayMoneySchema);
+  };
+  const local = (day: string, time: string) => new Date(`${day}T${time}:00-04:00`).toISOString();
+
+  it("adds up what came in and went back that day by way of paying", async () => {
+    const day = "2026-04-07";
+    const first = await completed();
+    const second = await completed();
+    const during = (time: string, extra: Record<string, unknown> = {}) => ({ receivedAt: local(day, time), ...extra });
+    await pay(first.id, "payment", 4500, during("00:00"));
+    await pay(first.id, "tip", 700, during("10:00", { tipForId: people.groomer.memberId }));
+    await pay(second.id, "deposit", 2000, during("11:00", { method: "ath_movil" }));
+    const wrong = await pay(second.id, "payment", 2500, during("12:00", { method: "card" }));
+    await pay(second.id, "reversal", 2500, during("12:05", { method: "card", answersId: wrong.payment.id }));
+    await pay(first.id, "refund", 1000, during("23:59"));
+    // The next day at the location, though the day before in no time zone that matters here.
+    await pay(second.id, "payment", 1000, { receivedAt: local("2026-04-08", "00:00") });
+    const report = await read(day, "front_desk");
+    expect(report).toEqual({
+      locationId: salon.location,
+      serviceDate: day,
+      methods: expect.any(Array),
+      paymentCents: 6500,
+      tipCents: 700,
+      refundCents: 1000,
+      netCents: 6200,
+    });
+    expect([...report.methods].sort((a, b) => a.method.localeCompare(b.method))).toEqual([
+      { method: "ath_movil", paymentCents: 2000, tipCents: 0, refundCents: 0, netCents: 2000 },
+      { method: "cash", paymentCents: 4500, tipCents: 700, refundCents: 1000, netCents: 4200 },
+    ]);
+    expect(await read("2026-04-08")).toMatchObject({ paymentCents: 1000, netCents: 1000 });
+  });
+
+  it("is empty on a quiet day, and is not found for another salon's location", async () => {
+    expect(await read("2025-01-06")).toMatchObject({ methods: [], netCents: 0 });
+    const path = `/locations/${other.location}/days/2025-01-06/money`;
+    await refusal(await at(dayMoneyRoutes.GET, "GET", path, { ...as("owner"), params: { locationId: other.location, serviceDate: "2025-01-06" } }), 404, "not_found");
   });
 });
 
@@ -762,12 +845,14 @@ describe("the commission report", () => {
 
   it("uses the price the customer accepted last, and pays nothing to a groomer without a rate", async () => {
     const booked = await book();
+    await putOnDay(owner, booked.id);
     expect((await post(checkInRoutes.POST, booked.id, "/check-in", { occurredAt: ago(0) })).status).toBe(200);
     expect((await accept(booked.id, [bathLine(4000)])).status).toBe(201);
     expect((await accept(booked.id, [bathLine(5000)])).status).toBe(201);
     expect((await post(startRoutes.POST, booked.id, "/start", { occurredAt: ago(0) })).status).toBe(200);
     expect((await post(readyRoutes.POST, booked.id, "/ready", { occurredAt: ago(0), outcome: "complete", notifyCustomer: false })).status).toBe(200);
     expect((await pickUp(booked.id)).status).toBe(200);
+    await putOnDay(owner, booked.id, booked.day);
     const report = await ok(await commission(booked.day, booked.day), 200, commissionReportSchema);
     expect(line(report, people.groomer.memberId)).toMatchObject({ completedAppointments: 1, chargeCents: 5000, commissionCents: 2000 });
 

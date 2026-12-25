@@ -182,7 +182,7 @@ export function registerSchedulingPaths({ op }: Api): void {
     operationId: "markNoShow",
     tag: "scheduling",
     summary: "Records that the customer did not come, and frees the place.",
-    description: `No-show is final and adds one to the household's no-show count. Refused with \`invalid_transition\` until the drop-off time has begun. Messages about the appointment that were queued and not sent yet are withdrawn. ${onlyWhileScheduled}`,
+    description: `No-show is final and adds one to the household's no-show count. Refused with \`invalid_transition\` until 15 minutes after the drop-off time ends. Messages about the appointment that were queued and not sent yet are withdrawn. ${onlyWhileScheduled}`,
     roles: office,
     params: ids("appointmentId"),
     conflicts: ["invalid_transition"],

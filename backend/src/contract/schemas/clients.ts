@@ -1,4 +1,6 @@
 import {
+  calendarDaySchema,
+  centsSchema,
   consentKindSchema,
   consentSourceSchema,
   contactChannelSchema,
@@ -176,6 +178,16 @@ export const listCustomersQuerySchema = z.object({
   ...pageQuery,
 });
 
+/** A finished visit the household still owes money for. */
+export const unpaidVisitSchema = z
+  .object({
+    appointmentId: idSchema,
+    serviceDate: calendarDaySchema,
+    petName: z.string(),
+    dueCents: centsSchema,
+  })
+  .openapi("UnpaidVisit");
+
 export const customerSchema = z
   .object({
     id: idSchema,
@@ -190,6 +202,10 @@ export const customerSchema = z
     noShowCount: countSchema,
     consents: z.array(consentSchema).openapi({
       description: "The consents in force: the latest answer for each kind and subject.",
+    }),
+    unpaidVisits: z.array(unpaidVisitSchema).nullable().openapi({
+      description:
+        "Visits the pet went home from with money still owed, the oldest first. Null for a groomer, who does not see what a household owes.",
     }),
   })
   .openapi("Customer");

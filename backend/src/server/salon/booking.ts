@@ -22,6 +22,7 @@ import {
   freed,
   inCatalog,
   loadsOn,
+  noShowFrom,
   shownAppointment,
   wrongStatus,
 } from "./appointments";
@@ -42,7 +43,7 @@ const slotMinutes = 30;
 const minute = 60_000;
 
 /** A service as it is kept on an appointment: the name, the time and the price quoted. */
-interface Quoted {
+export interface Quoted {
   serviceId: string;
   nameEn: string;
   nameEs: string;
@@ -745,7 +746,7 @@ export const createAppointment = salonRoute(
 
 // ── Changing a booking ──────────────────────────────────────────────────────
 
-const loadOf = (record: AppointmentRecord, services: Quoted[]): Load => ({
+export const loadOf = (record: AppointmentRecord, services: Quoted[]): Load => ({
   id: record.id,
   locationId: record.locationId,
   serviceDate: record.serviceDate,
@@ -1020,8 +1021,8 @@ export const cancelAppointment = salonRoute(
 
 export const markNoShow = salonRoute("markNoShow", { ids: ["appointmentId"] }, async ({ tx, businessId, caller, ids, audit }) => {
   const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
-  // Nobody is a no-show before their drop-off time has begun.
-  if (before.status !== "scheduled" || (await clockNow(tx)) < before.dropOffFrom) throw await wrongStatus(tx, businessId, before);
+  // Nobody is a no-show until their drop-off time has ended and a few minutes have gone by.
+  if (before.status !== "scheduled" || (await clockNow(tx)) < noShowFrom(before)) throw await wrongStatus(tx, businessId, before);
   const after = await release(tx, businessId, caller.id, before, "no_show", null);
   await audit({ action: "no_show", entity: "appointment", entityId: before.id });
   return shownAppointment(tx, businessId, caller, after);

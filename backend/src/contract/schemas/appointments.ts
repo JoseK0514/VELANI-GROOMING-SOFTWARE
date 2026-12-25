@@ -185,6 +185,9 @@ export const nextActionSchema = z
     "cancel",
     "mark_no_show",
     "reschedule",
+    "change_services",
+    "return_to_grooming",
+    "lower_price",
   ])
   .openapi("NextAction", {
     description: "A step that is valid now for the person asking. The app shows only these.",

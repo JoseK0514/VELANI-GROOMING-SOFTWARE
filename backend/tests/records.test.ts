@@ -38,7 +38,7 @@ import { looksLike } from "@/server/files/storage";
 import { call, type CallOptions, refusal } from "./fixtures/http";
 import { type Attempt, contract, describeRoles, peopleMaker, type Person, recordOperations, type Role } from "./fixtures/roles";
 import { Refusal } from "@/server/http/problem";
-import { type Salon, seedSalon } from "./fixtures/salon";
+import { putOnDay, type Salon, seedSalon } from "./fixtures/salon";
 
 const sent = vi.hoisted(() => [] as { code: string }[]);
 vi.mock("@/server/auth/mailer", () => ({
@@ -181,6 +181,7 @@ const step = (handler: Handler, id: string, rest: string, body: unknown) =>
   at(handler, "POST", `/appointments/${id}${rest}`, { ...as("owner"), params: { appointmentId: id }, body });
 /** Takes a booked visit to the door: checked in, not groomed, ready, picked up. */
 async function complete(appointmentId: string) {
+  const day = await putOnDay(owner, appointmentId);
   for (const [handler, rest, body] of [
     [checkInRoutes.POST, "/check-in", { occurredAt: ago(0) }],
     [readyRoutes.POST, "/ready", { occurredAt: ago(0), outcome: "not_performed", outcomeReason: "Nervous", notifyCustomer: false }],
@@ -188,6 +189,7 @@ async function complete(appointmentId: string) {
   ] as const) {
     expect((await step(handler, appointmentId, rest, body)).status).toBe(200);
   }
+  await putOnDay(owner, appointmentId, day);
 }
 const appointment = async (id: string) =>
   ok(await at(appointmentRoutes.GET, "GET", `/appointments/${id}`, { ...as("owner"), params: { appointmentId: id } }), 200, appointmentSchema);

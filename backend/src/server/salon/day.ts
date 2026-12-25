@@ -22,7 +22,7 @@ import {
 } from "./appointments";
 import { queueMessage, withdrawMessages } from "./messages";
 import { Flagged, invalid, salonRoute } from "./scope";
-import { clockNow, noLater } from "./zone";
+import { clockNow, localTimes, noLater } from "./zone";
 
 type Status = AppointmentRecord["status"];
 
@@ -45,6 +45,15 @@ async function outOfTurn(
   const refusal = await wrongStatus(tx, businessId, record);
   const done = leadsTo !== null && visit.includes(record.status) && visit.indexOf(record.status) >= visit.indexOf(leadsTo);
   return done ? refusal : new Flagged(refusal, deviceTime);
+}
+
+/** The calendar day of a moment, as a location sees it. */
+async function dayAt(tx: Transaction, businessId: string, locationId: string, moment: Date): Promise<string> {
+  const [location] = await tx
+    .select({ timeZone: s.locations.timeZone })
+    .from(s.locations)
+    .where(and(eq(s.locations.businessId, businessId), eq(s.locations.id, locationId)));
+  return (await localTimes(tx, location!.timeZone, [moment]))[0]!.day;
 }
 
 /** Changes the status and writes the history entry the database asks for. Returns the appointment and the entry's id. */
@@ -119,6 +128,8 @@ export const checkIn = salonRoute(
     const before = await appointmentFor(tx, businessId, caller, ids.appointmentId, true);
     const at = noLater(body.occurredAt, await clockNow(tx));
     if (before.status !== "scheduled") throw await outOfTurn(tx, businessId, before, "checked_in", at);
+    // A pet that comes on another day is booked for that day first, so that the day's places stay true.
+    if ((await dayAt(tx, businessId, before.locationId, at)) !== before.serviceDate) throw new Refusal(409, "not_today");
     const { after } = await move(tx, businessId, caller.id, before, "checked_in", at);
     // The customer is at the counter. A reminder or a notice of a new time has nothing left to say.
     await withdrawMessages(tx, businessId, before.id, ["booking", "reminder", "reschedule"]);

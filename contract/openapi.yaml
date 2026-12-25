@@ -311,6 +311,7 @@ components:
         - outside_shift
         - booking_mode_not_offered
         - invalid_transition
+        - not_today
         - correction_not_allowed
         - price_not_accepted
         - agreement_missing
@@ -1736,6 +1737,14 @@ components:
           items:
             $ref: "#/components/schemas/Consent"
           description: "The consents in force: the latest answer for each kind and subject."
+        unpaidVisits:
+          type:
+            - array
+            - "null"
+          items:
+            $ref: "#/components/schemas/UnpaidVisit"
+          description: Visits the pet went home from with money still owed, the oldest
+            first. Null for a groomer, who does not see what a household owes.
       required:
         - id
         - name
@@ -1746,6 +1755,7 @@ components:
         - pets
         - noShowCount
         - consents
+        - unpaidVisits
     Contact:
       type: object
       properties:
@@ -1857,6 +1867,26 @@ components:
         - in_person
         - phone
         - written
+    UnpaidVisit:
+      type: object
+      properties:
+        appointmentId:
+          type: string
+          format: uuid
+        serviceDate:
+          type: string
+          format: date
+        petName:
+          type: string
+        dueCents:
+          type: integer
+          minimum: 0
+          maximum: 2000000000
+      required:
+        - appointmentId
+        - serviceDate
+        - petName
+        - dueCents
     CreateCustomerBody:
       type: object
       properties:
@@ -3292,6 +3322,9 @@ components:
         - cancel
         - mark_no_show
         - reschedule
+        - change_services
+        - return_to_grooming
+        - lower_price
       description: A step that is valid now for the person asking. The app shows only these.
     Occupancy:
       type: object
@@ -4591,6 +4624,73 @@ components:
         - chargeCents
         - commissionCents
         - tipCents
+    DayMoney:
+      type: object
+      properties:
+        locationId:
+          type: string
+          format: uuid
+        serviceDate:
+          type: string
+          format: date
+        methods:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayMethod"
+          description: Only the ways of paying that were used that day.
+        paymentCents:
+          type: integer
+          minimum: 0
+          maximum: 2000000000
+        tipCents:
+          type: integer
+          minimum: 0
+          maximum: 2000000000
+        refundCents:
+          type: integer
+          minimum: 0
+          maximum: 2000000000
+        netCents:
+          type: integer
+          minimum: -2000000000
+          maximum: 2000000000
+      required:
+        - locationId
+        - serviceDate
+        - methods
+        - paymentCents
+        - tipCents
+        - refundCents
+        - netCents
+    DayMethod:
+      type: object
+      properties:
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentCents:
+          type: integer
+          minimum: 0
+          maximum: 2000000000
+        tipCents:
+          type: integer
+          minimum: 0
+          maximum: 2000000000
+        refundCents:
+          type: integer
+          minimum: 0
+          maximum: 2000000000
+        netCents:
+          type: integer
+          minimum: -2000000000
+          maximum: 2000000000
+          description: Payments and tips less refunds. Below zero when more went back than
+            came in.
+      required:
+        - method
+        - paymentCents
+        - tipCents
+        - refundCents
+        - netCents
     AuditEntryPage:
       type: object
       properties:
@@ -9104,10 +9204,10 @@ paths:
       operationId: markNoShow
       summary: Records that the customer did not come, and frees the place.
       description: No-show is final and adds one to the household's no-show count.
-        Refused with `invalid_transition` until the drop-off time has begun.
-        Messages about the appointment that were queued and not sent yet are
-        withdrawn. Only while the appointment is scheduled; after that it is
-        refused with `invalid_transition`.
+        Refused with `invalid_transition` until 15 minutes after the drop-off
+        time ends. Messages about the appointment that were queued and not sent
+        yet are withdrawn. Only while the appointment is scheduled; after that
+        it is refused with `invalid_transition`.
       tags:
         - scheduling
       security:
@@ -9171,13 +9271,15 @@ paths:
       operationId: checkIn
       summary: Records that the pet has arrived at the salon.
       description: "Check-in records arrival and nothing else. It is never blocked by
-        the price, agreements or documents. Open to an owner, front desk and the
-        groomer assigned to the appointment. A step that is not the valid next
-        step is refused with `invalid_transition`. When the visit is already at
-        or past the status the step leads to, the work was done and nothing more
-        happens. Any other step out of turn, such as a step on a cancelled
-        appointment, is also kept as a flagged change for staff to look at:
-        never dropped, never forced."
+        the price, agreements or documents. A pet arrives on the day it is
+        booked for: on any other day at the location it is refused with
+        `not_today`, and staff move the appointment first. Open to an owner,
+        front desk and the groomer assigned to the appointment. A step that is
+        not the valid next step is refused with `invalid_transition`. When the
+        visit is already at or past the status the step leads to, the work was
+        done and nothing more happens. Any other step out of turn, such as a
+        step on a cancelled appointment, is also kept as a flagged change for
+        staff to look at: never dropped, never forced."
       tags:
         - day
       security:
@@ -9227,7 +9329,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "409":
           description: "The change cannot be applied as sent. Codes: `invalid_transition`,
-            `idempotency_key_reused`. With `invalid_transition` or
+            `not_today`, `idempotency_key_reused`. With `invalid_transition` or
             `correction_not_allowed`, `data` has the shape of
             `#/components/schemas/StatusConflictData`: the status the
             appointment has now, who changed it last and when."
@@ -9250,7 +9352,12 @@ paths:
         subtotal, the discount and the total, and returns the stored acceptance.
         An acceptance is never edited: work added during the groom is a new
         acceptance with the whole price, and the latest one is the price in
-        force. Allowed once the pet is checked in and until it is ready; at any
+        force. The visit follows the price: a service on it that was not booked
+        joins the appointment, a booked one left out leaves it, and the expected
+        pickup time moves with them. Allowed once the pet is checked in and
+        until it is ready. While the pet is ready an owner can also record a
+        lower total than the one in force, which leaves the services as they
+        are; a higher one is refused on `lines` with `above_accepted`. At any
         other time it is refused with `invalid_transition` and always kept as a
         flagged change, so that a customer's acceptance is never lost. A service
         booked on the appointment is held to the range quoted at booking; a
@@ -9824,8 +9931,11 @@ paths:
         reversed first. A `refund` may be recorded only by an owner, as may the
         reversal of a refund. A refund is never more than the money still on the
         books, and one that names an entry is never more than what is left of
-        that entry. A `tip` names the staff member it belongs to. A groomer may
-        record entries only on their own assignments."
+        that entry. Once a price is accepted, a payment or a deposit is never
+        more than what is still owed: it is refused on `amountCents` with
+        `above_owed`, because anything extra is a tip or change. A `tip` names
+        the staff member it belongs to. A groomer may record entries only on
+        their own assignments."
       tags:
         - payments
       security:
@@ -10273,6 +10383,66 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Code: `forbidden`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/businesses/{businessId}/locations/{locationId}/days/{serviceDate}/money:
+    get:
+      operationId: getDayMoney
+      summary: Shows the money received on one day at a location, by way of paying.
+      description: For counting the cash and closing the day. Money counts on the day
+        it was received at the location, whatever day the visit was for. An
+        entry that was taken back with a `reversal` was a mistake and counts
+        nowhere. Deposits count as payments. Groomers cannot read it.
+      tags:
+        - reports
+      security:
+        - sessionToken: []
+      x-roles: *a5
+      parameters:
+        - *a3
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: locationId
+          in: path
+        - schema:
+            type: string
+            format: date
+          required: true
+          name: serviceDate
+          in: path
+      responses:
+        "200":
+          description: The day's money.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayMoney"
+        "401":
+          description: "There is no valid token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "The caller may not do this. Code: `forbidden`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "A record named in the path does not exist in this salon. Code:
+            `not_found`."
           content:
             application/problem+json:
               schema:

@@ -18,6 +18,7 @@ import type { Transaction } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
 import { checked, isId } from "@/server/http/route";
+import { balancesOf } from "./appointments";
 import { addPets, onAssignments, openCustomer, petSummaries } from "./pets";
 import { type Caller, difference, invalid, notFound, salonRoute, taken } from "./scope";
 
@@ -162,7 +163,33 @@ async function household(tx: Transaction, businessId: string, caller: Caller, ro
     pets,
     noShowCount: noShows?.count ?? 0,
     consents: consents.map(shownConsent),
+    unpaidVisits: caller.isOffice ? await unpaidVisits(tx, businessId, family) : null,
   };
+}
+
+/** The finished visits a household still owes money for, the oldest first. */
+async function unpaidVisits(tx: Transaction, businessId: string, family: string[]): Promise<NonNullable<Customer["unpaidVisits"]>> {
+  const visits = await tx
+    .select({ id: s.appointments.id, serviceDate: s.appointments.serviceDate, petName: s.pets.name })
+    .from(s.appointments)
+    .innerJoin(s.pets, and(eq(s.pets.businessId, businessId), eq(s.pets.id, s.appointments.petId)))
+    .where(
+      and(
+        eq(s.appointments.businessId, businessId),
+        inArray(s.appointments.customerId, family),
+        eq(s.appointments.status, "completed"),
+      ),
+    )
+    .orderBy(asc(s.appointments.serviceDate), asc(s.appointments.dropOffFrom), asc(s.appointments.id));
+  const balances = await balancesOf(
+    tx,
+    businessId,
+    visits.map((visit) => visit.id),
+  );
+  return visits.flatMap(({ id, serviceDate, petName }) => {
+    const { dueCents } = balances.get(id)!;
+    return dueCents > 0 ? [{ appointmentId: id, serviceDate, petName, dueCents }] : [];
+  });
 }
 
 // ── Finding ─────────────────────────────────────────────────────────────────

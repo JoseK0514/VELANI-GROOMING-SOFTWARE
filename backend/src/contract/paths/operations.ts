@@ -2,8 +2,11 @@ import {
   auditEntryPageSchema,
   changePageSchema,
   changeSchema,
+  calendarDaySchema,
   commissionReportSchema,
+  dayMoneySchema,
   getCommissionReportQuerySchema,
+  idSchema,
   listAuditLogQuerySchema,
   listFlaggedChangesQuerySchema,
   listMessagesQuerySchema,
@@ -24,7 +27,7 @@ export function registerPaymentPaths({ op }: Api): void {
     tag: "payments",
     summary: "Records money received or returned for an appointment.",
     description:
-      "The app records payments; it does not process them, and an entry can be recorded at any status of the appointment. Entries are added and never changed: a mistake is corrected with a `reversal` that names the entry it answers. A reversal takes back one whole entry, for the same amount, once, and a reversal is not itself reversed. A payment is not reversed while money returned from it is on the books: the refund is reversed first. A `refund` may be recorded only by an owner, as may the reversal of a refund. A refund is never more than the money still on the books, and one that names an entry is never more than what is left of that entry. A `tip` names the staff member it belongs to. A groomer may record entries only on their own assignments.",
+      "The app records payments; it does not process them, and an entry can be recorded at any status of the appointment. Entries are added and never changed: a mistake is corrected with a `reversal` that names the entry it answers. A reversal takes back one whole entry, for the same amount, once, and a reversal is not itself reversed. A payment is not reversed while money returned from it is on the books: the refund is reversed first. A `refund` may be recorded only by an owner, as may the reversal of a refund. A refund is never more than the money still on the books, and one that names an entry is never more than what is left of that entry. Once a price is accepted, a payment or a deposit is never more than what is still owed: it is refused on `amountCents` with `above_owed`, because anything extra is a tip or change. A `tip` names the staff member it belongs to. A groomer may record entries only on their own assignments.",
     roles: everyone,
     params: ids("appointmentId"),
     body: recordPaymentBodySchema,
@@ -117,6 +120,19 @@ export function registerReportPaths({ op }: Api): void {
     roles: ["owner", "groomer"],
     query: getCommissionReportQuerySchema,
     ok: { description: "One line for each groomer.", schema: commissionReportSchema },
+  });
+
+  op({
+    method: "get",
+    path: "/locations/{locationId}/days/{serviceDate}/money",
+    operationId: "getDayMoney",
+    tag: "reports",
+    summary: "Shows the money received on one day at a location, by way of paying.",
+    description:
+      "For counting the cash and closing the day. Money counts on the day it was received at the location, whatever day the visit was for. An entry that was taken back with a `reversal` was a mistake and counts nowhere. Deposits count as payments. Groomers cannot read it.",
+    roles: office,
+    params: { locationId: idSchema, serviceDate: calendarDaySchema },
+    ok: { description: "The day's money.", schema: dayMoneySchema },
   });
 
   op({

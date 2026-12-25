@@ -1197,7 +1197,7 @@ export interface paths {
         put?: never;
         /**
          * Records that the customer did not come, and frees the place.
-         * @description No-show is final and adds one to the household's no-show count. Refused with `invalid_transition` until the drop-off time has begun. Messages about the appointment that were queued and not sent yet are withdrawn. Only while the appointment is scheduled; after that it is refused with `invalid_transition`.
+         * @description No-show is final and adds one to the household's no-show count. Refused with `invalid_transition` until 15 minutes after the drop-off time ends. Messages about the appointment that were queued and not sent yet are withdrawn. Only while the appointment is scheduled; after that it is refused with `invalid_transition`.
          */
         post: operations["markNoShow"];
         delete?: never;
@@ -1217,7 +1217,7 @@ export interface paths {
         put?: never;
         /**
          * Records that the pet has arrived at the salon.
-         * @description Check-in records arrival and nothing else. It is never blocked by the price, agreements or documents. Open to an owner, front desk and the groomer assigned to the appointment. A step that is not the valid next step is refused with `invalid_transition`. When the visit is already at or past the status the step leads to, the work was done and nothing more happens. Any other step out of turn, such as a step on a cancelled appointment, is also kept as a flagged change for staff to look at: never dropped, never forced.
+         * @description Check-in records arrival and nothing else. It is never blocked by the price, agreements or documents. A pet arrives on the day it is booked for: on any other day at the location it is refused with `not_today`, and staff move the appointment first. Open to an owner, front desk and the groomer assigned to the appointment. A step that is not the valid next step is refused with `invalid_transition`. When the visit is already at or past the status the step leads to, the work was done and nothing more happens. Any other step out of turn, such as a step on a cancelled appointment, is also kept as a flagged change for staff to look at: never dropped, never forced.
          */
         post: operations["checkIn"];
         delete?: never;
@@ -1237,7 +1237,7 @@ export interface paths {
         put?: never;
         /**
          * Records that the customer accepted the final price.
-         * @description The app sends the lines; the server works out the labels, the subtotal, the discount and the total, and returns the stored acceptance. An acceptance is never edited: work added during the groom is a new acceptance with the whole price, and the latest one is the price in force. Allowed once the pet is checked in and until it is ready; at any other time it is refused with `invalid_transition` and always kept as a flagged change, so that a customer's acceptance is never lost. A service booked on the appointment is held to the range quoted at booking; a service added during the visit is held to the catalog as it is now for this pet, and must have a price for it. A price that leaves out a main service booked on the appointment charges less than was quoted and counts as outside the rules; an add-on may be left out by anyone. A line outside the catalog rules (an adjustment, a discount, a service amount outside its range for this pet, or a surcharge amount that differs from the catalog) is refused with `owner_approval_required` unless an owner records it. Open to an owner, front desk and the groomer assigned to the appointment.
+         * @description The app sends the lines; the server works out the labels, the subtotal, the discount and the total, and returns the stored acceptance. An acceptance is never edited: work added during the groom is a new acceptance with the whole price, and the latest one is the price in force. The visit follows the price: a service on it that was not booked joins the appointment, a booked one left out leaves it, and the expected pickup time moves with them. Allowed once the pet is checked in and until it is ready. While the pet is ready an owner can also record a lower total than the one in force, which leaves the services as they are; a higher one is refused on `lines` with `above_accepted`. At any other time it is refused with `invalid_transition` and always kept as a flagged change, so that a customer's acceptance is never lost. A service booked on the appointment is held to the range quoted at booking; a service added during the visit is held to the catalog as it is now for this pet, and must have a price for it. A price that leaves out a main service booked on the appointment charges less than was quoted and counts as outside the rules; an add-on may be left out by anyone. A line outside the catalog rules (an adjustment, a discount, a service amount outside its range for this pet, or a surcharge amount that differs from the catalog) is refused with `owner_approval_required` unless an owner records it. Open to an owner, front desk and the groomer assigned to the appointment.
          */
         post: operations["acceptPrice"];
         delete?: never;
@@ -1377,7 +1377,7 @@ export interface paths {
         put?: never;
         /**
          * Records money received or returned for an appointment.
-         * @description The app records payments; it does not process them, and an entry can be recorded at any status of the appointment. Entries are added and never changed: a mistake is corrected with a `reversal` that names the entry it answers. A reversal takes back one whole entry, for the same amount, once, and a reversal is not itself reversed. A payment is not reversed while money returned from it is on the books: the refund is reversed first. A `refund` may be recorded only by an owner, as may the reversal of a refund. A refund is never more than the money still on the books, and one that names an entry is never more than what is left of that entry. A `tip` names the staff member it belongs to. A groomer may record entries only on their own assignments.
+         * @description The app records payments; it does not process them, and an entry can be recorded at any status of the appointment. Entries are added and never changed: a mistake is corrected with a `reversal` that names the entry it answers. A reversal takes back one whole entry, for the same amount, once, and a reversal is not itself reversed. A payment is not reversed while money returned from it is on the books: the refund is reversed first. A `refund` may be recorded only by an owner, as may the reversal of a refund. A refund is never more than the money still on the books, and one that names an entry is never more than what is left of that entry. Once a price is accepted, a payment or a deposit is never more than what is still owed: it is refused on `amountCents` with `above_owed`, because anything extra is a tip or change. A `tip` names the staff member it belongs to. A groomer may record entries only on their own assignments.
          */
         post: operations["recordPayment"];
         delete?: never;
@@ -1506,6 +1506,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{businessId}/locations/{locationId}/days/{serviceDate}/money": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shows the money received on one day at a location, by way of paying.
+         * @description For counting the cash and closing the day. Money counts on the day it was received at the location, whatever day the visit was for. An entry that was taken back with a `reversal` was a mistake and counts nowhere. Deposits count as payments. Groomers cannot read it.
+         */
+        get: operations["getDayMoney"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/businesses/{businessId}/audit-log": {
         parameters: {
             query?: never;
@@ -1602,7 +1622,7 @@ export interface components {
          * @description Stable error code. Apps map it to their own localized message.
          * @enum {string}
          */
-        ProblemCode: "unauthorized" | "invalid_code" | "code_attempts_exceeded" | "forbidden" | "not_found" | "validation_failed" | "version_conflict" | "idempotency_key_reused" | "capacity_full" | "pet_overlap" | "pet_not_bookable" | "service_retired" | "staff_cannot_perform_service" | "outside_shift" | "booking_mode_not_offered" | "invalid_transition" | "correction_not_allowed" | "price_not_accepted" | "agreement_missing" | "document_missing" | "owner_approval_required" | "deposit_required" | "message_already_sent" | "recipient_unavailable" | "member_has_appointments" | "subscription_suspended" | "rate_limited" | "service_unavailable" | "internal_error";
+        ProblemCode: "unauthorized" | "invalid_code" | "code_attempts_exceeded" | "forbidden" | "not_found" | "validation_failed" | "version_conflict" | "idempotency_key_reused" | "capacity_full" | "pet_overlap" | "pet_not_bookable" | "service_retired" | "staff_cannot_perform_service" | "outside_shift" | "booking_mode_not_offered" | "invalid_transition" | "not_today" | "correction_not_allowed" | "price_not_accepted" | "agreement_missing" | "document_missing" | "owner_approval_required" | "deposit_required" | "message_already_sent" | "recipient_unavailable" | "member_has_appointments" | "subscription_suspended" | "rate_limited" | "service_unavailable" | "internal_error";
         ProblemField: {
             /** @description Where the field sits in the request, such as `contacts.0.phone`. */
             path: string;
@@ -2119,6 +2139,8 @@ export interface components {
             noShowCount: number;
             /** @description The consents in force: the latest answer for each kind and subject. */
             consents: components["schemas"]["Consent"][];
+            /** @description Visits the pet went home from with money still owed, the oldest first. Null for a groomer, who does not see what a household owes. */
+            unpaidVisits: components["schemas"]["UnpaidVisit"][] | null;
         };
         Contact: {
             /** Format: uuid */
@@ -2160,6 +2182,14 @@ export interface components {
         ConsentKind: "appointment_messages" | "marketing_messages" | "report_card_photos" | "marketing_photos";
         /** @enum {string} */
         ConsentSource: "in_person" | "phone" | "written";
+        UnpaidVisit: {
+            /** Format: uuid */
+            appointmentId: string;
+            /** Format: date */
+            serviceDate: string;
+            petName: string;
+            dueCents: number;
+        };
         CreateCustomerBody: {
             /** Format: uuid */
             id: string;
@@ -2736,7 +2766,7 @@ export interface components {
          * @description A step that is valid now for the person asking. The app shows only these.
          * @enum {string}
          */
-        NextAction: "check_in" | "accept_price" | "start" | "mark_ready" | "pick_up" | "cancel" | "mark_no_show" | "reschedule";
+        NextAction: "check_in" | "accept_price" | "start" | "mark_ready" | "pick_up" | "cancel" | "mark_no_show" | "reschedule" | "change_services" | "return_to_grooming" | "lower_price";
         Occupancy: {
             /** @description How many pets the location can hold. */
             holdingPlaces: number;
@@ -3273,6 +3303,26 @@ export interface components {
             chargeCents: number;
             commissionCents: number;
             tipCents: number;
+        };
+        DayMoney: {
+            /** Format: uuid */
+            locationId: string;
+            /** Format: date */
+            serviceDate: string;
+            /** @description Only the ways of paying that were used that day. */
+            methods: components["schemas"]["DayMethod"][];
+            paymentCents: number;
+            tipCents: number;
+            refundCents: number;
+            netCents: number;
+        };
+        DayMethod: {
+            method: components["schemas"]["PaymentMethod"];
+            paymentCents: number;
+            tipCents: number;
+            refundCents: number;
+            /** @description Payments and tips less refunds. Below zero when more went back than came in. */
+            netCents: number;
         };
         AuditEntryPage: {
             items: components["schemas"]["AuditEntry"][];
@@ -8224,7 +8274,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The change cannot be applied as sent. Codes: `invalid_transition`, `idempotency_key_reused`. With `invalid_transition` or `correction_not_allowed`, `data` has the shape of `#/components/schemas/StatusConflictData`: the status the appointment has now, who changed it last and when. */
+            /** @description The change cannot be applied as sent. Codes: `invalid_transition`, `not_today`, `idempotency_key_reused`. With `invalid_transition` or `correction_not_allowed`, `data` has the shape of `#/components/schemas/StatusConflictData`: the status the appointment has now, who changed it last and when. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9209,6 +9259,67 @@ export interface operations {
             };
             /** @description The caller may not do this. Code: `forbidden`. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getDayMoney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+                locationId: string;
+                serviceDate: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day's money. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayMoney"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `forbidden`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

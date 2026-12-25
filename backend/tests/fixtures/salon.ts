@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Client } from "pg";
 import { withBusiness } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 
@@ -365,4 +366,36 @@ export async function seedSalon(label: string, language: "en" | "es") {
   );
 
   return ids;
+}
+
+/**
+ * Moves a booked appointment to another day, or to today at its location, and
+ * says which day it was on. A pet is only checked in on its day, and the tests
+ * book ahead.
+ */
+export async function putOnDay(client: Client, appointmentId: string, day?: string): Promise<string> {
+  await client.query("BEGIN");
+  try {
+    await client.query("SET LOCAL session_replication_role = replica");
+    const { rows } = await client.query(
+      `UPDATE appointments a SET
+         service_date = was.wanted,
+         drop_off_from = a.drop_off_from + make_interval(days => was.wanted - was.service_date),
+         drop_off_to = a.drop_off_to + make_interval(days => was.wanted - was.service_date),
+         expected_pickup_at = a.expected_pickup_at + make_interval(days => was.wanted - was.service_date)
+       FROM (
+         SELECT b.id, b.service_date, coalesce($2::date, (now() AT TIME ZONE l.time_zone)::date) AS wanted
+           FROM appointments b JOIN locations l ON l.id = b.location_id
+          WHERE b.id = $1
+       ) was
+       WHERE a.id = was.id
+       RETURNING was.service_date::text AS day`,
+      [appointmentId, day ?? null],
+    );
+    await client.query("COMMIT");
+    return rows[0].day as string;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
 }
