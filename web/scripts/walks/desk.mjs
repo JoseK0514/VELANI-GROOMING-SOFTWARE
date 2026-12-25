@@ -71,7 +71,7 @@ export default async function desk({ walk, open, desktop, phone }) {
     await page.getByRole("link", { name: "Privacy" }).click();
     const reader = await opened;
     await reader.getByRole("heading", { name: "Privacy", level: 1 }).waitFor();
-    await reader.getByText("Draft, being reviewed by a lawyer").waitFor();
+    await reader.getByText("Draft. A lawyer has not reviewed it yet.").waitFor();
     await reader.getByRole("link", { name: "Español" }).click();
     await reader.getByRole("heading", { name: "Privacidad", level: 1 }).waitFor();
     await reader.getByRole("link", { name: "Ayuda" }).click();

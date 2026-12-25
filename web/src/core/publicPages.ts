@@ -25,7 +25,7 @@ export interface PublicText {
 
 export const pageWords: Record<Language, { draft: string; open: string; other: string; pages: string; contact: string; write: string }> = {
   en: {
-    draft: "Draft, being reviewed by a lawyer",
+    draft: "Draft. A lawyer has not reviewed it yet.",
     open: "Open PomBop",
     other: "Español",
     pages: "Pages",
@@ -33,7 +33,7 @@ export const pageWords: Record<Language, { draft: string; open: string; other: s
     write: "Write to",
   },
   es: {
-    draft: "Borrador en revisión por un abogado",
+    draft: "Borrador. Un abogado todavía no lo ha revisado.",
     open: "Abrir PomBop",
     other: "English",
     pages: "Páginas",

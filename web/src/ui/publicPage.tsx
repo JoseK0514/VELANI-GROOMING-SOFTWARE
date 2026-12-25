@@ -26,10 +26,12 @@ export function PublicPage({ page, language }: { page: PublicPageName; language:
           <h1>{text.title}</h1>
           <p>{text.about}</p>
         </div>
-        <p className="card public-draft">
-          <AttentionIcon />
-          <strong>{words.draft}</strong>
-        </p>
+        {page === "help" ? null : (
+          <p className="card public-draft">
+            <AttentionIcon />
+            <strong>{words.draft}</strong>
+          </p>
+        )}
         {text.sections.map((section) => (
           <section key={section.title}>
             <h2>{section.title}</h2>
