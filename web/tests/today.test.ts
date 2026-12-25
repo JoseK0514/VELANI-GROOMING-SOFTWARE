@@ -4,7 +4,7 @@ import * as words from "@/core/dayWords";
 import { PlainMemory } from "@/core/memory";
 import { alertNote, type AttentionItem, type DayVisit, occupancyLevel, type PetAlert, type StaffMember } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
-import { everyoneHasGone, noon, TodayModel } from "@/core/todayModel";
+import { everyoneHasGone, noon, showsCount, TodayModel } from "@/core/todayModel";
 import { VisitModel } from "@/core/visitModel";
 import { setLanguage } from "@/core/words";
 import * as fx from "./fixtures";
@@ -469,6 +469,18 @@ describe("The words of a day", () => {
     expect(words.serviceNames(names)).toBe("Full groom, Nail trim");
     setLanguage("es");
     expect(words.serviceNames(names)).toBe("Grooming completo, Corte de uñas");
+  });
+
+  test("A title says it for a pet that has left or did not come, and never for one that is still here", () => {
+    const statuses = ["scheduled", "checked_in", "in_progress", "ready", "completed", "no_show", "cancelled"] as const;
+    expect(statuses.filter((status) => words.isSaidByItsTitle(fx.visit("a", status)))).toEqual(["completed", "no_show", "cancelled"]);
+  });
+
+  test("Two pets are named, not counted. More than the names show, or than three, are counted too", () => {
+    const pets = ["a", "b", "c", "d"].map((id) => fx.visit(id, "scheduled"));
+    const shows = (count: number, visits: number) => showsCount({ kind: "notConfirmed", count, visits: pets.slice(0, visits) });
+    expect([shows(1, 1), shows(2, 2), shows(3, 3), shows(1, 0)]).toEqual([false, false, false, false]);
+    expect([shows(4, 4), shows(2, 1), shows(2, 0)]).toEqual([true, true, true]);
   });
 
   test("A row says what the pet comes for until it arrives, then where it stands", () => {

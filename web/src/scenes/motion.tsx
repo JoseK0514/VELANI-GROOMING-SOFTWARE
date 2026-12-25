@@ -3,11 +3,11 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { Person } from "@/core/account";
 import { browserMemory, type Memory, PlainMemory } from "@/core/memory";
-import type { Species } from "@/core/motion";
 import { ScriptedAccount } from "@/core/scripted";
 import { Session } from "@/core/session";
 import { Screens } from "@/ui/app";
-import { CombedLine, FirstBrush, HomewardPet, moveRows, PawCheck, PetHead, PlayedOnce, SavingLine, SettledPet } from "@/ui/motion";
+import { VeloArrives, VeloLeaves, Wordmark } from "@/ui/brand";
+import { CombedLine, moveRows, PawCheck, PlayedOnce, SavingLine } from "@/ui/motion";
 import { Router } from "@/ui/router";
 import * as sample from "./sample";
 import { world } from "./stage";
@@ -50,31 +50,11 @@ const readyCard = (line: ReactNode) => (
   </div>
 );
 
-const goneHome = (pet: ReactNode) => (
+const goneHome = (velo: ReactNode) => (
   <div className="motion-gone">
     <span className="quiet">Everyone has gone home.</span>
-    {pet}
+    {velo}
   </div>
-);
-
-const settled = (species: Species) => (
-  <Stage title="The day is empty">
-    {[0, 0.7, 1.7].map((at) => (
-      <Instant key={at} at={at}>
-        <SettledPet species={species} at={at} />
-      </Instant>
-    ))}
-  </Stage>
-);
-
-const homeward = (species: Species) => (
-  <Stage title="The last one goes home">
-    {[0, 0.9, 1.7, 2.4].map((at) => (
-      <Instant key={at} at={at}>
-        {goneHome(<HomewardPet species={species} at={at} />)}
-      </Instant>
-    ))}
-  </Stage>
 );
 
 /** The paw works for a moment, then the server answers. */
@@ -137,8 +117,8 @@ export const motionScenes: Record<string, () => ReactNode> = {
   motionOnce: () => (
     <>
       {newPerson({ invitations: [sample.invitation] }, browserMemory)}
-      <PlayedOnce memory={browserMemory} moment="settledPet" whose="scene-person.scene-salon" when="2026-12-25">
-        {(plays) => <SettledPet play={plays} />}
+      <PlayedOnce memory={browserMemory} moment="emptyDay" whose="scene-person.scene-salon" when="2026-12-25">
+        {(plays) => <VeloArrives play={plays} />}
       </PlayedOnce>
     </>
   ),
@@ -174,39 +154,33 @@ export const motionScenes: Record<string, () => ReactNode> = {
       ))}
     </Stage>
   ),
-  motionSettledDog: () => settled("dog"),
-  motionSettledCat: () => settled("cat"),
-  motionHomewardDog: () => homeward("dog"),
-  motionHomewardCat: () => homeward("cat"),
-  motionFirstBrush: () => (
-    <Stage title="The first sign-in">
-      {[0, 0.8, 1.6, 2.3].map((at) => (
+  motionVeloArrives: () => (
+    <Stage title="The day is empty">
+      {[0.2, 0.5, 0.8, 1.2].map((at) => (
         <Instant key={at} at={at}>
-          <FirstBrush at={at} />
+          <div className="motion-middle">
+            <VeloArrives at={at} />
+          </div>
         </Instant>
       ))}
     </Stage>
   ),
-  motionPetHeads: () => (
-    <Stage title="A pet with no photo">
-      {(["dog", "cat"] as const).map((species) => (
-        <div className="motion-big" key={species}>
-          {[24, 40, 120].map((width) => (
-            <PetHead key={width} species={species} width={width} />
-          ))}
-        </div>
+  motionVeloLeaves: () => (
+    <Stage title="The last one goes home">
+      {[0, 0.9, 1.7, 2.4].map((at) => (
+        <Instant key={at} at={at}>
+          {goneHome(<VeloLeaves at={at} />)}
+        </Instant>
       ))}
-      <div className="card">
-        {(["dog", "cat"] as const).map((species) => (
-          <div className="row" key={species}>
-            <PetHead species={species} />
-            <span className="row-main">
-              <strong>{species === "dog" ? "Coco" : "Mishi"}</strong>
-              <span className="quiet">{species === "dog" ? "Schnauzer" : "Persian"}</span>
-            </span>
-          </div>
-        ))}
-      </div>
+    </Stage>
+  ),
+  motionWelcome: () => (
+    <Stage title="The first sign-in">
+      {[0.2, 0.6, 0.9, 1.2].map((at) => (
+        <Instant key={at} at={at}>
+          <Wordmark at={at} />
+        </Instant>
+      ))}
     </Stage>
   ),
   motionPlaying: () => (
@@ -215,12 +189,12 @@ export const motionScenes: Record<string, () => ReactNode> = {
         <Saving />
       </Instant>
       <Moving />
-      <Instant>{goneHome(<HomewardPet />)}</Instant>
+      <Instant>{goneHome(<VeloLeaves />)}</Instant>
       <Instant>
-        <SettledPet />
+        <VeloArrives />
       </Instant>
       <Instant>
-        <FirstBrush />
+        <Wordmark arrives />
       </Instant>
     </Stage>
   ),

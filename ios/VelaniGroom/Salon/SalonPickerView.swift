@@ -11,13 +11,8 @@ struct SalonPickerView: View {
                 Section {
                     // As on every page on the way into a salon: the logo, then the title.
                     VStack(alignment: .leading, spacing: Metrics.space24) {
-                        Wordmark()
+                        EntryLogo(welcomes: session)
                             .padding(.bottom, Metrics.space8)
-                        if let person = session.person {
-                            PlayedOnce(.firstBrush, whose: person.id, in: session.defaults) { plays in
-                                if plays { FirstBrush(width: 88) }
-                            }
-                        }
                         Text("Choose a salon")
                             .font(.largeTitle)
                             .fontWeight(.bold)
@@ -51,11 +46,16 @@ struct SalonPickerView: View {
                             .contentShape(Rectangle())
                         }
                     }
+                    .listRowBackground(Surfaces.brand.card.color)
+                    .listRowSeparatorTint(Surfaces.brand.separator.color)
                 }
                 Section {
                     SignOutButton(session: session)
+                        .listRowBackground(Surfaces.brand.card.color)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Surfaces.brand.screen.color)
             .navigationTitle("Choose a salon")
             .toolbar(.hidden, for: .navigationBar)
         }

@@ -22,6 +22,7 @@ private struct PrimaryButtonBody: View {
     let configuration: ButtonStyleConfiguration
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.surfaces) private var surfaces
 
     var body: some View {
         configuration.label
@@ -44,7 +45,7 @@ private struct PrimaryButtonBody: View {
     /// A button that cannot be used turns neutral, so its label stays readable
     /// in both appearances and it stops looking like the thing to tap.
     private var fill: Color {
-        guard isEnabled else { return Palette.fill.color }
+        guard isEnabled else { return surfaces.fill.color }
         return switch kind {
         case .brand: Palette.brand.color
         case .destructive: Palette.dangerFill.color

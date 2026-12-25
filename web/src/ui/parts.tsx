@@ -6,10 +6,6 @@ import { money } from "@/core/dayWords";
 import { timings } from "@/core/motion";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
-import logo from "@/brand/Velani-Groom-Espresso.svg";
-import logoOnDark from "@/brand/Velani-Groom-Ivory.svg";
-import velo from "@/brand/Velo-Espresso.svg";
-import veloOnDark from "@/brand/Velo-Ivory.svg";
 import { Arrow, AttentionIcon, ChosenIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
 import { PawCheck, SavingLine } from "./motion";
@@ -34,29 +30,6 @@ export function Paw({ moving = true, large = false }: { moving?: boolean; large?
       <ellipse cx="18.6" cy="11" rx="1.9" ry="2.3" />
       <path d="M12 11.6c-3 0-5.7 2.9-5.7 5.4 0 1.8 1.4 2.8 3 2.8 1.2 0 1.8-.5 2.7-.5s1.5.5 2.7.5c1.6 0 3-1 3-2.8 0-2.5-2.7-5.4-5.7-5.4Z" />
     </svg>
-  );
-}
-
-/**
- * The official logo, Velo over the lettering: espresso on a light page, ivory on a dark one.
- * The files in src/brand are the supplied ones. They are never redrawn or recolored.
- */
-export function Wordmark() {
-  return (
-    <picture className="wordmark">
-      <source srcSet={logoOnDark.src} media="(prefers-color-scheme: dark)" />
-      <img src={logo.src} alt="VELANI Groom" width={logo.width} height={logo.height} />
-    </picture>
-  );
-}
-
-/** Velo alone, for a place too narrow for the logo. */
-export function BrandSymbol() {
-  return (
-    <picture className="brand-symbol">
-      <source srcSet={veloOnDark.src} media="(prefers-color-scheme: dark)" />
-      <img src={velo.src} alt="VELANI Groom" width={velo.width} height={velo.height} />
-    </picture>
   );
 }
 

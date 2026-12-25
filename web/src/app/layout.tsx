@@ -10,7 +10,7 @@ import "./payments.css";
 import "./setup.css";
 
 export const metadata: Metadata = {
-  title: "VELANI Groom",
+  title: "PomBop",
   description: "The day at a grooming salon: who is arriving, who is in the salon and who is ready.",
   robots: { index: false, follow: false },
   referrer: "strict-origin-when-cross-origin",

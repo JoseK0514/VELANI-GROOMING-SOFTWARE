@@ -1,4 +1,4 @@
-# VELANI Groom on the web
+# PomBop on the web
 
 The same app as the iPhone, in a browser: sign-in, Today and the steps of a
 visit from arrival to ready. It runs at `app.velanigroom.com` (staging at
@@ -90,8 +90,9 @@ node scripts/pictures.mjs http://localhost:3100 /tmp/web-pictures
 node scripts/walk.mjs http://localhost:3100
 ```
 
-## The mark
+## The brand
 
-The sidebar shows the app's paw and the word VELANI. The logo file was not in
-the repository when this was built. Replace the mark in `src/ui/icons.tsx`
-when it is.
+`src/brand` holds the supplied artwork: the PomBop logo and Velo, espresso for a
+light page and ivory for a dark one. `src/core/brand.ts` has the name and the sizes,
+`src/ui/brand.tsx` draws them, and the colors are at the top of `globals.css`. The
+files are never redrawn or recolored; `tests/brand.test.ts` fails when one changes.

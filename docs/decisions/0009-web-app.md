@@ -2,7 +2,7 @@
 
 ## Decision
 
-VELANI Groom also runs in a browser, at `app.velanigroom.com`. The web has
+PomBop also runs in a browser, at `app.velanigroom.com`. The web has
 what the iPhone has: sign-in, Today and the steps of a visit from arrival to
 ready. From pickup and payment on, each feature ships on both at once.
 

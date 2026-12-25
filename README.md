@@ -1,4 +1,4 @@
-# VELANI Grooming Software
+# PomBop
 
 Software for pet grooming salons: a native iPhone app first, then a desktop
 web app, both on one backend.

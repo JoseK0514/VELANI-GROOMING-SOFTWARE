@@ -87,29 +87,42 @@ struct RowArrow: View {
     }
 }
 
-/// One pet's visit as a row: the pet, the client, and where the visit stands
-/// and since when. A pet that has not arrived shows its drop-off time, a pet
-/// that is ready shows what the client owes. With several groomers, owners
-/// and front desk also see whose pet it is.
+/// One pet's visit as a row. The pet and its time or what is owed share the
+/// first line, the client and the groomer the second, and the third says where
+/// the visit stands and since when, unless the title over the row says it.
 struct DayRow: View {
     let visit: DayVisit
     let zone: TimeZone
     let showsGroomer: Bool
+    /// The row is in a group of one status, such as Done.
+    var isUnderItsTitle = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private var isShort: Bool { isUnderItsTitle && visit.isSaidByItsTitle }
+
     var body: some View {
         HStack(alignment: .center, spacing: Metrics.space12) {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Metrics.space4) {
-                    names
-                    side(.leading)
+            VStack(alignment: .leading, spacing: 2) {
+                line {
+                    Text(verbatim: visit.petName)
+                        .font(.headline)
+                        .foregroundStyle(Palette.text.color)
+                } end: {
+                    when
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        // It stays on one line. A long name wraps beside it.
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                names
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                side(.trailing)
+                line {
+                    Text(verbatim: visit.customerName)
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.secondaryText.color)
+                } end: {
+                    if showsGroomer { groomer }
+                }
+                if !isShort { standing }
             }
             RowArrow()
         }
@@ -120,59 +133,55 @@ struct DayRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var names: some View {
-        let line = visit.rowLine(in: zone)
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: visit.petName)
-                .font(.headline)
-                .foregroundStyle(Palette.text.color)
-            Text(verbatim: visit.customerName)
-                .font(.subheadline)
-                .foregroundStyle(Palette.secondaryText.color)
-            Text(verbatim: line.text)
-                .font(.subheadline)
-                .fontWeight(line.tone == .quiet ? .regular : .medium)
-                .foregroundStyle(line.tone.color)
+    /// Two parts on one baseline. At the largest text the second goes under the first.
+    private func line(@ViewBuilder _ start: () -> some View, @ViewBuilder end: () -> some View) -> some View {
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Metrics.space12))
+        return layout {
+            start()
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            end()
+                .multilineTextAlignment(isLarge ? .leading : .trailing)
         }
-        .multilineTextAlignment(.leading)
     }
 
-    @ViewBuilder
-    private func side(_ alignment: HorizontalAlignment) -> some View {
-        let arriving = visit.status == .scheduled
-        let owed = visit.owedCents
-        if arriving || owed != nil || showsGroomer {
-            VStack(alignment: alignment, spacing: 2) {
-                if let owed {
-                    owedText(owed)
-                        .font(.subheadline)
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.text.color)
-                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
-                }
-                if arriving {
-                    // The time stays on one line. A long groomer name wraps under it.
-                    Text(verbatim: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))
-                        .font(.subheadline)
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.text.color)
-                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
-                }
-                if showsGroomer {
-                    if let groomer = visit.groomer {
-                        Text(verbatim: groomer.name)
-                            .font(.subheadline)
-                            .foregroundStyle(Palette.secondaryText.color)
-                    } else {
-                        Text("No groomer")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .foregroundStyle(Palette.caution.color)
-                    }
-                }
-            }
-            .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
+    @ViewBuilder private var when: some View {
+        if let owed = visit.owedCents {
+            owedText(owed)
+                .foregroundStyle(Palette.text.color)
+        } else if visit.status == .scheduled {
+            Text(verbatim: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))
+                .foregroundStyle(Palette.text.color)
+        } else if isShort, visit.status == .completed {
+            Text(verbatim: DayWords.time(visit.statusSince, in: zone))
+                .foregroundStyle(Palette.secondaryText.color)
+                .accessibilityLabel(Text(verbatim: visit.statusLine(in: zone).text))
         }
+    }
+
+    @ViewBuilder private var groomer: some View {
+        if let groomer = visit.groomer {
+            Text(verbatim: groomer.name)
+                .font(.subheadline)
+                .foregroundStyle(Palette.secondaryText.color)
+        } else {
+            Text("No groomer")
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundStyle(Palette.caution.color)
+        }
+    }
+
+    private var standing: some View {
+        let line = visit.rowLine(in: zone)
+        return Text(verbatim: line.text)
+            .font(.subheadline)
+            .fontWeight(line.tone == .quiet ? .regular : .medium)
+            .foregroundStyle(line.tone.color)
+            .multilineTextAlignment(.leading)
     }
 }
 

@@ -26,7 +26,11 @@ struct Tone: Equatable, Sendable {
 
 /// Every color the app uses. Screens take colors from here and nowhere else.
 enum Palette {
-    /// VELANI orange. It fills the one primary action on a screen.
+    /// The brand's own two colors beside the orange. The logo is espresso on ivory, or ivory on espresso.
+    static let espresso: UInt32 = 0x321B11
+    static let ivory: UInt32 = 0xFFF5E7
+
+    /// The brand's orange. It fills the one primary action on a screen.
     static let brand = Tone(light: 0xEC6A24, dark: 0xEC6A24)
     /// The label on a brand-filled button.
     static let onBrand = Tone(light: 0x000000, dark: 0x000000)
@@ -53,6 +57,28 @@ enum Palette {
     static let fill = Tone(light: 0xE4E4EA, dark: 0x2C2C2E, raised: 0x3A3A3C)
     /// The label on that fill. Quieter than a live button, still easy to read.
     static let onFill = Tone(light: 0x55555A, dark: 0xB4B4B9)
+}
+
+/// What a page is made of. Inside a salon it is neutral, so what matters on it stands out.
+struct Surfaces: Equatable, Sendable {
+    let screen: Tone
+    let card: Tone
+    let separator: Tone
+    let fill: Tone
+
+    static let app = Surfaces(screen: Palette.screen, card: Palette.card, separator: Palette.separator, fill: Palette.fill)
+    /// The starting screen and the pages on the way into a salon stand on the brand's own ground.
+    static let brand = Surfaces(
+        screen: Tone(light: Palette.ivory, dark: Palette.espresso),
+        card: Tone(light: 0xFFFFFF, dark: 0x472C1F),
+        separator: Tone(light: 0xF0E2CF, dark: 0x5E4335),
+        fill: Tone(light: 0xF0E2CF, dark: 0x54392C)
+    )
+}
+
+extension EnvironmentValues {
+    /// The surfaces of the page a part is on.
+    @Entry var surfaces = Surfaces.app
 }
 
 extension UIColor {

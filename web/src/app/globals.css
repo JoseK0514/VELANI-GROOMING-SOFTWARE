@@ -1,11 +1,14 @@
 /*
-  The look of VELANI Groom on the web. The colors and sizes are the iPhone
+  The look of PomBop on the web. The colors and sizes are the iPhone
   app's, so a salon that uses both sees one product.
 */
 
 :root {
   color-scheme: light dark;
 
+  /* The brand's own three colors. The logo is espresso on ivory, or ivory on espresso. */
+  --espresso: #321b11;
+  --ivory: #fff5e7;
   --brand: #ec6a24;
   --on-brand: #000000;
   --accent-text: #a8430d;
@@ -64,6 +67,33 @@
   }
 }
 
+/* The starting screen and the pages on the way into a salon stand on the brand's own ground.
+   Inside a salon the page is neutral, so what matters on it stands out. */
+.branded {
+  --screen: var(--ivory);
+  --separator: #f0e2cf;
+  --fill: #f0e2cf;
+  background: var(--screen);
+}
+body:has(.branded) {
+  background: var(--ivory);
+}
+@media (prefers-color-scheme: dark) {
+  .branded {
+    --screen: var(--espresso);
+    --card: #472c1f;
+    --separator: #5e4335;
+    --fill: #54392c;
+    --raised-screen: #472c1f;
+    --raised-card: #54392c;
+    --raised-fill: #5e4335;
+    --raised-separator: #6b4f40;
+  }
+  body:has(.branded) {
+    background: var(--espresso);
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -81,6 +111,8 @@ body {
   background: var(--screen);
   color: var(--text);
   font: var(--body);
+  /* At the largest text a long word goes on in the next line instead of off the page. */
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -210,20 +242,69 @@ a {
   }
 }
 
-.wordmark {
+/* The official artwork. Its box is what is drawn, without the empty border of the file. */
+.brand-art {
+  position: relative;
   display: block;
-  line-height: 0;
+  flex: none;
 }
-/* It grows with the text, until it would crowd the narrowest page. The file has an empty border,
-   which takes no room here, so the lettering lines up with the words below it. */
-.wordmark img {
-  --logo: min(7.75rem, 38vw);
-  width: auto;
-  height: var(--logo);
-  margin: calc(var(--logo) * -0.047) calc(var(--logo) * -0.071) calc(var(--logo) * -0.056);
+.brand-art picture {
+  position: absolute;
+}
+.brand-art img,
+.starting-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* It grows with the text, until it would crowd the narrowest page. */
+.wordmark {
+  width: min(9rem, 46vw);
 }
 .brand-symbol {
   display: none;
+}
+.velo-arrives {
+  width: min(6.5rem, 40vw);
+}
+/* Velo leaves behind an edge that is not there, so it does not look cut off. */
+.velo-leaves {
+  flex: 0 1 auto;
+  width: min(9.375rem, 45vw);
+  min-width: 3.25rem;
+  padding-top: var(--space-4);
+  overflow: hidden;
+  mask-image: linear-gradient(to left, transparent, #000 1.75rem);
+}
+.velo-leaves .brand-art {
+  width: 3.25rem;
+}
+
+/* The same picture as the iPhone's launch screen: the logo in the middle, and nothing else. */
+.starting {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+}
+.starting-logo {
+  max-width: 100%;
+}
+.starting p {
+  position: absolute;
+  right: var(--space-24);
+  bottom: calc(var(--space-24) * 2);
+  left: var(--space-24);
+  margin: 0;
+  color: var(--secondary);
+  text-align: center;
+  animation: still-starting var(--motion-notice-in) 4s backwards;
+}
+@keyframes still-starting {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Buttons */
@@ -331,6 +412,7 @@ a {
 /* Pages before a person is in a salon */
 
 .entry {
+  min-height: 100dvh;
   display: flex;
   justify-content: center;
   padding: var(--space-24) 1.25rem;
@@ -343,8 +425,7 @@ a {
   max-width: 32.5rem;
 }
 /* Words start a little inside the edge of the cards and fields, here as on every page. */
-.entry-column > .wordmark,
-.entry-column > .motion-drawing {
+.entry-column > .wordmark {
   margin-left: var(--space-4);
 }
 .entry-column > .wordmark {
@@ -404,7 +485,8 @@ a {
 }
 .center .primary {
   width: auto;
-  min-width: 12rem;
+  min-width: min(12rem, 100%);
+  max-width: 100%;
   margin-top: var(--space-8);
 }
 .center p {
@@ -502,10 +584,14 @@ a {
 }
 .group-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-8);
   padding: 0 var(--space-4);
   font: var(--title);
+}
+.group-title > span {
+  min-width: 0;
 }
 .group-title .count {
   font-weight: 400;
@@ -554,6 +640,36 @@ a.row:active {
 .row-main strong {
   font: var(--headline);
 }
+/* Read aloud, and not drawn: what is drawn beside it says the same in fewer words. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Two parts on one baseline. With no room for both, the second goes under the first. */
+.row-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-12);
+}
+.row-line {
+  position: relative;
+}
+.row-line > * {
+  min-width: 0;
+}
+.row-line .time {
+  color: var(--text);
+}
+.row-line .time strong {
+  font: inherit;
+  font-weight: 600;
+}
 .row-main span,
 .row-side span {
   font: var(--sub);
@@ -570,19 +686,8 @@ a.row:active {
   text-align: right;
   max-width: 45%;
 }
-.row-side .time,
-.row-side .owed {
-  white-space: nowrap;
-  color: var(--text);
-}
-.row-side .owed strong,
 .fact dd strong {
   font-weight: 600;
-}
-.row-side .who {
-  color: var(--secondary);
-  max-width: 100%;
-  overflow-wrap: anywhere;
 }
 .arrow {
   flex: none;
@@ -673,6 +778,7 @@ a.row:active {
 }
 .total {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   padding: var(--space-12) var(--space-16);
   font: var(--headline);
@@ -920,6 +1026,10 @@ dialog.ask .link {
   gap: var(--space-12);
   padding: 0 var(--space-12);
 }
+/* Seen all day, so it is smaller than on the pages on the way in. */
+.side-head .wordmark {
+  width: 7rem;
+}
 .side-salon {
   font: var(--sub);
   color: var(--secondary);
@@ -989,11 +1099,6 @@ dialog.ask .link {
     display: block;
     width: 3rem;
     margin: 0 auto;
-    line-height: 0;
-  }
-  .brand-symbol img {
-    width: 100%;
-    height: auto;
   }
   /* A tablet at the front desk is shared, so the way to change person stays in reach. */
   .side-foot {
@@ -1084,6 +1189,14 @@ dialog.ask .link {
   font: var(--sub);
   font-weight: 500;
   color: var(--secondary);
+}
+.title-line.with-action {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-16);
+}
+.page-head .with-action .link {
+  margin: 0 calc(-1 * var(--space-4));
 }
 .page-head .link {
   align-self: flex-start;
@@ -1240,12 +1353,11 @@ dialog.ask .link {
 .call {
   display: flex;
   align-items: center;
-  flex: none;
+  flex: 0 1 auto;
   min-height: var(--target);
   color: var(--accent-text);
   font-variant-numeric: tabular-nums;
   text-decoration: none;
-  white-space: nowrap;
 }
 @media (hover: hover) {
   .call:hover {
@@ -1269,7 +1381,7 @@ dialog.ask .link {
   color: var(--secondary);
 }
 .history time {
-  flex: none;
+  flex: 0 1 auto;
   color: var(--secondary);
   font: var(--sub);
   font-variant-numeric: tabular-nums;

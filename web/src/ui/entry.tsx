@@ -11,8 +11,9 @@ import { SignInModel } from "@/core/signInModel";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
 import { Arrow, NoAnswerIcon, NoConnectionIcon } from "./icons";
-import { FirstBrush, PlayedOnce } from "./motion";
-import { AmountStepper, Ask, Card, Fact, Field, LinkButton, Paw, PrimaryButton, showNote, StatusNote, useModel, Wordmark, WorkingLine } from "./parts";
+import { StartingLogo, Wordmark } from "./brand";
+import { PlayedOnce } from "./motion";
+import { AmountStepper, Ask, Card, Fact, Field, LinkButton, PrimaryButton, showNote, StatusNote, useModel, WorkingLine } from "./parts";
 
 /** What went wrong. It comes into view, also when the largest text had it out of sight. */
 function EntryNote({ notice }: { notice: Notice }) {
@@ -27,13 +28,22 @@ function EntryNote({ notice }: { notice: Notice }) {
   );
 }
 
-/** The page a person sees before they are in a salon: the name, a title, one short text, then the task. */
-export function EntryPage({ title, text, children, wordmark = true, drawing }: { title: string; text?: ReactNode; children: ReactNode; wordmark?: boolean; drawing?: ReactNode }) {
+/**
+ * The page a person sees before they are in a salon: the logo, a title, one short text, then the task.
+ * On the first page after signing in, `welcomes` lets Velo trot onto the name, once for each person.
+ */
+export function EntryPage({ title, text, children, wordmark = true, welcomes }: { title: string; text?: ReactNode; children: ReactNode; wordmark?: boolean; welcomes?: Session }) {
+  const logo = welcomes?.person ? (
+    <PlayedOnce memory={welcomes.memory} moment="welcome" whose={welcomes.person.id}>
+      {(plays) => <Wordmark arrives={plays} />}
+    </PlayedOnce>
+  ) : (
+    <Wordmark />
+  );
   return (
-    <main className="entry">
+    <main className="entry branded">
       <div className="entry-column">
-        {wordmark ? <Wordmark /> : null}
-        {drawing}
+        {wordmark ? logo : null}
         <div className="entry-head">
           <h1>{title}</h1>
           {text ? <p>{text}</p> : null}
@@ -44,21 +54,15 @@ export function EntryPage({ title, text, children, wordmark = true, drawing }: {
   );
 }
 
-/** Greets a new person on the first page after signing in, and never again. */
-function Welcome({ session }: { session: Session }) {
-  if (!session.person) return null;
-  return (
-    <PlayedOnce memory={session.memory} moment="firstBrush" whose={session.person.id}>
-      {(plays) => (plays ? <FirstBrush width={88} /> : null)}
-    </PlayedOnce>
-  );
-}
-
-/** The app is asking the server who is signed in. */
+/**
+ * The app is asking the server who is signed in. It is the picture the iPhone opens with:
+ * the logo and nothing else. Only when that takes long do words say what is happening.
+ */
 export function Starting() {
   return (
-    <main className="center full" role="status" aria-label={t("Opening VELANI Groom")}>
-      <Paw large />
+    <main className="starting branded" role="status" aria-label={t("Opening PomBop")}>
+      <StartingLogo />
+      <p aria-hidden="true">{t("Opening PomBop")}</p>
     </main>
   );
 }
@@ -66,10 +70,10 @@ export function Starting() {
 export function Unreachable({ session, failure }: { session: Session; failure: Failure }) {
   const offline = failure.kind === "offline";
   return (
-    <main className="center full">
+    <main className="center full branded">
       {offline ? <NoConnectionIcon /> : <NoAnswerIcon />}
       <h2>{offline ? t("No connection") : t("The server did not answer")}</h2>
-      <p>{offline ? t("VELANI Groom needs a connection to open your salon. You are still signed in.") : t("You are still signed in. Try again in a moment.")}</p>
+      <p>{offline ? t("PomBop needs a connection to open your salon. You are still signed in.") : t("You are still signed in. Try again in a moment.")}</p>
       <PrimaryButton onClick={() => void session.start()}>{t("Try again")}</PrimaryButton>
     </main>
   );
@@ -181,7 +185,7 @@ export function InvitationPage({ session, invitation, model: given }: { session:
           ? { head, detail: t("That invitation is no longer open.") }
           : undefined;
   return (
-    <EntryPage drawing={<Welcome session={session} />} title={t("Join %@?", invitation.businessName)} text={t("%@ invited you. Accept only if you work there.", invitation.inviterName)}>
+    <EntryPage welcomes={session} title={t("Join %@?", invitation.businessName)} text={t("%@ invited you. Accept only if you work there.", invitation.inviterName)}>
       <Card list>
         <Fact label={t("Salon")} value={invitation.businessName} />
         <Fact label={t("Your role")} value={rolesText(invitation.roles)} />
@@ -243,7 +247,7 @@ export function NoSalon({ session, creating: startCreating = false }: { session:
   const declined = session.declined;
   const text = declined
     ? t("You declined the invitation from %@. If that was a mistake, ask %@ to invite you again.", declined.businessName, declined.inviterName)
-    : t("No salon has invited %@. If your salon already uses VELANI Groom, ask its owner to invite this email.", person.email);
+    : t("No salon has invited %@. If your salon already uses PomBop, ask its owner to invite this email.", person.email);
   const notice: Notice | undefined =
     found === undefined || found === "none"
       ? undefined
@@ -252,7 +256,7 @@ export function NoSalon({ session, creating: startCreating = false }: { session:
           detail: found.kind === "offline" ? t("Checking needs a connection.") : t("The server did not answer. Try again."),
         };
   return (
-    <EntryPage drawing={<Welcome session={session} />} title={t("No salon yet")} text={text}>
+    <EntryPage welcomes={session} title={t("No salon yet")} text={text}>
       <div className="card">
         <button type="button" className="row" onClick={() => setCreating(true)}>
           <span className="row-main">
@@ -289,7 +293,7 @@ export function CreateSalon({ session, onBack, model: given }: { session: Sessio
   return (
     <EntryPage
       title={t("Create a new salon")}
-      text={t("You become its owner. If your salon already uses VELANI Groom, ask its owner to invite you, so you do not end up with two salons.")}
+      text={t("You become its owner. If your salon already uses PomBop, ask its owner to invite you, so you do not end up with two salons.")}
     >
       <form
         className="stack"
@@ -344,7 +348,7 @@ export function SalonPicker({ session }: { session: Session }) {
   const person = session.person;
   if (!person) return null;
   return (
-    <EntryPage drawing={<Welcome session={session} />} title={t("Choose a salon")}>
+    <EntryPage welcomes={session} title={t("Choose a salon")}>
       <ul className="card">
         {person.salons.map((salon) => (
           <li key={salon.businessId}>

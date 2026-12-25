@@ -15,48 +15,11 @@
   --motion-fade: 0.18s cubic-bezier(0.45, 0.05, 0.25, 1);
 }
 
-/* The drawings */
+/* What was saved */
 
-.motion-drawing {
-  display: block;
-  flex: none;
-  max-width: 100%;
-  overflow: hidden;
-  /* The page behind the drawing, which shows in the lines between its parts. */
-  --paper: var(--screen);
-  color: var(--text);
-}
-/* On a card the page behind is the card. */
-.card .motion-drawing {
-  --paper: var(--card);
-}
-.motion-ink {
-  fill: currentColor;
-}
-.motion-paper {
-  fill: var(--paper);
-}
-.motion-accent {
-  fill: var(--brand);
-}
-.motion-apart {
-  fill: var(--paper);
-  stroke: var(--paper);
-  stroke-linejoin: round;
-}
-.motion-line {
-  fill: none;
-  stroke: var(--paper);
-  stroke-linecap: round;
-}
 .motion-check {
   color: var(--positive);
 }
-/* The pet leaves behind an edge that is not there, so it does not look cut off. */
-.motion-homeward {
-  mask-image: linear-gradient(to left, transparent, #000 1.75rem);
-}
-
 .motion-row {
   position: relative;
 }
@@ -154,7 +117,7 @@
   }
 }
 
-/* With less motion a drawing fades in on its last frame. */
+/* With less motion a moment fades in at its end. */
 .motion-fades {
   animation: motion-fading var(--motion-fade);
 }
@@ -231,11 +194,19 @@
   width: 3.5rem;
   height: 3.5rem;
 }
+.motion-middle {
+  display: flex;
+  justify-content: center;
+}
 .motion-gone {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-12);
+}
+/* It takes no more height than the words, so the list under it does not move. */
+.motion-gone .velo-leaves {
+  margin-block: -0.875rem;
 }
 .motion-gone > :first-child {
   text-wrap: balance;

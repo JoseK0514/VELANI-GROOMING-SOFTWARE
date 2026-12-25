@@ -77,8 +77,10 @@ a real iPhone.
   fields in the copy the generator reads. The contract itself stays as it is.
 - Text uses the system text styles, so it grows with the person's text size.
 - The app says "Saved" only after the server confirms.
-- The bundle identifier `com.velanigroom.app` and the display name `VELANI`
-  are placeholders until the product name is decided.
+- The app's name is PomBop. The logo, Velo and their sizes are in
+  `Design/Brand.swift`, the brand's colors in `Design/Palette.swift`, and the
+  launch screen in `Config/Info.plist`. The folders, the target and the bundle
+  identifier `com.velanigroom.app` keep their earlier names.
 
 ## Not here yet
 

@@ -15,7 +15,7 @@ struct CreateSalonView: View {
     var body: some View {
         EntryPage(
             title: Text("Create a new salon"),
-            text: Text("You become its owner. If your salon already uses VELANI Groom, ask its owner to invite you, so you do not end up with two salons."),
+            text: Text("You become its owner. If your salon already uses PomBop, ask its owner to invite you, so you do not end up with two salons."),
             showsWordmark: false,
             notice: notice
         ) {
@@ -41,7 +41,7 @@ struct CreateSalonView: View {
             .padding(.horizontal, Metrics.space16)
             .padding(.vertical, Metrics.space8)
             .frame(minHeight: Metrics.controlHeight)
-            .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+            .background(Surfaces.brand.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
 
             if let notice {
                 StatusNote(.failed, notice: notice)

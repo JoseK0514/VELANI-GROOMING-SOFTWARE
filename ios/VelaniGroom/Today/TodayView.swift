@@ -108,40 +108,62 @@ struct TodayView: View {
                 .font(.subheadline)
                 .fontWeight(.medium)
                 .foregroundStyle(Palette.secondaryText.color)
-            Text("Today")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .foregroundStyle(Palette.text.color)
-                .accessibilityAddTraits(.isHeader)
+            if typeSize.isAccessibilitySize {
+                title
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                    title
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    walkIn
+                        .multilineTextAlignment(.trailing)
+                }
+            }
             if model.hasSeveralLocations, let location = model.location {
                 locationMenu(location)
             }
             if let day = model.shown {
-                places(day.occupancy)
-                    .padding(.top, Metrics.space4)
+                if day.everyoneHasGone {
+                    goneHome(day.serviceDate)
+                } else {
+                    places(day.occupancy)
+                }
             } else if model.failure == nil {
                 // Holds the line's place, so nothing under it moves when the day arrives.
                 Text(verbatim: " ")
                     .font(.subheadline)
-                    .padding(.top, Metrics.space4)
                     .accessibilityHidden(true)
             }
-            if let location = model.location {
-                WalkInButton(session: session, salon: model.salon, locationId: location.id) { visit in
-                    model.took(visit)
-                } onOpen: { id in
-                    path = NavigationPath([TodayRoute.visit(id)])
-                }
-            } else if model.failure == nil, model.salon.roles.owner || model.salon.roles.frontDesk {
-                // The same for the button that waits for the location.
-                Text(verbatim: " ")
-                    .font(.body)
-                    .frame(minHeight: Metrics.minimumTarget)
-                    .accessibilityHidden(true)
+            if typeSize.isAccessibilitySize {
+                walkIn
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Metrics.space4)
+    }
+
+    private var title: some View {
+        Text("Today")
+            .font(.largeTitle)
+            .fontWeight(.bold)
+            .foregroundStyle(Palette.text.color)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Beside the title, or under the places when the text is too large for one line.
+    @ViewBuilder private var walkIn: some View {
+        if let location = model.location {
+            WalkInButton(session: session, salon: model.salon, locationId: location.id) { visit in
+                model.took(visit)
+            } onOpen: { id in
+                path = NavigationPath([TodayRoute.visit(id)])
+            }
+        } else if model.failure == nil, model.salon.roles.owner || model.salon.roles.frontDesk {
+            // Holds the place of the button, which waits for the location.
+            Text(verbatim: " ")
+                .font(.body)
+                .frame(minHeight: Metrics.minimumTarget)
+                .accessibilityHidden(true)
+        }
     }
 
     private func locationMenu(_ current: SalonLocation) -> some View {
@@ -193,9 +215,6 @@ struct TodayView: View {
             if let failure = model.failure {
                 stale(failure)
             }
-            if day.everyoneHasGone {
-                goneHome(day.serviceDate)
-            }
             if !model.attention(in: day).isEmpty {
                 attention(model.attention(in: day))
             }
@@ -221,7 +240,7 @@ struct TodayView: View {
                 ForEach(Array(section.visits.enumerated()), id: \.element.id) { index, visit in
                     if index > 0 { EntryDivider() }
                     NavigationLink(value: TodayRoute.visit(visit.id)) {
-                        DayRow(visit: visit, zone: zone, showsGroomer: model.showsGroomers)
+                        DayRow(visit: visit, zone: zone, showsGroomer: model.showsGroomers, isUnderItsTitle: true)
                     }
                     .buttonStyle(RowPressStyle(isFirst: index == 0, isLast: index == section.visits.count - 1))
                     .movesBetweenGroups(visit.id, in: rows)
@@ -289,11 +308,11 @@ struct TodayView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The pet settles down on the first look at an empty day. After that it is asleep.
+    /// Velo trots in on the first look at an empty day. After that Velo is there from the start.
     private func emptyDay(_ date: String) -> some View {
         VStack(spacing: Metrics.space12) {
-            PlayedOnce(.settledPet, whose: "\(session.person?.id ?? "").\(model.salon.businessId)", when: date, in: session.defaults) { plays in
-                SettledPet(plays: plays)
+            PlayedOnce(.emptyDay, whose: "\(session.person?.id ?? "").\(model.salon.businessId)", when: date, in: session.defaults) { plays in
+                VeloArrives(plays: plays)
             }
             .padding(.bottom, Metrics.space4)
             Group {
@@ -317,41 +336,33 @@ struct TodayView: View {
         .padding(.top, Metrics.space24)
     }
 
-    /// Said once the day's last pet has left. The pet walks out only for a person who saw it happen.
+    /// Said once the day's last pet has left, where the places were counted. Velo
+    /// trots out beside it only for a person who saw it happen.
     @ViewBuilder
     private func goneHome(_ date: String) -> some View {
         let words = Text("Everyone has gone home.")
-            .font(.body)
+            .font(.subheadline)
             .foregroundStyle(Palette.secondaryText.color)
-            .padding(.horizontal, Metrics.space4)
-        Group {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Metrics.space8) {
-                    words
-                    lastPet(date)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-            } else {
-                HStack(spacing: Metrics.space12) {
-                    words
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    lastPet(date)
-                }
+        if typeSize.isAccessibilitySize {
+            words
+            lastPet(date)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        } else {
+            HStack(spacing: Metrics.space12) {
+                words
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // It takes no height, so the list under it does not move.
+                lastPet(date)
+                    .frame(height: 0)
             }
         }
-        // The words wait until the rows are in their place, so they are not read through a title that leaves.
-        .transition(.asymmetric(
-            insertion: AnyTransition(ArrivingTransition())
-                .animation(reduceMotion ? Motion.fade.animation : Motion.noticeIn.animation.delay(Motion.row.seconds)),
-            removal: .opacity
-        ))
     }
 
     @ViewBuilder
     private func lastPet(_ date: String) -> some View {
         if model.sawLastLeave, let location = model.location {
-            PlayedOnce(.homewardPet, whose: location.id, when: date, in: session.defaults) { plays in
-                HomewardPet(plays: plays)
+            PlayedOnce(.goneHome, whose: location.id, when: date, in: session.defaults) { plays in
+                VeloLeaves(plays: plays)
             }
         }
     }
@@ -438,7 +449,7 @@ struct AttentionRow: View {
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if item.count > 1 {
+            if item.showsCount {
                 Text(verbatim: item.count.formatted())
                     .font(.body)
                     .monospacedDigit()

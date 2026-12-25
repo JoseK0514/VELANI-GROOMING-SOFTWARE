@@ -1,17 +1,14 @@
 import SwiftUI
 
-/// A drawn moment: it plays once when it appears, stops, and then costs
-/// nothing. With Reduce Motion on it fades in on its last frame. It is
-/// decoration: put words beside it.
-struct MotionDrawing: View {
-    let box: CGRect
-    let width: CGFloat
+/// A moment: it plays once when it appears, stops, and then costs nothing. The
+/// content gets the seconds that have played. With Reduce Motion on it fades in
+/// at its end. It is decoration: put words beside it.
+struct MotionPlayer<Content: View>: View {
     let seconds: Double
     var plays = true
     /// Holds one instant, in seconds. For pictures.
     var at: Double?
-    var paper: Color = Palette.screen.color
-    let drawing: @Sendable (Double) -> [MotionPiece]
+    @ViewBuilder let content: (Double) -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -25,17 +22,12 @@ struct MotionDrawing: View {
     var body: some View {
         TimelineView(.animation(paused: !moves)) { timeline in
             let time = instant(timeline.date)
-            let pieces = drawing(time)
-            Canvas { context, size in
-                draw(pieces, in: context, size: size)
-            }
-            .onChange(of: time >= seconds) { _, isAtEnd in
-                if isAtEnd { isOver = true }
-            }
+            content(time)
+                .onChange(of: time >= seconds) { _, isAtEnd in
+                    if isAtEnd { isOver = true }
+                }
         }
-        .frame(width: width, height: width * box.height / box.width)
         .opacity(waitsToFade ? 0 : 1)
-        .accessibilityHidden(true)
         .onAppear {
             withAnimation(Motion.fade.animation) { isShown = true }
         }
@@ -50,29 +42,29 @@ struct MotionDrawing: View {
         guard moves else { return seconds }
         return min(seconds, clock.read(now))
     }
+}
 
-    private func draw(_ pieces: [MotionPiece], in context: GraphicsContext, size: CGSize) {
-        let scale = size.width / box.width
-        let fit = CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: -box.minX, y: -box.minY)
-        // The narrowest line of page between two parts, so it holds at small sizes.
-        let gap = max(2.6 * scale, 1.4)
-        for piece in pieces where piece.opacity > 0 {
-            var layer = context
-            layer.opacity = piece.opacity
-            let path = piece.outline.path(isClosed: !piece.isLine).applying(fit)
-            if piece.isLine {
-                layer.stroke(path, with: .color(paper), style: StrokeStyle(lineWidth: gap, lineCap: .round))
-                continue
-            }
-            if piece.isApart {
-                layer.stroke(path, with: .color(paper), style: StrokeStyle(lineWidth: gap * 2, lineJoin: .round))
-            }
-            switch piece.ink {
-            case .ink: layer.fill(path, with: .foreground)
-            case .paper: layer.fill(path, with: .color(paper))
-            case .accent: layer.fill(path, with: .color(Palette.brand.color))
+/// The paw closing into a check, in the color of the text around it.
+private struct ClosingPaw: View {
+    let width: CGFloat
+    let plays: Bool
+    var at: Double?
+
+    var body: some View {
+        MotionPlayer(seconds: Motion.Length.pawCheck, plays: plays, at: at) { time in
+            let pieces = MotionDrawings.pawCheck(time)
+            Canvas { context, size in
+                let scale = size.width / MotionDrawings.pawBox.width
+                let fit = CGAffineTransform(scaleX: scale, y: scale)
+                for piece in pieces {
+                    var layer = context
+                    layer.opacity = piece.opacity
+                    layer.fill(piece.outline.path().applying(fit), with: .foreground)
+                }
             }
         }
+        .frame(width: width, height: width)
+        .accessibilityHidden(true)
     }
 }
 
@@ -135,99 +127,6 @@ private struct PlayedOnceFor<Content: View>: View {
     }
 }
 
-/// One pet's head, still. For the place of a pet that has no photo.
-struct PetHead: View {
-    var species: MotionSpecies = .dog
-    var width: CGFloat = 40
-    /// The color behind it, which shows in the lines between its parts.
-    var paper: Color = Palette.card.color
-
-    var body: some View {
-        MotionDrawing(
-            box: species == .cat ? MotionDrawings.Box.catHead : MotionDrawings.Box.dogHead,
-            width: width,
-            seconds: 0,
-            plays: false,
-            paper: paper,
-            drawing: { [species = self.species] _ in MotionDrawings.petHead(species) }
-        )
-        .foregroundStyle(Palette.text.color)
-    }
-}
-
-/// The day is empty: the pet lies down and closes its eyes.
-struct SettledPet: View {
-    var species: MotionSpecies = .dog
-    var width: CGFloat = 164
-    var plays = true
-    var at: Double?
-    var paper: Color = Palette.screen.color
-
-    var body: some View {
-        MotionDrawing(
-            box: MotionDrawings.Box.settledPet,
-            width: width,
-            seconds: Motion.Length.settledPet,
-            plays: plays,
-            at: at,
-            paper: paper,
-            drawing: { [species = self.species] time in MotionDrawings.settledPet(time, species) }
-        )
-        .foregroundStyle(Palette.text.color)
-    }
-}
-
-/// The last pet of the day walks out to the right. The space it crossed stays, empty.
-struct HomewardPet: View {
-    var species: MotionSpecies = .dog
-    var width: CGFloat = 150
-    var plays = true
-    var at: Double?
-    var paper: Color = Palette.screen.color
-
-    var body: some View {
-        MotionDrawing(
-            box: MotionDrawings.Box.homewardPet,
-            width: width,
-            seconds: Motion.Length.homewardPet,
-            plays: plays,
-            at: at,
-            paper: paper,
-            drawing: { [species = self.species] time in MotionDrawings.homewardPet(time, species) }
-        )
-        .foregroundStyle(Palette.text.color)
-        // It leaves past an edge that is not there, so it does not look cut off.
-        .mask {
-            HStack(spacing: 0) {
-                Rectangle()
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 28)
-            }
-        }
-    }
-}
-
-/// The first sign-in: a scruffy dog is combed smooth and gets its bandana.
-struct FirstBrush: View {
-    var width: CGFloat = 112
-    var plays = true
-    var at: Double?
-    var paper: Color = Palette.screen.color
-
-    var body: some View {
-        MotionDrawing(
-            box: MotionDrawings.Box.firstBrush,
-            width: width,
-            seconds: Motion.Length.firstBrush,
-            plays: plays,
-            at: at,
-            paper: paper,
-            drawing: { time in MotionDrawings.firstBrush(time) }
-        )
-        .foregroundStyle(Palette.text.color)
-    }
-}
-
 /// The paw that works until the server answers, then closes into a check,
 /// with the success tap in the hand. Set `isDone` only once the server has
 /// confirmed. Keep one `PawCheck` on screen through both, so it can close.
@@ -244,14 +143,7 @@ struct PawCheck: View {
     var body: some View {
         Group {
             if isDone {
-                MotionDrawing(
-                    box: MotionDrawings.Box.pawCheck,
-                    width: size * textScale,
-                    seconds: Motion.Length.pawCheck,
-                    plays: plays ?? hasWorked,
-                    at: at,
-                    drawing: { time in MotionDrawings.pawCheck(time) }
-                )
+                ClosingPaw(width: size * textScale, plays: plays ?? hasWorked, at: at)
                 .foregroundStyle(Palette.positive.color)
                 // It starts on the paw that was there, so the two must not fade across.
                 .transition(.identity)

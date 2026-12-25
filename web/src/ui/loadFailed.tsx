@@ -23,8 +23,8 @@ export function LoadFailed() {
   return (
     <html lang={language}>
       <body>
-        <title>VELANI Groom</title>
-        <main className="center full" role="alert">
+        <title>PomBop</title>
+        <main className="center full branded" role="alert">
           <h2>{title}</h2>
           <p>{text}</p>
           <button type="button" className="primary" onClick={() => window.location.reload()}>

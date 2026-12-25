@@ -4,30 +4,23 @@ import Foundation
 /// A start point, then three points for each curve: x, y, x, y and so on.
 typealias MotionOutline = [Double]
 
-/// The two species the drawings know. A pet of another species gets the paw and words, no drawing.
-enum MotionSpecies: Sendable {
-    case dog
-    case cat
-}
-
 /// One part of a drawing at one instant.
 struct MotionPiece: Sendable {
-    enum Ink: Sendable {
-        /// The pet's own color, which is the text's.
-        case ink
-        /// The page showing through.
-        case paper
-        /// The orange.
-        case accent
-    }
-
     var outline: MotionOutline
-    var ink: Ink = .ink
-    /// A thin line of page around it, so it stands apart from what it lies on.
-    var isApart = false
-    /// A line and not a filled shape.
-    var isLine = false
     var opacity = 1.0
+}
+
+/// Where Velo is at one instant. The official silhouette is moved as a whole and
+/// never bent or redrawn, so at rest it is the supplied artwork.
+struct VeloStep: Equatable, Sendable {
+    /// From where it stands at rest, in Velo's own widths.
+    var x = 0.0
+    var y = 0.0
+    /// Turned around its feet.
+    var degrees = 0.0
+    var opacity = 1.0
+
+    static let rest = VeloStep()
 }
 
 /// The few moments of the app that have a drawing in them. A moment is a
@@ -35,15 +28,8 @@ struct MotionPiece: Sendable {
 /// look at any instant. The web app holds the same functions in
 /// `src/core/motion.ts`; change them together.
 enum MotionDrawings {
-    /// Every moment's drawing area, in its own units.
-    enum Box {
-        static let dogHead = CGRect(x: 28, y: 8, width: 84, height: 84)
-        static let catHead = CGRect(x: 25, y: 4, width: 84, height: 84)
-        static let pawCheck = CGRect(x: 0, y: 0, width: 24, height: 24)
-        static let settledPet = CGRect(x: -18, y: 4, width: 164, height: 90)
-        static let homewardPet = CGRect(x: -4, y: 0, width: 400, height: 106)
-        static let firstBrush = CGRect(x: 12, y: 8, width: 100, height: 112)
-    }
+    /// The drawing area of the paw and the check.
+    static let pawBox = CGRect(x: 0, y: 0, width: 24, height: 24)
 
     // MARK: Outlines
 
@@ -51,34 +37,8 @@ enum MotionDrawings {
         text.split { !($0.isNumber || $0 == "." || $0 == "-") }.compactMap { Double($0) }
     }
 
-    /// The outlines as numbers, read once.
-    private enum Drawn {
-        static let bust = MotionDrawings.outline(MotionShapes.bust)
-        static let bustRough = MotionDrawings.outline(MotionShapes.bustRough)
-        static let ear = MotionDrawings.outline(MotionShapes.ear)
-        static let earRough = MotionDrawings.outline(MotionShapes.earRough)
-        static let bandana = MotionDrawings.outline(MotionShapes.bandana)
-        static let bandanaFolded = MotionDrawings.outline(MotionShapes.bandanaFolded)
-        static let dogHead = MotionDrawings.outline(MotionShapes.dogHead)
-        static let catHead = MotionDrawings.outline(MotionShapes.catHead)
-        static let catEar = MotionDrawings.outline(MotionShapes.catEar)
-        static let lyingBody = MotionDrawings.outline(MotionShapes.lyingBody)
-        static let restingBody = MotionDrawings.outline(MotionShapes.restingBody)
-        static let lyingBandana = MotionDrawings.outline(MotionShapes.lyingBandana)
-        static let restingBandana = MotionDrawings.outline(MotionShapes.restingBandana)
-        static let haunch = MotionDrawings.outline(MotionShapes.haunch)
-        static let hindPaw = MotionDrawings.outline(MotionShapes.hindPaw)
-        static let frontPaw = MotionDrawings.outline(MotionShapes.frontPaw)
-        static let dogTail = MotionDrawings.outline(MotionShapes.dogTail)
-        static let dogTailResting = MotionDrawings.outline(MotionShapes.dogTailResting)
-        static let catTail = MotionDrawings.outline(MotionShapes.catTail)
-        static let catTailResting = MotionDrawings.outline(MotionShapes.catTailResting)
-        static let standingBody = MotionDrawings.outline(MotionShapes.standingBody)
-        static let standingBandana = MotionDrawings.outline(MotionShapes.standingBandana)
-        static let standingDogTail = MotionDrawings.outline(MotionShapes.standingDogTail)
-        static let standingCatTail = MotionDrawings.outline(MotionShapes.standingCatTail)
-        static let pad = MotionDrawings.outline(MotionShapes.pad)
-    }
+    /// The outline as numbers, read once.
+    private static let sole = outline(MotionShapes.pad)
 
     /// Collects points one at a time.
     private struct Pen {
@@ -101,10 +61,6 @@ enum MotionDrawings {
     /// How far a part has come at `time` when it moves from `start` to `end`.
     private static func span(_ time: Double, _ start: Double, _ end: Double, _ curve: MotionCurve = .glide) -> Double {
         curve.ease((time - start) / (end - start))
-    }
-
-    private static func mix(_ from: MotionOutline, _ to: MotionOutline, _ amount: Double) -> MotionOutline {
-        zip(from, to).map { lerp($0, $1, amount) }
     }
 
     /// Puts the point `pivot` of a shape at `at`, turned and scaled around it.
@@ -134,259 +90,32 @@ enum MotionDrawings {
     /// The share of a radius at which a curve's handles draw a quarter of a circle.
     private static let round = 0.5523
 
-    /// An open eye is a disc. A closed one is the line of the lid, at rest.
-    private static func eye(_ x: Double, _ y: Double, closed: Double) -> MotionOutline {
-        let r = 3.4
-        let k = r * round
-        var open = Pen()
-        open.to(x - r, y)
-        open.to(x - r, y - k)
-        open.to(x - k, y - r)
-        open.to(x, y - r)
-        open.to(x + k, y - r)
-        open.to(x + r, y - k)
-        open.to(x + r, y)
-        open.to(x + r, y + k)
-        open.to(x + k, y + r)
-        open.to(x, y + r)
-        open.to(x - k, y + r)
-        open.to(x - r, y + k)
-        open.to(x - r, y)
-        if closed == 0 { return open.points }
+    // MARK: Velo
 
-        let w = 5.6
-        let cx = x + 2
-        let cy = y + 1.5
-        var lid = Pen()
-        lid.to(cx - w, cy)
-        lid.to(cx - w * 0.6, cy + 2.6)
-        lid.to(cx - w * 0.3, cy + 3.2)
-        lid.to(cx, cy + 3.2)
-        lid.to(cx + w * 0.3, cy + 3.2)
-        lid.to(cx + w * 0.6, cy + 2.6)
-        lid.to(cx + w, cy)
-        lid.to(cx + w * 0.85, cy + 4.4)
-        lid.to(cx + w * 0.45, cy + 6)
-        lid.to(cx, cy + 6)
-        lid.to(cx - w * 0.45, cy + 6)
-        lid.to(cx - w * 0.85, cy + 4.4)
-        lid.to(cx - w, cy)
-        return mix(open.points, lid.points, closed)
+    /// One hop for each step of a trot. `share` is 0 when it stands.
+    private static func trot(_ x: Double, distance: Double, share: Double, opacity: Double) -> VeloStep {
+        let hop = sin(distance / 0.45 * Double.pi)
+        return VeloStep(x: x, y: -0.05 * abs(hop) * share, degrees: 2.5 * hop * share, opacity: opacity)
     }
 
-    // MARK: The pets
-
-    private static func head(
-        _ species: MotionSpecies,
-        x: Double,
-        y: Double,
-        degrees: Double,
-        closed: Double,
-        earDegrees: Double
-    ) -> [MotionPiece] {
-        let isCat = species == .cat
-        let scale = isCat ? 0.6 : 0.62
-        // Where the head joins the neck, in the head's own drawing.
-        let neck = CGPoint(x: 54, y: 70)
-        let at = CGPoint(x: x, y: y)
-        let hinge = CGPoint(x: 52, y: 32)
-        let ear = place(isCat ? Drawn.catEar : Drawn.ear, pivot: hinge, at: hinge, degrees: earDegrees)
-        let shut = isCat ? eye(81, 44, closed: closed) : eye(77, 40, closed: closed)
-        let skull = isCat ? Drawn.catHead : Drawn.dogHead
-        return [
-            MotionPiece(outline: place(skull, pivot: neck, at: at, scale: scale, degrees: degrees)),
-            MotionPiece(outline: place(ear, pivot: neck, at: at, scale: scale, degrees: degrees), isApart: true),
-            MotionPiece(outline: place(shut, pivot: neck, at: at, scale: scale, degrees: degrees), ink: .paper),
-        ]
+    /// Velo trots in from the left, slows down and stands.
+    static func veloArrives(_ time: Double) -> VeloStep {
+        let slowing = 0.45
+        let from = 1.25
+        let speed = from / (Motion.Length.veloArrives - slowing / 2)
+        let rest = max(0, Motion.Length.veloArrives - time)
+        let left = rest > slowing ? from - speed * time : speed * rest * rest / (2 * slowing)
+        return trot(-left, distance: left, share: clamp(left / 0.3), opacity: span(time, 0, 0.25))
     }
 
-    /// A dog's or a cat's head, still. For the place of one pet that has no photo.
-    static func petHead(_ species: MotionSpecies) -> [MotionPiece] {
-        let isCat = species == .cat
-        return [
-            MotionPiece(outline: isCat ? Drawn.catHead : Drawn.dogHead),
-            MotionPiece(outline: isCat ? Drawn.catEar : Drawn.ear, isApart: true),
-            MotionPiece(outline: isCat ? eye(81, 44, closed: 0) : eye(77, 40, closed: 0), ink: .paper),
-        ]
-    }
-
-    /// The day is empty: a pet that was watching the door puts its chin on its paws.
-    static func settledPet(_ time: Double, _ species: MotionSpecies = .dog) -> [MotionPiece] {
-        let isCat = species == .cat
-        let down = span(time, 0.35, 1.05)
-        let tail = span(time, 0.5, 1.15)
-        let closed = span(time, 1, 1.25)
-        // The last tenth of the way down is one breath out, after the eyes have closed.
-        let breath = span(time, 1.2, 1.7)
-        let tailShape = isCat
-            ? mix(Drawn.catTail, Drawn.catTailResting, tail)
-            : mix(Drawn.dogTail, Drawn.dogTailResting, tail)
-        var pieces = [
-            MotionPiece(outline: tailShape),
-            MotionPiece(outline: mix(Drawn.lyingBody, Drawn.restingBody, down * 0.9 + breath * 0.1)),
-            MotionPiece(outline: Drawn.haunch, ink: .paper, isLine: true),
-            MotionPiece(outline: Drawn.hindPaw, isApart: true),
-            MotionPiece(outline: mix(Drawn.lyingBandana, Drawn.restingBandana, down), ink: .accent, isApart: true),
-        ]
-        pieces += head(
-            species,
-            x: lerp(87, 97, down),
-            y: lerp(43, isCat ? 73 : 69, down),
-            degrees: lerp(-4, 7, down),
-            closed: closed,
-            earDegrees: lerp(0, -3, down)
-        )
-        pieces.append(MotionPiece(outline: Drawn.frontPaw, isApart: true))
-        return pieces
-    }
-
-    /// How far the body travels while a paw goes round once. A paw on the floor stays where it is.
-    private static let strideLength = 76.0
-    private static let speed = 230.0
-
-    /// How far a pet has walked: it stands for a moment, gets going, then keeps its pace.
-    static func walked(_ time: Double) -> Double {
-        let going = max(0, time - 0.45)
+    /// Velo stands for a moment, gets going and trots out to the right. Nothing is left when it has gone.
+    static func veloLeaves(_ time: Double) -> VeloStep {
+        let going = max(0, time - 0.35)
         let gettingUp = 0.35
-        return going < gettingUp ? speed * going * going / (2 * gettingUp) : speed * (going - gettingUp / 2)
-    }
-
-    private static func legOutline(
-        hipX: Double,
-        hipY: Double,
-        footX: Double,
-        footY: Double,
-        kneeX: Double,
-        width: Double
-    ) -> MotionOutline {
-        let f = 4.0
-        let kneeY = (hipY + footY) / 2 + 2
-        var pen = Pen()
-        pen.to(hipX - width, hipY)
-        pen.to(hipX - width, hipY + 12)
-        pen.to(kneeX - f - 1.5, kneeY)
-        pen.to(footX - f, footY - 3)
-        pen.to(footX - f, footY - 1)
-        pen.to(footX - f, footY)
-        pen.to(footX - f + 1.5, footY)
-        pen.to(footX, footY)
-        pen.to(footX + f + 1, footY)
-        pen.to(footX + f + 3, footY)
-        pen.to(footX + f + 6, footY)
-        pen.to(footX + f + 4, footY - 6)
-        pen.to(footX + f + 0.5, footY - 9)
-        pen.to(kneeX + f + 1.5, kneeY)
-        pen.to(hipX + width, hipY + 12)
-        pen.to(hipX + width, hipY)
-        pen.to(hipX + width * 0.5, hipY - 2)
-        pen.to(hipX - width * 0.5, hipY - 2)
-        pen.to(hipX - width, hipY)
-        return pen.points
-    }
-
-    private static let floorY = 104.0
-
-    private static func leg(
-        hipX: Double,
-        hipY: Double,
-        turn: Double,
-        isFront: Bool,
-        walking: Double
-    ) -> MotionOutline {
-        let width = isFront ? 8.0 : 10.0
-        let stillX = hipX + (isFront ? 1 : -2)
-        let stillKnee = (hipX + stillX) / 2 + (isFront ? 1 : -4)
-        let still = legOutline(hipX: hipX, hipY: hipY, footX: stillX, footY: floorY, kneeX: stillKnee, width: width)
-        if walking == 0 { return still }
-        let lift = max(0, sin(turn))
-        let footX = hipX + strideLength / 4 * cos(turn)
-        let bend = isFront ? 3 + lift * 5 : -5 - lift * 3
-        let moving = legOutline(
-            hipX: hipX,
-            hipY: hipY,
-            footX: footX,
-            footY: floorY - lift * 8,
-            kneeX: (hipX + footX) / 2 + bend,
-            width: width
-        )
-        return mix(still, moving, walking)
-    }
-
-    /// The last pet of the day walks out. Nothing is left when it has gone.
-    static func homewardPet(_ time: Double, _ species: MotionSpecies = .dog) -> [MotionPiece] {
-        let isCat = species == .cat
-        let distance = walked(time)
-        let walking = clamp(distance / 20)
-        let turn = distance / strideLength * 2 * Double.pi
-        let other = turn + Double.pi
-        let step = abs(sin(turn)) * walking
-        let rise = -1.6 * step
-        func shift(_ shape: MotionOutline, _ y: Double = 0) -> MotionOutline {
-            place(shape, pivot: .zero, at: CGPoint(x: distance, y: y))
-        }
-        let root = CGPoint(x: 30, y: 54)
-        let tail = place(
-            isCat ? Drawn.standingCatTail : Drawn.standingDogTail,
-            pivot: root,
-            at: root,
-            degrees: sin(turn) * 5 * walking
-        )
-        var pieces = [
-            MotionPiece(outline: shift(leg(hipX: 96, hipY: 62, turn: turn, isFront: true, walking: walking))),
-            MotionPiece(outline: shift(leg(hipX: 36, hipY: 62, turn: other, isFront: false, walking: walking))),
-            MotionPiece(outline: shift(tail, rise)),
-            MotionPiece(outline: shift(leg(hipX: 29, hipY: 60, turn: turn, isFront: false, walking: walking))),
-            MotionPiece(outline: shift(leg(hipX: 100, hipY: 60, turn: other, isFront: true, walking: walking))),
-            MotionPiece(outline: shift(Drawn.standingBody, rise)),
-            MotionPiece(outline: shift(Drawn.standingBandana, rise), ink: .accent, isApart: true),
-        ]
-        pieces += head(
-            species,
-            x: 95 + distance,
-            y: 37 + rise * 0.7,
-            degrees: -3 + sin(2 * turn) * 1.2 * walking,
-            closed: 0,
-            earDegrees: -5 * step
-        )
-        // Past the edge of the drawing there is nothing left to draw.
-        let opacity = time >= Motion.Length.homewardPet ? 0.0 : 1.0
-        for index in pieces.indices { pieces[index].opacity = opacity }
-        return pieces
-    }
-
-    /// Every point lies down when the comb reaches it. The comb goes from the beard back, with the coat.
-    private static func combed(_ rough: MotionOutline, _ smooth: MotionOutline, _ time: Double) -> MotionOutline {
-        var pen = Pen()
-        for index in stride(from: 0, to: smooth.count - 1, by: 2) {
-            let x = smooth[index]
-            let y = smooth[index + 1]
-            let reached = 0.35 + clamp((108 - x) / 88) * 0.75
-            let amount = MotionCurve.arrive.ease((time - reached) / 0.3)
-            pen.to(lerp(rough[index], x, amount), lerp(rough[index + 1], y, amount))
-        }
-        return pen.points
-    }
-
-    /// The first sign-in: a scruffy dog is combed smooth and gets its bandana.
-    static func firstBrush(_ time: Double) -> [MotionPiece] {
-        let tied = span(time, 1.45, 1.8, .arrive)
-        let chin = -4 * span(time, 1.75, 2.15)
-        let blink = max(0, 1 - abs(time - 2) / 0.09)
-        let seat = CGPoint(x: 55, y: 125)
-        func sit(_ shape: MotionOutline) -> MotionOutline {
-            place(shape, pivot: seat, at: seat, degrees: chin)
-        }
-        return [
-            MotionPiece(outline: sit(combed(Drawn.bustRough, Drawn.bust, time))),
-            MotionPiece(
-                outline: sit(mix(Drawn.bandanaFolded, Drawn.bandana, tied)),
-                ink: .accent,
-                isApart: true,
-                opacity: span(time, 1.45, 1.55, .arrive)
-            ),
-            MotionPiece(outline: sit(combed(Drawn.earRough, Drawn.ear, time)), isApart: true),
-            MotionPiece(outline: sit(eye(77, 40, closed: blink)), ink: .paper),
-        ]
+        let speed = 1.6
+        let distance = going < gettingUp ? speed * going * going / (2 * gettingUp) : speed * (going - gettingUp / 2)
+        // Past the edge of its place there is nothing left to see.
+        return trot(distance, distance: distance, share: clamp(distance / 0.3), opacity: time >= Motion.Length.veloLeaves ? 0 : 1)
     }
 
     // MARK: The paw and the check
@@ -481,7 +210,7 @@ enum MotionDrawings {
             return MotionPiece(outline: toes[index].on(strokes[index], amount).outline, opacity: opacity)
         }
         let closing = place(
-            Drawn.pad,
+            sole,
             pivot: CGPoint(x: 12, y: 15.7),
             at: CGPoint(x: lerp(12, 9.5, pad), y: lerp(15.7, 17, pad)),
             scale: lerp(1, 0.2, pad)

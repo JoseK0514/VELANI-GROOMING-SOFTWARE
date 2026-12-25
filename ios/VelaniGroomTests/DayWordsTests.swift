@@ -70,6 +70,23 @@ struct DayWordsTests {
         #expect(Fixture.visit("a", .completed).rowLine(in: sanJuan).tone == .quiet)
     }
 
+    @Test("A title says it for a pet that has left or did not come, and never for one that is still here")
+    func saidByTheTitle() {
+        let said = [VisitStatus.scheduled, .checkedIn, .inProgress, .ready, .completed, .noShow, .cancelled]
+            .filter { Fixture.visit("a", $0).isSaidByItsTitle }
+        #expect(said == [.completed, .noShow, .cancelled])
+    }
+
+    @Test("Two pets are named, not counted. More than the names show, or than three, are counted too")
+    func countsWhatTheNamesDoNotShow() {
+        let pets = ["a", "b", "c", "d"].map { Fixture.visit($0, .scheduled) }
+        func shows(_ count: Int, _ visits: Int) -> Bool {
+            TodayModel.Attention(kind: .notConfirmed, count: count, visits: Array(pets.prefix(visits))).showsCount
+        }
+        #expect([shows(1, 1), shows(2, 2), shows(3, 3), shows(1, 0)] == [false, false, false, false])
+        #expect([shows(4, 4), shows(2, 1), shows(2, 0)] == [true, true, true])
+    }
+
     @Test("What is owed shows for a pet that is ready and for one that has left")
     func owedCents() {
         #expect(Fixture.visit("a", .ready, dueCents: 5500).owedCents == 5500)

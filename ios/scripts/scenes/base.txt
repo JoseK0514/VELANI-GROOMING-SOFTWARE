@@ -9,6 +9,7 @@ noSalon
 createSalon large small keyboard=2
 salonPicker
 starting
+startingSlow large
 unreachable
 today large small
 todayGroomer

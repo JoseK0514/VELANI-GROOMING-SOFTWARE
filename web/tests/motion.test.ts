@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PlainMemory } from "@/core/memory";
 import * as motion from "@/core/motion";
-import type { Piece } from "@/core/motion";
+import type { Piece, Step } from "@/core/motion";
 import { shapes } from "@/core/motionShapes";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -14,21 +14,6 @@ const instants: [name: string, time: number, parts: number[]][] = [
   ["pawCheck", 0.1, [361.56, 329.03, 395.14, 560.1, 529.64]],
   ["pawCheck", 0.22, [410.08, 488.21, 484.93, 521.4, 509.24]],
   ["pawCheck", 0.36, [411.66, 503.5, 503.5, 503.5, 508.58]],
-  ["settledDog", 0, [1450.8, 5124.7, 1256.9, 2637, 5109.2, 8411.61, 4124.39, 1601.96, 5223.1]],
-  ["settledDog", 0.7, [1561.13, 5352.01, 1256.9, 2637, 5273.01, 10336.68, 5235.56, 2009.12, 5223.1]],
-  ["settledDog", 1.1, [1797.56, 5431.51, 1256.9, 2637, 5330.3, 11008.68, 5627.64, 2178.83, 5223.1]],
-  ["settledDog", 1.7, [1798.8, 5465.6, 1256.9, 2637, 5330.3, 11008.68, 5627.64, 2201.14, 5223.1]],
-  ["settledCat", 0.7, [1692.44, 5352.01, 1256.9, 2637, 5273.01, 9551.44, 2660.88, 2110.78, 5223.1]],
-  ["settledCat", 1.7, [1805.2, 5465.6, 1256.9, 2637, 5330.3, 10243.42, 2886.76, 2313.68, 5223.1]],
-  ["homewardDog", 0, [3494, 2309, 1371.3, 2160, 3554, 5967.8, 5168.3, 8566.56, 4213.16, 1635.31]],
-  ["homewardDog", 0.6, [3678.6, 2393.59, 1529.95, 2351.19, 3628.61, 6313.42, 5408.12, 9035.72, 4482.71, 1731.39]],
-  ["homewardDog", 1.2, [5986.8, 4760.88, 4231.53, 4679.8, 5994.85, 12369.8, 9610.5, 16963.01, 9059.67, 3341.12]],
-  ["homewardCat", 1.2, [5986.8, 4760.88, 5640.07, 4679.8, 5994.85, 12369.8, 9610.5, 15720.22, 4545.43, 3406.01]],
-  ["firstBrush", 0, [16478.7, 4786.3, 3608.5, 1517.6]],
-  ["firstBrush", 0.7, [16351.1, 4786.3, 3605.83, 1517.6]],
-  ["firstBrush", 1.6, [16380.7, 5030.03, 3579.4, 1517.6]],
-  ["firstBrush", 2, [15862.44, 5008.8, 3374.57, 1520.89]],
-  ["firstBrush", 2.3, [15794.14, 5003.31, 3347.85, 1422.81]],
   ["combedLine", 0.08, [52554.36]],
   ["combedLine", 0.24, [53190.38]],
   ["combedLine", 0.36, [53719.51]],
@@ -36,21 +21,42 @@ const instants: [name: string, time: number, parts: number[]][] = [
 
 const total = (outline: number[]) => outline.reduce((sum, value) => sum + value, 0);
 
-const moments: Record<string, { box: readonly number[]; seconds: number; draw: (time: number) => Piece[] }> = {
-  pawCheck: { box: motion.boxes.pawCheck, seconds: motion.lengths.pawCheck, draw: motion.pawCheck },
-  settledDog: { box: motion.boxes.settledPet, seconds: motion.lengths.settledPet, draw: (time) => motion.settledPet(time, "dog") },
-  settledCat: { box: motion.boxes.settledPet, seconds: motion.lengths.settledPet, draw: (time) => motion.settledPet(time, "cat") },
-  homewardDog: { box: motion.boxes.homewardPet, seconds: motion.lengths.homewardPet, draw: (time) => motion.homewardPet(time, "dog") },
-  homewardCat: { box: motion.boxes.homewardPet, seconds: motion.lengths.homewardPet, draw: (time) => motion.homewardPet(time, "cat") },
-  firstBrush: { box: motion.boxes.firstBrush, seconds: motion.lengths.firstBrush, draw: motion.firstBrush },
-};
+/** Where Velo is at one instant: x, y, degrees and opacity. The iPhone's MotionTests hold the same table. */
+const steps: [name: "veloArrives" | "veloLeaves", time: number, step: [number, number, number, number]][] = [
+  ["veloArrives", 0, [-1.25, -0.0321, 1.607, 0]],
+  ["veloArrives", 0.2, [-0.9936, -0.0304, 1.5197, 0.9728]],
+  ["veloArrives", 0.5, [-0.609, -0.0448, -2.2391, 1]],
+  ["veloArrives", 0.8, [-0.2279, -0.038, 1.8989, 1]],
+  ["veloArrives", 1, [-0.057, -0.0037, 0.1839, 1]],
+  ["veloArrives", 1.2, [0, 0, 0, 1]],
+  ["veloLeaves", 0, [0, 0, 0, 1]],
+  ["veloLeaves", 0.5, [0.0514, -0.003, 0.1506, 1]],
+  ["veloLeaves", 0.9, [0.6, -0.0433, -2.1651, 1]],
+  ["veloLeaves", 1.7, [1.88, -0.0265, 1.3248, 1]],
+  ["veloLeaves", 2.3, [2.84, -0.0415, 2.0726, 1]],
+];
+
+const moves = { veloArrives: motion.veloArrives, veloLeaves: motion.veloLeaves };
+const numbers = ({ x, y, degrees, opacity }: Step) => [x, y, degrees, opacity];
 
 describe("motion", () => {
   it("draws the same outlines at the same instants on both apps", () => {
     for (const [name, time, parts] of instants) {
-      const drawn = name === "combedLine" ? [total(motion.combedLine(time, 358).hairs.flat())] : (moments[name]?.draw(time) ?? []).map((piece) => total(piece.outline));
+      const drawn = name === "combedLine" ? [total(motion.combedLine(time, 358).hairs.flat())] : motion.pawCheck(time).map((piece) => total(piece.outline));
       expect(drawn.length, name).toBe(parts.length);
       drawn.forEach((value, index) => expect(Math.abs(value - (parts[index] ?? 0)), `${name} ${time} part ${index}`).toBeLessThan(0.05));
+    }
+  });
+
+  it("moves Velo the same way at the same instants on both apps", () => {
+    for (const [name, time, step] of steps) {
+      numbers(moves[name](time)).forEach((value, index) => expect(Math.abs(value - (step[index] ?? 0)), `${name} ${time} number ${index}`).toBeLessThan(0.0005));
+    }
+  });
+
+  it("leaves Velo standing exactly as the artwork is", () => {
+    for (const step of [motion.veloArrives(motion.lengths.veloArrives), motion.veloArrives(10), motion.veloLeaves(0)]) {
+      for (const [index, value] of numbers(step).entries()) expect(value).toBeCloseTo(index === 3 ? 1 : 0, 10);
     }
   });
 
@@ -114,30 +120,29 @@ describe("motion", () => {
   });
 
   it("stands still once a moment is over", () => {
-    for (const { seconds, draw } of Object.values(moments)) {
-      const resting = draw(seconds).map((piece) => piece.outline);
-      if (seconds === motion.lengths.homewardPet) {
-        // The pet has gone: nothing is left to see.
-        expect(draw(seconds).every((piece) => piece.opacity === 0)).toBe(true);
-      } else {
-        expect(draw(seconds + 5).map((piece) => piece.outline)).toEqual(resting);
-      }
-    }
-    expect(motion.combedLine(motion.lengths.combedLine, 358).opacity).toBe(0);
+    const { pawCheck, veloArrives, veloLeaves, combedLine } = motion.lengths;
+    expect(motion.pawCheck(pawCheck + 5)).toEqual(motion.pawCheck(pawCheck));
+    expect(motion.veloArrives(veloArrives + 5)).toEqual(motion.veloArrives(veloArrives));
+    // Velo has gone: nothing is left to see, and it was out of its place before.
+    expect(motion.veloLeaves(veloLeaves).opacity).toBe(0);
+    expect(motion.veloLeaves(veloLeaves - 0.01).x).toBeGreaterThan(150 / 52);
+    expect(motion.combedLine(combedLine, 358).opacity).toBe(0);
   });
 
   it("never jumps between two frames", () => {
-    for (const [name, { box, seconds, draw }] of Object.entries(moments)) {
-      const most = (box[2] ?? 0) * 0.09;
-      let before = draw(0);
-      for (let frame = 1; frame < seconds * 60; frame += 1) {
-        const now = draw(frame / 60);
-        now.forEach((piece, index) => {
-          piece.outline.forEach((value, at) => {
-            expect(Math.abs(value - (before[index]?.outline[at] ?? value)), `${name} frame ${frame} part ${index}`).toBeLessThan(most);
-          });
-        });
-        before = now;
+    const frames = (seconds: number) => Array.from({ length: Math.ceil(seconds * 60) - 1 }, (_, index) => (index + 1) / 60);
+    for (const time of frames(motion.lengths.pawCheck)) {
+      const before = motion.pawCheck(time - 1 / 60);
+      motion.pawCheck(time).forEach((piece, part) => {
+        piece.outline.forEach((value, at) => expect(Math.abs(value - (before[part]?.outline[at] ?? value)), `paw ${time} part ${part}`).toBeLessThan(24 * 0.09));
+      });
+    }
+    for (const name of ["veloArrives", "veloLeaves"] as const) {
+      for (const time of frames(motion.lengths[name])) {
+        const before = moves[name](time - 1 / 60);
+        const now = moves[name](time);
+        expect(Math.hypot(now.x - before.x, now.y - before.y), `${name} ${time}`).toBeLessThan(0.05);
+        expect(Math.abs(now.degrees - before.degrees), `${name} ${time}`).toBeLessThan(1);
       }
     }
   });
@@ -152,13 +157,13 @@ describe("motion", () => {
 
   it("plays a rare moment once for a person, and once a day for a location", () => {
     const memory = new PlainMemory();
-    expect(motion.firstTime(memory, "firstBrush", "kiara")).toBe(true);
-    expect(motion.firstTime(memory, "firstBrush", "kiara")).toBe(false);
-    expect(motion.firstTime(memory, "firstBrush", "sonia")).toBe(true);
-    expect(motion.firstTime(memory, "firstBrush", "kiara")).toBe(false);
-    expect(motion.firstTime(memory, "homewardPet", "norte", "2026-12-25")).toBe(true);
-    expect(motion.firstTime(memory, "homewardPet", "norte", "2026-12-25")).toBe(false);
-    expect(motion.firstTime(memory, "homewardPet", "norte", "2026-12-26")).toBe(true);
+    expect(motion.firstTime(memory, "welcome", "kiara")).toBe(true);
+    expect(motion.firstTime(memory, "welcome", "kiara")).toBe(false);
+    expect(motion.firstTime(memory, "welcome", "sonia")).toBe(true);
+    expect(motion.firstTime(memory, "welcome", "kiara")).toBe(false);
+    expect(motion.firstTime(memory, "goneHome", "norte", "2026-12-25")).toBe(true);
+    expect(motion.firstTime(memory, "goneHome", "norte", "2026-12-25")).toBe(false);
+    expect(motion.firstTime(memory, "goneHome", "norte", "2026-12-26")).toBe(true);
   });
 
   it("waits when the screen stalls, instead of jumping ahead", () => {
@@ -170,21 +175,21 @@ describe("motion", () => {
     expect(clock.read(12.1)).toBeCloseTo(0.2);
   });
 
-  it("lies down on the first look at an empty day, for each person, salon and date", () => {
+  it("trots in on the first look at an empty day, for each person, salon and date", () => {
     const memory = new PlainMemory();
-    expect(motion.firstTime(memory, "settledPet", "kiara.patitas", "2026-12-25")).toBe(true);
-    expect(motion.firstTime(memory, "settledPet", "kiara.patitas", "2026-12-25")).toBe(false);
-    expect(motion.firstTime(memory, "settledPet", "sonia.patitas", "2026-12-25")).toBe(true);
-    expect(motion.firstTime(memory, "settledPet", "kiara.luna", "2026-12-25")).toBe(true);
-    expect(motion.firstTime(memory, "settledPet", "kiara.patitas", "2026-12-26")).toBe(true);
-    expect(motion.firstTime(memory, "settledPet", "kiara.patitas", "2026-12-26")).toBe(false);
+    expect(motion.firstTime(memory, "emptyDay", "kiara.patitas", "2026-12-25")).toBe(true);
+    expect(motion.firstTime(memory, "emptyDay", "kiara.patitas", "2026-12-25")).toBe(false);
+    expect(motion.firstTime(memory, "emptyDay", "sonia.patitas", "2026-12-25")).toBe(true);
+    expect(motion.firstTime(memory, "emptyDay", "kiara.luna", "2026-12-25")).toBe(true);
+    expect(motion.firstTime(memory, "emptyDay", "kiara.patitas", "2026-12-26")).toBe(true);
+    expect(motion.firstTime(memory, "emptyDay", "kiara.patitas", "2026-12-26")).toBe(false);
   });
 
   it("does not use a moment up by looking whether it has played", () => {
     const memory = new PlainMemory();
-    expect(motion.isFirstTime(memory, "firstBrush", "kiara")).toBe(true);
-    expect(motion.isFirstTime(memory, "firstBrush", "kiara")).toBe(true);
-    motion.markPlayed(memory, "firstBrush", "kiara");
-    expect(motion.isFirstTime(memory, "firstBrush", "kiara")).toBe(false);
+    expect(motion.isFirstTime(memory, "welcome", "kiara")).toBe(true);
+    expect(motion.isFirstTime(memory, "welcome", "kiara")).toBe(true);
+    motion.markPlayed(memory, "welcome", "kiara");
+    expect(motion.isFirstTime(memory, "welcome", "kiara")).toBe(false);
   });
 });

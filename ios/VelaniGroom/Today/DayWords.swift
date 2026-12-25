@@ -151,6 +151,11 @@ extension DayVisit {
         status == .scheduled ? (DayWords.services(services), .quiet) : statusLine(in: zone)
     }
 
+    /// Under a title that already says it, a pet that has left shows only when, and one that never came shows nothing more.
+    var isSaidByItsTitle: Bool {
+        status == .noShow || status == .cancelled || (status == .completed && owedCents == nil)
+    }
+
     /// What the client still owes, for a pet that is ready or already gone.
     var owedCents: Int? {
         dueCents > 0 && (status == .ready || status == .completed) ? dueCents : nil

@@ -1,5 +1,4 @@
 import { useId, type ReactNode } from "react";
-import { homewardPet, pathData } from "@/core/motion";
 
 /**
  * The app's own line icons, drawn on a 24-unit square. They are decoration:
@@ -36,10 +35,17 @@ export const CalendarIcon = () => (
   </Icon>
 );
 
-/** The Schnauzer of the drawn moments, standing: its body in one color, and its ear set apart by a thin gap. */
-const schnauzer = homewardPet(0)
-  .filter((piece) => piece.ink === "ink")
-  .map((piece) => ({ data: pathData(piece.outline), apart: piece.apart }));
+/** A dog for the clients' place: its body in one color, and its ear set apart by a thin gap. It is an icon and not Velo. */
+const dog = [
+  { apart: false, data: "M88 62C88 74 92 85 93 101C93 103 93 104 94.5 104C97 104 102 104 104 104C107 104 105 98 101.5 95C103 85 104 74 104 62C100 60 92 60 88 62Z" },
+  { apart: false, data: "M26 62C26 74 25.5 85 30 101C30 103 30 104 31.5 104C34 104 39 104 41 104C44 104 42 98 38.5 95C36.5 85 46 74 46 62C41 60 31 60 26 62Z" },
+  { apart: false, data: "M30 54C27 51.9 23.1 50.8 20 47C16.4 42.5 15 39.6 14 34C13.3 30 13.3 27.1 16 24C17.6 22.2 20.6 23 22 25C24.8 29.1 22.3 32.8 25 37C28.2 42 32.7 44 36 47C34.2 49.1 31.8 51.9 30 54Z" },
+  { apart: false, data: "M19 60C19 72 18.5 84 23 101C23 103 23 104 24.5 104C27 104 32 104 34 104C37 104 35 98 31.5 95C29.5 84 39 72 39 60C34 58 24 58 19 60Z" },
+  { apart: false, data: "M92 60C92 72 96 84 97 101C97 103 97 104 98.5 104C101 104 106 104 108 104C111 104 109 98 105.5 95C107 84 108 72 108 60C104 58 96 58 92 60Z" },
+  { apart: false, data: "M20 52C24 47.2 27.9 46.2 34 45C42.6 43.3 47.2 45.4 56 45C63.2 44.6 67.3 45.7 74 43C78.7 41.1 79.1 37.3 83 34C86.3 31.2 87.7 28.7 92 28C97.6 27 101.6 26.4 106 30C109.8 33.2 108.4 37.1 109 42C109.6 46.8 109.6 49.2 109 54C108.4 58.9 109.2 62.2 106 66C101.8 70.9 98.3 72.7 92 74C85.7 75.3 82.4 73 76 72C69.6 71 66.5 69.4 60 69C52.8 68.6 49.2 69.3 42 70C36.4 70.5 33.5 73.4 28 72C23 70.8 19.9 68.8 18 64C16.2 59.5 16.9 55.7 20 52Z" },
+  { apart: false, data: "M86.27 36.22C84.42 33.02 83.34 31.34 82.72 27.71C82.19 24.76 82.47 23 83.57 20.22C84.71 17.24 85.76 15.82 88.19 13.76C90.69 11.71 92.41 11.25 95.46 10.28C98.33 9.38 99.88 9.3 102.86 9.27C105.4 9.26 106.83 9.19 109.12 10.18C111.02 11.02 111.85 12.65 113.03 13.7C112.51 14.48 111.82 15.51 111.3 16.28C113.16 16.18 115.01 15.96 117.49 15.95C119.72 15.96 120.95 15.71 123.09 16.28C124.8 16.75 125.93 17.06 126.94 18.56C127.75 19.82 127.43 20.83 127.13 22.28C126.84 23.72 125.95 24.51 125.44 25.47C125.93 27.68 127.28 29.84 127.07 32.84C126.81 36.26 126.42 38.27 124.39 41.05C122.94 42.99 121.38 44 118.95 43.82C116.46 43.64 116.14 41.17 113.8 40.36C111.46 39.55 110.04 39.63 107.58 40.07C104.01 40.69 102.61 42.38 99.04 43C96.09 43.52 94.2 44.18 91.58 42.77C88.58 41.19 87.97 39.11 86.27 36.22Z" },
+  { apart: true, data: "M85.82 15.75C87.2 13.82 88.07 11.41 90.44 9.3C92.46 7.52 93.86 6.89 96.49 6.19C98.2 5.73 99.32 5.73 100.86 6.58C102.2 7.38 102.63 8.35 102.89 9.89C103.16 11.37 103.15 12.48 103.09 13.6C103.02 14.73 102.83 15.85 102.66 17.35C102.49 18.85 102.43 20.03 102.24 21.22C102.05 22.35 101.8 23.48 101.19 24.88C100.76 26.02 99.96 27.3 98.81 26.87C97.36 26.26 96.51 25.5 95.71 24.55C94.86 23.66 94.19 22.64 92.95 21.59C90.16 19.19 87.96 17.5 85.82 15.75Z" },
+];
 
 export function DogIcon() {
   const gap = useId();
@@ -47,10 +53,10 @@ export function DogIcon() {
     <svg viewBox="11 -4 118 118" aria-hidden="true" focusable="false" fill="currentColor">
       <mask id={gap} maskUnits="userSpaceOnUse" x="11" y="-4" width="118" height="118">
         <rect x="11" y="-4" width="118" height="118" fill="#fff" />
-        {schnauzer.map(({ data, apart }) => (apart ? <path key={data} d={data} stroke="#000" strokeWidth="10" /> : null))}
+        {dog.map(({ data, apart }) => (apart ? <path key={data} d={data} stroke="#000" strokeWidth="10" /> : null))}
       </mask>
-      <g mask={`url(#${gap})`}>{schnauzer.map(({ data, apart }) => (apart ? null : <path key={data} d={data} />))}</g>
-      {schnauzer.map(({ data, apart }) => (apart ? <path key={data} d={data} /> : null))}
+      <g mask={`url(#${gap})`}>{dog.map(({ data, apart }) => (apart ? null : <path key={data} d={data} />))}</g>
+      {dog.map(({ data, apart }) => (apart ? <path key={data} d={data} /> : null))}
     </svg>
   );
 }

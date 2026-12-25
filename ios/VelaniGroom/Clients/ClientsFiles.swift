@@ -107,7 +107,7 @@ struct ClientsFileField: View {
             }
             .ignoresSafeArea()
         }
-        .alert("The camera is off for VELANI Groom", isPresented: $isCameraOff) {
+        .alert("The camera is off for PomBop", isPresented: $isCameraOff) {
             Button("Open Settings") {
                 if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
             }

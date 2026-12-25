@@ -1,11 +1,8 @@
 motionPawCheck
 motionCombedLine
-motionSettledDog
-motionSettledCat
-motionHomewardDog
-motionHomewardCat
-motionFirstBrush
-motionPetHeads
+motionVeloArrives
+motionVeloLeaves
+motionWelcome
 motionPlaying
 motionFirstPage
 motionFirstPageNoSalon

@@ -48,7 +48,7 @@ struct NoSalonView: View {
         if let declined = session.declined {
             Text("You declined the invitation from \(declined.businessName). If that was a mistake, ask \(declined.inviterName) to invite you again.")
         } else {
-            Text("No salon has invited \(email). If your salon already uses VELANI Groom, ask its owner to invite this email.")
+            Text("No salon has invited \(email). If your salon already uses PomBop, ask its owner to invite this email.")
         }
     }
 

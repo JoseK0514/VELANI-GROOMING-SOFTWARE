@@ -2,36 +2,40 @@
 
 ## Decision
 
-The app has one idea about movement: a pet comes in scruffy and goes out
-combed. Five moments have a drawing in them. The two that are met all day last
-less than a second, and the three with a pet in them are rare.
+The app has one idea about movement: Velo comes in with the day and leaves with
+it. Five moments have a picture in them. The two that are met all day last
+less than a second, and the three with Velo in them are rare.
 
 | Moment | Where | How often | Seconds | With Reduce Motion |
 | --- | --- | --- | --- | --- |
 | The paw closes into a check | Where the button was, when the server confirms | Every save | 0.36 | The check fades in |
 | The line is combed flat | The bottom of a pet's row, once it has moved to Ready for pickup | Once for each pet | 0.66 | Nothing is drawn |
-| The pet lies down | An empty day on Today | The first look at that day, for each person in each salon | 1.7 | It is asleep |
-| The last one goes home | Beside "Everyone has gone home." on Today | Once a day for each location | 2.4 | No pet, the words stay |
-| A first brush | The first page after a person's first sign-in | Once for each person | 2.3 | The groomed dog |
+| Velo trots in | An empty day on Today | The first look at that day, for each person in each salon | 1.2 | Velo stands there |
+| The last one goes home | Beside "Everyone has gone home." on Today | Once a day for each location | 2.4 | No Velo, the words stay |
+| Velo trots onto the name | The logo on the first page after a person's first sign-in | Once for each person | 1.2 | The logo |
 
-After its first look at an empty day, the pet is already asleep when the page
-opens. The first brush is on the invitation, "No salon yet" or "Choose a salon",
-whichever a new person meets first. A person who goes straight to Today does not
-get it. Its place is there from the first draw, so the page never moves.
+After the first look at an empty day, Velo is already there when the page opens.
+The welcome is on the invitation, "No salon yet" or "Choose a salon", whichever a
+new person meets first. A person who goes straight to Today does not get it. The
+name is there from the first draw, so the page never moves.
 
-A pet with no photo gets the head of its species, which does not move.
+The paw means the app is at work, or has finished. Velo means the day is at one
+of its edges, or that a person is new. Orange is only on what is done: the combed
+line. Velo stands for the salon, never for one client's pet.
 
-The paw means the app is at work, or has finished. A pet means the day is at one
-of its edges. Orange is only on what is done: the bandana a groomer ties on a
-finished pet, and the combed line. The drawings are solid shapes in the text
-color, so they turn white in dark mode.
+### The brand
 
-A drawing that stands for one pet uses that pet's species. A cat has its own
-head, ears and tail. The dog stands for the salon as a whole. A pet of another
-species gets the paw and words, and no drawing. The day the server sends does not
-name the species of a pet, so the last one to go home on Today is the dog.
+The product is PomBop, its mascot is Velo, and VELANI is the company behind it.
+The files in `web/src/brand` and in the iPhone's asset catalog are the supplied
+artwork: espresso on a light page, ivory on a dark one. They are never redrawn,
+recolored, set in a font or given a line under the name. A moment moves Velo as a
+whole and turns it a few degrees, and it ends exactly where the artwork has it.
 
-The logo is not drawn, moved or imitated here. No moment depends on it.
+Starting shows the logo in the middle of an ivory or espresso page, with nothing
+that turns or fills. The iPhone's launch screen and the page after it are the same
+picture in the same place. Words come only after four seconds. The pages on the way
+into a salon stand on the same ground. Inside a salon the page is neutral, and
+Velo is in the sidebar and in the moments above, nowhere else.
 
 ### Timings
 
@@ -73,13 +77,13 @@ moves its row. Nothing plays on a first look, for another location or date, afte
 break of more than 90 seconds, or for a pet whose line was combed before. An answer
 that left before a visit moved is dropped, or it would send the row back.
 
-**The pet that lies down** is on Today with no appointments, and `PlayedOnce`
+**Velo on an empty day** is on Today with no appointments, and `PlayedOnce`
 remembers the person, the salon and the date.
 
-**The pet that goes home** is on Today beside its words. The words show while no
+**Velo going home** is on Today beside its words. The words show while no
 place is taken, a pet came today and no other is expected. The places are the whole
-salon's, so a groomer is not told so while another groomer's pet waits. The pet
-walks out only for a person who had the list open when the last one left, and
+salon's, so a groomer is not told so while another groomer's pet waits. Velo
+trots out only for a person who had the list open when the last one left, and
 `PlayedOnce` remembers the location and the date.
 
 While rows move on the web, the browser sends no press to the parts it shows
@@ -100,15 +104,16 @@ moving. `moveRows` passes the press to the row or the button the person sees the
 
 - The people who use this look at it all day. A movement they meet forty times
   has to be over before they would wait for it.
-- A drawing met once a day can be a character. The same drawing on every save
+- Velo met once a day is a character. The same picture on every save
   would be in the way.
 - Reduce Motion shows the last frame, so nobody loses what a moment said. The
   words beside it say it too, and the drawings are hidden from VoiceOver.
 
 ## What it costs
 
-The outlines and the functions that move them exist twice, in
-`web/src/core/motion.ts` and `ios/VelaniGroom/Motion/MotionDrawings.swift`. A
+The paw's outline, the functions that move it and Velo, and the sizes of the
+artwork exist twice, in `web/src/core` (`motion.ts`, `brand.ts`) and in
+`ios/VelaniGroom` (`Motion/MotionDrawings.swift`, `Design/Brand.swift`). A
 change to one is a change to both. The alternative was a library that plays
 recorded animations on both, which is a package, a file format and a tool.
 
@@ -118,20 +123,21 @@ browser without them moves the row at once.
 ## How it is checked
 
 `web/tests/motion.test.ts` and `ios/VelaniGroomTests/MotionTests.swift` hold the
-same table: the sum of every part's coordinates at 22 instants. The web test also
-reads the Swift files and compares the outlines and the timings, and compares the
-timings in `motion.css`. Both check that a moment stands still when it is over,
+same tables: the sum of every part's coordinates for the paw, and where Velo is, at
+set instants. The web test also reads the Swift files and compares the outline and the
+timings, and compares the timings in `motion.css`. `web/tests/brand.test.ts` fails when
+a file of the artwork is changed, or differs between the two apps. Both check that a moment stands still when it is over,
 that nothing jumps between two frames, and that the check starts on the loader's
 paw. The `motion` scenes show each moment at its start, on its way and at its end.
 
 The web walk opens the first page and checks that nothing moves, that nothing
-takes the focus and that joining works while the brush plays, then opens it again
-and finds no brush and a sleeping pet. The iPhone build films the first sign-in
+takes the focus and that joining works while Velo still trots, then opens it again
+and finds Velo standing. The iPhone build films the first sign-in
 and every moment (`ios/scripts/videos.sh`), also with Reduce Motion on.
 
 A picture of the end cannot show that a moment played. The first films did: on
 the iPhone every drawing jumped to its last frame, the words of a moving row
-crossed each other, and the first brush lost its start while the keyboard left.
+crossed each other, and the welcome lost its start while the keyboard left.
 Drawings now count the frames the screen shows, so a stall pauses them. A test now watches a drawing on the screen from its first
 frame to its last. A row that changes group must not be clipped by its card, so
 the groups on Today use a card that does not clip, and the first and last rows keep

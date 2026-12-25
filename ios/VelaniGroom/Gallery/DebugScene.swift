@@ -15,6 +15,7 @@ enum DebugScene: String, CaseIterable {
     case createSalon
     case salonPicker
     case starting
+    case startingSlow
     case unreachable
     case today
     case todayGroomer
@@ -91,6 +92,8 @@ enum DebugScene: String, CaseIterable {
             SessionView(session: Self.session(Self.person(salons: [Self.sampleSalon, Self.secondSalon])))
         case .starting:
             StartingView()
+        case .startingSlow:
+            StartingView(takesLong: true)
         case .unreachable:
             UnreachableView(session: Self.session(), failure: .offline)
         case .today:
@@ -308,7 +311,7 @@ enum DebugScene: String, CaseIterable {
     static func session(_ person: Person? = nil, salon: any SalonAPI = NoSalon(), desk: Desk = Desk()) -> Session {
         let defaults = UserDefaults(suiteName: "scenes") ?? .standard
         // The motion scenes show the first sign-in. Everywhere else the person has been here before.
-        if let person { Motion.markPlayed(.firstBrush, whose: person.id, in: defaults) }
+        if let person { Motion.markPlayed(.welcome, whose: person.id, in: defaults) }
         return Session(
             account: ScriptedAccount(person: person ?? Self.person()),
             salon: salon,

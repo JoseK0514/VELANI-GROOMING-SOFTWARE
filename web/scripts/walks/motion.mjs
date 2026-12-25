@@ -1,17 +1,17 @@
-/** What the drawing shows now: its outlines, or nothing when it is not there. */
-const outlines = (page, box) => page.evaluate((box) => document.querySelector(`.motion-drawing[viewBox="${box}"]`)?.innerHTML ?? "", box);
-/** Waits until the drawing has stopped, however slow the machine is, and gives its last frame. */
-const stopped = async (page, box) => {
+/** Where Velo is now in one of its places, or nothing when it is not there. */
+const whereIs = (page, place) => page.evaluate((place) => document.querySelector(`${place} picture[style*="translate"]`)?.style.cssText ?? "", place);
+/** Waits until Velo has stopped, however slow the machine is, and says where. */
+const stopped = async (page, place) => {
   for (let last = ""; ; ) {
     await page.waitForTimeout(500);
-    const now = await outlines(page, box);
+    const now = await whereIs(page, place);
     if (now === last) return now;
     last = now;
   }
 };
-const brush = "12 8 100 112";
-const settled = "-18 4 164 90";
-const homeward = "-4 0 400 106";
+const welcome = ".wordmark";
+const emptyDay = ".velo-arrives";
+const goneHome = ".velo-leaves";
 
 /** The group a pet's row is in, and whether its line is being combed. */
 const row = (page, pet) =>
@@ -29,33 +29,33 @@ const same = (one, other) => Math.abs(one.y - other.y) < 1 && Math.abs(one.x - o
 
 export default async function add({ walk, open, desktop, phone }) {
   for (const [name, size] of [["desktop", desktop], ["phone", phone]]) {
-    await walk(`${name}: the first brush plays beside the page without moving it or taking the focus`, size, async (page) => {
+    await walk(`${name}: Velo trots onto the name without moving the page or taking the focus`, size, async (page) => {
       await open(page, "motionFirstPage");
       const button = page.getByRole("button", { name: /^Join/ });
       const before = await button.boundingBox();
-      const start = await outlines(page, brush);
-      const end = await stopped(page, brush);
+      const start = await whereIs(page, welcome);
+      const end = await stopped(page, welcome);
       const after = await button.boundingBox();
       if (!start || start === end) throw new Error("it did not play");
       if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error("the button moved");
       if (await page.evaluate(() => document.activeElement !== document.body)) throw new Error("something took the focus");
     });
   }
-  await walk("phone: a page opened again has no brush, and the pet of the empty day is asleep at once", phone, async (page) => {
+  await walk("phone: on a page opened again Velo stands at once, and so it does on the empty day", phone, async (page) => {
     await open(page, "motionOnce");
-    if (!(await outlines(page, brush))) throw new Error("no brush on the first visit");
-    const asleep = await stopped(page, settled);
+    if (!(await whereIs(page, welcome))) throw new Error("Velo did not trot in on the first visit");
+    const standing = await stopped(page, emptyDay);
     await open(page, "motionOnce");
     await page.getByRole("button", { name: /^Join/ }).waitFor();
-    if (await outlines(page, brush)) throw new Error("the brush came back");
-    if ((await outlines(page, settled)) !== asleep) throw new Error("the pet lay down again");
+    if (await whereIs(page, welcome)) throw new Error("Velo trotted in again");
+    if ((await whereIs(page, emptyDay)) !== standing) throw new Error("Velo trotted in on the same empty day again");
   });
-  await walk("phone: joining works while the brush still plays", phone, async (page) => {
+  await walk("phone: joining works while Velo still trots", phone, async (page) => {
     await open(page, "motionFirstPage");
     await page.getByRole("button", { name: /^Join/ }).click();
     await page.getByRole("heading", { level: 1, name: "Today" }).waitFor({ timeout: 4000 });
   });
-  await walk("phone: declining leads to the next page, and the brush does not play twice", phone, async (page) => {
+  await walk("phone: declining leads to the next page, and Velo does not trot in twice", phone, async (page) => {
     await open(page, "motionFirstPage");
     await page.getByRole("button", { name: "Decline" }).click();
     // Declining cannot be taken back, so it asks first, and Cancel changes nothing.
@@ -66,7 +66,7 @@ export default async function add({ walk, open, desktop, phone }) {
     await page.getByRole("button", { name: "Decline" }).click();
     await asked.getByRole("button", { name: "Decline" }).click();
     await page.getByRole("heading", { level: 1, name: "No salon yet" }).waitFor({ timeout: 4000 });
-    if (await outlines(page, brush)) throw new Error("the brush played again");
+    if (await whereIs(page, welcome)) throw new Error("Velo trotted in again");
   });
 
   await walk("phone: check in confirms in the button's place, and the next step works at once and stays where it is", phone, async (page) => {
@@ -178,27 +178,27 @@ export default async function add({ walk, open, desktop, phone }) {
     await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
     await page.waitForFunction(() => [...document.querySelectorAll("nav button")].some((one) => one.textContent === "More" && one.getAttribute("aria-current")), undefined, { timeout: 1500 });
   });
-  await walk("phone: the pet of an empty day lies down and stays", phone, async (page) => {
+  await walk("phone: Velo trots in on an empty day and stays", phone, async (page) => {
     await open(page, "todayEmpty");
-    const start = await outlines(page, settled);
-    const asleep = await stopped(page, settled);
-    if (!start || start === asleep) throw new Error("it did not lie down");
+    const start = await whereIs(page, emptyDay);
+    const standing = await stopped(page, emptyDay);
+    if (!start || start === standing) throw new Error("it did not trot in");
   });
-  await walk("phone: the last pet walks home only in front of someone who saw it leave", phone, async (page) => {
+  await walk("phone: Velo trots out only in front of someone who saw it leave", phone, async (page) => {
     await open(page, "todayLastLeaves");
     await page.getByText("Everyone has gone home.").waitFor({ timeout: 5000 });
-    const start = await outlines(page, homeward);
-    if (!start || start === (await stopped(page, homeward))) throw new Error("it did not walk");
+    const start = await whereIs(page, goneHome);
+    if (!start || start === (await stopped(page, goneHome))) throw new Error("it did not trot out");
     await open(page, "todayAllGone");
     await page.getByText("Everyone has gone home.").waitFor();
-    if (await outlines(page, homeward)) throw new Error("it walked for a person who came later");
+    if (await whereIs(page, goneHome)) throw new Error("it trotted out for a person who came later");
   });
-  await walk("phone: with less motion nothing travels and every drawing rests on its last frame", phone, async (page) => {
+  await walk("phone: with less motion nothing travels and Velo is at rest", phone, async (page) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    for (const [scene, box] of [["todayEmpty", settled], ["todayLastLeaves", homeward]]) {
+    for (const [scene, box] of [["todayEmpty", emptyDay], ["todayLastLeaves", goneHome]]) {
       await open(page, scene);
-      await page.waitForFunction((box) => document.querySelector(`.motion-drawing[viewBox="${box}"]`), box, { timeout: 5000 });
-      const start = await outlines(page, box);
+      await page.waitForFunction((box) => document.querySelector(`${box} picture`), box, { timeout: 5000 });
+      const start = await whereIs(page, box);
       if (start !== (await stopped(page, box))) throw new Error(`${scene} moved`);
     }
     await open(page, "todayBecomesReady");

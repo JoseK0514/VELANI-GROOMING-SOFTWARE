@@ -9,7 +9,7 @@
 .calendar-head h1 {
   flex: 1 1 auto;
   /* At the largest text the title keeps to the width of the page, with the (i) beside it. */
-  font-size: min(2rem, 12vw);
+  font-size: min(2rem, 10vw);
 }
 .calendar-head .primary {
   width: auto;
@@ -168,27 +168,6 @@
   min-height: 8.5rem;
   border-radius: var(--radius);
   background: var(--card);
-}
-
-/* In a narrow list, or with large text, who and when go under the pet. */
-.visit-rows {
-  container-type: inline-size;
-}
-@container (max-width: 19rem) {
-  .visit-rows .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .visit-rows .row-side {
-    grid-row: 2;
-    align-items: flex-start;
-    max-width: none;
-    text-align: left;
-  }
-  .visit-rows .row .arrow {
-    grid-row: 1 / span 2;
-    grid-column: 2;
-  }
 }
 
 /* The line keeps its place while it is read. */

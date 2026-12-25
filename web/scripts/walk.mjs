@@ -151,7 +151,9 @@ await walk("phone: at the largest text no screen is wider than the page", { widt
   for (const scene of scenes) {
     await page.goto(`${address}/scenes/${scene}?lang=es`, { waitUntil: "load" });
     await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-    await page.waitForTimeout(150);
+    // The page and what it shows arrive a moment after the empty one.
+    await page.locator("main, dialog").first().waitFor();
+    await page.waitForLoadState("networkidle");
     const over = await page.evaluate(() => {
       // A card cuts what is too wide for it, so each one is asked too.
       const areas = [document.documentElement, ...document.querySelectorAll(".sheet-body, .card")];

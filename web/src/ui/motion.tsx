@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncEx
 import { flushSync } from "react-dom";
 import * as motion from "@/core/motion";
 import type { Memory } from "@/core/memory";
-import type { Piece, Rare, Species } from "@/core/motion";
+import type { Rare } from "@/core/motion";
 import { Paw } from "./parts";
 
 /**
@@ -15,7 +15,7 @@ import { Paw } from "./parts";
 
 const lessMotion = "(prefers-reduced-motion: reduce)";
 
-function useLessMotion(): boolean {
+export function useLessMotion(): boolean {
   return useSyncExternalStore(
     (changed) => {
       const query = window.matchMedia(lessMotion);
@@ -28,7 +28,7 @@ function useLessMotion(): boolean {
 }
 
 /** What every moment understands. */
-interface Playing {
+export interface Playing {
   /** False shows the last frame, for a moment that has played already. */
   play?: boolean;
   /** Holds one instant, in seconds. For pictures. */
@@ -40,7 +40,7 @@ interface Playing {
  * frame the screen shows, up to `seconds`. If the element leaves the screen
  * the moment is over.
  */
-function run(element: Element, seconds: number, draw: (time: number) => void, ended?: () => void): () => void {
+export function run(element: Element, seconds: number, draw: (time: number) => void, ended?: () => void): () => void {
   let frame = 0;
   let clock: motion.MotionClock | undefined;
   const end = () => {
@@ -68,69 +68,31 @@ function run(element: Element, seconds: number, draw: (time: number) => void, en
   };
 }
 
-/** The narrowest line of page between two parts, in points, so it holds at small sizes. */
-const gap = (perUnit: number) => Math.max(2.6, 1.4 / perUnit);
-
-function Drawing({
-  box,
-  width,
-  seconds,
-  frame,
-  play = true,
-  at,
-  className = "",
-}: Playing & {
-  box: readonly [number, number, number, number];
-  width: number;
-  seconds: number;
-  frame: (time: number) => Piece[];
-  className?: string;
-}) {
+/** The paw closing into a check. */
+function ClosingPaw({ play = true, at }: Playing) {
   const less = useLessMotion();
   const [isOver, setIsOver] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
+  const seconds = motion.lengths.pawCheck;
   const plays = at === undefined && play && !less && !isOver;
-  const latest = useRef(frame);
-  useEffect(() => {
-    latest.current = frame;
-  }, [frame]);
-
   useEffect(() => {
     const element = svg.current;
     if (!plays || !element) return;
-    const groups = Array.from(element.children);
+    const paths = Array.from(element.children);
     const draw = (time: number) => {
-      latest.current(time).forEach((piece, index) => {
-        const group = groups[index];
-        group?.setAttribute("opacity", String(piece.opacity));
-        const data = motion.pathData(piece.outline, !piece.isLine);
-        for (const path of group?.children ?? []) path.setAttribute("d", data);
+      motion.pawCheck(time).forEach((piece, index) => {
+        paths[index]?.setAttribute("opacity", String(piece.opacity));
+        paths[index]?.setAttribute("d", motion.pathData(piece.outline));
       });
     };
     return run(element, seconds, draw, () => setIsOver(true));
   }, [plays, seconds]);
-
-  const line = gap(width / box[2]);
   const fades = at === undefined && play && less;
   return (
-    <svg
-      ref={svg}
-      className={`motion-drawing ${fades ? "motion-fades" : ""} ${className}`}
-      width={width}
-      height={(width * box[3]) / box[2]}
-      viewBox={box.join(" ")}
-      aria-hidden="true"
-      focusable="false"
-    >
-      {frame(at ?? (plays ? 0 : seconds)).map((piece, index) => {
-        const data = motion.pathData(piece.outline, !piece.isLine);
-        return (
-          <g key={index} opacity={piece.opacity}>
-            {piece.apart ? <path className="motion-apart" d={data} strokeWidth={line * 2} /> : null}
-            {piece.isLine ? <path className="motion-line" d={data} strokeWidth={line} /> : <path className={`motion-${piece.ink}`} d={data} />}
-          </g>
-        );
-      })}
+    <svg ref={svg} className={`paw motion-check${fades ? " motion-fades" : ""}`} viewBox={motion.pawBox.join(" ")} aria-hidden="true" focusable="false">
+      {motion.pawCheck(at ?? (plays ? 0 : seconds)).map((piece, index) => (
+        <path key={index} d={motion.pathData(piece.outline)} opacity={piece.opacity} />
+      ))}
     </svg>
   );
 }
@@ -160,28 +122,6 @@ function PlayedOnceFor({ memory, moment, whose, when, children }: Once) {
   return children(plays);
 }
 
-/** One pet's head, still. For the place of a pet that has no photo. */
-export function PetHead({ species = "dog", width = 40 }: { species?: Species; width?: number }) {
-  return <Drawing box={motion.boxes.petHead[species]} width={width} seconds={0} frame={() => motion.petHead(species)} play={false} />;
-}
-
-/** The day is empty: the pet lies down and closes its eyes. */
-export function SettledPet({ species = "dog", width = 164, ...playing }: Playing & { species?: Species; width?: number }) {
-  return <Drawing key={species} box={motion.boxes.settledPet} width={width} seconds={motion.lengths.settledPet} frame={(time) => motion.settledPet(time, species)} {...playing} />;
-}
-
-/** The last pet of the day walks out to the right. The space it crossed stays, empty. */
-export function HomewardPet({ species = "dog", width = 150, ...playing }: Playing & { species?: Species; width?: number }) {
-  return (
-    <Drawing key={species} className="motion-homeward" box={motion.boxes.homewardPet} width={width} seconds={motion.lengths.homewardPet} frame={(time) => motion.homewardPet(time, species)} {...playing} />
-  );
-}
-
-/** The first sign-in: a scruffy dog is combed smooth and gets its bandana. */
-export function FirstBrush({ width = 112, ...playing }: Playing & { width?: number }) {
-  return <Drawing box={motion.boxes.firstBrush} width={width} seconds={motion.lengths.firstBrush} frame={motion.firstBrush} {...playing} />;
-}
-
 /**
  * The paw that works until the server answers, then closes into a check.
  * Give it `done` only once the server has confirmed. A check that was there
@@ -192,7 +132,7 @@ export function PawCheck({ done, play, at }: Playing & { done: boolean }) {
   const [hasWorked, setHasWorked] = useState(!done);
   if (!done && !hasWorked) setHasWorked(true);
   if (!done) return <Paw />;
-  return <Drawing className="paw motion-check" box={motion.boxes.pawCheck} width={22} seconds={motion.lengths.pawCheck} frame={motion.pawCheck} play={play ?? hasWorked} at={at} />;
+  return <ClosingPaw play={play ?? hasWorked} at={at} />;
 }
 
 /**

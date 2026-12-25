@@ -8,12 +8,9 @@ enum MotionScenes {
     static let all: [String: () -> AnyView] = [
         "motionPawCheck": { AnyView(pawCheck) },
         "motionCombedLine": { AnyView(combedLine) },
-        "motionSettledDog": { AnyView(settled(.dog)) },
-        "motionSettledCat": { AnyView(settled(.cat)) },
-        "motionHomewardDog": { AnyView(homeward(.dog)) },
-        "motionHomewardCat": { AnyView(homeward(.cat)) },
-        "motionFirstBrush": { AnyView(firstBrush) },
-        "motionPetHeads": { AnyView(petHeads) },
+        "motionVeloArrives": { AnyView(veloArrives) },
+        "motionVeloLeaves": { AnyView(veloLeaves) },
+        "motionWelcome": { AnyView(welcome) },
         "motionPlaying": { AnyView(MotionPlaying()) },
         "motionFirstPage": { AnyView(SessionView(session: newPerson(invitations: [DebugScene.sampleInvitation]))) },
         "motionFirstPageNoSalon": { AnyView(SessionView(session: newPerson())) },
@@ -88,58 +85,28 @@ enum MotionScenes {
         }
     }
 
-    private static func settled(_ species: MotionSpecies) -> some View {
+    private static var veloArrives: some View {
         MotionStage(title: "The day is empty") {
-            ForEach([0, 0.7, 1.7], id: \.self) { at in
-                MotionInstant(at: at) { SettledPet(species: species, at: at) }
+            ForEach([0.2, 0.5, 0.8, 1.2], id: \.self) { at in
+                MotionInstant(at: at) { VeloArrives(at: at).frame(maxWidth: .infinity) }
             }
         }
     }
 
-    private static func homeward(_ species: MotionSpecies) -> some View {
+    private static var veloLeaves: some View {
         MotionStage(title: "The last one goes home") {
             ForEach([0, 0.9, 1.7, 2.4], id: \.self) { at in
-                MotionInstant(at: at) { MotionGone(pet: HomewardPet(species: species, at: at)) }
+                MotionInstant(at: at) { MotionGone(velo: VeloLeaves(at: at)) }
             }
         }
     }
 
-    private static var firstBrush: some View {
+    private static var welcome: some View {
         MotionStage(title: "The first sign-in") {
-            ForEach([0, 0.8, 1.6, 2.3], id: \.self) { at in
-                MotionInstant(at: at) { FirstBrush(at: at) }
+            ForEach([0.2, 0.6, 0.9, 1.2], id: \.self) { at in
+                MotionInstant(at: at) { Wordmark(at: at) }
             }
         }
-    }
-
-    private static var petHeads: some View {
-        MotionStage(title: "A pet with no photo") {
-            ForEach([MotionSpecies.dog, .cat], id: \.self) { species in
-                HStack(alignment: .bottom, spacing: Metrics.space16) {
-                    ForEach([24, 40, 120], id: \.self) { width in
-                        PetHead(species: species, width: CGFloat(width), paper: Palette.screen.color)
-                    }
-                }
-            }
-            RowCard {
-                petRow(.dog, name: "Coco", breed: "Schnauzer")
-                EntryDivider()
-                petRow(.cat, name: "Mishi", breed: "Persian")
-            }
-        }
-    }
-
-    private static func petRow(_ species: MotionSpecies, name: String, breed: String) -> some View {
-        HStack(spacing: Metrics.space12) {
-            PetHead(species: species)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: name).font(.headline)
-                Text(verbatim: breed).font(.subheadline).foregroundStyle(Palette.secondaryText.color)
-            }
-        }
-        .padding(.horizontal, Metrics.space16)
-        .padding(.vertical, Metrics.space12)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -176,21 +143,21 @@ private struct MotionInstant<Content: View>: View {
 }
 
 private struct MotionGone: View {
-    let pet: HomewardPet
+    let velo: VeloLeaves
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // The pet always leaves past the right edge of the page.
+        // Velo always leaves past the right edge of the page.
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: Metrics.space8) {
                 words
-                pet.frame(maxWidth: .infinity, alignment: .trailing)
+                velo.frame(maxWidth: .infinity, alignment: .trailing)
             }
         } else {
             HStack(spacing: Metrics.space12) {
                 words.frame(maxWidth: .infinity, alignment: .leading)
-                pet
+                velo
             }
         }
     }
@@ -249,9 +216,9 @@ private struct MotionPlaying: View {
     private var moments: some View {
         MotionInstant { SavingLine(working: "Checking in Coco", done: "Coco is checked in", isDone: isDone) }
         groups
-        MotionInstant { MotionGone(pet: HomewardPet()) }
-        MotionInstant { SettledPet() }
-        MotionInstant { FirstBrush() }
+        MotionInstant { MotionGone(velo: VeloLeaves()) }
+        MotionInstant { VeloArrives() }
+        MotionInstant { Wordmark(arrives: true) }
     }
 
     /// A row travels to its new group, then its line is combed.

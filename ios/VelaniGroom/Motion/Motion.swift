@@ -95,9 +95,8 @@ enum Motion {
     enum Length {
         static let pawCheck = 0.36
         static let combedLine = 0.66
-        static let settledPet = 1.7
-        static let homewardPet = 2.4
-        static let firstBrush = 2.3
+        static let veloArrives = 1.2
+        static let veloLeaves = 2.4
     }
 
     /// Makes a change that moves rows between groups marked with
@@ -115,13 +114,13 @@ enum Motion {
     /// A moment that plays rarely. `whose` and `when` say how rarely.
     enum Rare: String, Sendable {
         /// Once for each person. `whose` is the person.
-        case firstBrush
+        case welcome
         /// Once a day for each person in each salon. `whose` is the person and
         /// the salon, `when` the salon's date.
-        case settledPet
+        case emptyDay
         /// Once a day for each location. `whose` is the location, `when` the
         /// salon's date.
-        case homewardPet
+        case goneHome
 
         fileprivate func key(_ whose: String) -> String { "motion.\(rawValue).\(whose)" }
     }

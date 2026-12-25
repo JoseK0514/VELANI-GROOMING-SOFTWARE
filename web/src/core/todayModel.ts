@@ -31,6 +31,9 @@ export interface Attention {
   visits: DayVisit[];
 }
 
+/** The names beside it say how many there are, until they are too many to count at a glance. */
+export const showsCount = ({ count, visits }: Attention): boolean => count > Math.max(1, visits.length) || count > 3;
+
 export interface TodayStart {
   now?: () => Date;
   location?: SalonLocation;

@@ -6,13 +6,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VELANI Groom uses the camera to take photos of pets, vaccination records and signed papers."
+            "value" : "PomBop uses the camera to take photos of pets, vaccination records and signed papers."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VELANI Groom usa la cámara para tomar fotos de mascotas, certificados de vacunas y papeles firmados."
+            "value" : "PomBop usa la cámara para tomar fotos de mascotas, certificados de vacunas y papeles firmados."
           }
         }
       }
@@ -22,13 +22,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VELANI Groom reads the photos you choose, to keep them with a pet or a document."
+            "value" : "PomBop reads the photos you choose, to keep them with a pet or a document."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VELANI Groom lee las fotos que usted elige, para guardarlas con una mascota o un documento."
+            "value" : "PomBop lee las fotos que usted elige, para guardarlas con una mascota o un documento."
           }
         }
       }

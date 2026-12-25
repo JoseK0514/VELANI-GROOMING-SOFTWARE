@@ -24,6 +24,8 @@ final class TodayModel {
         /// The visits they are about, each once, in drop-off order.
         let visits: [DayVisit]
         var id: String { kind.rawValue }
+        /// The names beside it say how many there are, until they are too many to count at a glance.
+        var showsCount: Bool { count > max(1, visits.count) || count > 3 }
     }
 
     /// The day as it was last read, with the visits that moved since.

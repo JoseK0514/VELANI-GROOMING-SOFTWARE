@@ -11,7 +11,7 @@ struct EntryPage<Content: View>: View {
     let title: Text
     let text: Text
     let showsWordmark: Bool
-    /// Set on the first page after signing in, which greets a new person.
+    /// Set on the first page after signing in, where Velo greets a new person.
     let welcomes: Session?
     /// What went wrong. The page brings it into view, also over the keyboard at the largest text.
     let notice: Notice?
@@ -44,11 +44,10 @@ struct EntryPage<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space24) {
                 if showsWordmark {
-                    Wordmark()
+                    EntryLogo(welcomes: welcomes)
                         .padding(.bottom, Metrics.space8)
                         .padding(.horizontal, Metrics.space4)
                 }
-                if let welcomes { Welcome(session: welcomes) }
                 VStack(alignment: .leading, spacing: Metrics.space8) {
                     title
                         .font(.largeTitle)
@@ -72,26 +71,30 @@ struct EntryPage<Content: View>: View {
         }
         .tellsRoom()
         .scrollDismissesKeyboard(.interactively)
-        .background(Palette.screen.color)
+        .background(Surfaces.brand.screen.color)
         // With the keyboard up the page scrolls. This keeps its text from
         // passing behind the clock and the battery.
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.clear
                 .frame(height: 0)
-                .background(Palette.screen.color)
+                .background(Surfaces.brand.screen.color)
         }
+        .environment(\.surfaces, .brand)
     }
 }
 
-/// Greets a new person on the first page after signing in, and never again.
-private struct Welcome: View {
-    let session: Session
+/// The logo on a page on the way into a salon. On the first page after signing
+/// in, Velo trots onto the name, once for each person.
+struct EntryLogo: View {
+    let welcomes: Session?
 
     var body: some View {
-        if let person = session.person {
-            PlayedOnce(.firstBrush, whose: person.id, in: session.defaults) { plays in
-                if plays { FirstBrush(width: 88).padding(.horizontal, Metrics.space4) }
+        if let welcomes, let person = welcomes.person {
+            PlayedOnce(.welcome, whose: person.id, in: welcomes.defaults) { plays in
+                Wordmark(arrives: plays)
             }
+        } else {
+            Wordmark()
         }
     }
 }
@@ -108,6 +111,7 @@ struct EntryField: View {
     var isSpaced = false
 
     @FocusState private var isFocused: Bool
+    @Environment(\.surfaces) private var surfaces
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
@@ -126,7 +130,7 @@ struct EntryField: View {
                 .focused($isFocused)
                 .padding(.horizontal, Metrics.space16)
                 .frame(minHeight: Metrics.controlHeight)
-                .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                .background(surfaces.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                 .contentShape(Rectangle())
                 .onTapGesture { isFocused = true }
         }
@@ -254,9 +258,10 @@ struct EntryRow: View {
     }
 }
 
-/// The white card that holds rows on an entry page.
+/// The card that holds rows on an entry page.
 struct EntryCard<Content: View>: View {
     let content: Content
+    @Environment(\.surfaces) private var surfaces
 
     init(@ViewBuilder content: () -> Content) {
         self.content = content()
@@ -266,15 +271,17 @@ struct EntryCard<Content: View>: View {
         VStack(spacing: 0) {
             content
         }
-        .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+        .background(surfaces.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
     }
 }
 
 /// The thin line between two rows of a card.
 struct EntryDivider: View {
+    @Environment(\.surfaces) private var surfaces
+
     var body: some View {
         Rectangle()
-            .fill(Palette.separator.color)
+            .fill(surfaces.separator.color)
             .frame(height: 1)
             .padding(.leading, Metrics.space16)
     }

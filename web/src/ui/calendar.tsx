@@ -207,7 +207,7 @@ function Body({ model, zone, openId, isOwner, onSetup, onOpen }: { model: Calend
 
 function Rows({ visits, model, zone, openId, onOpen }: { visits: DayVisit[]; model: CalendarModel; zone: string; openId?: string; onOpen: (id: string) => void }) {
   return (
-    <ul className="card enter visit-rows">
+    <ul className="card enter">
       {visits.map((visit) => (
         <li key={visit.id}>
           <DayRow visit={visit} zone={zone} showsGroomer={model.showsGroomers} isOpen={visit.id === openId} onOpen={onOpen} />

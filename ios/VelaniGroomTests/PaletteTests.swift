@@ -23,7 +23,7 @@ struct PaletteTests {
 
     @Test(arguments: Appearance.allCases)
     func textReadsOnTheScreenAndOnCards(_ appearance: Appearance) {
-        for surface in [Palette.screen, Palette.card] {
+        for surface in [Palette.screen, Palette.card, Surfaces.brand.screen, Surfaces.brand.card] {
             for entry in Self.textOnSurfaces {
                 let ratio = contrast(value(entry.tone, appearance), value(surface, appearance))
                 #expect(ratio >= 4.5, "\(entry.name) on a surface is \(ratio) to 1 in \(appearance)")
@@ -41,8 +41,10 @@ struct PaletteTests {
 
     @Test(arguments: Appearance.allCases)
     func aButtonThatCannotBeUsedStillShowsItsLabel(_ appearance: Appearance) {
-        let ratio = contrast(value(Palette.onFill, appearance), value(Palette.fill, appearance))
-        #expect(ratio >= 4.5, "the label of an unavailable button is \(ratio) to 1")
+        for fill in [Surfaces.app.fill, Surfaces.brand.fill] {
+            let ratio = contrast(value(Palette.onFill, appearance), value(fill, appearance))
+            #expect(ratio >= 4.5, "the label of an unavailable button is \(ratio) to 1")
+        }
     }
 
     @Test func aDarkSheetIsLighterThanThePageUnderIt() {

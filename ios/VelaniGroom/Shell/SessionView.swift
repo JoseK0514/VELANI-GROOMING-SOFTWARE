@@ -32,18 +32,38 @@ struct SessionView: View {
     }
 }
 
-/// While the app asks the server who the stored token belongs to.
+/// While the app asks the server who the stored token belongs to. It is the
+/// launch screen, drawn again in the same place, so nothing moves in between.
+/// Only when that takes long do words say what is happening.
 struct StartingView: View {
+    @State private var takesLong: Bool
+
+    init(takesLong: Bool = false) {
+        _takesLong = State(initialValue: takesLong)
+    }
+
     var body: some View {
-        VStack(spacing: Metrics.space24) {
-            Wordmark()
-            PawProgress(size: 28)
-                .foregroundStyle(Palette.secondaryText.color)
+        ZStack {
+            Surfaces.brand.screen.color
+            Image(.launchLogo)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Palette.screen.color)
+        .ignoresSafeArea()
+        .overlay(alignment: .bottom) {
+            if takesLong {
+                Text("Opening PomBop")
+                    .font(.body)
+                    .foregroundStyle(Palette.secondaryText.color)
+                    .multilineTextAlignment(.center)
+                    .padding(Metrics.space24)
+                    .transition(.opacity)
+            }
+        }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Opening VELANI Groom")
+        .accessibilityLabel("Opening PomBop")
+        .task {
+            try? await Task.sleep(for: .seconds(4))
+            withAnimation(Motion.noticeIn.animation) { takesLong = true }
+        }
     }
 }
 
@@ -60,11 +80,14 @@ struct UnreachableView: View {
                 Label("The server did not answer", systemImage: "exclamationmark.icloud")
             }
         } description: {
-            if failure == .offline {
-                Text("VELANI Groom needs a connection to open your salon. You are still signed in on this phone.")
-            } else {
-                Text("You are still signed in on this phone. Try again in a moment.")
+            Group {
+                if failure == .offline {
+                    Text("PomBop needs a connection to open your salon. You are still signed in on this phone.")
+                } else {
+                    Text("You are still signed in on this phone. Try again in a moment.")
+                }
             }
+            .foregroundStyle(Palette.secondaryText.color)
         } actions: {
             Button("Try again") { Task { await session.start() } }
                 .font(.body.weight(.semibold))
@@ -72,6 +95,6 @@ struct UnreachableView: View {
             SignOutButton(session: session)
                 .frame(minHeight: Metrics.minimumTarget)
         }
-        .background(Palette.screen.color)
+        .background(Surfaces.brand.screen.color)
     }
 }

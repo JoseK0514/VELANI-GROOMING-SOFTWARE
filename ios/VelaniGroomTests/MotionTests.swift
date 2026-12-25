@@ -25,65 +25,59 @@ struct MotionTests {
         Instant("pawCheck", 0.1, [361.56, 329.03, 395.14, 560.1, 529.64]),
         Instant("pawCheck", 0.22, [410.08, 488.21, 484.93, 521.4, 509.24]),
         Instant("pawCheck", 0.36, [411.66, 503.5, 503.5, 503.5, 508.58]),
-        Instant("settledDog", 0, [1450.8, 5124.7, 1256.9, 2637, 5109.2, 8411.61, 4124.39, 1601.96, 5223.1]),
-        Instant("settledDog", 0.7, [1561.13, 5352.01, 1256.9, 2637, 5273.01, 10336.68, 5235.56, 2009.12, 5223.1]),
-        Instant("settledDog", 1.1, [1797.56, 5431.51, 1256.9, 2637, 5330.3, 11008.68, 5627.64, 2178.83, 5223.1]),
-        Instant("settledDog", 1.7, [1798.8, 5465.6, 1256.9, 2637, 5330.3, 11008.68, 5627.64, 2201.14, 5223.1]),
-        Instant("settledCat", 0.7, [1692.44, 5352.01, 1256.9, 2637, 5273.01, 9551.44, 2660.88, 2110.78, 5223.1]),
-        Instant("settledCat", 1.7, [1805.2, 5465.6, 1256.9, 2637, 5330.3, 10243.42, 2886.76, 2313.68, 5223.1]),
-        Instant("homewardDog", 0, [3494, 2309, 1371.3, 2160, 3554, 5967.8, 5168.3, 8566.56, 4213.16, 1635.31]),
-        Instant("homewardDog", 0.6, [3678.6, 2393.59, 1529.95, 2351.19, 3628.61, 6313.42, 5408.12, 9035.72, 4482.71, 1731.39]),
-        Instant("homewardDog", 1.2, [5986.8, 4760.88, 4231.53, 4679.8, 5994.85, 12369.8, 9610.5, 16963.01, 9059.67, 3341.12]),
-        Instant("homewardCat", 1.2, [5986.8, 4760.88, 5640.07, 4679.8, 5994.85, 12369.8, 9610.5, 15720.22, 4545.43, 3406.01]),
-        Instant("firstBrush", 0, [16478.7, 4786.3, 3608.5, 1517.6]),
-        Instant("firstBrush", 0.7, [16351.1, 4786.3, 3605.83, 1517.6]),
-        Instant("firstBrush", 1.6, [16380.7, 5030.03, 3579.4, 1517.6]),
-        Instant("firstBrush", 2, [15862.44, 5008.8, 3374.57, 1520.89]),
-        Instant("firstBrush", 2.3, [15794.14, 5003.31, 3347.85, 1422.81]),
         Instant("combedLine", 0.08, [52554.36]),
         Instant("combedLine", 0.24, [53190.38]),
         Instant("combedLine", 0.36, [53719.51]),
     ]
 
-    private struct Moment {
-        let box: CGRect
-        let seconds: Double
-        let draw: (Double) -> [MotionPiece]
+    /// Where Velo is at one instant: x, y, degrees and opacity. The web holds the same table.
+    private static let arrives: [(Double, [Double])] = [
+        (0, [-1.25, -0.0321, 1.607, 0]),
+        (0.2, [-0.9936, -0.0304, 1.5197, 0.9728]),
+        (0.5, [-0.609, -0.0448, -2.2391, 1]),
+        (0.8, [-0.2279, -0.038, 1.8989, 1]),
+        (1, [-0.057, -0.0037, 0.1839, 1]),
+        (1.2, [0, 0, 0, 1]),
+    ]
+    private static let leaves: [(Double, [Double])] = [
+        (0, [0, 0, 0, 1]),
+        (0.5, [0.0514, -0.003, 0.1506, 1]),
+        (0.9, [0.6, -0.0433, -2.1651, 1]),
+        (1.7, [1.88, -0.0265, 1.3248, 1]),
+        (2.3, [2.84, -0.0415, 2.0726, 1]),
+    ]
+
+    private func numbers(_ step: VeloStep) -> [Double] {
+        [step.x, step.y, step.degrees, step.opacity]
     }
 
-    private static func moment(_ name: String) -> Moment? {
-        switch name {
-        case "pawCheck":
-            Moment(box: MotionDrawings.Box.pawCheck, seconds: Motion.Length.pawCheck) { MotionDrawings.pawCheck($0) }
-        case "settledDog":
-            Moment(box: MotionDrawings.Box.settledPet, seconds: Motion.Length.settledPet) { MotionDrawings.settledPet($0, .dog) }
-        case "settledCat":
-            Moment(box: MotionDrawings.Box.settledPet, seconds: Motion.Length.settledPet) { MotionDrawings.settledPet($0, .cat) }
-        case "homewardDog":
-            Moment(box: MotionDrawings.Box.homewardPet, seconds: Motion.Length.homewardPet) { MotionDrawings.homewardPet($0, .dog) }
-        case "homewardCat":
-            Moment(box: MotionDrawings.Box.homewardPet, seconds: Motion.Length.homewardPet) { MotionDrawings.homewardPet($0, .cat) }
-        case "firstBrush":
-            Moment(box: MotionDrawings.Box.firstBrush, seconds: Motion.Length.firstBrush) { MotionDrawings.firstBrush($0) }
-        default:
-            nil
+    @Test func movesVeloTheSameWayAtTheSameInstantsOnBothApps() {
+        for (table, move) in [(Self.arrives, MotionDrawings.veloArrives), (Self.leaves, MotionDrawings.veloLeaves)] {
+            for (time, step) in table {
+                for (value, expected) in zip(numbers(move(time)), step) {
+                    #expect(abs(value - expected) < 0.0005, "\(time)")
+                }
+            }
         }
     }
 
-    private static let names = ["pawCheck", "settledDog", "settledCat", "homewardDog", "homewardCat", "firstBrush"]
+    @Test func leavesVeloStandingExactlyAsTheArtworkIs() {
+        for step in [MotionDrawings.veloArrives(Motion.Length.veloArrives), MotionDrawings.veloArrives(10), MotionDrawings.veloLeaves(0)] {
+            for (value, rest) in zip(numbers(step), numbers(.rest)) { #expect(abs(value - rest) < 1e-10) }
+        }
+    }
 
     private func total(_ outline: MotionOutline) -> Double {
         outline.reduce(0, +)
     }
 
-    @Test func drawsTheSameOutlinesAtTheSameInstantsOnBothApps() throws {
+    @Test func drawsTheSameOutlinesAtTheSameInstantsOnBothApps() {
         for instant in Self.instants {
             let drawn: [Double]
             if instant.name == "combedLine" {
                 drawn = [MotionDrawings.combedLine(instant.time, width: 358).hairs.map(total).reduce(0, +)]
             } else {
-                let moment = try #require(Self.moment(instant.name))
-                drawn = moment.draw(instant.time).map { total($0.outline) }
+                drawn = MotionDrawings.pawCheck(instant.time).map { total($0.outline) }
             }
             #expect(drawn.count == instant.parts.count)
             for (index, pair) in zip(drawn, instant.parts).enumerated() {
@@ -114,36 +108,33 @@ struct MotionTests {
         }
     }
 
-    @Test func standsStillOnceAMomentIsOver() throws {
-        for name in Self.names {
-            let moment = try #require(Self.moment(name))
-            let resting = moment.draw(moment.seconds)
-            if moment.seconds == Motion.Length.homewardPet {
-                // The pet has gone: nothing is left to see.
-                #expect(resting.allSatisfy { $0.opacity == 0 })
-            } else {
-                #expect(moment.draw(moment.seconds + 5).map(\.outline) == resting.map(\.outline))
-            }
-        }
+    @Test func standsStillOnceAMomentIsOver() {
+        #expect(MotionDrawings.pawCheck(Motion.Length.pawCheck + 5).map(\.outline) == MotionDrawings.pawCheck(Motion.Length.pawCheck).map(\.outline))
+        #expect(MotionDrawings.veloArrives(Motion.Length.veloArrives + 5) == MotionDrawings.veloArrives(Motion.Length.veloArrives))
+        // Velo has gone: nothing is left to see, and it was out of its place before.
+        #expect(MotionDrawings.veloLeaves(Motion.Length.veloLeaves).opacity == 0)
+        #expect(MotionDrawings.veloLeaves(Motion.Length.veloLeaves - 0.01).x > 150.0 / 52)
         #expect(MotionDrawings.combedLine(Motion.Length.combedLine, width: 358).opacity == 0)
     }
 
-    @Test func neverJumpsBetweenTwoFrames() throws {
-        for name in Self.names {
-            let moment = try #require(Self.moment(name))
-            let most = Double(moment.box.width) * 0.09
-            var before = moment.draw(0)
-            var largest = 0.0
-            for frame in 1..<Int((moment.seconds * 60).rounded(.up)) {
-                let now = moment.draw(Double(frame) / 60)
-                for (piece, last) in zip(now, before) {
-                    for (value, old) in zip(piece.outline, last.outline) {
-                        largest = max(largest, abs(value - old))
-                    }
-                }
-                before = now
+    @Test func neverJumpsBetweenTwoFrames() {
+        func frames(_ seconds: Double) -> [Double] {
+            (1..<Int((seconds * 60).rounded(.up))).map { Double($0) / 60 }
+        }
+        var largest = 0.0
+        for time in frames(Motion.Length.pawCheck) {
+            for (piece, last) in zip(MotionDrawings.pawCheck(time), MotionDrawings.pawCheck(time - 1.0 / 60)) {
+                for (value, old) in zip(piece.outline, last.outline) { largest = max(largest, abs(value - old)) }
             }
-            #expect(largest < most, "\(name)")
+        }
+        #expect(largest < 24 * 0.09)
+        for (seconds, move) in [(Motion.Length.veloArrives, MotionDrawings.veloArrives), (Motion.Length.veloLeaves, MotionDrawings.veloLeaves)] {
+            for time in frames(seconds) {
+                let before = move(time - 1.0 / 60)
+                let now = move(time)
+                #expect(hypot(now.x - before.x, now.y - before.y) < 0.05, "\(time)")
+                #expect(abs(now.degrees - before.degrees) < 1, "\(time)")
+            }
         }
     }
 
@@ -160,13 +151,13 @@ struct MotionTests {
         let suite = "motion-tests"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
-        #expect(Motion.firstTime(.firstBrush, whose: "kiara", in: defaults))
-        #expect(!Motion.firstTime(.firstBrush, whose: "kiara", in: defaults))
-        #expect(Motion.firstTime(.firstBrush, whose: "sonia", in: defaults))
-        #expect(!Motion.firstTime(.firstBrush, whose: "kiara", in: defaults))
-        #expect(Motion.firstTime(.homewardPet, whose: "norte", when: "2026-12-25", in: defaults))
-        #expect(!Motion.firstTime(.homewardPet, whose: "norte", when: "2026-12-25", in: defaults))
-        #expect(Motion.firstTime(.homewardPet, whose: "norte", when: "2026-12-26", in: defaults))
+        #expect(Motion.firstTime(.welcome, whose: "kiara", in: defaults))
+        #expect(!Motion.firstTime(.welcome, whose: "kiara", in: defaults))
+        #expect(Motion.firstTime(.welcome, whose: "sonia", in: defaults))
+        #expect(!Motion.firstTime(.welcome, whose: "kiara", in: defaults))
+        #expect(Motion.firstTime(.goneHome, whose: "norte", when: "2026-12-25", in: defaults))
+        #expect(!Motion.firstTime(.goneHome, whose: "norte", when: "2026-12-25", in: defaults))
+        #expect(Motion.firstTime(.goneHome, whose: "norte", when: "2026-12-26", in: defaults))
         defaults.removePersistentDomain(forName: suite)
     }
 
@@ -175,15 +166,10 @@ struct MotionTests {
     @Test func aDrawingOnTheScreenPlaysFromItsStartToItsEnd() async throws {
         let seconds = 1.5
         let seen = OSAllocatedUnfairLock<[Double]>(initialState: [])
-        let drawing = MotionDrawing(
-            box: MotionDrawings.Box.firstBrush,
-            width: 40,
-            seconds: seconds,
-            drawing: { time in
-                seen.withLock { $0.append(time) }
-                return []
-            }
-        )
+        let drawing = MotionPlayer(seconds: seconds) { time in
+            let _ = seen.withLock { $0.append(time) }
+            Color.clear
+        }
         var scene: UIWindowScene?
         for _ in 0..<100 where scene == nil {
             scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
@@ -213,16 +199,16 @@ struct MotionTests {
         #expect(abs(clock.read(start + 2.1) - 0.2) < 0.0001)
     }
 
-    @Test func liesDownOnTheFirstLookAtAnEmptyDayForEachPersonSalonAndDate() throws {
+    @Test func trotsInOnTheFirstLookAtAnEmptyDayForEachPersonSalonAndDate() throws {
         let suite = "motion-tests-day"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
-        #expect(Motion.firstTime(.settledPet, whose: "kiara.patitas", when: "2026-12-25", in: defaults))
-        #expect(!Motion.firstTime(.settledPet, whose: "kiara.patitas", when: "2026-12-25", in: defaults))
-        #expect(Motion.firstTime(.settledPet, whose: "sonia.patitas", when: "2026-12-25", in: defaults))
-        #expect(Motion.firstTime(.settledPet, whose: "kiara.luna", when: "2026-12-25", in: defaults))
-        #expect(Motion.firstTime(.settledPet, whose: "kiara.patitas", when: "2026-12-26", in: defaults))
-        #expect(!Motion.firstTime(.settledPet, whose: "kiara.patitas", when: "2026-12-26", in: defaults))
+        #expect(Motion.firstTime(.emptyDay, whose: "kiara.patitas", when: "2026-12-25", in: defaults))
+        #expect(!Motion.firstTime(.emptyDay, whose: "kiara.patitas", when: "2026-12-25", in: defaults))
+        #expect(Motion.firstTime(.emptyDay, whose: "sonia.patitas", when: "2026-12-25", in: defaults))
+        #expect(Motion.firstTime(.emptyDay, whose: "kiara.luna", when: "2026-12-25", in: defaults))
+        #expect(Motion.firstTime(.emptyDay, whose: "kiara.patitas", when: "2026-12-26", in: defaults))
+        #expect(!Motion.firstTime(.emptyDay, whose: "kiara.patitas", when: "2026-12-26", in: defaults))
         defaults.removePersistentDomain(forName: suite)
     }
 
@@ -230,10 +216,10 @@ struct MotionTests {
         let suite = "motion-tests-look"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
-        #expect(Motion.isFirstTime(.firstBrush, whose: "kiara", in: defaults))
-        #expect(Motion.isFirstTime(.firstBrush, whose: "kiara", in: defaults))
-        Motion.markPlayed(.firstBrush, whose: "kiara", in: defaults)
-        #expect(!Motion.isFirstTime(.firstBrush, whose: "kiara", in: defaults))
+        #expect(Motion.isFirstTime(.welcome, whose: "kiara", in: defaults))
+        #expect(Motion.isFirstTime(.welcome, whose: "kiara", in: defaults))
+        Motion.markPlayed(.welcome, whose: "kiara", in: defaults)
+        #expect(!Motion.isFirstTime(.welcome, whose: "kiara", in: defaults))
         defaults.removePersistentDomain(forName: suite)
     }
 }

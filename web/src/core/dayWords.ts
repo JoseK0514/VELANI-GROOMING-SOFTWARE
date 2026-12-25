@@ -169,6 +169,11 @@ export function rowLine(visit: DayVisit, zone: string): Line {
   return visit.status === "scheduled" ? { text: serviceNames(visit.services), tone: "quiet" } : statusLine(visit, zone);
 }
 
+/** Under a title that already says it, a pet that has left shows only when, and one that never came shows nothing more. */
+export function isSaidByItsTitle(visit: DayVisit): boolean {
+  return visit.status === "no_show" || visit.status === "cancelled" || (visit.status === "completed" && owedCents(visit) === undefined);
+}
+
 /** What the client still owes, for a pet that is ready or already gone. */
 export function owedCents(visit: DayVisit): number | undefined {
   return visit.dueCents > 0 && (visit.status === "ready" || visit.status === "completed") ? visit.dueCents : undefined;
