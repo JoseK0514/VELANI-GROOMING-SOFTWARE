@@ -193,8 +193,10 @@ struct SheetPage<Content: View>: View {
     var working: String?
     var notice: Notice?
     var info: ScreenInfo?
-    /// The way out without saving. Nil when the main button is the only one.
-    var closeTitle: String?
+    /// The way out without saving.
+    var closeTitle: String
+    /// Everything is saved, so a tick stands over the title and the main button is the only one.
+    var isSaved = false
     /// The part of the page to bring into view, by its `id`. The title is `SheetPart.title`.
     var showing: String?
     let onAct: () -> Void
@@ -210,7 +212,8 @@ struct SheetPage<Content: View>: View {
         working: String? = nil,
         notice: Notice? = nil,
         info: ScreenInfo? = nil,
-        closeTitle: String? = String(localized: "Cancel"),
+        closeTitle: String = String(localized: "Cancel"),
+        isSaved: Bool = false,
         showing: String? = nil,
         onAct: @escaping () -> Void,
         @ViewBuilder content: () -> Content
@@ -223,6 +226,7 @@ struct SheetPage<Content: View>: View {
         self.notice = notice
         self.info = info
         self.closeTitle = closeTitle
+        self.isSaved = isSaved
         self.showing = showing
         self.onAct = onAct
         self.content = content()
@@ -233,6 +237,10 @@ struct SheetPage<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.space24) {
                     VStack(alignment: .leading, spacing: Metrics.space4) {
+                        if isSaved {
+                            BookedCheck(size: 48)
+                                .padding(.top, Metrics.space24)
+                        }
                         Text(verbatim: title)
                             .font(.title2)
                             .fontWeight(.bold)
@@ -263,7 +271,7 @@ struct SheetPage<Content: View>: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if let closeTitle {
+                if !isSaved {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(closeTitle) { dismiss() }
                             .tint(Palette.accentText.color)

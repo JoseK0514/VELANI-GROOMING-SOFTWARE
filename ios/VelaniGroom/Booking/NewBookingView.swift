@@ -61,7 +61,8 @@ struct NewBookingView: View {
             working: model.sendingLine,
             notice: model.isDone ? nil : notice,
             info: model.needsDeposit && !model.isDone ? aboutDeposit : nil,
-            closeTitle: model.isDone ? nil : booked.isEmpty ? String(localized: "Cancel") : String(localized: "Close"),
+            closeTitle: booked.isEmpty ? String(localized: "Cancel") : String(localized: "Close"),
+            isSaved: model.isDone,
             showing: showing,
             onAct: act
         ) {
@@ -544,8 +545,6 @@ private struct Confirmed: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space24) {
-            BookedCheck(size: 48)
-                .padding(.horizontal, Metrics.space4)
             ForEach(model.pets) { entry in
                 if let visit = entry.saved?.visit {
                     VStack(alignment: .leading, spacing: Metrics.space8) {

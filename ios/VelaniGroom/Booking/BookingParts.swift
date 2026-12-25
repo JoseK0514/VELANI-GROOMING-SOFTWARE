@@ -45,7 +45,7 @@ struct LocationMenu: View {
 
     var body: some View {
         Menu {
-            Picker("Location", selection: Binding(get: { current.id }, set: onChoose)) {
+            Picker("Location", selection: Binding(get: { current.id }, set: { onChoose($0) })) {
                 ForEach(locations) { location in
                     Text(verbatim: location.name).tag(location.id)
                 }
@@ -482,8 +482,11 @@ private struct BringsPart: ViewModifier {
 
     func body(content: Content) -> some View {
         ScrollViewReader { page in
-            content.onChange(of: part) { _, part in
+            content.task(id: part) {
                 guard let part else { return }
+                // A part that has just appeared cannot be scrolled to before it has its place.
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !Task.isCancelled else { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { page.scrollTo(part, anchor: .center) }
             }
         }

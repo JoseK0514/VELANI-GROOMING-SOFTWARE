@@ -181,7 +181,7 @@ function GroomerSheet(props: SheetProps) {
           <WorkingLine>{t("Getting the groomers")}</WorkingLine>
         </div>
       ) : free.length > 0 ? (
-        <PickGroup label={t("Groomer")} options={free.map((groomer) => ({ id: groomer.id, title: groomer.name }))} chosen={chosen} onChoose={setChosen} />
+        <PickGroup hidesLabel label={t("Groomer")} options={free.map((groomer) => ({ id: groomer.id, title: groomer.name }))} chosen={chosen} onChoose={setChosen} />
       ) : (
         <p className="group-note">{t("Nobody else who works that day can take this visit.")}</p>
       )}

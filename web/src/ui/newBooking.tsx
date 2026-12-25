@@ -381,6 +381,7 @@ function WhoIsFree({ model, entry, zone }: { model: BookingModel; entry: PetBook
         <div className={entry.isReading ? "reading" : undefined}>
           <PickGroup
             label={t("Who has a place now")}
+            hidesLabel
             options={free.map((choice) => ({ id: choice.groomer.id, title: choice.groomer.name, value: choice.dropOff.kind === "window" ? timeOf(choice.dropOff, zone) : undefined }))}
             chosen={entry.choice?.groomer.id}
             onChoose={(id) => {
