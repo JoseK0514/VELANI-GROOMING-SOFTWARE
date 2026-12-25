@@ -96,6 +96,25 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     private var isHoldingVisit: Bool { lock.withLock { isVisitHeld } }
     private var thinks: Duration? { lock.withLock { slowness } }
 
+    /// Every visit as it stands.
+    var everyVisit: [VisitDetail] { lock.withLock { Array(details.values) } }
+
+    /// The time zone a location keeps its days in.
+    func zone(of locationId: String) -> TimeZone? {
+        lock.withLock { allLocations.first { $0.id == locationId }?.timeZone }
+    }
+
+    /// These visits with what each still owes, after the money recorded here since.
+    func stillUnpaid(_ visits: [UnpaidVisit]?) -> [UnpaidVisit]? {
+        lock.withLock {
+            visits?.compactMap { visit -> UnpaidVisit? in
+                var visit = visit
+                visit.dueCents = details[visit.id]?.visit.dueCents ?? visit.dueCents
+                return visit.dueCents > 0 ? visit : nil
+            }
+        }
+    }
+
     /// Replaces a visit, as when someone else at the salon moved it.
     func set(_ detail: VisitDetail) {
         lock.withLock { details[detail.visit.id] = detail }

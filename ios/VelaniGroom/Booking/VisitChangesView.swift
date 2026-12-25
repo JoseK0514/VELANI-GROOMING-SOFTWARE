@@ -213,7 +213,7 @@ private struct ServicesSheet: View {
             Group {
                 ServiceChoices(visit: booked, draft: $draft)
                 EntryCard {
-                    AmountLine(
+                    AgreedLine(
                         title: String(localized: "Estimate"),
                         amount: DayWords.price(
                             from: draft.services.reduce(0) { $0 + $1.service.fromCents },

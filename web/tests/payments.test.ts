@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Membership } from "@/core/account";
 import { liveDesk } from "@/core/desk";
 import { PlainMemory } from "@/core/memory";
+import { DayMoneyModel } from "@/core/dayMoneyModel";
 import { livePayments } from "@/core/payments";
 import { PaymentDraft, someoneElse } from "@/core/paymentsDraft";
-import { amountText, centsFrom, looksLikeCard, type MoneyEntry, noMoney, refundable, undoOf, undoRule, type VisitMoney } from "@/core/paymentsMoney";
+import { amountText, centsFrom, inCountingOrder, looksLikeCard, type MoneyEntry, noMoney, refundable, undoOf, undoRule, type VisitMoney } from "@/core/paymentsMoney";
 import { isPast } from "@/core/paymentsModel";
 import { balanceOf, ScriptedPayments } from "@/core/paymentsScript";
-import { doneNotice, finishTitle, moneyNotice, needText } from "@/core/paymentsWords";
+import { amountNote, doneNotice, finishTitle, moneyNotice, needText, signedMoney } from "@/core/paymentsWords";
 import { type DayVisit, liveSalon, type VisitContact, type VisitDetail, type VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
 import { Session } from "@/core/session";
@@ -139,6 +140,7 @@ describe("The pickup screen", () => {
     draft.choice = "cash";
     draft.amount = "60";
     expect(draft.amountProblem).toBe("moreThanOwed");
+    expect(amountNote(draft.amountProblem, draft.dueCents, draft.petName)).toBe("Max's visit owes $55.00. Add anything extra as a tip.");
     draft.amount = "0";
     expect(draft.amountProblem).toBe("nothing");
     draft.amount = "55";
@@ -387,6 +389,52 @@ describe("Finishing a pickup", () => {
     expect(s.model.draft?.taker).toBe("k-1");
   });
 
+  test("A payment above what is owed is refused, and the visit's money is read again", async () => {
+    const s = setup();
+    openPickup(s, (draft) => (draft.tip = "8"));
+    const release = s.api.hold();
+    const pending = s.model.finish();
+    await vi.waitFor(() => expect(s.api.received).toHaveLength(1));
+    s.api.addFromElsewhere("a-1", line("p-9", "payment", 2000));
+    release();
+    expect(await pending).toBe("notSaved");
+    expect(kindsOf(s)).toEqual(["payment"]);
+    expect(entriesOf(s)).toEqual(["payment 2000"]);
+    expect(s.model.stuck).toBeUndefined();
+    expect(moneyNotice(s.model.trouble!, s.model.dueCents, "Max", "UTC")).toEqual({
+      head: "Nothing was saved.",
+      detail: "The payments on this visit changed while this was open. It now owes $35.00.",
+    });
+    expect(s.model.draft?.amount).toBe("35.00");
+    expect(s.model.draft?.tip).toBe("8");
+    s.model.draft!.choice = "cash";
+    expect(await s.model.finish()).toBe("saved");
+    expect(entriesOf(s)).toEqual(["payment 2000", "payment 3500", "tip 800"]);
+  });
+
+  test("A refused amount is explained when the visit still owes the same, and the answers stay", async () => {
+    const s = setup();
+    const draft = openPickup(s);
+    s.api.fail("record", { kind: "invalid", fields: ["amountCents"] });
+    expect(await s.model.finish()).toBe("notSaved");
+    expect(s.model.draft).toBe(draft);
+    expect(s.model.stuck).toBeUndefined();
+    expect(moneyNotice(s.model.trouble!, s.model.dueCents, "Max", "UTC")).toEqual({
+      head: "Payment not saved.",
+      detail: "Max's visit owes $55.00. Add anything extra as a tip.",
+    });
+  });
+
+  test("Before a price is accepted the server takes any deposit, and after it no more than is owed", async () => {
+    const attempt = { key: "try-1", at: fx.after(200) };
+    const unpriced = setup(detail("scheduled", [], { acceptedTotalCents: undefined }));
+    await unpriced.api.record({ kind: "deposit", cents: 9000, method: "cash" }, "a-1", "b-1", attempt);
+    expect(unpriced.api.received).toHaveLength(1);
+    const priced = setup();
+    const above = priced.api.record({ kind: "deposit", cents: 5501, method: "cash" }, "a-1", "b-1", attempt);
+    await expect(above).rejects.toMatchObject({ failure: { kind: "invalid", fields: ["amountCents"] } });
+  });
+
   test("A pet that someone else already handed over is not paid for twice", async () => {
     const s = setup();
     openPickup(s);
@@ -599,5 +647,130 @@ describe("who a tip can go to", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("The day's money", () => {
+  /** The visits' money, read on `today` at the counter. */
+  function counter(entries: MoneyEntry[], membership: Membership = fx.salon, locations = [fx.sanJuan]) {
+    const salon = new ScriptedSalon({ locations, staff, visits: [detail("completed", entries)] });
+    const { roles } = membership;
+    const api = new ScriptedPayments(salon, membership.memberId, roles.owner, roles.owner || roles.frontDesk);
+    const person = fx.person({ salons: [membership] });
+    const memory = new PlainMemory();
+    const session = new Session(new ScriptedAccount(person), salon, memory, { kind: "signedIn", person }, { ...liveDesk, payments: api });
+    const clock = new fx.TestClock(fx.after(200));
+    return { salon, api, memory, session, clock, model: new DayMoneyModel(session, membership, memory, { now: clock.read }) };
+  }
+  const dayMinutes = 24 * 60;
+  const today = "2026-12-24";
+
+  test("Each way of paying has its payments, tips and refunds, and cash comes first", async () => {
+    const { model } = counter([
+      line("p-1", "deposit", 2000, { method: "ath_movil" }),
+      line("p-2", "payment", 3500, { method: "ath_movil" }),
+      line("p-3", "payment", 5500),
+      line("p-4", "tip", 800),
+      line("p-5", "refund", 1500, { answersId: "p-3" }),
+    ]);
+    await model.load();
+    expect(model.day).toBe(today);
+    expect(inCountingOrder(model.money!.methods)).toEqual([
+      { method: "cash", paymentCents: 5500, tipCents: 800, refundCents: 1500, netCents: 4800 },
+      { method: "ath_movil", paymentCents: 5500, tipCents: 0, refundCents: 0, netCents: 5500 },
+    ]);
+    expect(model.money?.netCents).toBe(10_300);
+  });
+
+  test("Money counts on the day it was received, and what was undone counts nowhere", async () => {
+    const { model } = counter([
+      line("p-1", "payment", 5500, { at: fx.after(-dayMinutes) }),
+      line("p-2", "refund", 1000, { answersId: "p-1" }),
+      line("p-3", "payment", 900, { method: "check", at: fx.after(-dayMinutes) }),
+      line("p-4", "reversal", 900, { method: "check", answersId: "p-3" }),
+    ]);
+    await model.load();
+    expect(model.money).toEqual({ methods: [{ method: "cash", paymentCents: 0, tipCents: 0, refundCents: 1000, netCents: -1000 }], netCents: -1000 });
+    expect(signedMoney(model.money!.netCents)).toBe("−$10.00");
+    await model.move(-1);
+    expect(model.day).toBe("2026-12-23");
+    expect(model.money).toEqual({ methods: [{ method: "cash", paymentCents: 5500, tipCents: 0, refundCents: 0, netCents: 5500 }], netCents: 5500 });
+  });
+
+  test("It goes back a day at a time and never past today", async () => {
+    const { model, api } = counter([]);
+    await model.load();
+    expect(model.isToday).toBe(true);
+    expect(model.canGoForward).toBe(false);
+    await model.move(1);
+    expect(model.day).toBe(today);
+    await model.move(-1);
+    expect(model.money?.methods).toEqual([]);
+    expect(model.canGoForward).toBe(true);
+    await model.move(1);
+    expect(model.isToday).toBe(true);
+    expect(api.askedDays).toEqual([today, "2026-12-23", today].map((day) => `${fx.sanJuan.id}/${day}`));
+  });
+
+  test("A late answer about another day changes nothing on screen", async () => {
+    const { model, api } = counter([line("p-1", "payment", 5500)]);
+    const release = api.hold();
+    const first = model.load();
+    await vi.waitFor(() => expect(model.day).toBe(today));
+    const second = model.move(-1);
+    release();
+    await Promise.all([first, second]);
+    expect(model.day).toBe("2026-12-23");
+    expect(model.money?.methods).toEqual([]);
+  });
+
+  test("The totals stay when reading them again fails, and a day never read says why", async () => {
+    const { model, api } = counter([line("p-1", "payment", 5500)]);
+    await model.load();
+    api.fail("dayMoney", { kind: "offline" });
+    await model.load();
+    expect(model.failure).toEqual({ kind: "offline" });
+    expect(model.money?.netCents).toBe(5500);
+    await model.move(-1);
+    expect(model.money).toBeUndefined();
+    expect(model.failure).toEqual({ kind: "offline" });
+    api.succeed("dayMoney");
+    await model.load();
+    expect(model.failure).toBeUndefined();
+    expect(model.money?.methods).toEqual([]);
+  });
+
+  test("A groomer is refused", async () => {
+    const { model } = counter([line("p-1", "payment", 5500)], { ...fx.salon, roles: { owner: false, frontDesk: false, groomer: true } });
+    await model.load();
+    expect(model.failure).toEqual({ kind: "refused", reason: "notAllowed" });
+    expect(model.money).toBeUndefined();
+  });
+
+  test("The location is the one chosen elsewhere, and another choice is remembered", async () => {
+    const other = { ...fx.sanJuan, id: "other-location", name: "Bayamón" };
+    const { model, memory, api } = counter([], fx.salon, [fx.sanJuan, other]);
+    const key = `chosenLocationId.${fx.salon.businessId}`;
+    memory.write(key, other.id);
+    await model.load();
+    expect(model.location?.id).toBe(other.id);
+    await model.choose(fx.sanJuan.id);
+    expect(memory.read(key)).toBe(fx.sanJuan.id);
+    expect(api.askedDays.at(-1)).toBe(`${fx.sanJuan.id}/${today}`);
+  });
+
+  test("The server is asked for the day at the location", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(String(url));
+      return new Response(
+        JSON.stringify({ locationId: "l-1", serviceDate: today, methods: [{ method: "cash", paymentCents: 5500, tipCents: 0, refundCents: 500, netCents: 5000 }], paymentCents: 5500, tipCents: 0, refundCents: 500, netCents: 5000 }),
+        { status: 200 },
+      );
+    });
+    const day = await livePayments.dayMoney(today, "l-1", "b-1");
+    vi.unstubAllGlobals();
+    expect(asked[0]).toContain("/businesses/b-1/locations/l-1/days/2026-12-24/money");
+    expect(day).toEqual({ methods: [{ method: "cash", paymentCents: 5500, tipCents: 0, refundCents: 500, netCents: 5000 }], netCents: 5000 });
   });
 });

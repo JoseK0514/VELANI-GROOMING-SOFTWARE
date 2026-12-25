@@ -16,6 +16,8 @@ bookingOneRefused
 bookingNoAnswer
 bookingDeposit
 bookingDone
+bookingOwes
+bookingWalkInOwes
 bookingWalkIn
 bookingWalkInHalf
 bookingWalkInDone

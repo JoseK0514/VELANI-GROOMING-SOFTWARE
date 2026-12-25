@@ -46,7 +46,7 @@ private struct ClientVisit: View {
             salon: client.salon,
             visitId: visitId,
             known: client.visits?.first { $0.id == visitId },
-            onChange: { _ in Task { await client.load() } }
+            onChange: { _ in client.tookVisit() }
         ))
     }
 

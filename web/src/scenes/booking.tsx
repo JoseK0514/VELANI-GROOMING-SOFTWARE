@@ -100,6 +100,7 @@ async function bothPets(model: BookingModel): Promise<void> {
 }
 
 const forMax: BookingStart = { customerId: book.santiagoOnly.id, petId: "scene-pet-max" };
+const owing: Partial<BookingScript> = { households: [book.santiagoOwes] };
 async function maxOnly(model: BookingModel): Promise<void> {
   await model.toggleService("scene-pet-max", "scene-groom");
   if (model.purpose === "appointment") model.chooseTime("scene-pet-max", { groomer: { id: sample.kiara.id, name: sample.kiara.name }, dropOff: book.exact(book.friday, 9, 30) });
@@ -179,6 +180,9 @@ export const bookingScenes: Record<string, () => ReactNode> = {
         await model.send();
       },
     }),
+
+  bookingOwes: () => booking({ start: forMax, script: owing, steps: maxOnly }),
+  bookingWalkInOwes: () => booking({ start: { ...forMax, purpose: "walkIn" }, script: owing, steps: maxOnly }),
 
   bookingWalkIn: () => booking({ start: { ...forMax, purpose: "walkIn" }, steps: maxOnly }),
   bookingWalkInHalf: () =>

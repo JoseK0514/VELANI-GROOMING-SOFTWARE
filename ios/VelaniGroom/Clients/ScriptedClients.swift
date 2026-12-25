@@ -28,6 +28,8 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
         var addresses: [String: URL] = [:]
         /// How many clients, notes, photos or signatures one page holds.
         var pageSize = 50
+        /// The salon's own script, so money recorded on a visit is no longer owed here.
+        var salon: ScriptedSalon?
     }
 
     /// One change that reached the salon, with the try it came in.
@@ -168,7 +170,11 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
     }
 
     func client(_ id: String, of businessId: String) async throws(APIFailure) -> ClientDetail {
-        try await run(.client) { byId[id] }
+        try await run(.client) {
+            var client = byId[id]
+            if let salon = script.salon { client?.unpaid = salon.stillUnpaid(byId[id]?.unpaid) }
+            return client
+        }
     }
 
     func visits(_ of: VisitsOf, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<DayVisit> {
@@ -357,6 +363,10 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
                 return contact
             }
             stays.pets += gone.pets
+            if let unpaid = gone.unpaid {
+                stays.unpaid = ((stays.unpaid ?? []) + unpaid).sorted { $0.serviceDate < $1.serviceDate }
+                gone.unpaid = []
+            }
             gone.mergedInto = staysId
             gone.contacts = []
             gone.pets = []

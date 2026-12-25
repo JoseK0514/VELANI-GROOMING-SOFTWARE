@@ -46,6 +46,32 @@ export interface VisitMoney {
   release?: Release;
 }
 
+/** Money received in one way on one day. The net is payments and tips less refunds, so it can be below zero. */
+export interface DayMethod {
+  method: PaymentMethod;
+  paymentCents: number;
+  tipCents: number;
+  refundCents: number;
+  netCents: number;
+}
+
+/** What a location received on one day, by the way it was paid. */
+export interface DayMoney {
+  /** Only the ways of paying that were used. */
+  methods: DayMethod[];
+  netCents: number;
+}
+
+export function dayMoneyFrom(day: Schemas["DayMoney"]): DayMoney {
+  return {
+    methods: day.methods.map(({ method, paymentCents, tipCents, refundCents, netCents }) => ({ method, paymentCents, tipCents, refundCents, netCents })),
+    netCents: day.netCents,
+  };
+}
+
+/** Cash first, because the drawer is what a person counts. */
+export const inCountingOrder = (methods: DayMethod[]): DayMethod[] => [...methods].sort((one, other) => paymentMethods.indexOf(one.method) - paymentMethods.indexOf(other.method));
+
 export const noMoney: VisitMoney = {
   entries: [],
   balance: { chargeCents: 0, paidCents: 0, tipCents: 0, refundedCents: 0, dueCents: 0 },

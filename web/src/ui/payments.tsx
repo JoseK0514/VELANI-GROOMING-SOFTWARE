@@ -271,6 +271,7 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
     title: sheetTitle(draft),
     info: aboutDraft(draft),
     action: finishTitle(draft),
+    canAct: draft.amountProblem !== "moreThanOwed",
     closeTitle: payments.done ? t("Close") : undefined,
     onAct: () => void payments.finish(),
     content: (
@@ -300,7 +301,7 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
                   label={t("Amount")}
                   value={draft.amount}
                   onChange={(text) => change((it) => (it.amount = text))}
-                  problem={amountNote(amountProblem, dueCents)}
+                  problem={amountNote(amountProblem, dueCents, draft.petName)}
                 />
               </div>
               <Reveal open={draft.asksReference}>
@@ -329,7 +330,7 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
               value={draft.tip}
               placeholder="0.00"
               onChange={(text) => change((it) => (it.tip = text))}
-              problem={draft.isTipWrong ? amountNote("notAnAmount", 0) : ask("tip")}
+              problem={draft.isTipWrong ? amountNote("notAnAmount") : ask("tip")}
             />
           </div>
           <Reveal open={draft.tipCents > 0}>
@@ -536,7 +537,7 @@ function refundView({ payments }: ViewGiven): View | undefined {
             label={t("Amount")}
             value={draft.amount}
             onChange={(text) => change(() => (draft.amount = text))}
-            problem={amountNote(draft.problem === "nothing" && draft.asks === 0 ? undefined : draft.problem, draft.mostCents, true)}
+            problem={amountNote(draft.problem === "nothing" && draft.asks === 0 ? undefined : draft.problem, draft.mostCents)}
           />
           <ChoiceRow<PaymentMethod>
             label={t("Returned with")}

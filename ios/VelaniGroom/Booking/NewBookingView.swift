@@ -21,6 +21,8 @@ struct NewBookingView: View {
     @State private var model: BookingModel
     @State private var adding: Adding?
     @State private var showing: String?
+    /// The unpaid visit that is open over the booking.
+    @State private var unpaidId: String?
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -65,8 +67,10 @@ struct NewBookingView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .disabled(model.working != nil)
                 .keepsItsPlace()
+                .navigationDestination(item: $unpaidId, destination: unpaidVisit)
         }
         .motion(Motion.noticeIn, value: model.household?.id)
+        .motion(Motion.noticeIn, value: model.household?.unpaid)
         .motion(Motion.row, value: model.pets.map { [$0.id, $0.saved?.visit.id] })
         .motion(Motion.noticeIn, value: model.isDone)
         .motion(Motion.noticeIn, value: model.needsDeposit)
@@ -99,6 +103,17 @@ struct NewBookingView: View {
                 Task { await model.addNew(HouseholdPet(pet)) }
             }
         }
+    }
+
+    /// The visit where the money can be recorded. The booking under it stays as it is.
+    private func unpaidVisit(_ id: String) -> some View {
+        VisitView(
+            model: VisitModel(session: session, salon: salon, visitId: id, onChange: { [model] _ in
+                Task { await model.readUnpaid() }
+            }),
+            zone: model.zone,
+            staff: (model.rules?.groomers ?? []).map { StaffMember(id: $0.id, name: $0.name, isGroomer: true) }
+        )
     }
 
     // MARK: The head and the foot
@@ -166,6 +181,8 @@ struct NewBookingView: View {
                     .transition(.opacity)
             }
             ClientPart(model: model, onAdd: model.canLeaveHousehold ? { adding = .pet } : nil)
+                .transition(.opacity)
+            OwesPart(visits: model.household?.unpaid) { unpaidId = $0 }
                 .transition(.opacity)
             ForEach(waiting) { entry in
                 ServicesPart(model: model, entry: entry)

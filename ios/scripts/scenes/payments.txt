@@ -6,6 +6,7 @@ paymentsPickupFilled large small keyboard=2
 paymentsPickupEnd large
 paymentsPickupOwes
 paymentsPickupOwesEnd
+paymentsPickupTooMuch large small keyboard
 paymentsPickupLater
 paymentsPickupSomeoneElse small keyboard=3
 paymentsPickupSomeoneElseEnd
@@ -38,3 +39,11 @@ paymentsLongNames small
 paymentsLongNamesEnd large
 paymentsLongNamesPickup large small
 paymentsLongNamesPickupEnd
+moneyDay large small
+moneyDayRefunds
+moneyDayEmpty
+moneyDayEmptyBefore
+moneyDayWaiting
+moneyDayOffline
+moneyDayStale
+moneyDayLong large small

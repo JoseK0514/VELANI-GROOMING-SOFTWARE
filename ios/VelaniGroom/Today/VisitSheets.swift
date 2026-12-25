@@ -100,13 +100,13 @@ struct PriceSheet: View {
                                 raise: { draft.raise(line.id) }
                             )
                         } else {
-                            AmountLine(title: line.service.name.text(in: .current), cents: line.cents)
+                            AgreedLine(title: line.service.name.text(in: .current), cents: line.cents)
                         }
                     }
                     if draft.onlyLowers {
                         ForEach(draft.surcharges.filter(draft.includes)) { extra in
                             EntryDivider()
-                            AmountLine(title: extra.name.text(in: .current), cents: extra.amountCents)
+                            AgreedLine(title: extra.name.text(in: .current), cents: extra.amountCents)
                         }
                     }
                 }
@@ -210,21 +210,21 @@ struct PriceSheet: View {
     private var total: some View {
         EntryCard {
             if draft.onlyLowers, let before = draft.beforeCents {
-                AmountLine(title: String(localized: "Price accepted"), cents: before)
+                AgreedLine(title: String(localized: "Price accepted"), cents: before)
                 EntryDivider()
             }
             if draft.discountCents > 0 {
-                AmountLine(title: String(localized: "Discount"), cents: -draft.discountCents)
+                AgreedLine(title: String(localized: "Discount"), cents: -draft.discountCents)
                 EntryDivider()
             }
-            AmountLine(
+            AgreedLine(
                 title: draft.onlyLowers ? String(localized: "New price") : String(localized: "Total"),
                 cents: draft.totalCents,
                 isTotal: true
             )
             if draft.giveBackCents > 0, draft.discountProblem == nil {
                 EntryDivider()
-                AmountLine(title: String(localized: "To give back"), cents: draft.giveBackCents)
+                AgreedLine(title: String(localized: "To give back"), cents: draft.giveBackCents)
             }
         }
     }
@@ -258,7 +258,7 @@ struct PriceSheet: View {
 }
 
 /// One line of a price: what it is for, and how much. The total stands out.
-struct AmountLine: View {
+struct AgreedLine: View {
     let title: String
     let amount: String
     var isTotal = false

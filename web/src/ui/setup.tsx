@@ -83,6 +83,11 @@ export function SetupSections(props: PlaceProps) {
     <section className="group">
       <GroupTitle title={isOffice ? t("Your salon") : t("Your work")} />
       <ul className="card setup-links">
+        {isOffice ? (
+          <li>
+            <SetupRow title={t("Day's money")} onOpen={() => router.go({ place: "more", rest: ["money"] })} />
+          </li>
+        ) : null}
         {pages.map((page) => (
           <li key={page}>
             <SetupRow title={pageTitle(page)} side={pageSide(page, model)} onOpen={() => router.go({ place: "more", rest: [page] })} />

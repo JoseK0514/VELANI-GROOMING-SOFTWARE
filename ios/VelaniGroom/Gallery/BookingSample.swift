@@ -87,6 +87,15 @@ enum BookingSample {
         id: "scene-santiago", name: "María Santiago", phone: "+17875550142",
         pets: [HouseholdPet(id: "scene-pet-max", name: "Max", size: .small, isActive: true)]
     )
+    /// The same household with two visits still to pay.
+    static let santiagoOwes: Household = {
+        var household = santiago
+        household.unpaid = [
+            UnpaidVisit(id: "scene-v3", serviceDate: "2026-08-26", petName: "Lola", dueCents: 1500),
+            UnpaidVisit(id: "scene-v6", serviceDate: "2026-10-29", petName: "Max", dueCents: 3000),
+        ]
+        return household
+    }()
     static let households = [
         rivera,
         Household(

@@ -1,8 +1,8 @@
-import type { ConsentKind, ConsentSource, ContactChannel, DocumentState, NoteKind, PetDocument, PetRow, PetSize, PhotoKind, Species } from "./clients";
+import type { ConsentKind, ConsentSource, ContactChannel, DocumentState, NoteKind, PetDocument, PetRow, PetSize, PhotoKind, Species, UnpaidVisit } from "./clients";
 import type { FileProblem } from "./clientsFile";
 import { type Answer, poundsFrom } from "./clientsForms";
 import type { ClientsTrouble, ClientsWork } from "./clientsSend";
-import { documentName, type Line } from "./dayWords";
+import { documentName, type Line, money } from "./dayWords";
 import type { Failure } from "./failure";
 import { type Notice, refusalText } from "./stepWords";
 import { currentLanguage, currentLocale, type Language, t } from "./words";
@@ -151,6 +151,12 @@ const dayParts = { year: "numeric", month: "short", day: "numeric" } as const;
 /** "Apr 30, 2027", for a day that belongs to no time zone. */
 export function dayText(date: string): string {
   return new Intl.DateTimeFormat(currentLocale(), { ...dayParts, timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
+}
+
+/** "Owes $45.00" for every unpaid visit together. Nothing when nothing is owed, or when the person may not see it. */
+export function owesTitle(visits: UnpaidVisit[] | undefined): string | undefined {
+  const cents = (visits ?? []).reduce((sum, visit) => sum + visit.dueCents, 0);
+  return cents > 0 ? t("Owes %@", money(cents)) : undefined;
 }
 
 /** The date of a moment on the salon's calendar. */

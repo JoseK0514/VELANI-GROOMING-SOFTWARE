@@ -28,6 +28,8 @@ interface Scene extends Partial<Omit<Opened, "now" | "list" | "form" | "file">> 
   empty?: boolean;
   /** Answers that never come. */
   waiting?: ClientsCall[];
+  /** Clients who still owe money from earlier visits. */
+  owes?: boolean;
   fails?: [ClientsCall, Failure][];
   form?: Partial<ClientDraft>;
   formWorking?: ClientsWork;
@@ -38,10 +40,11 @@ interface Scene extends Partial<Omit<Opened, "now" | "list" | "form" | "file">> 
 
 function clients(path: string, scene: Scene = {}): ReactNode {
   const as = scene.as ?? sample.owner;
-  const api = new ScriptedClients(scene.empty ? {} : some.script);
+  const api = new ScriptedClients(scene.empty ? {} : scene.owes ? some.owing : { ...some.script });
   for (const call of scene.waiting ?? []) api.hold(call);
   for (const [call, failure] of scene.fails ?? []) api.fail(call, failure);
-  const made = world(sample.person({ salons: [as] }), undefined, sample.busyDay, sample.everyVisit, { clients: api, booking: madeUpBooking() });
+  const made = world(sample.person({ salons: [as] }), undefined, sample.busyDay, [...sample.everyVisit, ...some.unpaidVisits], { clients: api, booking: madeUpBooking() });
+  api.script.salon = made.salon;
   const { session } = made;
   const router = new Router(path);
   const file = scene.file ? new FileModel(session, as, scene.file.purpose, async () => undefined, scene.file.start) : undefined;
@@ -95,6 +98,8 @@ export const clientsScenes: Record<string, () => ReactNode> = {
   // A client's page
   clientsClient: () => clients(maria),
   clientsClientLoading: () => clients(maria, { waiting: ["client"] }),
+  clientsOwes: () => clients(maria, { owes: true }),
+  clientsOwesMany: () => clients(`/clients/${some.long.id}`, { owes: true }),
   clientsClientGroomer: () => clients(maria, { as: sample.groomer }),
   clientsLongNames: () => clients(`/clients/${some.long.id}`),
   clientsContact: () => clients(maria, { clientSheet: { kind: "contact", contact: some.carlos } }),

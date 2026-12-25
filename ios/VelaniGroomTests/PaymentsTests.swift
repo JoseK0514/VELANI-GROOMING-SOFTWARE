@@ -184,6 +184,10 @@ struct PickupScreenTests {
         draft.choice = .paid(.cash)
         draft.amount = "60"
         #expect(draft.amountProblem == .moreThanOwed)
+        #expect(
+            draft.amountProblem?.note(most: draft.dueCents, pet: draft.petName)
+                == "Max's visit owes $55.00. Add anything extra as a tip."
+        )
         draft.amount = "0"
         #expect(draft.amountProblem == .nothing)
         draft.amount = "55"
@@ -443,6 +447,58 @@ struct FinishingPickupTests {
         #expect(s.model.draft?.taker == .contact("k-1"))
     }
 
+    @Test("A payment above what is owed is refused, and the visit's money is read again")
+    func aboveOwed() async {
+        let s = Pay.setup()
+        s.openPickup { $0.tip = "8" }
+        s.api.hold()
+        let pending = Task { await s.model.finish() }
+        while s.api.received.isEmpty { await Task.yield() }
+        s.api.addFromElsewhere(Pay.line("p-9", .payment, 2000), to: "a-1")
+        s.api.letGo()
+        #expect(await pending.value == .notSaved)
+        #expect(s.kinds == ["payment"])
+        #expect(s.entries == ["payment 2000"])
+        #expect(s.model.stuck == nil)
+        #expect(s.notice() == Notice(
+            head: "Nothing was saved.",
+            detail: "The payments on this visit changed while this was open. It now owes $35.00."
+        ))
+        #expect(s.model.draft?.amount == "35.00")
+        #expect(s.model.draft?.tip == "8")
+        s.model.change { $0.choice = .paid(.cash) }
+        #expect(await s.model.finish() == .saved)
+        #expect(s.entries == ["payment 2000", "payment 3500", "tip 800"])
+    }
+
+    @Test("A refused amount is explained when the visit still owes the same, and the answers stay")
+    func refusedAmount() async {
+        let s = Pay.setup()
+        s.openPickup { $0.tip = "8" }
+        s.api.fail(.record, with: .invalid(fields: ["amountCents"]))
+        #expect(await s.model.finish() == .notSaved)
+        #expect(s.model.draft?.choice == .paid(.cash))
+        #expect(s.model.draft?.tip == "8")
+        #expect(s.model.stuck == nil)
+        #expect(s.notice() == Notice(
+            head: "Payment not saved.",
+            detail: "Max's visit owes $55.00. Add anything extra as a tip."
+        ))
+    }
+
+    @Test("Before a price is accepted the server takes any deposit, and after it no more than is owed")
+    func deposits() async throws {
+        var unpriced = Pay.detail(.scheduled)
+        unpriced.acceptedTotalCents = nil
+        let attempt = Attempt(key: "try-1", at: Pay.after(200))
+        let large = NewEntry(kind: .deposit, cents: 9000, method: .cash)
+        _ = try await Pay.setup(unpriced).api.record(large, on: "a-1", of: "b-1", attempt: attempt)
+        let priced = Pay.setup().api
+        await #expect(throws: APIFailure.invalid(fields: ["amountCents"])) {
+            _ = try await priced.record(large, on: "a-1", of: "b-1", attempt: attempt)
+        }
+    }
+
     @Test("A pet that someone else already handed over is not paid for twice")
     func alreadyGone() async {
         let s = Pay.setup()
@@ -664,6 +720,151 @@ struct CorrectionTests {
     }
 }
 
+/// The money of a salon's days, read at the counter on December 24, 2026.
+@Suite("The day's money")
+@MainActor
+struct DayMoneyTests {
+    private static let today = "2026-12-24"
+    private static let yesterday = -24 * 60
+
+    private struct Counter {
+        let model: DayMoneyModel
+        let api: ScriptedPayments
+        let defaults: UserDefaults
+    }
+
+    private static func line(
+        _ id: String, _ kind: PaymentKind, _ cents: Int, _ method: PaymentMethod = .cash, answersId: String? = nil, minutes: Int = 10
+    ) -> MoneyEntry {
+        MoneyEntry(id: id, kind: kind, cents: cents, method: method, answersId: answersId, byId: "m-3", at: Pay.after(minutes))
+    }
+
+    private static func counter(
+        _ entries: [MoneyEntry] = [],
+        as membership: Membership = Fixture.salon,
+        locations: [SalonLocation] = [Fixture.sanJuan]
+    ) -> Counter {
+        let salon = ScriptedSalon(locations: locations, staff: Pay.staff, visits: [Pay.detail(.completed, entries)])
+        let api = ScriptedPayments(salon, me: membership.memberId, isOwner: membership.roles.owner, isOffice: membership.isOffice)
+        let (session, _) = Fixture.session(
+            ScriptedAccount(person: Fixture.person(salons: [membership])), salon: salon, desk: Desk(payments: api)
+        )
+        let defaults = Fixture.defaults()
+        let now = Pay.after(200)
+        let model = DayMoneyModel(session: session, salon: membership, defaults: defaults, now: { now })
+        return Counter(model: model, api: api, defaults: defaults)
+    }
+
+    @Test("Each way of paying has its payments, tips and refunds, and cash comes first")
+    func byMethod() async {
+        let model = Self.counter([
+            Self.line("p-1", .deposit, 2000, .athMovil),
+            Self.line("p-2", .payment, 3500, .athMovil),
+            Self.line("p-3", .payment, 5500),
+            Self.line("p-4", .tip, 800),
+            Self.line("p-5", .refund, 1500, answersId: "p-3"),
+        ]).model
+        await model.load()
+        #expect(model.day == Self.today)
+        #expect(model.money?.inCountingOrder == [
+            DayMethod(method: .cash, paymentCents: 5500, tipCents: 800, refundCents: 1500, netCents: 4800),
+            DayMethod(method: .athMovil, paymentCents: 5500, tipCents: 0, refundCents: 0, netCents: 5500),
+        ])
+        #expect(model.money?.netCents == 10_300)
+    }
+
+    @Test("Money counts on the day it was received, and what was undone counts nowhere")
+    func dayReceived() async {
+        let model = Self.counter([
+            Self.line("p-1", .payment, 5500, minutes: Self.yesterday),
+            Self.line("p-2", .refund, 1000, answersId: "p-1"),
+            Self.line("p-3", .payment, 900, .check, minutes: Self.yesterday),
+            Self.line("p-4", .reversal, 900, .check, answersId: "p-3"),
+        ]).model
+        await model.load()
+        let refunded = DayMethod(method: .cash, paymentCents: 0, tipCents: 0, refundCents: 1000, netCents: -1000)
+        #expect(model.money == DayMoney(methods: [refunded], netCents: -1000))
+        #expect(DayWords.signedMoney(-1000) == "−" + DayWords.money(1000))
+        await model.move(by: -1)
+        #expect(model.day == "2026-12-23")
+        let paid = DayMethod(method: .cash, paymentCents: 5500, tipCents: 0, refundCents: 0, netCents: 5500)
+        #expect(model.money == DayMoney(methods: [paid], netCents: 5500))
+    }
+
+    @Test("It goes back a day at a time and never past today")
+    func steps() async {
+        let counter = Self.counter()
+        let model = counter.model
+        await model.load()
+        #expect(model.isToday)
+        #expect(!model.canGoForward)
+        await model.move(by: 1)
+        #expect(model.day == Self.today)
+        await model.move(by: -1)
+        #expect(model.money?.methods == [])
+        #expect(model.canGoForward)
+        await model.move(by: 1)
+        #expect(model.isToday)
+        #expect(counter.api.askedDays == ["l-1/2026-12-24", "l-1/2026-12-23", "l-1/2026-12-24"])
+    }
+
+    @Test("A late answer about another day changes nothing on screen")
+    func late() async {
+        let counter = Self.counter([Self.line("p-1", .payment, 5500)])
+        let model = counter.model
+        counter.api.hold()
+        let first = Task { await model.load() }
+        while counter.api.askedDays.count < 1 { await Task.yield() }
+        let second = Task { await model.move(by: -1) }
+        while counter.api.askedDays.count < 2 { await Task.yield() }
+        counter.api.letGo()
+        await first.value
+        await second.value
+        #expect(model.day == "2026-12-23")
+        #expect(model.money?.methods == [])
+    }
+
+    @Test("The totals stay when reading them again fails, and a day never read says why")
+    func stale() async {
+        let counter = Self.counter([Self.line("p-1", .payment, 5500)])
+        let model = counter.model
+        await model.load()
+        counter.api.fail(.dayMoney, with: .offline)
+        await model.load()
+        #expect(model.failure == .offline)
+        #expect(model.money?.netCents == 5500)
+        await model.move(by: -1)
+        #expect(model.money == nil)
+        #expect(model.failure == .offline)
+        counter.api.succeed()
+        await model.load()
+        #expect(model.failure == nil)
+        #expect(model.money?.methods == [])
+    }
+
+    @Test("A groomer is refused")
+    func groomer() async {
+        var membership = Fixture.salon
+        membership.roles = Roles(groomer: true)
+        let model = Self.counter([Self.line("p-1", .payment, 5500)], as: membership).model
+        await model.load()
+        #expect(model.failure == .refused(.notAllowed))
+        #expect(model.money == nil)
+    }
+
+    @Test("The location is the one chosen elsewhere, and another choice is remembered")
+    func location() async {
+        let counter = Self.counter(locations: [Fixture.sanJuan, Fixture.bayamon])
+        let key = "chosenLocationId.b-1"
+        counter.defaults.set("l-2", forKey: key)
+        await counter.model.load()
+        #expect(counter.model.location?.id == "l-2")
+        await counter.model.chooseLocation("l-1")
+        #expect(counter.defaults.string(forKey: key) == "l-1")
+        #expect(counter.api.askedDays.last == "l-1/2026-12-24")
+    }
+}
+
 @Suite("Payment calls")
 struct LivePaymentsTests {
     private static let attempt = Attempt(key: "0b7f6c1e-2d4a-4a57-9f0e-6f0f3a2f1c11", at: Date(timeIntervalSince1970: 1_798_117_500))
@@ -700,6 +901,20 @@ struct LivePaymentsTests {
             byId: "m-3", at: Self.attempt.at
         ))
         #expect(saved.balance.dueCents == 0)
+    }
+
+    @Test("The server is asked for the day at the location")
+    func dayMoney() async throws {
+        let answer = #"""
+        {"locationId":"l-1","serviceDate":"2026-12-24",
+         "methods":[{"method":"cash","paymentCents":5500,"tipCents":0,"refundCents":500,"netCents":5000}],
+         "paymentCents":5500,"tipCents":0,"refundCents":500,"netCents":5000}
+        """#
+        let (payments, transport) = payments(.json(200, answer))
+        let day = try await payments.dayMoney(on: "2026-12-24", at: "l-1", of: "b-1")
+        #expect(await transport.sent.last?.request.path == "/api/v1/businesses/b-1/locations/l-1/days/2026-12-24/money")
+        let cash = DayMethod(method: .cash, paymentCents: 5500, tipCents: 0, refundCents: 500, netCents: 5000)
+        #expect(day == DayMoney(methods: [cash], netCents: 5000))
     }
 
     @Test("Someone who is not listed is sent with who authorized it")

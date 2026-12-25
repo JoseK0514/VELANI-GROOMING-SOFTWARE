@@ -1,6 +1,6 @@
 import type { components } from "@/api/schema";
 import { call } from "./http";
-import { type Balance, balanceFrom, entryFrom, type MoneyEntry, type PaymentKind, type PaymentMethod } from "./paymentsMoney";
+import { type Balance, balanceFrom, type DayMoney, dayMoneyFrom, entryFrom, type MoneyEntry, type PaymentKind, type PaymentMethod } from "./paymentsMoney";
 import { type Attempt, detailFrom, type VisitDetail } from "./salon";
 
 /** Money about to be recorded. */
@@ -32,6 +32,8 @@ export interface RecordedEntry {
 export interface PaymentsAPI {
   record(entry: NewEntry, visitId: string, businessId: string, attempt: Attempt): Promise<RecordedEntry>;
   handOver(release: NewRelease, visitId: string, businessId: string, attempt: Attempt): Promise<VisitDetail>;
+  /** What a location received on a day. The server answers owners and front desk only. */
+  dayMoney(serviceDate: string, locationId: string, businessId: string): Promise<DayMoney>;
 }
 
 type Schemas = components["schemas"];
@@ -68,5 +70,9 @@ export const livePayments: PaymentsAPI = {
       idempotencyKey: attempt.key,
     });
     return detailFrom(answer.body);
+  },
+  async dayMoney(serviceDate, locationId, businessId) {
+    const answer = await call<Schemas["DayMoney"]>("GET", `/businesses/${businessId}/locations/${locationId}/days/${serviceDate}/money`);
+    return dayMoneyFrom(answer.body);
   },
 };

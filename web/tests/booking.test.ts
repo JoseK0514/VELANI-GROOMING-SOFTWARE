@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { at, exact, friday, newBooking, ortiz, rivera, rules, thursday, window } from "./bookingFixtures";
-import { after, frontDesk } from "./fixtures";
+import { after, frontDesk, groomer } from "./fixtures";
 
 const kiara = { id: "m-1", name: "Kiara Vega" };
 const sonia = { id: "m-2", name: "Sonia Rosario" };
@@ -79,6 +79,41 @@ describe("New booking", () => {
     await model.addNew(kira);
     expect(model.bookable.map((pet) => pet.name)).toEqual(["Max", "Coco", "Kira"]);
     expect(model.pets.map((entry) => [entry.pet.name, entry.services])).toEqual([["Max", ["s-1"]], ["Kira", []]]);
+  });
+
+  it("reads what the household owes without waiting for it, and never for a groomer", async () => {
+    const owed = [{ id: "a-7", serviceDate: "2026-12-14", petName: "Nala", dueCents: 4500 }];
+    const households = [rivera, { ...ortiz, unpaid: owed }];
+    const { model, booking } = await newBooking({}, { households });
+    await model.find("");
+    const release = booking.hold("household");
+    await model.choose(model.households!.find((one) => one.id === ortiz.id)!);
+    expect(model.pets.map((entry) => entry.pet.name)).toEqual(["Nala"]);
+    expect(model.household?.unpaid).toBeUndefined();
+    release();
+    await vi.waitFor(() => expect(model.household?.unpaid).toEqual(owed));
+
+    const forGroomer = await newBooking({}, { households }, groomer);
+    await forGroomer.model.choose(ortiz);
+    expect(forGroomer.booking.calls).not.toContain("household");
+  });
+
+  it("says what an earlier household owes only beside that household, and books without the answer", async () => {
+    const owed = [{ id: "a-7", serviceDate: "2026-12-14", petName: "Nala", dueCents: 4500 }];
+    const { model, booking } = await newBooking({}, { households: [rivera, { ...ortiz, unpaid: owed }] });
+    const release = booking.hold("household");
+    await model.choose(ortiz);
+    model.leaveHousehold();
+    await model.choose(rivera);
+    release();
+    await vi.waitFor(() => expect(booking.calls.filter((call) => call === "household")).toHaveLength(2));
+    expect(model.household?.id).toBe(rivera.id);
+    expect(model.household?.unpaid ?? []).toEqual([]);
+
+    booking.fail("household", { kind: "offline" });
+    await model.choose(ortiz);
+    expect(model.failure).toBeUndefined();
+    expect(model.household?.name).toBe("Ortiz");
   });
 
   it("offers the services that have a price for the pet, with the price agreed for it", async () => {

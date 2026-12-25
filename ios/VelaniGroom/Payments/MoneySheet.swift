@@ -78,6 +78,7 @@ struct MoneySheet: View {
                 title: shown.draft?.sheetTitle ?? "",
                 info: shown.draft?.info,
                 action: shown.draft?.finishTitle ?? "",
+                canAct: shown.draft?.amountProblem != .moreThanOwed,
                 closeTitle: shown.done == nil ? nil : String(localized: "Close")
             )
         case .entry:
@@ -273,7 +274,7 @@ struct MoneySheet: View {
                         get: { payments.refund?.amount ?? refund.amount },
                         set: { text in payments.changeRefund { $0.amount = String(text.prefix(12)) } }
                     ),
-                    problem: refund.problem.flatMap { $0 == .nothing && refund.asks == 0 ? nil : $0 }?.note(most: refund.mostCents, isRefund: true)
+                    problem: refund.problem.flatMap { $0 == .nothing && refund.asks == 0 ? nil : $0 }?.note(most: refund.mostCents)
                 )
                 EntryDivider()
                 ChoiceRow(

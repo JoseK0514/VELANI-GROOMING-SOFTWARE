@@ -178,13 +178,20 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
             let found = script.households.filter { one in
                 text.isEmpty || ([one.name, one.phone ?? ""] + one.pets.map(\.name)).contains { $0.lowercased().contains(text) }
             }
-            return HouseholdPage(households: found, hasMore: false)
+            // The list does not say what a household owes.
+            let rows = found.map { one in
+                var one = one
+                one.unpaid = nil
+                return one
+            }
+            return HouseholdPage(households: rows, hasMore: false)
         }
     }
 
     func household(_ customerId: String, of businessId: String) async throws(APIFailure) -> Household {
         try await run(.household) { () throws(APIFailure) in
-            guard let found = script.households.first(where: { $0.id == customerId }) else { throw .notFound }
+            guard var found = script.households.first(where: { $0.id == customerId }) else { throw .notFound }
+            if let salon = script.salon { found.unpaid = salon.stillUnpaid(found.unpaid) }
             return found
         }
     }

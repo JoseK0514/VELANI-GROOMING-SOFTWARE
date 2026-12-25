@@ -120,6 +120,8 @@ struct Household: Equatable, Identifiable, Sendable {
     var name: String
     var phone: String?
     var pets: [HouseholdPet]
+    /// What it still owes from earlier visits. A search does not say, and neither does the server to a groomer.
+    var unpaid: [UnpaidVisit]?
 }
 
 extension HouseholdPet {

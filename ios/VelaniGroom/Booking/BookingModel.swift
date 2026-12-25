@@ -119,6 +119,8 @@ final class BookingModel {
     /// Pets that may be booked although no answer came. They stay in the booking until the server says.
     private var inDoubt: Set<String> = []
     @ObservationIgnored private var checkIns: [String: Attempt] = [:]
+    /// The read of what the household owes. A test waits for it.
+    @ObservationIgnored private(set) var readingUnpaid: Task<Void, Never>?
 
     /// How soon a walk-in has to be able to start.
     private static let soon: TimeInterval = 30 * 60
@@ -191,6 +193,8 @@ final class BookingModel {
     /// Takes a household the server just saved. The list that was read before is out of date.
     func chooseNew(_ household: Household) async {
         households = nil
+        var household = household
+        household.unpaid = []
         await choose(household)
     }
 
@@ -229,10 +233,22 @@ final class BookingModel {
         pets = []
         needsDeposit = false
         depositCents = 0
+        if chosen.unpaid == nil { readingUnpaid = Task { await readUnpaid() } }
         let active = bookable
         let first = active.first { $0.id == firstPetId } ?? (active.count == 1 ? active.first : nil)
         firstPetId = nil
         if let first { await toggle(first) }
+    }
+
+    /// Reads what the household owes from earlier visits. Booking never waits for it, and goes on without it.
+    func readUnpaid() async {
+        guard salon.isOffice, let id = household?.id else { return }
+        do {
+            let found = try await session.desk.booking.household(id, of: salon.businessId)
+            if household?.id == id { household?.unpaid = found.unpaid }
+        } catch {
+            _ = noted(error)
+        }
     }
 
     /// Goes back to the list of households. Not once a pet of this one is booked.

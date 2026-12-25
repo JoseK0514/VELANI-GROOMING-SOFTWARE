@@ -11,6 +11,8 @@ clientsNewSaved
 clientsNewAnswersLeft
 clientsClient
 clientsClientLoading
+clientsOwes
+clientsOwesMany
 clientsClientGroomer
 clientsLongNames
 clientsContact

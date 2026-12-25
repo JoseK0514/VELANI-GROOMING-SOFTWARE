@@ -53,6 +53,33 @@ export default async function add({ walk, open, desktop, phone }) {
     if (!(await dialog.getByLabel("Phone").evaluate((input) => input === document.activeElement))) throw new Error("the field lost the keyboard");
   });
 
+  for (const [size, viewport] of [
+    ["desktop", desktop],
+    ["phone", phone],
+  ]) {
+    await walk(`${size}: what a client owes opens the visit, and is gone once it is paid`, viewport, async (page) => {
+      await open(page, "clientsOwes");
+      await page.getByRole("heading", { name: "Owes $45.00" }).waitFor();
+      await page.getByRole("button", { name: /^Lola\s*\$15\.00/ }).click();
+      await page.getByRole("button", { name: "Take payment" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("radio", { name: "Cash" }).click();
+      await dialog.getByRole("button", { name: "Record $15.00" }).click();
+      await gone(page);
+      await page.getByRole("button", { name: "Back to María Santiago" }).or(page.getByRole("button", { name: "María Santiago", exact: true })).first().click();
+      await page.getByRole("heading", { name: "Owes $30.00" }).waitFor({ timeout: 4000 });
+      if (await page.getByRole("button", { name: /^Lola\s*\$15\.00/ }).count()) throw new Error("the paid visit is still listed as owed");
+    });
+  }
+
+  await walk("clients: a groomer and a client who owes nothing see no debt", desktop, async (page) => {
+    for (const scene of ["clientsClientGroomer", "clientsClient"]) {
+      await open(page, scene);
+      await page.getByRole("heading", { name: "Contacts" }).waitFor();
+      if (await page.getByText("Owes").count()) throw new Error(`${scene} says something is owed`);
+    }
+  });
+
   await walk("clients: a contact is removed from the end of its form, away from the button that saves", phone, async (page) => {
     await open(page, "clientsContact");
     const dialog = page.getByRole("dialog");

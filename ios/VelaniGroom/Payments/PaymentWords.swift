@@ -57,7 +57,14 @@ extension MoneyEntry {
     }
 
     /// The amount as the list shows it. Returned money carries a minus.
-    var amountText: String { kind == .refund ? "−" + DayWords.money(cents) : DayWords.money(cents) }
+    var amountText: String { DayWords.signedMoney(kind == .refund ? -cents : cents) }
+}
+
+extension DayWords {
+    /// An amount that can be below zero, with the real minus sign.
+    static func signedMoney(_ cents: Int) -> String {
+        cents < 0 ? "−" + money(-cents) : money(cents)
+    }
 }
 
 extension PaymentKind {
@@ -125,7 +132,7 @@ extension PaymentsModel.Trouble {
                 detail: String(localized: "The payments on this visit changed while this was open. It now owes \(DayWords.money(dueCents)).")
             )
         }
-        let why = reason(failure, in: zone)
+        let why = reason(failure, dueCents: dueCents, pet: pet, in: zone)
         switch failure {
         case .notFound:
             return Notice(head: String(localized: "Not found."), detail: why)
@@ -157,7 +164,7 @@ extension PaymentsModel.Trouble {
         }
     }
 
-    private func reason(_ failure: APIFailure, in zone: TimeZone) -> String {
+    private func reason(_ failure: APIFailure, dueCents: Int, pet: String, in zone: TimeZone) -> String {
         switch failure {
         case .moved(let conflict):
             if let name = conflict.byName, !name.isEmpty, let at = conflict.at {
@@ -175,6 +182,8 @@ extension PaymentsModel.Trouble {
                 : String(localized: "The phone has no connection.")
         case .wait:
             return String(localized: "The server is busy. Try again in a moment.")
+        case .invalid(let fields) where part == .payment && fields.contains("amountCents"):
+            return PaymentDraft.AmountProblem.aboveOwed(dueCents, pet: pet)
         case .invalid:
             return String(localized: "The server did not accept it. Pull down to read the visit again, then try.")
         case .refused(let refusal):
@@ -250,14 +259,17 @@ extension PaymentDraft {
 }
 
 extension PaymentDraft.AmountProblem {
-    func note(most: Int, isRefund: Bool = false) -> String {
+    static func aboveOwed(_ dueCents: Int, pet: String) -> String {
+        String(localized: "\(pet)'s visit owes \(DayWords.money(dueCents)). Add anything extra as a tip.")
+    }
+
+    /// The pet is named for a payment on its visit. A refund has none.
+    func note(most: Int = 0, pet: String? = nil) -> String {
         switch self {
         case .notAnAmount: String(localized: "Write an amount, such as 25.50.")
         case .nothing: String(localized: "Write how much.")
         case .moreThanOwed:
-            isRefund
-                ? String(localized: "No more than \(DayWords.money(most)) can be returned.")
-                : String(localized: "Only \(DayWords.money(most)) is owed. Put anything extra in Tip.")
+            pet.map { Self.aboveOwed(most, pet: $0) } ?? String(localized: "No more than \(DayWords.money(most)) can be returned.")
         }
     }
 }

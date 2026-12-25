@@ -74,6 +74,8 @@ enum BookingScenes {
             }
         },
 
+        "bookingOwes": { booking(forMax, script { $0.households = [S.santiagoOwes] }) { model, _ in await maxOnly(model) } },
+        "bookingWalkInOwes": { booking(maxIsHere, script { $0.households = [S.santiagoOwes] }) { model, _ in await maxOnly(model) } },
         "bookingWalkIn": { booking(maxIsHere) { model, _ in await maxOnly(model) } },
         "bookingWalkInHalf": {
             booking(maxIsHere) { model, made in

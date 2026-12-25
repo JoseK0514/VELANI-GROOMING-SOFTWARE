@@ -28,6 +28,7 @@ import { SignSheet } from "./clientsSign";
 import { Arrow } from "./icons";
 import { NewBooking } from "./newBooking";
 import { InfoButton } from "./info";
+import { Owes } from "./owes";
 import { CheckRow, LinkButton, PickGroup, useModel } from "./parts";
 
 export type ClientSheet =
@@ -142,6 +143,8 @@ export function ClientPage({
           </div>
         ) : null}
         {client && model.failure ? <Unread failure={model.failure} onAgain={() => void model.load()} /> : null}
+
+        <Owes visits={client?.unpaid} onOpen={onVisit} />
 
         <Part title={t("Contacts")} action={t("Add a contact")} onAct={edit({ kind: "contact" })}>
           {client ? (

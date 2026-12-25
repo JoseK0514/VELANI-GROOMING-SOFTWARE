@@ -425,6 +425,16 @@
         }
       }
     },
+    "%@'s visit owes %@. Add anything extra as a tip." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La visita de %@ debe %@. Ponga lo demás como propina."
+          }
+        }
+      }
+    },
     "%@, about %lld minutes" : {
       "localizations" : {
         "es" : {
@@ -715,6 +725,16 @@
         }
       }
     },
+    "A payment, tip or refund that was undone does not count." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pago, propina o reembolso que se anuló no cuenta."
+          }
+        }
+      }
+    },
     "A required agreement is not signed." : {
       "localizations" : {
         "es" : {
@@ -941,6 +961,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sobre el calendario"
+          }
+        }
+      }
+    },
+    "About the day's money" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre el dinero del día"
           }
         }
       }
@@ -2965,6 +2995,16 @@
         }
       }
     },
+    "Day's money" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dinero del día"
+          }
+        }
+      }
+    },
     "Days off" : {
       "localizations" : {
         "es" : {
@@ -3691,6 +3731,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscando los clientes"
+          }
+        }
+      }
+    },
+    "Getting the day's money" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando el dinero del día"
           }
         }
       }
@@ -5015,6 +5065,16 @@
         }
       }
     },
+    "Money counts on the day it was received, even when the visit was on another day." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dinero cuenta el día que se recibió, aunque la visita haya sido otro día."
+          }
+        }
+      }
+    },
     "Money was returned from this." : {
       "localizations" : {
         "es" : {
@@ -5315,6 +5375,16 @@
         }
       }
     },
+    "Next day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Día siguiente"
+          }
+        }
+      }
+    },
     "Next month" : {
       "localizations" : {
         "es" : {
@@ -5591,6 +5661,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin mensajes"
+          }
+        }
+      }
+    },
+    "No money recorded yet today." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no se ha registrado dinero hoy."
+          }
+        }
+      }
+    },
+    "No money was recorded this day." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se registró dinero este día."
           }
         }
       }
@@ -6405,16 +6495,6 @@
         }
       }
     },
-    "Only %@ is owed. Put anything extra in Tip." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo debe %@. Ponga lo demás en Propina."
-          }
-        }
-      }
-    },
     "Only on %@" : {
       "localizations" : {
         "es" : {
@@ -6705,6 +6785,16 @@
         }
       }
     },
+    "Payments and tips, less refunds. Deposits are payments." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagos y propinas, menos reembolsos. Los depósitos son pagos."
+          }
+        }
+      }
+    },
     "Percent" : {
       "localizations" : {
         "es" : {
@@ -6951,6 +7041,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Groomer preferido"
+          }
+        }
+      }
+    },
+    "Previous day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Día anterior"
           }
         }
       }
@@ -7291,6 +7391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reembolso de %@ guardado."
+          }
+        }
+      }
+    },
+    "Refunds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reembolsos"
           }
         }
       }
@@ -8245,6 +8355,16 @@
         }
       }
     },
+    "Show all %lld unpaid visits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver las %lld visitas sin pagar"
+          }
+        }
+      }
+    },
     "Show older notes" : {
       "localizations" : {
         "es" : {
@@ -8905,6 +9025,26 @@
         }
       }
     },
+    "The day it was received" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El día que se recibió"
+          }
+        }
+      }
+    },
+    "The day's money needs a connection to be read." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hace falta conexión para leer el dinero del día."
+          }
+        }
+      }
+    },
     "The email was not sent." : {
       "localizations" : {
         "es" : {
@@ -9505,6 +9645,16 @@
         }
       }
     },
+    "The total" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El total"
+          }
+        }
+      }
+    },
     "The two clients are one now" : {
       "localizations" : {
         "es" : {
@@ -9985,6 +10135,16 @@
         }
       }
     },
+    "Tips" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Propinas"
+          }
+        }
+      }
+    },
     "To book them right away" : {
       "localizations" : {
         "es" : {
@@ -10071,6 +10231,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Total"
+          }
+        }
+      }
+    },
+    "Total for the day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total del día"
           }
         }
       }
@@ -10211,6 +10381,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anulado por %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Undone entries" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros anulados"
           }
         }
       }

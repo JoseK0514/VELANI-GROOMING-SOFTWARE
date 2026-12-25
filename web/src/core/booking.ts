@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import { type UnpaidVisit, unpaidVisits } from "./clients";
 import { call } from "./http";
 import { detailFrom, type Attempt, type DayVisit, type PersonRef, type PetSize, type TwoNames, type VisitDetail, visitFrom } from "./salon";
 
@@ -91,6 +92,8 @@ export interface Household {
   name: string;
   phone?: string;
   pets: HouseholdPet[];
+  /** What it still owes from earlier visits. A search does not say, and neither does the server to a groomer. */
+  unpaid?: UnpaidVisit[];
 }
 
 export interface HouseholdPage {
@@ -279,6 +282,7 @@ export const liveBooking: BookingAPI = {
       name: customer.name,
       phone: (contacts.find((contact) => contact.isPrimary) ?? contacts[0])?.phone ?? undefined,
       pets: customer.pets.map(petFrom),
+      unpaid: unpaidVisits(customer),
     };
   },
   async petFile(petId, businessId) {

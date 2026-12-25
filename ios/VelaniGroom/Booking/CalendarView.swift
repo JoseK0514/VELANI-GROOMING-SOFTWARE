@@ -163,10 +163,10 @@ struct CalendarView: View {
                 }
                 visits(day)
             }
-        } else if case .refused = model.failure, let failure = model.failure {
-            UnreadPart(notice: BookingWords.unread(failure)) { Task { await model.load() } }
         } else if let failure = model.failure {
-            nothing(failure)
+            NothingRead(failure: failure, offline: "The calendar needs a connection to read the appointments.") {
+                Task { await model.load() }
+            }
         } else {
             reading
         }
@@ -252,29 +252,5 @@ struct CalendarView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 96)
         .accessibilityElement(children: .combine)
-    }
-
-    /// The calendar could not be read even once.
-    private func nothing(_ failure: APIFailure) -> some View {
-        ContentUnavailableView {
-            switch failure {
-            case .offline: Label("No connection", systemImage: "wifi.slash")
-            case .notFound: Label("No location in use", systemImage: "mappin.slash")
-            default: Label("The server did not answer", systemImage: "exclamationmark.icloud")
-            }
-        } description: {
-            switch failure {
-            case .offline: Text("The calendar needs a connection to read the appointments.")
-            case .notFound: Text("This salon has no location in use. Ask its owner to add one.")
-            default: Text("Try again in a moment.")
-            }
-        } actions: {
-            if failure != .notFound {
-                Button("Try again") { Task { await model.load() } }
-                    .font(.body.weight(.semibold))
-                    .frame(minHeight: Metrics.minimumTarget)
-            }
-        }
-        .padding(.top, Metrics.space24)
     }
 }

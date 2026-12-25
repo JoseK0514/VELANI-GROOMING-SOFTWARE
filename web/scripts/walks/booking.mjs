@@ -63,6 +63,18 @@ export default async function booking({ walk, open, desktop, phone }) {
     await page.getByRole("button", { name: /^Canela/ }).waitFor();
   });
 
+  await walk("booking: what a client owes is said, opens in another tab, and stops nothing", desktop, async (page) => {
+    for (const scene of ["bookingOwes", "bookingWalkInOwes"]) {
+      await open(page, scene);
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("heading", { name: "Owes $45.00" }).waitFor();
+      const visit = dialog.getByRole("link", { name: /^Lola\s*\$15\.00/ });
+      if ((await visit.getAttribute("target")) !== "_blank") throw new Error("the visit would take the booking's place");
+      if ((await visit.getAttribute("href")) !== "/clients/scene-santiago/visits/scene-v3") throw new Error(`the visit's address is ${await visit.getAttribute("href")}`);
+      if (await dialog.locator(".action-bar .primary").isDisabled()) throw new Error("booking is stopped");
+    }
+  });
+
   await walk("booking: only the pet that was refused gets another time", desktop, async (page) => {
     await open(page, "bookingOneRefused");
     const dialog = page.getByRole("dialog");

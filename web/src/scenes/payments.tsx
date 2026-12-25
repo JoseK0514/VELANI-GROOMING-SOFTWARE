@@ -1,14 +1,19 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import type { Membership } from "@/core/account";
 import { PaymentDraft, RefundDraft, someoneElse } from "@/core/paymentsDraft";
 import { type MoneyEntry, noMoney, type Release } from "@/core/paymentsMoney";
 import type { MoneyTrouble, Part, PartKind, PaymentsStart, Plan, PlannedPart } from "@/core/paymentsModel";
-import { balanceOf } from "@/core/paymentsScript";
+import { balanceOf, ScriptedPayments } from "@/core/paymentsScript";
+import { serviceDate } from "@/core/dayWords";
+import type { Failure } from "@/core/failure";
 import type { StaffMember, VisitDetail } from "@/core/salon";
 import * as sample from "./sample";
-import { today, visitPath } from "./stage";
+import { DayMoney } from "@/ui/dayMoney";
+import { Router } from "@/ui/router";
+import { Shell } from "@/ui/shell";
+import { today, visitPath, world } from "./stage";
 
 const frontDesk: Membership = { ...sample.owner, memberId: sample.andres.id, roles: { owner: false, frontDesk: true, groomer: false } };
 
@@ -104,6 +109,69 @@ function long(entries: MoneyEntry[], release?: Release): VisitDetail {
 }
 const longPaid = entry("long", "payment", 123_456, { method: "bank_transfer", reference: "Transferencia Banco Popular, cuenta terminada en 0042, enviada por su hermana" });
 
+// The money of a day, spread over two visits.
+const busyMoney: VisitDetail[] = [
+  bella([entry("drawer-1", "payment", 5500), entry("drawer-2", "tip", 800), entry("drawer-3", "refund", 1500, { answersId: "scene-money-drawer-1" }), deposit], pedro),
+  withMoney("scene-money-visit", [
+    entry("ath", "payment", 6500, { method: "ath_movil" }),
+    entry("ath-deposit", "deposit", 2000, { method: "ath_movil" }),
+    entry("card", "payment", 4000, { method: "card" }),
+    entry("card-tip", "tip", 600, { method: "card" }),
+    entry("wrong-way", "payment", 4000, { method: "check" }),
+    entry("wrong-way-undone", "reversal", 4000, { method: "check", answersId: "scene-money-wrong-way" }),
+    entry("yesterday", "refund", 3500, { at: sample.at(11, 5, 1) }),
+    entry("yesterday-tip", "tip", 500, { at: sample.at(11, 5, 1) }),
+  ]),
+];
+const longMoney = (["cash", "ath_movil", "card", "bank_transfer", "check", "other"] as const).flatMap((method, index) => [
+  entry(`${method}-paid`, "payment", 1_234_567 + index, { method }),
+  entry(`${method}-tip`, "tip", 123_456, { method }),
+  entry(`${method}-refund`, "refund", 23_456, { method }),
+]);
+
+function withMoney(id: string, entries: MoneyEntry[]): VisitDetail {
+  const detail = bella(entries);
+  return { ...detail, visit: { ...detail.visit, id } };
+}
+
+interface MoneyScene {
+  visits?: VisitDetail[];
+  daysAgo?: number;
+  first?: Failure | "waiting";
+  /** The totals are on screen and reading them again fails. */
+  stale?: Failure;
+  twoLocations?: boolean;
+}
+
+/** The day's money page, read from the visits of the made-up salon. */
+function dayMoney({ visits = busyMoney, daysAgo = 0, first, stale, twoLocations = false }: MoneyScene = {}): ReactNode {
+  const made = world(sample.person({ name: "Sonia Rosario", email: "sonia@patitas.example", salons: [sample.owner] }), undefined, sample.busyDay, visits);
+  if (twoLocations) made.salon.setSalon({ locations: [sample.location, sample.secondLocation], staff: sample.staff });
+  const payments = made.session.desk.payments as ScriptedPayments;
+  if (first === "waiting") payments.hold();
+  else if (first) made.salon.fail("locations", first);
+  const router = new Router("/more/money");
+  const day = daysAgo > 0 ? serviceDate(sample.at(12, 0, daysAgo), sample.location.timeZone) : undefined;
+  return (
+    <Shell session={made.session} salon={sample.owner} router={router} memory={made.memory}>
+      <DayMoney session={made.session} salon={sample.owner} router={router} memory={made.memory} start={{ now: sample.now, day }} />
+      {stale ? <FailsLater payments={payments} failure={stale} /> : null}
+    </Shell>
+  );
+}
+
+/** Loses the connection once the totals were seen, and has the page read them again, as coming back to it does. */
+function FailsLater({ payments, failure }: { payments: ScriptedPayments; failure: Failure }) {
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      payments.fail("dayMoney", failure);
+      window.dispatchEvent(new Event("online"));
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [payments, failure]);
+  return null;
+}
+
 /** Pictures of money at pickup and handing a pet over. List each name in scripts/scenes/payments.txt too. */
 export const paymentsScenes: Record<string, () => ReactNode> = {
   paymentsReady: scene(bella([deposit])),
@@ -114,6 +182,10 @@ export const paymentsScenes: Record<string, () => ReactNode> = {
     cash(draft);
     draft.amount = "30.00";
     draft.tip = "";
+  }),
+  paymentsPickupTooMuch: pickup([], (draft) => {
+    cash(draft);
+    draft.amount = "60.00";
   }),
   paymentsPickupLater: pickup([], (draft) => {
     draft.choice = "later";
@@ -175,6 +247,14 @@ export const paymentsScenes: Record<string, () => ReactNode> = {
   paymentsRefundDone: scene(bella(refunded, pedro), {
     done: { parts: [{ kind: "refund", entry: { kind: "refund", cents: 1500, method: "cash", answersId: inFull.id } }], entryIds: ["scene-money-refund"], dueCents: 0 },
   }),
+  moneyDay: () => dayMoney(),
+  moneyDayRefunds: () => dayMoney({ daysAgo: 1 }),
+  moneyDayEmpty: () => dayMoney({ visits: [] }),
+  moneyDayEmptyBefore: () => dayMoney({ daysAgo: 3 }),
+  moneyDayWaiting: () => dayMoney({ first: "waiting" }),
+  moneyDayOffline: () => dayMoney({ first: { kind: "offline" } }),
+  moneyDayStale: () => dayMoney({ stale: { kind: "noAnswer" } }),
+  moneyDayLong: () => dayMoney({ visits: [withMoney("scene-money-long", longMoney)], twoLocations: true }),
   paymentsLongNames: scene(long([longPaid], { name: longPerson, authorizedBy: "Sonia Alejandra Rosario Maldonado" })),
   paymentsLongNamesPickup: (() => {
     const detail = long([longPaid]);

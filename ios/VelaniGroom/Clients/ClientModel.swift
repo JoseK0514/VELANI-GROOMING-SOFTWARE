@@ -189,6 +189,11 @@ final class ClientModel {
         rows.filter { $0.id != clientId && !$0.isArchived }
     }
 
+    /// One of the visits moved or was paid. A read on its way may be older than that, so the page reads itself again after it.
+    func tookVisit() {
+        reader.again()
+    }
+
     /// A signature was saved. The page reads itself again to show it.
     func tookSignature() {
         reader.again()

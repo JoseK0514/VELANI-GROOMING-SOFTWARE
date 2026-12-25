@@ -166,6 +166,11 @@ export default async function payments({ walk, open, desktop, phone }) {
     const room = await dialog.locator(".sheet-body").boundingBox();
     if (said.y + said.height > room.y + room.height + 1) throw new Error(`it ends at ${Math.round(said.y + said.height)}px, under the foot at ${Math.round(room.y + room.height)}px`);
     if (!(await dialog.getByLabel("Amount").first().evaluate((field) => field === document.activeElement))) throw new Error("the field lost the keyboard");
+    await near(dialog, "Bella's visit owes $55.00. Add anything extra as a tip.");
+    const save = dialog.getByRole("button", { name: /^Hand over/ });
+    if (await save.isEnabled()) throw new Error("more than is owed can be saved");
+    await dialog.getByLabel("Amount").first().fill("55");
+    if (!(await save.isEnabled())) throw new Error("the save stays off once the amount is right");
   });
 
   await walk("payments: what the pickup explains is behind its (i)", phone, async (page) => {
@@ -195,6 +200,8 @@ export default async function payments({ walk, open, desktop, phone }) {
       "paymentsUndone",
       "paymentsRefund",
       "paymentsPickupDone",
+      "moneyDay",
+      "moneyDayLong",
     ]) {
       await open(page, scene);
       const wide = await page.evaluate(() =>
@@ -206,6 +213,38 @@ export default async function payments({ walk, open, desktop, phone }) {
           .map((element) => `${element.tagName}.${element.className}`),
       );
       if (wide.length > 0) throw new Error(`${scene}: ${wide.join(", ")}`);
+    }
+  });
+
+  await walk("money: Today opens the day's money, which goes back a day and never past today", phone, async (page) => {
+    await open(page, "today");
+    await page.getByRole("button", { name: "Day's money" }).click();
+    await page.getByRole("heading", { level: 1, name: "Day's money" }).waitFor();
+    if (await page.getByRole("button", { name: "Next day" }).isEnabled()) throw new Error("it can go to tomorrow");
+    await near(page, "No money recorded yet today.");
+    await page.getByRole("button", { name: "Previous day" }).click();
+    await near(page, "No money was recorded this day.");
+    await page.getByRole("button", { name: "Go to today" }).click();
+    await near(page, "No money recorded yet today.");
+    await page.getByRole("button", { name: "Today", exact: true }).first().click();
+    await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  });
+
+  await walk("money: cash comes first, with its tips and refunds, and an undone check counts nowhere", desktop, async (page) => {
+    await open(page, "moneyDay");
+    await near(page, "$179.00");
+    const ways = await page.locator("main section.card h2.total span:first-child").allTextContents();
+    if (ways.join() !== "Cash,ATH Móvil,Card") throw new Error(`the ways of paying are ${ways}`);
+    await near(page, "−$15.00");
+    await page.getByRole("button", { name: "Previous day" }).click();
+    await near(page, "−$30.00");
+  });
+
+  await walk("money: a groomer has no way in, on Today or in More", desktop, async (page) => {
+    for (const scene of ["todayOwn", "more"]) {
+      await open(page, scene);
+      await page.getByRole("heading", { level: 1 }).first().waitFor();
+      if (await page.getByRole("button", { name: "Day's money" }).count()) throw new Error(`${scene} opens the day's money`);
     }
   });
 }

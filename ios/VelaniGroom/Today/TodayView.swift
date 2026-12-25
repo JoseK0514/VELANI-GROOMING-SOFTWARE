@@ -4,6 +4,7 @@ import SwiftUI
 enum TodayRoute: Hashable {
     case visit(String)
     case attention(AttentionItem.Kind)
+    case money
 }
 
 /// The salon's day: what needs a person first, then every pet by where its
@@ -141,6 +142,15 @@ struct TodayView: View {
                 Text(verbatim: " ")
                     .font(.subheadline)
                     .accessibilityHidden(true)
+            }
+            if model.salon.isOffice {
+                NavigationLink(value: TodayRoute.money) {
+                    Text("Day's money")
+                        .font(.body)
+                        .frame(minHeight: Metrics.minimumTarget)
+                        .contentShape(Rectangle())
+                }
+                .tint(Palette.accentText.color)
             }
             if typeSize.isAccessibilitySize {
                 walkIn
@@ -432,6 +442,8 @@ struct TodayView: View {
             )
         case .attention(let kind):
             AttentionListView(model: model, kind: kind)
+        case .money:
+            DayMoneyView(session: session, salon: model.salon)
         }
     }
 }

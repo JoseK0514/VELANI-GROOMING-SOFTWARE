@@ -24,6 +24,7 @@ import type {
 import { phoneDigits } from "./clientsForms";
 import { type Failure, fail } from "./failure";
 import type { Attempt, DayVisit } from "./salon";
+import type { ScriptedSalon } from "./scripted";
 
 /**
  * Clients that answer from a script instead of the server, by the server's
@@ -65,6 +66,8 @@ export interface ClientsScript {
   addresses?: Record<string, string>;
   /** How many clients, notes, photos or signatures one page holds. */
   pageSize?: number;
+  /** The salon's own script, so money recorded on a visit is no longer owed here. */
+  salon?: ScriptedSalon;
 }
 
 /** A name the way the server compares it: without capitals or accents. */
@@ -81,7 +84,7 @@ export class ScriptedClients implements ClientsAPI {
 
   readonly allClients: Map<string, ClientDetail>;
   readonly allPets: Map<string, PetDetail>;
-  private readonly script: ClientsScript;
+  readonly script: ClientsScript;
   private readonly notesByPet: Map<string, PetNote[]>;
   private readonly photosByPet: Map<string, PetPhoto[]>;
   private readonly signaturesByClient: Map<string, AgreementSignature[]>;
@@ -168,7 +171,10 @@ export class ScriptedClients implements ClientsAPI {
   }
 
   client(clientId: string): Promise<ClientDetail> {
-    return this.run("client", () => this.allClients.get(clientId));
+    return this.run("client", () => {
+      const client = this.allClients.get(clientId);
+      return client && { ...client, unpaid: this.script.salon?.stillUnpaid(client.unpaid) ?? client.unpaid };
+    });
   }
 
   visits(of: { clientId: string } | { petId: string }): Promise<ListPage<DayVisit>> {
@@ -334,12 +340,13 @@ export class ScriptedClients implements ClientsAPI {
         const stays = this.allClients.get(change.intoId);
         if (!gone || !stays) throw fail({ kind: "notFound" });
         if (stays.isArchived || stays.mergedInto) throw fail({ kind: "invalid", fields: ["intoCustomerId"] });
-        this.allClients.set(gone.id, { ...gone, mergedInto: stays.id, contacts: [], pets: [] });
+        this.allClients.set(gone.id, { ...gone, mergedInto: stays.id, contacts: [], pets: [], unpaid: gone.unpaid && [] });
         this.allClients.set(stays.id, {
           ...stays,
           version: stays.version + 1,
           contacts: [...stays.contacts, ...gone.contacts.map((contact) => ({ ...contact, isPrimary: false }))],
           pets: [...stays.pets, ...gone.pets],
+          unpaid: stays.unpaid && [...stays.unpaid, ...(gone.unpaid ?? [])].sort((a, b) => (a.serviceDate < b.serviceDate ? -1 : 1)),
         });
         return;
       }

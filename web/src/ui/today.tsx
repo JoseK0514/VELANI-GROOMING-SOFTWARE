@@ -10,6 +10,7 @@ import { type Attention, everyoneHasGone, showsCount, type TodayModel } from "@/
 import { VisitModel, type VisitStart } from "@/core/visitModel";
 import { t } from "@/core/words";
 import { Arrow, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
+import { DayMoney } from "./dayMoney";
 import { VeloArrives, VeloLeaves } from "./brand";
 import { CombedLine, moveRows, PlayedOnce } from "./motion";
 import { GroupTitle, LinkButton, Owed, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
@@ -66,6 +67,7 @@ export function Today({
   const route = router.route.place === "today" ? router.route : { place: "today" as const };
 
   const isSettingUp = route.setup !== undefined;
+  const isOffice = model.salon.roles.owner || model.salon.roles.frontDesk;
 
   // What was set up on a page that just closed counts at once.
   useEffect(() => {
@@ -109,8 +111,10 @@ export function Today({
   useLayoutEffect(() => {
     pane.current?.scrollTo(0, 0);
   }, [openId]);
-  useListInSight(model, route.attention !== undefined || isSettingUp, paneOpen);
+  useListInSight(model, route.attention !== undefined || route.money === true || isSettingUp, paneOpen);
   if (route.setup) return <Setup session={session} salon={model.salon} router={router} memory={session.memory} />;
+
+  if (route.money) return <DayMoney session={session} salon={model.salon} router={router} memory={session.memory} />;
 
   return (
     <div className={`today${paneOpen ? " open" : ""}`}>
@@ -125,10 +129,11 @@ export function Today({
             openId={openId}
             onOpen={open}
             onAttention={(kind) => router.go({ place: "today", attention: kind })}
+            onMoney={isOffice ? () => router.go({ place: "today", money: true }) : undefined}
             action={
               model.location ? (
                 <WalkIn session={session} salon={model.salon} locationId={model.location.id} onSaved={(saved) => model.took(saved)} onOpen={open} />
-              ) : !model.failure && (model.salon.roles.owner || model.salon.roles.frontDesk) ? (
+              ) : !model.failure && isOffice ? (
                 // The button waits for the location. Its place is held, so nothing moves when it comes.
                 <span className="link" aria-hidden="true">
                   {"\u00a0"}
@@ -199,6 +204,7 @@ function DayList({
   openId,
   onOpen,
   onAttention,
+  onMoney,
   action,
   children,
 }: {
@@ -208,6 +214,8 @@ function DayList({
   openId?: string;
   onOpen: (id: string) => void;
   onAttention: (kind: AttentionKind) => void;
+  /** Opens the day's money, for those who may see it. */
+  onMoney?: () => void;
   /** Beside the title. */
   action?: ReactNode;
   /** What comes before the day. */
@@ -258,6 +266,7 @@ function DayList({
             {"\u00a0"}
           </p>
         )}
+        {onMoney ? <LinkButton onClick={onMoney}>{t("Day's money")}</LinkButton> : null}
       </header>
       {children}
 

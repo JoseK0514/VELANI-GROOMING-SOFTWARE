@@ -3,6 +3,7 @@ paymentsPickup
 paymentsPickupMissing
 paymentsPickupFilled
 paymentsPickupOwes
+paymentsPickupTooMuch
 paymentsPickupLater
 paymentsPickupSomeoneElse
 paymentsPickupCardNumber
@@ -31,3 +32,11 @@ paymentsRefundSaving
 paymentsRefundDone
 paymentsLongNames
 paymentsLongNamesPickup
+moneyDay
+moneyDayRefunds
+moneyDayEmpty
+moneyDayEmptyBefore
+moneyDayWaiting
+moneyDayOffline
+moneyDayStale
+moneyDayLong

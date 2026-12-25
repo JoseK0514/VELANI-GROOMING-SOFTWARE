@@ -252,3 +252,36 @@
     animation: fade-in var(--motion-fade);
   }
 }
+
+/* The day's money */
+
+.day-total .days-head {
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-8) 0 var(--space-16);
+}
+.day-total .days-turn {
+  margin-left: auto;
+}
+.day-net {
+  padding: var(--space-12) var(--space-16);
+}
+dl.day-net dt {
+  font: var(--sub);
+  color: var(--secondary);
+}
+.day-net dd {
+  font: var(--large-title);
+  /* An amount is never broken over two lines, at the largest text either. */
+  font-size: min(2rem, 10vw);
+}
+/* The lines under a way of paying read as one block, so they sit closer than facts do. */
+.day-lines {
+  padding: var(--space-8) 0;
+}
+.day-lines .fact {
+  min-height: 0;
+  padding: var(--space-4) var(--space-16);
+}
+.day-back {
+  padding: 0 var(--space-12);
+}

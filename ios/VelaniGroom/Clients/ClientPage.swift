@@ -70,6 +70,7 @@ struct ClientPage: View {
                     if let other = client.mergedInto { merged(into: other) }
                     if let failure = model.failure { ClientsUnread(failure: failure, again: model.load) }
                 }
+                OwesPart(visits: model.client?.unpaid) { open(.visit(client: model.clientId, visit: $0)) }
                 contacts
                 petList
                 if let client = model.client {

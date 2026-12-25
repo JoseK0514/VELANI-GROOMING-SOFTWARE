@@ -77,6 +77,39 @@ func owedText(_ cents: Int) -> Text {
     Text("Owes \(Text(verbatim: DayWords.money(cents)).fontWeight(.semibold))")
 }
 
+/// A name with its amount beside it, or under it where both do not fit on one line.
+struct AmountLine: View {
+    let title: String
+    let amount: String
+    var amountFont = Font.body
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
+                name
+                Spacer(minLength: 0)
+                value
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                name
+                value
+            }
+        }
+        .foregroundStyle(Palette.text.color)
+    }
+
+    private var name: some View {
+        Text(verbatim: title)
+            .font(.headline)
+    }
+
+    private var value: some View {
+        Text(verbatim: amount)
+            .font(amountFont)
+            .monospacedDigit()
+    }
+}
+
 /// The arrow at the end of a row that opens something.
 struct RowArrow: View {
     var body: some View {
