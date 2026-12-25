@@ -252,8 +252,8 @@ struct ClientsField: View {
     var maxLength = 120
     /// Opens the keyboard as soon as the field appears.
     var focuses = false
-    var onEnter: () -> Void = {}
     var onLeave: () -> Void = {}
+    var onEnter: () -> Void = {}
 
     @FocusState private var isFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize

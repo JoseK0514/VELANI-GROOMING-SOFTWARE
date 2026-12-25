@@ -90,11 +90,11 @@ struct NewClientForm: View {
             text: $model.draft.phone,
             problem: leftPhone && model.isPhoneWrong ? String(localized: "Write ten digits, or a plus sign and the country code.") : nil,
             maxLength: 24,
-            onEnter: { isInPhone = true },
             onLeave: {
                 isInPhone = false
                 leftPhone = true
-            }
+            },
+            onEnter: { isInPhone = true }
         )
         if !model.matches.isEmpty {
             VStack(alignment: .leading, spacing: Metrics.space8) {
