@@ -381,6 +381,7 @@ private struct NameLine: View {
                 .frame(minWidth: typeSize.isAccessibilitySize ? 0 : labelWidth, alignment: .leading)
                 .accessibilityHidden(true)
             TextField(label, text: $text, prompt: Text(verbatim: ""), axis: .vertical)
+                .accessibilityLabel(Text(label))
                 .foregroundStyle(Palette.text.color)
                 .focused($isFocused)
                 .onChange(of: text) { _, new in
@@ -439,6 +440,7 @@ struct LineField: View {
     private func field(_ alignment: TextAlignment) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Metrics.space4) {
             TextField(label, text: $text, prompt: prompt.map { Text($0) } ?? Text(verbatim: ""))
+                .accessibilityLabel(Text(label))
                 .keyboardType(isDecimal ? .decimalPad : .numberPad)
                 .multilineTextAlignment(alignment)
                 .monospacedDigit()
@@ -471,6 +473,8 @@ struct MoneyField: View {
             TextField(text: $text, prompt: prompt.map { Text($0) } ?? Text(verbatim: "")) {
                 Text(verbatim: label)
             }
+            // A field that shows a prompt is read by the prompt alone, which says no size.
+            .accessibilityLabel(Text(verbatim: label))
             .keyboardType(.decimalPad)
             .monospacedDigit()
             .foregroundStyle(Palette.text.color)
@@ -496,6 +500,7 @@ struct LongField: View {
     var body: some View {
         FormGroup(title: label) {
             TextField(label, text: $text, prompt: Text(prompt), axis: .vertical)
+                .accessibilityLabel(Text(label))
                 .lineLimit(5...)
                 .font(.body)
                 .foregroundStyle(Palette.text.color)

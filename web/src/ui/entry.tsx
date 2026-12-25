@@ -170,6 +170,7 @@ function signInNotice(model: SignInModel): Notice | undefined {
 
 export function InvitationPage({ session, invitation, model: given }: { session: Session; invitation: Invitation; model?: InvitationModel }) {
   const model = useModel(useMemo(() => given ?? new InvitationModel(session), [given, session]));
+  const [asking, setAsking] = useState(false);
   const head = model.failed === "declining" ? t("Not declined.") : t("Not joined.");
   const notice: Notice | undefined =
     model.problem === "offline"
@@ -196,11 +197,23 @@ export function InvitationPage({ session, invitation, model: given }: { session:
           <PrimaryButton onClick={() => void model.accept(invitation)}>{t("Join %@", invitation.businessName)}</PrimaryButton>
         )}
         <div className="stack start">
-          <LinkButton destructive onClick={() => void model.decline(invitation)} disabled={model.work !== undefined}>
+          <LinkButton destructive onClick={() => setAsking(true)} disabled={model.work !== undefined}>
             {t("Decline")}
           </LinkButton>
         </div>
       </div>
+      {asking ? (
+        <Ask
+          title={t("Decline the invitation?")}
+          text={t("To join later, %@ would have to invite you again.", invitation.inviterName)}
+          action={t("Decline")}
+          onAct={() => {
+            setAsking(false);
+            void model.decline(invitation);
+          }}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
     </EntryPage>
   );
 }

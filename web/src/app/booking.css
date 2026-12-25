@@ -353,8 +353,8 @@
 
 /* Changes to a visit */
 
-.changes:focus {
-  outline: none;
+.changes {
+  border-radius: var(--space-12);
 }
 /* What else can be done: rows of a card, like everything else on the page. */
 .action-rows {

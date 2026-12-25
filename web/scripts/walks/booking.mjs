@@ -195,6 +195,19 @@ export default async function booking({ walk, open, desktop, phone }) {
     await says(page, "Marked as a no-show.");
   });
 
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    await walk(`visit: the keyboard goes on from what was confirmed (motion: ${reducedMotion})`, desktop, async (page) => {
+      await page.emulateMedia({ reducedMotion });
+      await open(page, "bookingVisit");
+      await page.getByRole("button", { name: "Mark as confirmed" }).focus();
+      await page.keyboard.press("Enter");
+      await says(page, "Marked as confirmed.");
+      await page.waitForTimeout(700);
+      const place = await page.evaluate(() => ({ at: document.activeElement.className, ring: getComputedStyle(document.activeElement).outlineStyle }));
+      if (!place.at.split(" ").includes("changes") || place.ring === "none") throw new Error(`the keyboard is at ${JSON.stringify(place)}`);
+    });
+  }
+
   for (const width of [390, 320]) {
     await walk(`booking: nothing is wider than a ${width}px screen`, { width, height: 844 }, async (page) => {
       for (const scene of scenes) {

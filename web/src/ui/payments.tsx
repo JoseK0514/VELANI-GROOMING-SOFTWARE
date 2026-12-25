@@ -604,8 +604,16 @@ function AmountRow({
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  // The button at the foot must not cover what is wrong with the amount. After each key the browser
+  // brings the cursor into view, which stops a scroll on its way, so this comes a moment later.
+  useEffect(() => {
+    if (!problem || document.activeElement !== input.current) return;
+    const frame = requestAnimationFrame(() => showNote(row.current, { glides: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [problem, value]);
   return (
-    <div className="amount" data-missing={problem ? "" : undefined} onClick={() => input.current?.focus()}>
+    <div ref={row} className="amount" data-missing={problem ? "" : undefined} onClick={() => input.current?.focus()}>
       <label htmlFor={id}>{label}</label>
       <span className="amount-value">
         <span aria-hidden="true">$</span>

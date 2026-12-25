@@ -4,6 +4,7 @@ import SwiftUI
 struct InvitationView: View {
     let invitation: Invitation
     @State private var model: InvitationModel
+    @State private var isAsking = false
 
     init(session: Session, invitation: Invitation) {
         self.invitation = invitation
@@ -43,8 +44,14 @@ struct InvitationView: View {
                     Button("Join \(invitation.businessName)") { Task { await model.accept(invitation) } }
                         .buttonStyle(.primary)
                 }
-                LinkButton("Decline", isDestructive: true) { Task { await model.decline(invitation) } }
+                LinkButton("Decline", isDestructive: true) { isAsking = true }
                     .disabled(model.work != nil)
+                    .confirmationDialog("Decline the invitation?", isPresented: $isAsking, titleVisibility: .visible) {
+                        Button("Decline", role: .destructive) { Task { await model.decline(invitation) } }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("To join later, \(invitation.inviterName) would have to invite you again.")
+                    }
             }
         }
         .announces(notice)

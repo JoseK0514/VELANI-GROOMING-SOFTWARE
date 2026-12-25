@@ -151,6 +151,23 @@ export default async function payments({ walk, open, desktop, phone }) {
     if (await page.getByText("Owes $15.00").count()) throw new Error("the client owes the refund again");
   });
 
+  await walk("payments: what is wrong with an amount is in view while it is typed", phone, async (page) => {
+    await open(page, "paymentsPickup");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Cash" }).click();
+    // The amount opens under the choice first.
+    await page.waitForTimeout(500);
+    await dialog.getByLabel("Amount").first().focus();
+    await page.keyboard.type("9999", { delay: 60 });
+    const problem = dialog.locator(".money-problem:not(:empty)").first();
+    await problem.waitFor();
+    await page.waitForTimeout(700);
+    const said = await problem.boundingBox();
+    const room = await dialog.locator(".sheet-body").boundingBox();
+    if (said.y + said.height > room.y + room.height + 1) throw new Error(`it ends at ${Math.round(said.y + said.height)}px, under the foot at ${Math.round(room.y + room.height)}px`);
+    if (!(await dialog.getByLabel("Amount").first().evaluate((field) => field === document.activeElement))) throw new Error("the field lost the keyboard");
+  });
+
   await walk("payments: what the pickup explains is behind its (i)", phone, async (page) => {
     await open(page, "paymentsPickupFilled");
     if (await page.getByText("Charge the card on your terminal.").isVisible()) throw new Error("the explanation is on the page");

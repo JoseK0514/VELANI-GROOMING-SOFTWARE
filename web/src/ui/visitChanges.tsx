@@ -30,7 +30,9 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
   useEffect(() => {
     if (!saved || sheet) return;
     const frame = requestAnimationFrame(() => {
-      if (document.activeElement === document.body) place.current?.focus({ preventScroll: true });
+      const { activeElement } = document;
+      // The row folds away first, and holds the focus for a moment after it stopped working.
+      if (activeElement === document.body || activeElement?.closest("[inert]")) place.current?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [saved, sheet]);

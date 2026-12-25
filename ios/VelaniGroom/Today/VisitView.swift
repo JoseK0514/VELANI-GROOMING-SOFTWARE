@@ -450,6 +450,7 @@ struct ContactRow: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("Call \(contact.name)"))
+                .accessibilityValue(Text(verbatim: DayWords.phone(number)))
             }
         }
     }

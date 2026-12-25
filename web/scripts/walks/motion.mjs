@@ -58,6 +58,13 @@ export default async function add({ walk, open, desktop, phone }) {
   await walk("phone: declining leads to the next page, and the brush does not play twice", phone, async (page) => {
     await open(page, "motionFirstPage");
     await page.getByRole("button", { name: "Decline" }).click();
+    // Declining cannot be taken back, so it asks first, and Cancel changes nothing.
+    const asked = page.getByRole("dialog", { name: "Decline the invitation?" });
+    await asked.getByRole("button", { name: "Cancel" }).click();
+    await asked.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /^Join/ }).waitFor();
+    await page.getByRole("button", { name: "Decline" }).click();
+    await asked.getByRole("button", { name: "Decline" }).click();
     await page.getByRole("heading", { level: 1, name: "No salon yet" }).waitFor({ timeout: 4000 });
     if (await outlines(page, brush)) throw new Error("the brush played again");
   });

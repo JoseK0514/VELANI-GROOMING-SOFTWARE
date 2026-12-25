@@ -280,6 +280,7 @@ struct ClientsField: View {
                 .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                 .contentShape(Rectangle())
                 .onTapGesture { isFocused = true }
+                .accessibilityLabel(Text(label))
                 .accessibilityHint(Text(verbatim: problem ?? ""))
             if let problem { ClientsProblem(text: problem) }
         }

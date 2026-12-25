@@ -2915,6 +2915,16 @@
         }
       }
     },
+    "Decline the invitation?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Rechazar la invitación?"
+          }
+        }
+      }
+    },
     "Declining" : {
       "localizations" : {
         "es" : {
@@ -5751,6 +5761,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se rechazó."
+          }
+        }
+      }
+    },
+    "Not finished" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin terminar"
           }
         }
       }
@@ -9601,6 +9621,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para darle citas de inmediato"
+          }
+        }
+      }
+    },
+    "To join later, %@ would have to invite you again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para entrar más adelante, %@ tendría que invitarle de nuevo."
           }
         }
       }

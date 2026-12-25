@@ -118,6 +118,7 @@ struct EntryField: View {
                 .padding(.horizontal, Metrics.space4)
                 .accessibilityHidden(true)
             TextField(label, text: $text, prompt: prompt.map { Text($0) } ?? Text(verbatim: ""))
+                .accessibilityLabel(Text(label))
                 .font(isSpaced ? .title3 : .body)
                 .monospacedDigit()
                 .tracking(isSpaced && !text.isEmpty ? 4 : 0)

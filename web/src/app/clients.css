@@ -549,8 +549,10 @@
 .motion-saving.done ~ .under-button {
   visibility: hidden;
 }
-.clients-sheet .action-bar:focus {
-  outline: none;
+
+/* It fills the foot of the dialog from edge to edge, so the ring goes inside. */
+.clients-sheet .action-bar:focus-visible {
+  outline-offset: calc(-1 * var(--space-4));
 }
 
 .held-page {

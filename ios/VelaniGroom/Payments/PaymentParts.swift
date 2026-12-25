@@ -140,6 +140,7 @@ struct AmountField: View {
                         .multilineTextAlignment(.trailing)
                         .foregroundStyle(Palette.text.color)
                         .focused($isFocused)
+                        .accessibilityLabel(Text(label))
                         .accessibilityHint(Text(verbatim: problem ?? ""))
                 }
         }

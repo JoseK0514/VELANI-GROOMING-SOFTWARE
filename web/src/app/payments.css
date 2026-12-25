@@ -84,6 +84,9 @@
 .amount-value input:focus-visible {
   outline: none;
 }
+.amount {
+  scroll-margin: var(--space-12);
+}
 .amount:focus-within {
   box-shadow: inset 0 0 0 2px var(--accent-text);
   border-radius: var(--radius);

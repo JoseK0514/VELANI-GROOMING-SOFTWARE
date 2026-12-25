@@ -305,7 +305,7 @@ function Contacts({ detail, readyPet }: { detail: VisitDetail; readyPet?: string
               {role(contact) ? <small>{role(contact)}</small> : null}
             </span>
             {contact.phone ? (
-              <a className="call" href={`tel:${contact.phone.replace(/[^0-9+]/g, "")}`} aria-label={t("Call %@", contact.name)}>
+              <a className="call" href={`tel:${contact.phone.replace(/[^0-9+]/g, "")}`} aria-label={`${t("Call %@", contact.name)}, ${words.phone(contact.phone)}`}>
                 {words.phone(contact.phone)}
               </a>
             ) : null}

@@ -780,9 +780,6 @@ dialog.sheet::backdrop {
 .sheet-title {
   font: var(--title);
 }
-.sheet-title:focus {
-  outline: none;
-}
 @media (min-width: 44rem) {
   dialog.sheet {
     width: 30rem;
