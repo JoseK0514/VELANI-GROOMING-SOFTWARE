@@ -7,6 +7,9 @@ struct PaymentForm: View {
     let staff: [StaffMember]
     let done: PaymentsModel.Confirmation?
 
+    /// Where what was just saved is said.
+    static let saved = "saved"
+
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space24) {
             VStack(alignment: .leading, spacing: Metrics.space12) {
@@ -17,6 +20,7 @@ struct PaymentForm: View {
                         .transition(.opacity)
                 }
             }
+            .id(Self.saved)
             if draft.dueCents > 0 {
                 payment
             }

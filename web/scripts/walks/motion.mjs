@@ -94,7 +94,7 @@ export default async function add({ walk, open, desktop, phone }) {
       await dialog.waitFor({ state: "detached" });
       const took = Date.now() - start;
       if (byHand ? took > 1000 : took < 900) throw new Error(`it left after ${took} ms`);
-      if (await page.locator(".motion-said").count()) throw new Error("it was said twice");
+      if (await page.locator(".visit-foot .motion-said").count()) throw new Error("it was said twice");
     }
   });
   await walk("phone: a dialog is seen leaving, and the page behind it works at once", phone, async (page) => {

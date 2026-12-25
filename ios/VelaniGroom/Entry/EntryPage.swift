@@ -112,9 +112,16 @@ struct EntryField: View {
     }
 }
 
+extension EnvironmentValues {
+    /// On a page of cards the plain steps start where the words of the page start.
+    /// Under a wide button they stay in the middle.
+    @Entry var linksLead = false
+}
+
 /// Stands where the main button was while the server works on what it started.
 struct WorkingLine: View {
     let title: Text
+    @Environment(\.linksLead) private var leads
 
     init(_ title: LocalizedStringKey) {
         self.title = Text(title)
@@ -132,7 +139,8 @@ struct WorkingLine: View {
                 .font(.body)
         }
         .foregroundStyle(Palette.secondaryText.color)
-        .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight)
+        .padding(.horizontal, leads ? Metrics.space4 : 0)
+        .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight, alignment: leads ? .leading : .center)
         .accessibilityElement(children: .combine)
     }
 }
@@ -142,6 +150,7 @@ struct LinkButton: View {
     let title: LocalizedStringKey
     var isDestructive = false
     let action: () -> Void
+    @Environment(\.linksLead) private var leads
 
     init(_ title: LocalizedStringKey, isDestructive: Bool = false, action: @escaping () -> Void) {
         self.title = title
@@ -153,7 +162,8 @@ struct LinkButton: View {
         Button(title, action: action)
             .font(.body)
             .tint(isDestructive ? Palette.danger.color : Palette.accentText.color)
-            .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget)
+            .padding(.horizontal, leads ? Metrics.space4 : 0)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: leads ? .leading : .center)
     }
 }
 
