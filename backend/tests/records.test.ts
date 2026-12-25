@@ -19,6 +19,7 @@ import * as photoUrlRoutes from "@/app/api/v1/businesses/[businessId]/photos/[ph
 import * as signatureUrlRoutes from "@/app/api/v1/businesses/[businessId]/signatures/[signatureId]/url/route";
 import * as uploadRoutes from "@/app/api/v1/businesses/[businessId]/uploads/route";
 import {
+  agreementSignaturePageSchema,
   agreementSignatureSchema,
   appointmentSchema,
   documentSchema,
@@ -27,6 +28,7 @@ import {
   notePageSchema,
   noteSchema,
   petProfileSchema,
+  photoPageSchema,
   photoSchema,
   uploadSchema,
 } from "@/contract/schemas";
@@ -212,6 +214,8 @@ const signature = (extra: Record<string, unknown> = {}) => ({
 });
 const sign = (customerId: string, body: unknown, options: Options = as("owner")) =>
   at(signRoutes.POST, "POST", `/customers/${customerId}/signatures`, { ...options, params: { customerId }, body });
+const signatures = (customerId: string, query = "", options: Options = as("owner")) =>
+  at(signRoutes.GET, "GET", `/customers/${customerId}/signatures${query}`, { ...options, params: { customerId } });
 const signatureUrl = (signatureId: string, options: Options = as("owner")) =>
   at(signatureUrlRoutes.GET, "GET", `/signatures/${signatureId}/url`, { ...options, params: { signatureId } });
 
@@ -231,6 +235,8 @@ const notes = (petId: string, query = "", options: Options = as("owner")) =>
 const photo = (uploadId: string, extra: Record<string, unknown> = {}) => ({ id: randomUUID(), kind: "condition", uploadId, takenAt: ago(3), ...extra });
 const snap = (petId: string, body: unknown, options: Options = as("owner")) =>
   at(photoRoutes.POST, "POST", pet(petId, "/photos").path, { ...options, params: { petId }, body });
+const photos = (petId: string, query = "", options: Options = as("owner")) =>
+  at(photoRoutes.GET, "GET", `${pet(petId, "/photos").path}${query}`, { ...options, params: { petId } });
 const photoUrl = (photoId: string, options: Options = as("owner")) =>
   at(photoUrlRoutes.GET, "GET", `/photos/${photoId}/url`, { ...options, params: { photoId } });
 const card = (petId: string, options: Options = as("owner")) =>
@@ -305,7 +311,7 @@ const attempts: Attempt[] = [
     handler: documentUrlRoutes.GET,
     method: "GET",
     request: async () => {
-      const filed = await ok(await file((await household()).petId, document(await upload("document"))), 201, documentSchema);
+      const filed = await ok(await file((await assigned()).petId, document(await upload("document"))), 201, documentSchema);
       return { path: `/documents/${filed.id}/url`, params: { documentId: filed.id } };
     },
   },
@@ -316,6 +322,15 @@ const attempts: Attempt[] = [
     request: async () => {
       const { customerId } = await household();
       return { path: `/customers/${customerId}/signatures`, params: { customerId }, body: signature() };
+    },
+  },
+  {
+    operationId: "listCustomerSignatures",
+    handler: signRoutes.GET,
+    method: "GET",
+    request: async () => {
+      const { customerId } = await household();
+      return { path: `/customers/${customerId}/signatures`, params: { customerId } };
     },
   },
   {
@@ -347,6 +362,12 @@ const attempts: Attempt[] = [
     request: async () => ({ ...pet((await assigned()).petId, "/photos"), body: photo(await upload("photo")) }),
   },
   {
+    operationId: "listPetPhotos",
+    handler: photoRoutes.GET,
+    method: "GET",
+    request: async () => pet((await assigned()).petId, "/photos"),
+  },
+  {
     operationId: "getPhotoUrl",
     handler: photoUrlRoutes.GET,
     method: "GET",
@@ -376,16 +397,22 @@ describe("whose pet it is", () => {
     // A pet the groomer has never been given.
     const someoneElses = await household();
     const shot = await ok(await snap(someoneElses.petId, photo(await upload("photo"))), 201, photoSchema);
+    const filed = await ok(await file(someoneElses.petId, document(await upload("document"))), 201, documentSchema);
     const tries = [
       async () => file(someoneElses.petId, document(await upload("document")), as("groomer")),
       async () => write(someoneElses.petId, note(), as("groomer")),
       async () => notes(someoneElses.petId, "", as("groomer")),
       async () => snap(someoneElses.petId, photo(await upload("photo")), as("groomer")),
+      async () => photos(someoneElses.petId, "", as("groomer")),
       async () => photoUrl(shot.id, as("groomer")),
+      async () => documentUrl(filed.id, as("groomer")),
       async () => card(someoneElses.petId, as("groomer")),
     ];
     for (const send of tries) await refusal(await send(), 403, "forbidden");
     await ok(await write(theirs.petId, note(), as("groomer")), 201, noteSchema);
+    // The office filed it, and it is about a pet they groom.
+    const seen = await ok(await file(theirs.petId, document(await upload("document"))), 201, documentSchema);
+    await ok(await documentUrl(seen.id, as("groomer")), 200, fileUrlSchema);
   });
 
   it("finds nothing of another salon", async () => {
@@ -396,6 +423,8 @@ describe("whose pet it is", () => {
     await refusal(await snap(there.petId, photo(await upload("photo"))), 404, "not_found");
     await refusal(await card(there.petId), 404, "not_found");
     await refusal(await sign(there.customerId, signature()), 404, "not_found");
+    await refusal(await signatures(there.customerId), 404, "not_found");
+    await refusal(await photos(there.petId), 404, "not_found");
     const { rows } = await owner.query("SELECT id FROM documents WHERE business_id = $1", [other.business]);
     await refusal(await documentUrl(rows[0].id), 404, "not_found");
     await refusal(await review(rows[0].id, { decision: "accepted", expiresOn: "2031-01-01" }), 404, "not_found");
@@ -723,6 +752,37 @@ describe("signing an agreement", () => {
 
 // ── Notes ───────────────────────────────────────────────────────────────────
 
+describe("reading what a household signed", () => {
+  it("lists it newest first, a page at a time, on every version", async () => {
+    const { customerId, petId } = await household();
+    expect(await ok(await signatures(customerId), 200, agreementSignaturePageSchema)).toEqual({ items: [], nextCursor: null });
+    const made = [];
+    for (const minutes of [30, 20, 20, 10]) {
+      const body = signature({ signedAt: ago(minutes), signedName: `Ana ${minutes}`, petId });
+      made.push(await ok(await sign(customerId, body), 201, agreementSignatureSchema));
+    }
+    const seen = [];
+    let cursor = "";
+    do {
+      const page = await ok(await signatures(customerId, `?limit=2${cursor}`), 200, agreementSignaturePageSchema);
+      seen.push(...page.items);
+      cursor = page.nextCursor ? `&cursor=${page.nextCursor}` : "";
+    } while (cursor);
+    expect(seen.map((entry) => entry.signedName)).toEqual(["Ana 10", "Ana 20", "Ana 20", "Ana 30"]);
+    expect(seen.map((entry) => entry.id).sort()).toEqual(made.map((entry) => entry.id).sort());
+    expect(seen[0]).toEqual(made.at(-1));
+    await field(await signatures(customerId, "?cursor=nonsense"), "cursor");
+  });
+
+  it("includes what a household merged into this one had signed", async () => {
+    const [stays, goes] = [await household(), await household()];
+    const signed = await ok(await sign(goes.customerId, signature()), 201, agreementSignatureSchema);
+    await owner.query("UPDATE customers SET merged_into_id = $1 WHERE id = $2", [stays.customerId, goes.customerId]);
+    const page = await ok(await signatures(stays.customerId), 200, agreementSignaturePageSchema);
+    expect(page.items.map((entry) => entry.id)).toEqual([signed.id]);
+  });
+});
+
 describe("writing a note", () => {
   it("keeps it as written, with who wrote it and when", async () => {
     const home = await assigned();
@@ -834,6 +894,28 @@ describe("adding a photo", () => {
 });
 
 // ── The groom card ──────────────────────────────────────────────────────────
+
+describe("reading a pet's photos", () => {
+  it("lists every one newest first, from a visit or from none, a page at a time", async () => {
+    const home = await assigned();
+    const taken = [];
+    for (const [minutes, extra] of [
+      [50, {}],
+      [40, { appointmentId: home.appointmentId }],
+      [40, { kind: "report_card" }],
+      [10, {}],
+    ] as const) {
+      const body = photo(await upload("photo"), { takenAt: ago(minutes), ...extra });
+      taken.push(await ok(await snap(home.petId, body), 201, photoSchema));
+    }
+    const first = await ok(await photos(home.petId, "?limit=3", as("groomer")), 200, photoPageSchema);
+    const rest = await ok(await photos(home.petId, `?limit=3&cursor=${first.nextCursor}`, as("groomer")), 200, photoPageSchema);
+    expect(first.items[0]).toEqual(taken[3]);
+    expect(rest).toEqual({ items: [taken[0]], nextCursor: null });
+    expect([...first.items, ...rest.items].map((entry) => entry.id).sort()).toEqual(taken.map((entry) => entry.id).sort());
+    await field(await photos(home.petId, "?limit=0"), "limit", "too_short");
+  });
+});
 
 describe("the groom card", () => {
   it("is empty of visits for a pet that has never gone home from one", async () => {

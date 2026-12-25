@@ -32,10 +32,24 @@ export function registerTeamPaths({ op }: Api): void {
     tag: "team",
     summary: "Invites a person to work at the salon.",
     description:
-      "After signing in with this email the person sees the invitation, with the salon's name and the name and email of the owner who sent it, and joins by accepting it with `acceptInvitation`. Until then they are listed as `invited` and can do nothing in the salon. A declined invitation shows as `removed` with no `acceptedAt`. An email already used by a member of this salon is refused with `validation_failed` and the field code `taken`.",
+      "No email goes out until `sendInvitation`. After signing in with this email the person sees the invitation, with the salon's name and the name and email of the owner who sent it, and joins by accepting it with `acceptInvitation`. Until then they are listed as `invited` and can do nothing in the salon. A declined invitation shows as `removed` with no `acceptedAt`. An email already used by a member of this salon is refused with `validation_failed` and the field code `taken`.",
     roles: ownerOnly,
     body: inviteMemberBodySchema,
     ok: { status: 201, description: "The invited member.", schema: memberSchema },
+  });
+
+  op({
+    method: "post",
+    path: "/members/{memberId}/invitation",
+    operationId: "sendInvitation",
+    tag: "team",
+    summary: "Emails an invited person that their invitation is waiting.",
+    description:
+      "`inviteMember` records the invitation and this sends it, the first time or again. The email names the salon and the owner who sent it, in the language the person uses in the app, or in both when they have never used it. When it cannot be sent the answer is 503 `service_unavailable`, the invitation stays and `invitationSentAt` does not change. Refused with `validation_failed` on `memberId` when the person already joined (`joined`) or was removed (`removed`).",
+    roles: ownerOnly,
+    params: ids("memberId"),
+    limited: "One email address is written to at most 3 times an hour, and one owner sends at most 20 invitations an hour.",
+    ok: { description: "The member, with the time the invitation went out.", schema: memberSchema },
   });
 
   op({

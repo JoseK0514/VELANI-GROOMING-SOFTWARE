@@ -39,8 +39,9 @@ All are set in the hosting project, never in the repository.
 | `DATABASE_URL` | The running app | The restricted login role for salon data, through the connection pooler |
 | `AUTH_DATABASE_URL` | The running app, for sign-in only | The sign-in login role, through the connection pooler |
 | `AUTH_SECRET` | The running app, for sign-in only | At least 32 random characters that sign session tokens. Each environment has its own. |
-| `RESEND_API_KEY` | The running app, to send sign-in codes | A Resend key that can only send |
-| `SIGN_IN_EMAIL_FROM` | The running app, to send sign-in codes | The sender, such as `VELANI <codes@example.com>`, on a domain verified in Resend |
+| `RESEND_API_KEY` | The running app, to send sign-in codes and invitations | A Resend key that can only send |
+| `SIGN_IN_EMAIL_FROM` | The running app, to send sign-in codes and invitations | The sender, such as `VELANI <codes@example.com>`, on a domain verified in Resend |
+| `WEB_APP_URL` | The running app, for invitations | The web app's address, such as `https://app-staging.velanigroom.com`. The invitation links to it. Without it the email carries no link. |
 | `FILES_ENDPOINT` | The running app, for files | The address of the private file storage, which speaks the S3 protocol |
 | `FILES_REGION` | The running app, for files | The storage's region, such as `us-east-1` |
 | `FILES_BUCKET` | The running app, for files | The private bucket that holds documents, photos and signatures |
@@ -49,7 +50,7 @@ All are set in the hosting project, never in the repository.
 | `MIGRATION_DATABASE_URL` | The build step only | The database owner, directly |
 
 Without the two email variables the app runs, and asking for a sign-in code
-answers 503. Without all five file variables the app runs, and opening an
+or sending an invitation answers 503. Without all five file variables the app runs, and opening an
 upload, filing a file or asking to view one answers 503.
 
 ## File storage
@@ -99,5 +100,3 @@ Both flags must be `false` for both roles.
 - Nothing removes a file that was uploaded and never filed. The storage
   accepts rules that expire old files and does not act on them yet, so a
   sweep of files no record keeps is a job to add.
-- Nothing emails a person who was invited to a salon yet. They see the
-  invitation when they sign in.

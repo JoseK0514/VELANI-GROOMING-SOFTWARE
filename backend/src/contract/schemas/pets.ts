@@ -231,6 +231,10 @@ export const photoSchema = z
   })
   .openapi("Photo");
 
+export const photoPageSchema = pageOf("PhotoPage", photoSchema);
+
+export const listPetPhotosQuerySchema = z.object(pageQuery);
+
 export const addPhotoBodySchema = z
   .object({
     id: idSchema,

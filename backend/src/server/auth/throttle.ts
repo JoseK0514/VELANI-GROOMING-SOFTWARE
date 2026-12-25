@@ -16,6 +16,10 @@ export const limits = {
   codesPerAddress: 20,
   /** Sign-in attempts from one address. */
   triesPerAddress: 40,
+  /** Invitations sent to one email, whichever salons send them. */
+  invitationsPerEmail: 3,
+  /** Invitations sent by one owner, whatever the salons. */
+  invitationsPerSender: 20,
 } as const;
 
 const keyOf = (kind: string, value: string) =>

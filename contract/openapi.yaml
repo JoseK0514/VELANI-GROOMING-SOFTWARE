@@ -523,6 +523,8 @@ components:
           type: boolean
         tipsGoToGroomer:
           type: boolean
+          description: "Stored and not used: every tip goes to the groomer of the pet. The
+            apps do not show it."
         requiresVaccinationRecord:
           type: boolean
         noShowLimit:
@@ -817,16 +819,27 @@ components:
     ReplaceDropOffWindowsBody:
       type: object
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Raised by one on every change. An edit sends the version it read;
+            an older one is refused with `version_conflict`.
         windows:
           type: array
           items:
             $ref: "#/components/schemas/DropOffWindow"
           description: The full list. A window that is not sent is removed.
       required:
+        - version
         - windows
     ReplaceLocationHoursBody:
       type: object
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Raised by one on every change. An edit sends the version it read;
+            an older one is refused with `version_conflict`.
         hours:
           type: array
           items:
@@ -835,6 +848,7 @@ components:
           description: The full week. A weekday that is not sent becomes a closed day. Two
             entries for the same weekday are refused.
       required:
+        - version
         - hours
     MemberList:
       type: object
@@ -878,6 +892,13 @@ components:
               minimum: 0
               maximum: 10000
               description: "Commission in hundredths of a percent: 4000 is 40%."
+            invitationSentAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+              description: When the invitation was last emailed with `sendInvitation`. Null
+                when no email has gone out.
             acceptedAt:
               type:
                 - string
@@ -908,6 +929,7 @@ components:
             - maxPetsPerDay
             - maxPetsAtOnce
             - commissionBps
+            - invitationSentAt
             - acceptedAt
             - removedAt
             - version
@@ -1054,16 +1076,27 @@ components:
     ReplaceMemberShiftsBody:
       type: object
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Raised by one on every change. An edit sends the version it read;
+            an older one is refused with `version_conflict`.
         shifts:
           type: array
           items:
             $ref: "#/components/schemas/Shift"
           description: The full week. A shift that is not sent is removed.
       required:
+        - version
         - shifts
     ReplaceMemberServicesBody:
       type: object
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Raised by one on every change. An edit sends the version it read;
+            an older one is refused with `version_conflict`.
         serviceIds:
           type: array
           items:
@@ -1071,6 +1104,7 @@ components:
             format: uuid
           description: The full list of services this person performs.
       required:
+        - version
         - serviceIds
     TimeOffList:
       type: object
@@ -2064,6 +2098,21 @@ components:
         - kind
         - granted
         - source
+    AgreementSignaturePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgreementSignature"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          description: Send as `cursor` to read the next page. Null on the last page.
+      required:
+        - items
+        - nextCursor
     AgreementSignature:
       type: object
       properties:
@@ -2843,6 +2892,21 @@ components:
         - body
         - language
         - writtenAt
+    PhotoPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Photo"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          description: Send as `cursor` to read the next page. Null on the last page.
+      required:
+        - items
+        - nextCursor
     AddPhotoBody:
       type: object
       properties:
@@ -5151,8 +5215,11 @@ paths:
     put:
       operationId: replaceDropOffWindows
       summary: Sets the drop-off windows a location offers.
-      description: Takes the full list. Appointments already booked keep the times
-        they were booked with.
+      description: "Takes the full list. Each window has to fit inside the hours of at
+        least one weekday: otherwise `validation_failed` names the window, such
+        as `windows.1`, with the code `outside_hours`. A window that fits some
+        days and not others is offered on the days it fits. Appointments already
+        booked keep the times they were booked with."
       tags:
         - business
       security:
@@ -5201,7 +5268,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "The change cannot be applied as sent. Code:
+          description: "The change cannot be applied as sent. Codes: `version_conflict`,
             `idempotency_key_reused`."
           content:
             application/problem+json:
@@ -5218,9 +5285,11 @@ paths:
     put:
       operationId: replaceLocationHours
       summary: Sets the hours a location is open on each day of the week.
-      description: Takes the full week. Messages to customers quote the closing time
+      description: "Takes the full week. Messages to customers quote the closing time
         of the day, and a pet still in the salon after closing is flagged on
-        Today. Appointments already booked are not changed.
+        Today. Appointments already booked are not changed, even outside the new
+        hours. Drop-off windows are kept too: one that no longer fits a day is
+        not offered on it, and comes back when the hours do."
       tags:
         - business
       security:
@@ -5269,7 +5338,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "The change cannot be applied as sent. Code:
+          description: "The change cannot be applied as sent. Codes: `version_conflict`,
             `idempotency_key_reused`."
           content:
             application/problem+json:
@@ -5319,13 +5388,13 @@ paths:
     post:
       operationId: inviteMember
       summary: Invites a person to work at the salon.
-      description: After signing in with this email the person sees the invitation,
-        with the salon's name and the name and email of the owner who sent it,
-        and joins by accepting it with `acceptInvitation`. Until then they are
-        listed as `invited` and can do nothing in the salon. A declined
-        invitation shows as `removed` with no `acceptedAt`. An email already
-        used by a member of this salon is refused with `validation_failed` and
-        the field code `taken`.
+      description: No email goes out until `sendInvitation`. After signing in with
+        this email the person sees the invitation, with the salon's name and the
+        name and email of the owner who sent it, and joins by accepting it with
+        `acceptInvitation`. Until then they are listed as `invited` and can do
+        nothing in the salon. A declined invitation shows as `removed` with no
+        `acceptedAt`. An email already used by a member of this salon is refused
+        with `validation_failed` and the field code `taken`.
       tags:
         - team
       security:
@@ -5370,6 +5439,80 @@ paths:
         "422":
           description: "The request is not valid. Code: `validation_failed`, with one
             entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/businesses/{businessId}/members/{memberId}/invitation:
+    post:
+      operationId: sendInvitation
+      summary: Emails an invited person that their invitation is waiting.
+      description: "`inviteMember` records the invitation and this sends it, the first
+        time or again. The email names the salon and the owner who sent it, in
+        the language the person uses in the app, or in both when they have never
+        used it. When it cannot be sent the answer is 503 `service_unavailable`,
+        the invitation stays and `invitationSentAt` does not change. Refused
+        with `validation_failed` on `memberId` when the person already joined
+        (`joined`) or was removed (`removed`)."
+      tags:
+        - team
+      security:
+        - sessionToken: []
+      x-roles: *a4
+      parameters:
+        - *a3
+        - *a2
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: memberId
+          in: path
+      responses:
+        "200":
+          description: The member, with the time the invitation went out.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "401":
+          description: "There is no valid token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "The caller may not do this. Codes: `forbidden`,
+            `subscription_suspended`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "A record named in the path does not exist in this salon. Code:
+            `not_found`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "The change cannot be applied as sent. Code:
+            `idempotency_key_reused`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "Too many requests. Code: `rate_limited`. `Retry-After` says how
+            long to wait. One email address is written to at most 3 times an
+            hour, and one owner sends at most 20 invitations an hour."
           content:
             application/problem+json:
               schema:
@@ -5618,7 +5761,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "The change cannot be applied as sent. Code:
+          description: "The change cannot be applied as sent. Codes: `version_conflict`,
             `idempotency_key_reused`."
           content:
             application/problem+json:
@@ -5685,7 +5828,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "The change cannot be applied as sent. Code:
+          description: "The change cannot be applied as sent. Codes: `version_conflict`,
             `idempotency_key_reused`."
           content:
             application/problem+json:
@@ -6405,10 +6548,11 @@ paths:
     get:
       operationId: listCustomers
       summary: Finds households by name, contact, phone, email or pet.
-      description: Households that were merged into another are left out. Archived
-        households are included, each with its `archivedAt`. A groomer may read
-        only the households of pets on their own assignments, and sees only
-        those pets in them.
+      description: 'Households that were merged into another are left out. Archived
+        households are included, each with its `archivedAt`. Accents do not
+        count in names: "munoz" finds "Muñoz". A groomer may read only the
+        households of pets on their own assignments, and sees only those pets in
+        them.'
       tags:
         - clients
       security:
@@ -6926,6 +7070,74 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
   /api/v1/businesses/{businessId}/customers/{customerId}/signatures:
+    get:
+      operationId: listCustomerSignatures
+      summary: Lists what a household has signed.
+      description: Newest first, on any version of an agreement. Signatures recorded
+        for a household that was merged into this one are included.
+        `versionNumber` beside the agreement's current version says whether the
+        text in force is the one that was signed.
+      tags:
+        - clients
+      security:
+        - sessionToken: []
+      x-roles: *a5
+      parameters:
+        - *a3
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            type: string
+            description: The `nextCursor` of the page before.
+          required: false
+          description: The `nextCursor` of the page before.
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: One page of signatures.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgreementSignaturePage"
+        "401":
+          description: "There is no valid token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "The caller may not do this. Code: `forbidden`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "A record named in the path does not exist in this salon. Code:
+            `not_found`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
     post:
       operationId: signAgreement
       summary: Records a customer's signature on an agreement.
@@ -7643,6 +7855,71 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
   /api/v1/businesses/{businessId}/pets/{petId}/photos:
+    get:
+      operationId: listPetPhotos
+      summary: Lists the photos of a pet, from any visit or none.
+      description: Newest first. A groomer is limited to pets on their own assignments.
+      tags:
+        - pets
+      security:
+        - sessionToken: []
+      x-roles: *a1
+      parameters:
+        - *a3
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: petId
+          in: path
+        - schema:
+            type: string
+            description: The `nextCursor` of the page before.
+          required: false
+          description: The `nextCursor` of the page before.
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: One page of photos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotoPage"
+        "401":
+          description: "There is no valid token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "The caller may not do this. Code: `forbidden`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "A record named in the path does not exist in this salon. Code:
+            `not_found`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
     post:
       operationId: addPhoto
       summary: Adds a photo of a pet from a finished upload.
@@ -7980,12 +8257,12 @@ paths:
       operationId: getDocumentUrl
       summary: Gives a short-lived address to view one document.
       description: The address works for five minutes and needs nothing else to fetch
-        the file.
+        the file. A groomer is limited to pets on their own assignments.
       tags:
         - documents
       security:
         - sessionToken: []
-      x-roles: *a5
+      x-roles: *a1
       parameters:
         - *a3
         - schema:

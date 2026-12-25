@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
   inviteMemberBodySchema,
+  type Language,
   type MemberHasAppointmentsData,
   type memberSchema,
   type memberSummarySchema,
@@ -9,6 +10,8 @@ import {
   replaceMemberShiftsBodySchema,
   updateMemberBodySchema,
 } from "@/contract/schemas";
+import { requireSender, sendInvitationEmail } from "@/server/auth/mailer";
+import { count, limits } from "@/server/auth/throttle";
 import type { Transaction } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
@@ -57,6 +60,7 @@ async function shown(tx: Transaction, businessId: string, rows: Row[]): Promise<
     maxPetsPerDay: row.maxPetsPerDay,
     maxPetsAtOnce: row.maxPetsAtOnce,
     commissionBps: row.commissionBps,
+    invitationSentAt: row.invitationSentAt?.toISOString() ?? null,
     acceptedAt: row.acceptedAt?.toISOString() ?? null,
     removedAt: row.removedAt?.toISOString() ?? null,
     version: row.version,
@@ -88,6 +92,19 @@ async function heldForChange(tx: Transaction, businessId: string, id: string): P
   const row = await held(tx, businessId, id);
   if (row.status === "removed") throw invalid("memberId", "removed");
   return row;
+}
+
+/** A member who can still be changed, for someone who saw them as they are now. */
+async function heldAt(tx: Transaction, businessId: string, id: string, version: number): Promise<Row> {
+  const row = await heldForChange(tx, businessId, id);
+  if (row.version !== version) throw new Refusal(409, "version_conflict");
+  return row;
+}
+
+/** Raises the member's version, because their shifts or services changed. The database does the counting. */
+async function touched(tx: Transaction, businessId: string, id: string): Promise<Row> {
+  const [row] = await tx.update(s.memberships).set({ updatedAt: sql`now()` }).where(one(businessId, id)).returning();
+  return row!;
 }
 
 /**
@@ -180,14 +197,51 @@ export const inviteMember = salonRoute(
   },
 );
 
+/**
+ * Emails an invitation. It is apart from `inviteMember` so that an invitation
+ * never depends on the mail service, and so that sending can be tried again.
+ */
+export const sendInvitation = salonRoute(
+  "sendInvitation",
+  { ids: ["memberId"] },
+  async ({ tx, businessId, caller, ids, audit }) => {
+    const [member] = await tx.select().from(s.memberships).where(one(businessId, ids.memberId));
+    if (!member) throw notFound();
+    if (member.status !== "invited") throw invalid("memberId", member.status === "removed" ? "removed" : "joined");
+    requireSender();
+    // The caller's own row is the only one this can read. Its email is the one they proved by signing in.
+    const [sender] = await tx.select({ id: s.users.id, email: s.users.email }).from(s.users);
+    const [salon] = await tx.select({ name: s.businesses.name }).from(s.businesses).where(eq(s.businesses.id, businessId));
+    const [named] = await tx.select({ name: s.memberships.name }).from(s.memberships).where(one(businessId, caller.id));
+    const { rows } = await tx.execute<{ language: Language | null }>(sql`select invited_language(${member.id}) as language`);
+    await count("invitation:sender", sender!.id, limits.invitationsPerSender);
+    await count("invitation:email", member.email, limits.invitationsPerEmail);
+    // No row is held while the mail service answers.
+    await sendInvitationEmail(member.email, {
+      salon: salon!.name,
+      owner: { name: named!.name, email: sender!.email },
+      language: rows[0]?.language ?? null,
+    });
+    const [after] = await tx
+      .update(s.memberships)
+      // The app names the same owner as the email.
+      .set({ invitationSentAt: sql`now()`, invitedBy: caller.id })
+      .where(and(one(businessId, member.id), eq(s.memberships.status, "invited")))
+      .returning();
+    await audit({ action: "invitation_sent", entity: "member", entityId: member.id });
+    if (after) return (await shown(tx, businessId, [after]))[0];
+    // They answered the invitation while the email was on its way.
+    return (await shown(tx, businessId, await tx.select().from(s.memberships).where(one(businessId, member.id))))[0];
+  },
+);
+
 export const updateMember = salonRoute(
   "updateMember",
   { ids: ["memberId"], body: updateMemberBodySchema },
   async ({ tx, businessId, ids, body, audit }) => {
     const { version, ...changes } = body;
     await oneAtATime(tx, businessId);
-    const before = await heldForChange(tx, businessId, ids.memberId);
-    if (before.version !== version) throw new Refusal(409, "version_conflict");
+    const before = await heldAt(tx, businessId, ids.memberId, version);
     const wanted = { ...before, ...changes };
     if (!(wanted.isOwner || wanted.isFrontDesk || wanted.isGroomer)) throw invalid("roles", "required");
     if (!wanted.isOwner) await keepAnOwner(tx, businessId, before, "isOwner");
@@ -244,7 +298,7 @@ export const replaceMemberShifts = salonRoute(
   "replaceMemberShifts",
   { ids: ["memberId"], body: replaceMemberShiftsBodySchema },
   async ({ tx, businessId, ids, body, audit }) => {
-    const member = await heldForChange(tx, businessId, ids.memberId);
+    const member = await heldAt(tx, businessId, ids.memberId, body.version);
     const seen = new Set<string>();
     body.shifts.forEach((shift, index) => {
       if (shift.endsAt <= shift.startsAt) throw invalid(`shifts.${index}.endsAt`);
@@ -283,7 +337,7 @@ export const replaceMemberShifts = salonRoute(
         shifts: body.shifts.map(({ locationId, weekday, startsAt, endsAt }) => ({ locationId, weekday, startsAt, endsAt })),
       },
     });
-    return (await shown(tx, businessId, [member]))[0];
+    return (await shown(tx, businessId, [await touched(tx, businessId, member.id)]))[0];
   },
 );
 
@@ -291,7 +345,7 @@ export const replaceMemberServices = salonRoute(
   "replaceMemberServices",
   { ids: ["memberId"], body: replaceMemberServicesBodySchema },
   async ({ tx, businessId, ids, body, audit }) => {
-    const member = await heldForChange(tx, businessId, ids.memberId);
+    const member = await heldAt(tx, businessId, ids.memberId, body.version);
     const wanted = [...new Set(body.serviceIds)];
     if (wanted.length > 0) {
       const services = await tx
@@ -316,6 +370,6 @@ export const replaceMemberServices = salonRoute(
       entityId: member.id,
       changes: { serviceIds: wanted },
     });
-    return (await shown(tx, businessId, [member]))[0];
+    return (await shown(tx, businessId, [await touched(tx, businessId, member.id)]))[0];
   },
 );

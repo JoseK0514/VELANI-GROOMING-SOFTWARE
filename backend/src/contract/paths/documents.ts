@@ -63,8 +63,9 @@ export function registerDocumentPaths({ op }: Api): void {
     operationId: "getDocumentUrl",
     tag: "documents",
     summary: "Gives a short-lived address to view one document.",
-    description: "The address works for five minutes and needs nothing else to fetch the file.",
-    roles: office,
+    description:
+      "The address works for five minutes and needs nothing else to fetch the file. A groomer is limited to pets on their own assignments.",
+    roles: everyone,
     params: ids("documentId"),
     ok: { description: "Where to fetch the document, and until when.", schema: fileUrlSchema },
   });

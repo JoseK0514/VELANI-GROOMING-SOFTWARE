@@ -26,6 +26,7 @@ import {
   wrongStatus,
 } from "./appointments";
 import { type Limits, type Load, parts, pickupOf, room } from "./capacity";
+import { fits } from "./locations";
 import { queueMessage, withdrawMessages } from "./messages";
 import { clock, invalid, salonRoute, taken } from "./scope";
 import { clockNow, dayAfter, instantsAt, localTimes, nowAt, weekdayOf } from "./zone";
@@ -341,6 +342,7 @@ async function dropOffTimes(
         ),
       );
     if (!window) throw invalid("dropOff.windowId");
+    if (!fits(window, hours)) throw invalid("dropOff.windowId", "outside_hours");
     const [from, to] = await instantsAt(tx, location.timeZone, serviceDate, [window.opensAt, window.closesAt]);
     return { from: from!, to: to! };
   }
@@ -475,11 +477,13 @@ async function openTimes(
   }
 
   const windows = business.offersDropOffWindows
-    ? await tx
-        .select()
-        .from(s.dropOffWindows)
-        .where(and(eq(s.dropOffWindows.businessId, businessId), eq(s.dropOffWindows.locationId, location.id)))
-        .orderBy(asc(s.dropOffWindows.opensAt), asc(s.dropOffWindows.id))
+    ? (
+        await tx
+          .select()
+          .from(s.dropOffWindows)
+          .where(and(eq(s.dropOffWindows.businessId, businessId), eq(s.dropOffWindows.locationId, location.id)))
+          .orderBy(asc(s.dropOffWindows.opensAt), asc(s.dropOffWindows.id))
+      ).filter((window) => fits(window, hours))
     : [];
   const edges = await instantsAt(
     tx,

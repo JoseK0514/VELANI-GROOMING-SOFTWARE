@@ -6,12 +6,14 @@ import {
   fileUrlSchema,
   groomCardSchema,
   listPetNotesQuerySchema,
+  listPetPhotosQuerySchema,
   notePageSchema,
   noteSchema,
   petAlertSchema,
   petProfileSchema,
   petSchema,
   petServicePriceListSchema,
+  photoPageSchema,
   photoSchema,
   replacePetServicePricesBodySchema,
   updatePetBodySchema,
@@ -134,6 +136,19 @@ export function registerPetPaths({ op }: Api): void {
     params: ids("petId"),
     body: addNoteBodySchema,
     ok: { status: 201, description: "The new note.", schema: noteSchema },
+  });
+
+  op({
+    method: "get",
+    path: "/pets/{petId}/photos",
+    operationId: "listPetPhotos",
+    tag: "pets",
+    summary: "Lists the photos of a pet, from any visit or none.",
+    description: `Newest first. ${groomerLimit}`,
+    roles: everyone,
+    params: ids("petId"),
+    query: listPetPhotosQuerySchema,
+    ok: { description: "One page of photos.", schema: photoPageSchema },
   });
 
   op({

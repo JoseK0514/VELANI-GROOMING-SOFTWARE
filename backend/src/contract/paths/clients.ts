@@ -1,4 +1,5 @@
 import {
+  agreementSignaturePageSchema,
   agreementSignatureSchema,
   consentSchema,
   contactSchema,
@@ -8,6 +9,7 @@ import {
   customerPageSchema,
   customerSchema,
   fileUrlSchema,
+  listCustomerSignaturesQuerySchema,
   listCustomersQuerySchema,
   mergeCustomersBodySchema,
   recordConsentBodySchema,
@@ -30,7 +32,7 @@ export function registerClientPaths({ op }: Api): void {
     operationId: "listCustomers",
     tag: "clients",
     summary: "Finds households by name, contact, phone, email or pet.",
-    description: `Households that were merged into another are left out. Archived households are included, each with its \`archivedAt\`. ${groomerLimit}`,
+    description: `Households that were merged into another are left out. Archived households are included, each with its \`archivedAt\`. Accents do not count in names: "munoz" finds "Muñoz". ${groomerLimit}`,
     roles: everyone,
     query: listCustomersQuerySchema,
     ok: { description: "One page of households, by name.", schema: customerPageSchema },
@@ -134,6 +136,20 @@ export function registerClientPaths({ op }: Api): void {
     params: ids("customerId"),
     body: recordConsentBodySchema,
     ok: { status: 201, description: "The recorded answer.", schema: consentSchema },
+  });
+
+  op({
+    method: "get",
+    path: "/customers/{customerId}/signatures",
+    operationId: "listCustomerSignatures",
+    tag: "clients",
+    summary: "Lists what a household has signed.",
+    description:
+      "Newest first, on any version of an agreement. Signatures recorded for a household that was merged into this one are included. `versionNumber` beside the agreement's current version says whether the text in force is the one that was signed.",
+    roles: office,
+    params: ids("customerId"),
+    query: listCustomerSignaturesQuerySchema,
+    ok: { description: "One page of signatures.", schema: agreementSignaturePageSchema },
   });
 
   op({

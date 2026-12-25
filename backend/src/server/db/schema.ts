@@ -285,6 +285,8 @@ export const memberships = pgTable(
     commissionBps: integer("commission_bps"),
     /** The owner who sent the invitation, shown to the invited person. */
     invitedBy: uuid("invited_by"),
+    /** When the invitation was last emailed. Empty when no email has gone out. */
+    invitationSentAt: instant("invitation_sent_at"),
     acceptedAt: instant("accepted_at"),
     removedAt: instant("removed_at"),
     createdAt: createdAt(),

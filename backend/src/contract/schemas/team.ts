@@ -51,6 +51,9 @@ export const memberSchema = memberSummarySchema
     maxPetsPerDay: maxPetsPerDaySchema.nullable(),
     maxPetsAtOnce: maxPetsAtOnceSchema.nullable(),
     commissionBps: commissionBpsSchema.nullable(),
+    invitationSentAt: instantSchema.nullable().openapi({
+      description: "When the invitation was last emailed with `sendInvitation`. Null when no email has gone out.",
+    }),
     acceptedAt: instantSchema.nullable(),
     removedAt: instantSchema.nullable(),
     version: versionSchema,
@@ -103,6 +106,7 @@ export const updateMemberBodySchema = z
 
 export const replaceMemberShiftsBodySchema = z
   .object({
+    version: versionSchema,
     shifts: z.array(shiftSchema).openapi({
       description: "The full week. A shift that is not sent is removed.",
     }),
@@ -111,6 +115,7 @@ export const replaceMemberShiftsBodySchema = z
 
 export const replaceMemberServicesBodySchema = z
   .object({
+    version: versionSchema,
     serviceIds: z.array(idSchema).openapi({
       description: "The full list of services this person performs.",
     }),

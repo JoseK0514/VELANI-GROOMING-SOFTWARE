@@ -661,6 +661,35 @@ describe("capacity", () => {
 // ── Open times ──────────────────────────────────────────────────────────────
 
 describe("open times", () => {
+  it("offers a window only on the days it fits, and keeps a visit booked before the hours changed", async () => {
+    const day = nextDay();
+    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+    const { rows } = await owner.query("SELECT id FROM drop_off_windows WHERE location_id = $1", [salon.location]);
+    const groomerId = await staff(3, 3);
+    const booked = await book({ groomerId, day, dropOff: { windowId: rows[0].id } });
+    const hours = (opensAt: string) =>
+      owner.query("UPDATE location_hours SET opens_at = $1 WHERE location_id = $2 AND weekday = $3", [opensAt, salon.location, weekday]);
+    await hours("09:00");
+    try {
+      const { petId } = await pet();
+      const open = await ok(await openTimes({ serviceDate: day, petId, serviceIds: salon.bath, groomerId }), 200, availabilitySchema);
+      expect(open.groomers[0]!.windows).toEqual([]);
+      expect(open.groomers[0]!.exactTimes[0]!.exactTime).toBe(pr(day, "09:00"));
+      await field(
+        await create(await booking({ groomerId, day, petId, dropOff: { windowId: rows[0].id } })),
+        "dropOff.windowId",
+        "outside_hours",
+      );
+      // The visit stays where it was booked, on the day and on its own, and can still change hands.
+      expect((await read(booked.id)).dropOffFrom).toBe(pr(day, "08:00"));
+      const row = (await ok(await dayAt(day), 200, daySchema)).appointments.find((entry) => entry.id === booked.id);
+      expect(row).toMatchObject({ status: "scheduled", dropOffFrom: pr(day, "08:00"), dropOffTo: pr(day, "09:30") });
+      expect((await reassign(booked.id, { groomerId: await staff(3, 3) })).status).toBe(200);
+    } finally {
+      await hours("08:00");
+    }
+  });
+
   it("lists the windows and the exact times that pass every limit", async () => {
     const groomer = await staff(3, 1);
     const day = nextDay();

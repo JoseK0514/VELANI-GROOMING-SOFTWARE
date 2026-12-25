@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
   createLocationBodySchema,
@@ -49,6 +49,14 @@ async function shown(tx: Transaction, businessId: string, rows: Row[]): Promise<
   }));
 }
 
+interface Span {
+  opensAt: string;
+  closesAt: string;
+}
+/** Whether a drop-off window falls inside the hours of a day. */
+export const fits = (window: Span, day: Span): boolean =>
+  clock(day.opensAt) <= clock(window.opensAt) && clock(window.closesAt) <= clock(day.closesAt);
+
 const one = (businessId: string, id: string) => and(eq(s.locations.businessId, businessId), eq(s.locations.id, id));
 
 /** Holds a location for the rest of the transaction. */
@@ -56,6 +64,19 @@ async function held(tx: Transaction, businessId: string, id: string): Promise<Ro
   const [row] = await tx.select().from(s.locations).where(one(businessId, id)).for("no key update");
   if (!row) throw notFound();
   return row;
+}
+
+/** A held location, for someone who saw it as it is now. */
+async function heldAt(tx: Transaction, businessId: string, id: string, version: number): Promise<Row> {
+  const row = await held(tx, businessId, id);
+  if (row.version !== version) throw new Refusal(409, "version_conflict");
+  return row;
+}
+
+/** Raises the location's version, because its hours or windows changed. The database does the counting. */
+async function touched(tx: Transaction, businessId: string, id: string): Promise<Row> {
+  const [row] = await tx.update(s.locations).set({ updatedAt: sql`now()` }).where(one(businessId, id)).returning();
+  return row!;
 }
 
 export const listLocations = salonRoute("listLocations", {}, async ({ tx, businessId }) => {
@@ -96,8 +117,7 @@ export const updateLocation = salonRoute(
   { ids: ["locationId"], body: updateLocationBodySchema },
   async ({ tx, businessId, ids, body, audit }) => {
     const { version, archived, ...changes } = body;
-    const before = await held(tx, businessId, ids.locationId);
-    if (before.version !== version) throw new Refusal(409, "version_conflict");
+    const before = await heldAt(tx, businessId, ids.locationId, version);
     const set = {
       ...changes,
       ...(archived === undefined || archived === (before.archivedAt !== null)
@@ -117,7 +137,7 @@ export const replaceDropOffWindows = salonRoute(
   "replaceDropOffWindows",
   { ids: ["locationId"], body: replaceDropOffWindowsBodySchema },
   async ({ tx, businessId, ids, body, audit }) => {
-    const location = await held(tx, businessId, ids.locationId);
+    const location = await heldAt(tx, businessId, ids.locationId, body.version);
     const seen = new Set<string>();
     body.windows.forEach((window, index) => {
       if (window.closesAt <= window.opensAt) throw invalid(`windows.${index}.closesAt`);
@@ -125,6 +145,14 @@ export const replaceDropOffWindows = salonRoute(
       seen.add(window.id);
     });
     if (body.windows.length > 0) {
+      // A window that fits inside no day's hours could never be booked. One
+      // that fits some days and not others is offered on the days it fits.
+      const hours = await tx
+        .select()
+        .from(s.locationHours)
+        .where(and(eq(s.locationHours.businessId, businessId), eq(s.locationHours.locationId, location.id)));
+      const outside = body.windows.findIndex((window) => !hours.some((day) => fits(window, day)));
+      if (outside >= 0) throw invalid(`windows.${outside}`, "outside_hours");
       // An id that already names a window of another location stays there.
       const elsewhere = await tx
         .select({ id: s.dropOffWindows.id, locationId: s.dropOffWindows.locationId })
@@ -147,7 +175,7 @@ export const replaceDropOffWindows = salonRoute(
       entityId: location.id,
       changes: { windows: body.windows.map(({ opensAt, closesAt }) => ({ opensAt, closesAt })) },
     });
-    return (await shown(tx, businessId, [location]))[0];
+    return (await shown(tx, businessId, [await touched(tx, businessId, location.id)]))[0];
   },
 );
 
@@ -155,7 +183,7 @@ export const replaceLocationHours = salonRoute(
   "replaceLocationHours",
   { ids: ["locationId"], body: replaceLocationHoursBodySchema },
   async ({ tx, businessId, ids, body, audit }) => {
-    const location = await held(tx, businessId, ids.locationId);
+    const location = await heldAt(tx, businessId, ids.locationId, body.version);
     const seen = new Set<number>();
     body.hours.forEach((day, index) => {
       if (day.closesAt <= day.opensAt) throw invalid(`hours.${index}.closesAt`);
@@ -174,6 +202,6 @@ export const replaceLocationHours = salonRoute(
       entityId: location.id,
       changes: { hours: body.hours },
     });
-    return (await shown(tx, businessId, [location]))[0];
+    return (await shown(tx, businessId, [await touched(tx, businessId, location.id)]))[0];
   },
 );

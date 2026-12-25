@@ -49,11 +49,13 @@ export function peopleMaker(owner: Client, sent: { code: string }[]) {
 /** Customer and pet operations whose role checks live with the file tests, in `records.test.ts`. */
 export const recordOperations = [
   "signAgreement",
+  "listCustomerSignatures",
   "getSignatureUrl",
   "getGroomCard",
   "listPetNotes",
   "addNote",
   "addPhoto",
+  "listPetPhotos",
   "getPhotoUrl",
 ];
 

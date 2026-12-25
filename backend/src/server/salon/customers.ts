@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, ne, or, type SQL, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
   type consentSchema,
@@ -177,27 +178,33 @@ function readCursor(cursor: string): { key: string; id: string } {
   throw invalid("cursor");
 }
 
-/** What a search matches: the household's name, a contact's name, phone or email, or a pet's name. */
+const marks = /[\u0300-\u036f]/g;
+/** A name without its accents, so that "munoz" finds "Muñoz". The search is stripped the same way. */
+const plain = (column: AnyPgColumn): SQL => sql`regexp_replace(normalize(${column}, NFD), '[\u0300-\u036f]', '', 'g')`;
+
+/** What a search matches: the household's name, a contact's name, phone or email, or a pet's name. Accents do not count in names. */
 function matching(businessId: string, caller: Caller, search: string): SQL {
-  const like = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+  const contains = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+  const like = contains(search);
+  const name = contains(search.normalize("NFD").replace(marks, ""));
   const digits = search.replace(/\D/g, "");
   const phone =
     digits.length >= 3 && /^[\d\s()+.-]+$/.test(search)
       ? sql`or ${s.customerContacts.phone} like ${`%${digits}%`}`
       : sql``;
   return sql`(
-    ${s.customers.name} ilike ${like}
+    ${plain(s.customers.name)} ilike ${name}
     or exists (
       select 1 from ${s.customerContacts}
       where ${s.customerContacts.businessId} = ${businessId}
         and ${s.customerContacts.customerId} = ${s.customers.id}
-        and (${s.customerContacts.name} ilike ${like} or ${s.customerContacts.email} ilike ${like} ${phone})
+        and (${plain(s.customerContacts.name)} ilike ${name} or ${s.customerContacts.email} ilike ${like} ${phone})
     )
     or exists (
       select 1 from ${s.pets}
       where ${s.pets.businessId} = ${businessId}
         and ${s.pets.customerId} = ${s.customers.id}
-        and ${s.pets.name} ilike ${like}
+        and ${plain(s.pets.name)} ilike ${name}
         ${caller.isOffice ? sql`` : sql`and ${onAssignments(businessId, caller.id, s.pets.id)}`}
     )
   )`;

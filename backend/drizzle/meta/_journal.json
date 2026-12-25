@@ -57,6 +57,13 @@
       "when": 1798133642839,
       "tag": "0007_file_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798202004756,
+      "tag": "0008_invitation_email",
+      "breakpoints": true
     }
   ]
 }

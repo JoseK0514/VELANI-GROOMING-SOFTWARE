@@ -1,3 +1,5 @@
+import { type SQL, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { isId } from "@/server/http/route";
 import { invalid } from "./scope";
 
@@ -23,5 +25,9 @@ export function readMomentCursor(cursor: string): { at: string; id: string } {
   }
   throw invalid("cursor");
 }
+
+/** A moment to the microsecond, as the cursor keeps it. */
+export const exactMoment = (column: AnyPgColumn): SQL<string> =>
+  sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 export const momentCursor = (at: string, id: string): string => Buffer.from(JSON.stringify([at, id])).toString("base64url");

@@ -228,7 +228,7 @@ export interface paths {
         get?: never;
         /**
          * Sets the drop-off windows a location offers.
-         * @description Takes the full list. Appointments already booked keep the times they were booked with.
+         * @description Takes the full list. Each window has to fit inside the hours of at least one weekday: otherwise `validation_failed` names the window, such as `windows.1`, with the code `outside_hours`. A window that fits some days and not others is offered on the days it fits. Appointments already booked keep the times they were booked with.
          */
         put: operations["replaceDropOffWindows"];
         post?: never;
@@ -248,7 +248,7 @@ export interface paths {
         get?: never;
         /**
          * Sets the hours a location is open on each day of the week.
-         * @description Takes the full week. Messages to customers quote the closing time of the day, and a pet still in the salon after closing is flagged on Today. Appointments already booked are not changed.
+         * @description Takes the full week. Messages to customers quote the closing time of the day, and a pet still in the salon after closing is flagged on Today. Appointments already booked are not changed, even outside the new hours. Drop-off windows are kept too: one that no longer fits a day is not offered on it, and comes back when the hours do.
          */
         put: operations["replaceLocationHours"];
         post?: never;
@@ -273,9 +273,29 @@ export interface paths {
         put?: never;
         /**
          * Invites a person to work at the salon.
-         * @description After signing in with this email the person sees the invitation, with the salon's name and the name and email of the owner who sent it, and joins by accepting it with `acceptInvitation`. Until then they are listed as `invited` and can do nothing in the salon. A declined invitation shows as `removed` with no `acceptedAt`. An email already used by a member of this salon is refused with `validation_failed` and the field code `taken`.
+         * @description No email goes out until `sendInvitation`. After signing in with this email the person sees the invitation, with the salon's name and the name and email of the owner who sent it, and joins by accepting it with `acceptInvitation`. Until then they are listed as `invited` and can do nothing in the salon. A declined invitation shows as `removed` with no `acceptedAt`. An email already used by a member of this salon is refused with `validation_failed` and the field code `taken`.
          */
         post: operations["inviteMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/members/{memberId}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emails an invited person that their invitation is waiting.
+         * @description `inviteMember` records the invitation and this sends it, the first time or again. The email names the salon and the owner who sent it, in the language the person uses in the app, or in both when they have never used it. When it cannot be sent the answer is 503 `service_unavailable`, the invitation stays and `invitationSentAt` does not change. Refused with `validation_failed` on `memberId` when the person already joined (`joined`) or was removed (`removed`).
+         */
+        post: operations["sendInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -553,7 +573,7 @@ export interface paths {
         };
         /**
          * Finds households by name, contact, phone, email or pet.
-         * @description Households that were merged into another are left out. Archived households are included, each with its `archivedAt`. A groomer may read only the households of pets on their own assignments, and sees only those pets in them.
+         * @description Households that were merged into another are left out. Archived households are included, each with its `archivedAt`. Accents do not count in names: "munoz" finds "Muñoz". A groomer may read only the households of pets on their own assignments, and sees only those pets in them.
          */
         get: operations["listCustomers"];
         put?: never;
@@ -679,7 +699,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Lists what a household has signed.
+         * @description Newest first, on any version of an agreement. Signatures recorded for a household that was merged into this one are included. `versionNumber` beside the agreement's current version says whether the text in force is the one that was signed.
+         */
+        get: operations["listCustomerSignatures"];
         put?: never;
         /**
          * Records a customer's signature on an agreement.
@@ -861,7 +885,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Lists the photos of a pet, from any visit or none.
+         * @description Newest first. A groomer is limited to pets on their own assignments.
+         */
+        get: operations["listPetPhotos"];
         put?: never;
         /**
          * Adds a photo of a pet from a finished upload.
@@ -963,7 +991,7 @@ export interface paths {
         };
         /**
          * Gives a short-lived address to view one document.
-         * @description The address works for five minutes and needs nothing else to fetch the file.
+         * @description The address works for five minutes and needs nothing else to fetch the file. A groomer is limited to pets on their own assignments.
          */
         get: operations["getDocumentUrl"];
         put?: never;
@@ -1659,6 +1687,7 @@ export interface components {
             /** @description Large and extra-large dogs take two places against the limits. */
             largeDogsCountDouble: boolean;
             commissionAfterDiscounts: boolean;
+            /** @description Stored and not used: every tip goes to the groomer of the pet. The apps do not show it. */
             tipsGoToGroomer: boolean;
             requiresVaccinationRecord: boolean;
             /** @description Past this many no-shows a household needs a deposit or manual approval. */
@@ -1764,10 +1793,14 @@ export interface components {
             archived?: boolean;
         };
         ReplaceDropOffWindowsBody: {
+            /** @description Raised by one on every change. An edit sends the version it read; an older one is refused with `version_conflict`. */
+            version: number;
             /** @description The full list. A window that is not sent is removed. */
             windows: components["schemas"]["DropOffWindow"][];
         };
         ReplaceLocationHoursBody: {
+            /** @description Raised by one on every change. An edit sends the version it read; an older one is refused with `version_conflict`. */
+            version: number;
             /** @description The full week. A weekday that is not sent becomes a closed day. Two entries for the same weekday are refused. */
             hours: components["schemas"]["LocationHours"][];
         };
@@ -1783,6 +1816,11 @@ export interface components {
             maxPetsAtOnce: number | null;
             /** @description Commission in hundredths of a percent: 4000 is 40%. */
             commissionBps: number | null;
+            /**
+             * Format: date-time
+             * @description When the invitation was last emailed with `sendInvitation`. Null when no email has gone out.
+             */
+            invitationSentAt: string | null;
             /** Format: date-time */
             acceptedAt: string | null;
             /** Format: date-time */
@@ -1847,10 +1885,14 @@ export interface components {
             commissionBps?: number | null;
         };
         ReplaceMemberShiftsBody: {
+            /** @description Raised by one on every change. An edit sends the version it read; an older one is refused with `version_conflict`. */
+            version: number;
             /** @description The full week. A shift that is not sent is removed. */
             shifts: components["schemas"]["Shift"][];
         };
         ReplaceMemberServicesBody: {
+            /** @description Raised by one on every change. An edit sends the version it read; an older one is refused with `version_conflict`. */
+            version: number;
             /** @description The full list of services this person performs. */
             serviceIds: string[];
         };
@@ -2224,6 +2266,11 @@ export interface components {
             /** Format: uuid */
             petId?: string;
         };
+        AgreementSignaturePage: {
+            items: components["schemas"]["AgreementSignature"][];
+            /** @description Send as `cursor` to read the next page. Null on the last page. */
+            nextCursor: string | null;
+        };
         AgreementSignature: {
             /** Format: uuid */
             id: string;
@@ -2515,6 +2562,11 @@ export interface components {
             writtenAt: string;
             /** Format: uuid */
             appointmentId?: string;
+        };
+        PhotoPage: {
+            items: components["schemas"]["Photo"][];
+            /** @description Send as `cursor` to read the next page. Null on the last page. */
+            nextCursor: string | null;
         };
         AddPhotoBody: {
             /** Format: uuid */
@@ -3984,7 +4036,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The change cannot be applied as sent. Code: `idempotency_key_reused`. */
+            /** @description The change cannot be applied as sent. Codes: `version_conflict`, `idempotency_key_reused`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4060,7 +4112,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The change cannot be applied as sent. Code: `idempotency_key_reused`. */
+            /** @description The change cannot be applied as sent. Codes: `version_conflict`, `idempotency_key_reused`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4178,6 +4230,87 @@ export interface operations {
             };
             /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sendInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A new UUID for each change the app makes. Sending the same key again returns the stored answer instead of repeating the change, so a retry is always safe. The same key with a different request is refused with `idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member, with the time the invitation went out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The change cannot be applied as sent. Code: `idempotency_key_reused`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests. Code: `rate_limited`. `Retry-After` says how long to wait. One email address is written to at most 3 times an hour, and one owner sends at most 20 invitations an hour. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4451,7 +4584,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The change cannot be applied as sent. Code: `idempotency_key_reused`. */
+            /** @description The change cannot be applied as sent. Codes: `version_conflict`, `idempotency_key_reused`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4527,7 +4660,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The change cannot be applied as sent. Code: `idempotency_key_reused`. */
+            /** @description The change cannot be applied as sent. Codes: `version_conflict`, `idempotency_key_reused`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5947,6 +6080,70 @@ export interface operations {
             };
         };
     };
+    listCustomerSignatures: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of signatures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementSignaturePage"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `forbidden`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     signAgreement: {
         parameters: {
             query?: never;
@@ -6705,6 +6902,70 @@ export interface operations {
             };
             /** @description The change cannot be applied as sent. Code: `idempotency_key_reused`. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listPetPhotos: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+                petId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of photos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoPage"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `forbidden`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

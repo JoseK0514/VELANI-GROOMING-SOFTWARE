@@ -86,6 +86,8 @@ export interface Operation {
   access?: "open";
   /** A change that needs no idempotency key because repeating it is harmless. */
   keyless?: boolean;
+  /** The limit on how often it may be called, for an operation that answers 429. */
+  limited?: string;
   /** Reasons for a 401 on an open operation. */
   unauthorized?: ProblemCode[];
   /** Path fields besides the business. */
@@ -170,6 +172,12 @@ export function createApi(registry: OpenAPIRegistry): Api {
       errors[429] = {
         description:
           "Too many requests for this email or from this device. Code: `rate_limited`. `Retry-After` says how long to wait.",
+        content: problemContent,
+      };
+    }
+    if (operation.limited) {
+      errors[429] = {
+        description: `Too many requests. Code: \`rate_limited\`. \`Retry-After\` says how long to wait. ${operation.limited}`,
         content: problemContent,
       };
     }

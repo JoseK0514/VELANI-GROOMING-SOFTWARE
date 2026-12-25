@@ -131,6 +131,10 @@ export const agreementSignatureSchema = z
   })
   .openapi("AgreementSignature");
 
+export const agreementSignaturePageSchema = pageOf("AgreementSignaturePage", agreementSignatureSchema);
+
+export const listCustomerSignaturesQuerySchema = z.object(pageQuery);
+
 export const signAgreementBodySchema = z
   .object({
     id: idSchema,

@@ -29,7 +29,9 @@ export const businessSchema = z
       description: "Large and extra-large dogs take two places against the limits.",
     }),
     commissionAfterDiscounts: z.boolean(),
-    tipsGoToGroomer: z.boolean(),
+    tipsGoToGroomer: z.boolean().openapi({
+      description: "Stored and not used: every tip goes to the groomer of the pet. The apps do not show it.",
+    }),
     requiresVaccinationRecord: z.boolean(),
     noShowLimit: noShowLimitSchema.nullable(),
     version: versionSchema,
@@ -132,6 +134,7 @@ export const updateLocationBodySchema = z
 
 export const replaceDropOffWindowsBodySchema = z
   .object({
+    version: versionSchema,
     windows: z.array(dropOffWindowSchema).openapi({
       description: "The full list. A window that is not sent is removed.",
     }),
@@ -140,6 +143,7 @@ export const replaceDropOffWindowsBodySchema = z
 
 export const replaceLocationHoursBodySchema = z
   .object({
+    version: versionSchema,
     hours: z.array(locationHoursSchema).max(7).openapi({
       description:
         "The full week. A weekday that is not sent becomes a closed day. Two entries for the same weekday are refused.",

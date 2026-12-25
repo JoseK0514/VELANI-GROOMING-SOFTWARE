@@ -1,8 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import {
   addPhotoBodySchema,
   createDocumentBodySchema,
   createUploadBodySchema,
+  listCustomerSignaturesQuerySchema,
+  listPetPhotosQuerySchema,
   reviewDocumentBodySchema,
   signAgreementBodySchema,
 } from "@/contract/schemas";
@@ -10,6 +12,7 @@ import type { Transaction } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { type FilePurpose, fileKey, looksLike, opening, readAddress, uploadAddress } from "@/server/files/storage";
 import { shownPhoto, shownSignature } from "./appointments";
+import { exactMoment, momentCursor, readMomentCursor } from "./paging";
 import { openCustomer, petFor, salonToday, shownDocument } from "./pets";
 import { invalid, notFound, salonRoute, taken } from "./scope";
 import { clockNow, noLater } from "./zone";
@@ -139,12 +142,13 @@ export const reviewDocument = salonRoute(
   },
 );
 
-export const getDocumentUrl = salonRoute("getDocumentUrl", { ids: ["documentId"] }, async ({ tx, businessId, ids }) => {
+export const getDocumentUrl = salonRoute("getDocumentUrl", { ids: ["documentId"] }, async ({ tx, businessId, caller, ids }) => {
   const [document] = await tx
-    .select({ fileKey: s.documents.fileKey })
+    .select({ petId: s.documents.petId, fileKey: s.documents.fileKey })
     .from(s.documents)
     .where(oneDocument(businessId, ids.documentId));
   if (!document) throw notFound();
+  await petFor(tx, businessId, caller, document.petId);
   return address(document.fileKey);
 });
 
@@ -228,6 +232,56 @@ export const signAgreement = salonRoute(
   },
 );
 
+/** Signatures stay on the household they were given for, so those of the households merged into this one count too. */
+export const listCustomerSignatures = salonRoute(
+  "listCustomerSignatures",
+  { ids: ["customerId"], query: listCustomerSignaturesQuerySchema },
+  async ({ tx, businessId, ids, query }) => {
+    const [customer] = await tx
+      .select({ id: s.customers.id })
+      .from(s.customers)
+      .where(and(eq(s.customers.businessId, businessId), eq(s.customers.id, ids.customerId)));
+    if (!customer) throw notFound();
+    const after = query.cursor ? readMomentCursor(query.cursor) : undefined;
+    const rows = await tx
+      .select({
+        signature: s.agreementSignatures,
+        agreementId: s.agreementVersions.agreementId,
+        number: s.agreementVersions.number,
+        exact: exactMoment(s.agreementSignatures.signedAt),
+      })
+      .from(s.agreementSignatures)
+      .innerJoin(
+        s.agreementVersions,
+        and(
+          eq(s.agreementVersions.businessId, s.agreementSignatures.businessId),
+          eq(s.agreementVersions.id, s.agreementSignatures.agreementVersionId),
+        ),
+      )
+      .innerJoin(
+        s.customers,
+        and(eq(s.customers.businessId, s.agreementSignatures.businessId), eq(s.customers.id, s.agreementSignatures.customerId)),
+      )
+      .where(
+        and(
+          eq(s.agreementSignatures.businessId, businessId),
+          or(eq(s.customers.id, customer.id), eq(s.customers.mergedIntoId, customer.id)),
+          after
+            ? sql`(${s.agreementSignatures.signedAt}, ${s.agreementSignatures.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(s.agreementSignatures.signedAt), desc(s.agreementSignatures.id))
+      .limit(query.limit + 1);
+    const page = rows.slice(0, query.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => shownSignature(row.signature, row.agreementId, row.number)),
+      nextCursor: rows.length > query.limit && last ? momentCursor(last.exact, last.signature.id) : null,
+    };
+  },
+);
+
 export const getSignatureUrl = salonRoute("getSignatureUrl", { ids: ["signatureId"] }, async ({ tx, businessId, ids }) => {
   const [signature] = await tx
     .select({ fileKey: s.agreementSignatures.fileKey })
@@ -279,6 +333,33 @@ export const addPhoto = salonRoute(
       .returning();
     await audit({ action: "photo_added", entity: "pet", entityId: pet.id, changes: { photoId: body.id, kind: body.kind } });
     return shownPhoto(row!);
+  },
+);
+
+export const listPetPhotos = salonRoute(
+  "listPetPhotos",
+  { ids: ["petId"], query: listPetPhotosQuerySchema },
+  async ({ tx, businessId, caller, ids, query }) => {
+    const pet = await petFor(tx, businessId, caller, ids.petId);
+    const after = query.cursor ? readMomentCursor(query.cursor) : undefined;
+    const rows = await tx
+      .select({ photo: s.photos, exact: exactMoment(s.photos.takenAt) })
+      .from(s.photos)
+      .where(
+        and(
+          eq(s.photos.businessId, businessId),
+          eq(s.photos.petId, pet.id),
+          after ? sql`(${s.photos.takenAt}, ${s.photos.id}) < (${after.at}::timestamptz, ${after.id}::uuid)` : undefined,
+        ),
+      )
+      .orderBy(desc(s.photos.takenAt), desc(s.photos.id))
+      .limit(query.limit + 1);
+    const page = rows.slice(0, query.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => shownPhoto(row.photo)),
+      nextCursor: rows.length > query.limit && last ? momentCursor(last.exact, last.photo.id) : null,
+    };
   },
 );
 

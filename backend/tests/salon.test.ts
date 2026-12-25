@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as requestCode } from "@/app/api/v1/auth/codes/route";
 import { POST as signIn } from "@/app/api/v1/auth/sessions/route";
 import * as salonRoutes from "@/app/api/v1/businesses/[businessId]/route";
@@ -11,6 +11,7 @@ import * as windowRoutes from "@/app/api/v1/businesses/[businessId]/locations/[l
 import * as hoursRoutes from "@/app/api/v1/businesses/[businessId]/locations/[locationId]/hours/route";
 import * as membersRoutes from "@/app/api/v1/businesses/[businessId]/members/route";
 import * as memberRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/route";
+import * as invitationRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/invitation/route";
 import * as removeRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/remove/route";
 import * as servicesRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/services/route";
 import * as shiftsRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/shifts/route";
@@ -36,13 +37,28 @@ import { call, type CallOptions, refusal } from "./fixtures/http";
 import { type Attempt, contract, describeRoles, peopleMaker, type Person, type Role } from "./fixtures/roles";
 import { type Salon, seedSalon } from "./fixtures/salon";
 
-const sent = vi.hoisted(() => [] as { code: string }[]);
-vi.mock("@/server/auth/mailer", () => ({
-  requireSender: () => undefined,
+const sent = vi.hoisted(() => {
+  process.env.RESEND_API_KEY = "made-up";
+  process.env.SIGN_IN_EMAIL_FROM = "VELANI <local@example.test>";
+  process.env.WEB_APP_URL = "https://app.example.test";
+  return [] as { code: string }[];
+});
+vi.mock("@/server/auth/mailer", async (original) => ({
+  ...(await original<typeof import("@/server/auth/mailer")>()),
   sendSignInCode: vi.fn(async (_to: string, code: string) => {
     sent.push({ code });
   }),
 }));
+
+/** What reached the mail service, in memory. Nothing leaves this machine: any other address fails the test. */
+const mail: { from: string; to: string; subject: string; text: string; html: string }[] = [];
+let mailAnswers = 200;
+vi.stubGlobal("fetch", async (input: string, init: { body: string }) => {
+  expect(input).toBe("https://api.resend.com/emails");
+  if (mailAnswers !== 200) return new Response("{}", { status: mailAnswers });
+  mail.push(JSON.parse(init.body));
+  return new Response('{"id":"local"}');
+});
 
 const owner = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
 
@@ -76,6 +92,10 @@ async function currentBusiness() {
 async function member(id: string) {
   const response = await at(memberRoutes.GET, "GET", `/members/${id}`, asOwner({ params: { memberId: id } }));
   return memberSchema.parse(await response.json());
+}
+/** The version of a location or a member, as an app that just read it would have it. */
+async function versionOf(table: "locations" | "memberships", id: string): Promise<number> {
+  return (await owner.query(`SELECT version FROM ${table} WHERE id = $1`, [id.toLowerCase()])).rows[0].version;
 }
 async function auditCount(entity?: string): Promise<number> {
   const { rows } = await owner.query(
@@ -142,10 +162,7 @@ const attempts: Attempt[] = [
     operationId: "updateLocation",
     handler: locationRoutes.PATCH,
     method: "PATCH",
-    request: async () => {
-      const { rows } = await owner.query("SELECT version FROM locations WHERE id = $1", [salon.location]);
-      return { ...location(), body: { version: rows[0].version, phone: "+17875550199" } };
-    },
+    request: async () => ({ ...location(), body: { version: await versionOf("locations", salon.location), phone: "+17875550199" } }),
   },
   {
     operationId: "replaceDropOffWindows",
@@ -154,7 +171,10 @@ const attempts: Attempt[] = [
     request: async () => ({
       path: `${location().path}/drop-off-windows`,
       params: location().params,
-      body: { windows: [{ id: randomUUID(), opensAt: "08:00", closesAt: "09:30" }] },
+      body: {
+        version: await versionOf("locations", salon.location),
+        windows: [{ id: randomUUID(), opensAt: "08:00", closesAt: "09:30" }],
+      },
     }),
   },
   {
@@ -164,11 +184,21 @@ const attempts: Attempt[] = [
     request: async () => ({
       path: `${location().path}/hours`,
       params: location().params,
-      body: { hours: [{ weekday: 1, opensAt: "08:00", closesAt: "17:00" }] },
+      body: { version: await versionOf("locations", salon.location), hours: [{ weekday: 1, opensAt: "08:00", closesAt: "17:00" }] },
     }),
   },
   { operationId: "listMembers", handler: membersRoutes.GET, method: "GET", request: async () => ({ path: "/members" }) },
   { operationId: "inviteMember", handler: membersRoutes.POST, method: "POST", request: async () => ({ path: "/members", body: invitation() }) },
+  {
+    operationId: "sendInvitation",
+    handler: invitationRoutes.POST,
+    method: "POST",
+    request: async () => {
+      const added = invitation();
+      expect((await invite(added)).status).toBe(201);
+      return { path: `/members/${added.id}/invitation`, params: { memberId: added.id } };
+    },
+  },
   {
     operationId: "getMember",
     handler: memberRoutes.GET,
@@ -202,14 +232,21 @@ const attempts: Attempt[] = [
     request: async () => ({
       path: `${groomer().path}/shifts`,
       params: groomer().params,
-      body: { shifts: [{ id: randomUUID(), locationId: salon.location, weekday: 2, startsAt: "09:00", endsAt: "15:00" }] },
+      body: {
+        version: await versionOf("memberships", salon.groomer),
+        shifts: [{ id: randomUUID(), locationId: salon.location, weekday: 2, startsAt: "09:00", endsAt: "15:00" }],
+      },
     }),
   },
   {
     operationId: "replaceMemberServices",
     handler: servicesRoutes.PUT,
     method: "PUT",
-    request: async () => ({ path: `${groomer().path}/services`, params: groomer().params, body: { serviceIds: [salon.bath] } }),
+    request: async () => ({
+      path: `${groomer().path}/services`,
+      params: groomer().params,
+      body: { version: await versionOf("memberships", salon.groomer), serviceIds: [salon.bath] },
+    }),
   },
   {
     operationId: "listTimeOff",
@@ -363,7 +400,7 @@ describe("every change", () => {
     );
   });
 
-  it("lets a person's details, shifts and services be saved at the same moment", async () => {
+  it("keeps the first of three people who save the same member at the same moment, and tells the others", async () => {
     const added = invitation();
     await invite(added);
     const target = { params: { memberId: added.id } };
@@ -373,11 +410,13 @@ describe("every change", () => {
         at(memberRoutes.PATCH, "PATCH", `/members/${added.id}`, asOwner({ ...target, body: { version, maxPetsPerDay: round + 2 } })),
         at(shiftsRoutes.PUT, "PUT", `/members/${added.id}/shifts`, asOwner({
           ...target,
-          body: { shifts: [{ id: randomUUID(), locationId: salon.location, weekday: round, startsAt: "09:00", endsAt: "17:00" }] },
+          body: { version, shifts: [{ id: randomUUID(), locationId: salon.location, weekday: round, startsAt: "09:00", endsAt: "17:00" }] },
         })),
-        at(servicesRoutes.PUT, "PUT", `/members/${added.id}/services`, asOwner({ ...target, body: { serviceIds: [salon.bath] } })),
+        at(servicesRoutes.PUT, "PUT", `/members/${added.id}/services`, asOwner({ ...target, body: { version, serviceIds: [salon.bath] } })),
       ]);
-      expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
+      expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409, 409]);
+      for (const answer of answers) if (answer.status === 409) await refusal(answer, 409, "version_conflict");
+      expect((await member(added.id)).version).toBe(version + 1);
     }
   });
 
@@ -386,14 +425,14 @@ describe("every change", () => {
     await invite({ ...added, id: added.id.toUpperCase() });
     const upper = added.id.toUpperCase();
     const shift = { id: randomUUID().toUpperCase(), locationId: salon.location.toUpperCase(), weekday: 4, startsAt: "09:00", endsAt: "17:00" };
-    const shifts = await at(shiftsRoutes.PUT, "PUT", `/members/${upper}/shifts`, asOwner({ params: { memberId: upper }, body: { shifts: [shift] } }));
+    const shifts = await at(shiftsRoutes.PUT, "PUT", `/members/${upper}/shifts`, asOwner({ params: { memberId: upper }, body: { version: 1, shifts: [shift] } }));
     expect(memberSchema.parse(await shifts.json()).shifts).toEqual([
       { ...shift, id: shift.id.toLowerCase(), locationId: salon.location },
     ]);
     const twice = await refusal(
       await at(shiftsRoutes.PUT, "PUT", `/members/${upper}/shifts`, asOwner({
         params: { memberId: upper },
-        body: { shifts: [shift, { ...shift, id: shift.id.toLowerCase() }] },
+        body: { version: 2, shifts: [shift, { ...shift, id: shift.id.toLowerCase() }] },
       })),
       422,
       "validation_failed",
@@ -401,7 +440,7 @@ describe("every change", () => {
     expect(twice.fields).toEqual([{ path: "shifts.1.id", code: "taken" }]);
     const services = await at(servicesRoutes.PUT, "PUT", `/members/${upper}/services`, asOwner({
       params: { memberId: upper },
-      body: { serviceIds: [salon.bath.toUpperCase()] },
+      body: { version: 2, serviceIds: [salon.bath.toUpperCase()] },
     }));
     expect(memberSchema.parse(await services.json()).serviceIds).toEqual([salon.bath]);
     const key = randomUUID();
@@ -456,7 +495,7 @@ describe("every change", () => {
     await refusal(
       await at(windowRoutes.PUT, "PUT", `/locations/${salon.location}/drop-off-windows`, asOwner({
         params: { locationId: salon.location },
-        body: { windows },
+        body: { version: await versionOf("locations", salon.location), windows },
       })),
       422,
       "validation_failed",
@@ -587,6 +626,17 @@ describe("locations", () => {
   const edit = (id: string, body: Record<string, unknown>) =>
     at(locationRoutes.PATCH, "PATCH", `/locations/${id}`, asOwner({ params: { locationId: id }, body }));
 
+  const putWindows = async (id: string, windows: unknown[], version?: number) =>
+    at(windowRoutes.PUT, "PUT", `/locations/${id}/drop-off-windows`, asOwner({
+      params: { locationId: id },
+      body: { version: version ?? (await versionOf("locations", id)), windows },
+    }));
+  const putHours = async (id: string, hours: unknown[], version?: number) =>
+    at(hoursRoutes.PUT, "PUT", `/locations/${id}/hours`, asOwner({
+      params: { locationId: id },
+      body: { version: version ?? (await versionOf("locations", id)), hours },
+    }));
+
   it("adds a location, and lists it with its windows and hours", async () => {
     const added = await fresh();
     expect(added).toMatchObject({ name: "Condado", archivedAt: null, version: 1, dropOffWindows: [], hours: [] });
@@ -622,8 +672,8 @@ describe("locations", () => {
 
   it("replaces the drop-off windows with the list it is sent", async () => {
     const added = await fresh();
-    const put = (windows: unknown[]) =>
-      at(windowRoutes.PUT, "PUT", `/locations/${added.id}/drop-off-windows`, asOwner({ params: { locationId: added.id }, body: { windows } }));
+    await putHours(added.id, [{ weekday: 1, opensAt: "07:00", closesAt: "18:00" }]);
+    const put = (windows: unknown[]) => putWindows(added.id, windows);
     const [early, late] = [
       { id: randomUUID(), opensAt: "07:30", closesAt: "09:00" },
       { id: randomUUID(), opensAt: "12:00", closesAt: "13:00" },
@@ -640,8 +690,7 @@ describe("locations", () => {
 
   it("replaces the weekly hours, one entry for each weekday at most", async () => {
     const added = await fresh();
-    const put = (hours: unknown[]) =>
-      at(hoursRoutes.PUT, "PUT", `/locations/${added.id}/hours`, asOwner({ params: { locationId: added.id }, body: { hours } }));
+    const put = (hours: unknown[]) => putHours(added.id, hours);
     const week = [
       { weekday: 5, opensAt: "09:00", closesAt: "18:00" },
       { weekday: 2, opensAt: "08:00", closesAt: "17:00" },
@@ -650,6 +699,42 @@ describe("locations", () => {
     expect(locationSchema.parse(await (await put([])).json()).hours).toEqual([]);
     const twice = await refusal(await put([week[0], week[0]]), 422, "validation_failed");
     expect(twice.fields).toEqual([{ path: "hours.1.weekday", code: "taken" }]);
+  });
+
+  it("refuses hours and windows saved over somebody else's change", async () => {
+    const added = await fresh();
+    const monday = [{ weekday: 1, opensAt: "08:00", closesAt: "17:00" }];
+    const first = locationSchema.parse(await (await putHours(added.id, monday, added.version)).json());
+    expect(first.version).toBe(added.version + 1);
+    await refusal(await putHours(added.id, [], added.version), 409, "version_conflict");
+    await refusal(await putWindows(added.id, [], added.version), 409, "version_conflict");
+    const window = { id: randomUUID(), opensAt: "08:00", closesAt: "10:00" };
+    const second = locationSchema.parse(await (await putWindows(added.id, [window], first.version)).json());
+    expect(second).toMatchObject({ version: first.version + 1, hours: monday, dropOffWindows: [window] });
+    await refusal(await edit(added.id, { version: first.version, name: "Stale" }), 409, "version_conflict");
+  });
+
+  it("refuses a window that fits inside no day's hours, and names it", async () => {
+    const added = await fresh();
+    const window = (opensAt: string, closesAt: string) => ({ id: randomUUID(), opensAt, closesAt });
+    const outside = async (windows: unknown[], index: number) => {
+      const answer = await refusal(await putWindows(added.id, windows), 422, "validation_failed");
+      expect(answer.fields).toEqual([{ path: `windows.${index}`, code: "outside_hours" }]);
+    };
+    // Without hours the location is always closed.
+    await outside([window("08:00", "10:00")], 0);
+    await putHours(added.id, [
+      { weekday: 1, opensAt: "08:00", closesAt: "17:00" },
+      { weekday: 6, opensAt: "09:00", closesAt: "13:00" },
+    ]);
+    await outside([window("08:00", "10:00"), window("16:00", "18:00")], 1);
+    await outside([window("07:30", "09:00")], 0);
+    // From opening to closing, and one that fits Monday and not Saturday.
+    const fine = [window("08:00", "17:00"), window("14:00", "16:00")];
+    expect((await putWindows(added.id, fine)).status).toBe(200);
+    // Shorter hours are taken, and the windows wait for the owner instead of being deleted.
+    const shorter = locationSchema.parse(await (await putHours(added.id, [{ weekday: 6, opensAt: "09:00", closesAt: "13:00" }])).json());
+    expect(shorter.dropOffWindows).toEqual(fine);
   });
 
   it("does not find a location of another salon", async () => {
@@ -840,8 +925,11 @@ describe("staff", () => {
   it("replaces a person's weekly shifts", async () => {
     const added = invitation();
     await invite(added);
-    const put = (shifts: unknown[]) =>
-      at(shiftsRoutes.PUT, "PUT", `/members/${added.id}/shifts`, asOwner({ params: { memberId: added.id }, body: { shifts } }));
+    const put = async (shifts: unknown[], version?: number) =>
+      at(shiftsRoutes.PUT, "PUT", `/members/${added.id}/shifts`, asOwner({
+        params: { memberId: added.id },
+        body: { version: version ?? (await versionOf("memberships", added.id)), shifts },
+      }));
     const shift = (extra: Record<string, unknown> = {}) => ({
       id: randomUUID(),
       locationId: salon.location,
@@ -861,19 +949,117 @@ describe("staff", () => {
     expect(stolen.fields).toEqual([{ path: "shifts.0.id", code: "taken" }]);
     const backwards = await refusal(await put([shift({ endsAt: "07:00" })]), 422, "validation_failed");
     expect(backwards.fields).toEqual([{ path: "shifts.0.endsAt", code: "invalid" }]);
+    await refusal(await put([], 1), 409, "version_conflict");
     expect((await member(added.id)).shifts).toEqual([monday]);
   });
 
   it("sets which services a person performs, from this salon's services only", async () => {
     const added = invitation();
     await invite(added);
-    const put = (serviceIds: string[]) =>
-      at(servicesRoutes.PUT, "PUT", `/members/${added.id}/services`, asOwner({ params: { memberId: added.id }, body: { serviceIds } }));
+    const put = async (serviceIds: string[], version?: number) =>
+      at(servicesRoutes.PUT, "PUT", `/members/${added.id}/services`, asOwner({
+        params: { memberId: added.id },
+        body: { version: version ?? (await versionOf("memberships", added.id)), serviceIds },
+      }));
     const both = memberSchema.parse(await (await put([salon.nails, salon.bath, salon.bath])).json()).serviceIds;
     expect(both.sort()).toEqual([salon.bath, salon.nails].sort());
     expect(memberSchema.parse(await (await put([])).json()).serviceIds).toEqual([]);
     const foreign = await refusal(await put([salon.bath, other.bath]), 422, "validation_failed");
     expect(foreign.fields).toEqual([{ path: "serviceIds.1", code: "invalid" }]);
+    await refusal(await put([salon.bath], 1), 409, "version_conflict");
+  });
+});
+
+describe("emailing an invitation", () => {
+  const send = (id: string, options: Options = {}) =>
+    at(invitationRoutes.POST, "POST", `/members/${id}/invitation`, asOwner({ params: { memberId: id }, ...options }));
+  const invited = async (extra: Record<string, unknown> = {}) => {
+    const body = invitation(extra);
+    expect((await invite(body)).status).toBe(201);
+    return body;
+  };
+  beforeEach(async () => {
+    mail.length = 0;
+    mailAnswers = 200;
+    await owner.query("TRUNCATE sign_in.throttle");
+  });
+
+  it("writes in both languages to someone new, with the salon, the owner and where to answer", async () => {
+    const body = await invited();
+    expect(mail).toEqual([]);
+    expect((await member(body.id)).invitationSentAt).toBeNull();
+    const sentTo = memberSchema.parse(await (await send(body.id)).json());
+    expect(sentTo.invitationSentAt).not.toBeNull();
+    expect(mail).toHaveLength(1);
+    const { name } = await currentBusiness();
+    expect(mail[0]).toMatchObject({
+      from: "VELANI <local@example.test>",
+      to: body.email,
+      subject: `${name} invited you to VELANI / le invitó a VELANI`,
+    });
+    for (const text of [mail[0]!.text, mail[0]!.html]) {
+      expect(text).toContain(`Test owner invited you to work at ${name}`);
+      expect(text).toContain(`Test owner le invitó a trabajar en ${name}`);
+      expect(text).toContain(people.owner.email);
+      expect(text).toContain("https://app.example.test");
+    }
+  });
+
+  it("writes in the language the person already uses, and only in that one", async () => {
+    const known = await signedInPerson();
+    await owner.query("UPDATE users SET language = 'es' WHERE id = $1", [known.userId]);
+    const body = await invited({ email: known.email.toUpperCase() });
+    expect((await send(body.id)).status).toBe(200);
+    expect(mail[0]!.subject).toBe(`${(await currentBusiness()).name} le invitó a VELANI`);
+    expect(mail[0]!.text).not.toContain("invited you");
+  });
+
+  it("keeps the invitation when the email fails, and sends it on the next try", async () => {
+    const body = await invited();
+    mailAnswers = 500;
+    const key = randomUUID();
+    await refusal(await send(body.id, { key }), 503, "service_unavailable");
+    expect(await member(body.id)).toMatchObject({ status: "invited", invitationSentAt: null });
+    mailAnswers = 200;
+    expect((await send(body.id, { key })).status).toBe(200);
+    // The same request again is answered from its record. A new one sends again.
+    expect((await send(body.id, { key })).status).toBe(200);
+    expect(mail).toHaveLength(1);
+    expect((await send(body.id)).status).toBe(200);
+    expect(mail).toHaveLength(2);
+  });
+
+  it("writes to one email three times an hour at most", async () => {
+    const body = await invited();
+    for (let sends = 0; sends < 3; sends++) expect((await send(body.id)).status).toBe(200);
+    const refused = await send(body.id);
+    await refusal(refused, 429, "rate_limited");
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(3500);
+    expect(mail).toHaveLength(3);
+  });
+
+  it("sends nothing to someone who joined, was removed or belongs to another salon", async () => {
+    const joined = await refusal(await send(people.groomer.memberId), 422, "validation_failed");
+    expect(joined.fields).toEqual([{ path: "memberId", code: "joined" }]);
+    const gone = await invited();
+    await at(removeRoutes.POST, "POST", `/members/${gone.id}/remove`, asOwner({ params: { memberId: gone.id } }));
+    const removed = await refusal(await send(gone.id), 422, "validation_failed");
+    expect(removed.fields).toEqual([{ path: "memberId", code: "removed" }]);
+    await refusal(await send(other.groomer), 404, "not_found");
+    expect(mail).toEqual([]);
+  });
+
+  it("cannot be made to carry a link or markup in a salon's name", async () => {
+    const { version, name } = await currentBusiness();
+    const rename = (to: string, from: number) => at(salonRoutes.PATCH, "PATCH", "", asOwner({ body: { version: from, name: to } }));
+    await rename('<a href="https://evil.example">Prize</a>\nwww.evil.example', version);
+    const body = await invited();
+    expect((await send(body.id)).status).toBe(200);
+    await rename(name, version + 1);
+    const { subject, text, html } = mail[0]!;
+    expect(subject).not.toContain("\n");
+    for (const part of [subject, text, html]) expect(part).not.toContain("evil.example");
+    expect(html).not.toContain("<a href=\"https://evil");
   });
 });
 

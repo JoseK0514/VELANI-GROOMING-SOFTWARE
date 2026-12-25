@@ -626,6 +626,28 @@ describe("finding households", () => {
     expect((await find("?search=zorrilla", { token: outsider.token, business: other.business })).items).toEqual([]);
   });
 
+  it("finds a name with accents by a search without them, and the other way round", async () => {
+    const id = randomUUID();
+    await owner.query("INSERT INTO customers (business_id, id, name) VALUES ($1, $2, 'Hogar Ibáñez')", [salon.business, id]);
+    await owner.query(
+      `INSERT INTO customer_contacts (business_id, id, customer_id, name, email, language, is_primary)
+       VALUES ($1, gen_random_uuid(), $2, 'María Güemes Muñoz', 'jose@tilde.example', 'es', true)`,
+      [salon.business, id],
+    );
+    // The ñ of the pet is an n and a separate mark, the way some keyboards send it.
+    await owner.query("INSERT INTO pets (business_id, customer_id, name, species, size) VALUES ($1, $2, $3, 'dog', 'small')", [
+      salon.business,
+      id,
+      "Pin\u0303a Colá",
+    ]);
+    for (const search of ["ibanez", "IBÁÑEZ", "maria guemes", "María", "munoz", "Muñoz", "pina cola", "piña", "jose@tilde"]) {
+      const page = await find(`?search=${encodeURIComponent(search)}`);
+      expect([search, page.items.map((item) => item.id)]).toEqual([search, expect.arrayContaining([id])]);
+    }
+    expect((await find("?search=ibanes")).items).toEqual([]);
+    expect((await find("?search=ibanez", { token: outsider.token, business: other.business })).items).toEqual([]);
+  });
+
   it("lists by name whatever the letter case, one page after another, each household once", async () => {
     for (const name of ["Paging b", "paging A", "PAGING d", "Paging c", "paging e"]) await addCustomer({ name });
     const names: string[] = [];

@@ -73,7 +73,7 @@ export function registerBusinessPaths({ op }: Api): void {
     tag: "business",
     summary: "Sets the drop-off windows a location offers.",
     description:
-      "Takes the full list. Appointments already booked keep the times they were booked with.",
+      "Takes the full list. Each window has to fit inside the hours of at least one weekday: otherwise `validation_failed` names the window, such as `windows.1`, with the code `outside_hours`. A window that fits some days and not others is offered on the days it fits. Appointments already booked keep the times they were booked with.",
     roles: ownerOnly,
     params: ids("locationId"),
     body: replaceDropOffWindowsBodySchema,
@@ -87,7 +87,7 @@ export function registerBusinessPaths({ op }: Api): void {
     tag: "business",
     summary: "Sets the hours a location is open on each day of the week.",
     description:
-      "Takes the full week. Messages to customers quote the closing time of the day, and a pet still in the salon after closing is flagged on Today. Appointments already booked are not changed.",
+      "Takes the full week. Messages to customers quote the closing time of the day, and a pet still in the salon after closing is flagged on Today. Appointments already booked are not changed, even outside the new hours. Drop-off windows are kept too: one that no longer fits a day is not offered on it, and comes back when the hours do.",
     roles: ownerOnly,
     params: ids("locationId"),
     body: replaceLocationHoursBodySchema,
