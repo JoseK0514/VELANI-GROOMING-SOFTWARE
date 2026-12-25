@@ -1,4 +1,20 @@
 {
+  "%lld minutes": {
+    "one": "%lld minute",
+    "other": "%lld minutes"
+  },
+  "%lld months": {
+    "one": "%lld month",
+    "other": "%lld months"
+  },
+  "%lld years": {
+    "one": "%lld year",
+    "other": "%lld years"
+  },
+  "Every %lld weeks": {
+    "one": "Every week",
+    "other": "Every %lld weeks"
+  },
   "Try again in %lld minutes.": {
     "one": "Try again in %lld minute.",
     "other": "Try again in %lld minutes."

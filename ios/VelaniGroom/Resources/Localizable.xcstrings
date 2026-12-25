@@ -5,12 +5,32 @@
       "comment" : "Joins a status title to what it is about. Nothing to translate.",
       "shouldTranslate" : false
     },
+    "%@ MB" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ MB"
+          }
+        }
+      }
+    },
     "%@ changed this visit at %@. This screen shows where it stands now." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "A %2$@, %1$@ cambió esta visita. Esta pantalla muestra cómo está ahora."
+          }
+        }
+      }
+    },
+    "%@ comes to the salon again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vuelve al salón"
           }
         }
       }
@@ -25,12 +45,92 @@
         }
       }
     },
+    "%@ is a client now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya es cliente"
+          }
+        }
+      }
+    },
     "%@ is ready" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ para recoger"
+          }
+        }
+      }
+    },
+    "%@ is saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se guardó a %@"
+          }
+        }
+      }
+    },
+    "%@ is saved. Only the answers about messages and photos are left." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya se guardó. Solo faltan las respuestas sobre mensajes y fotos."
+          }
+        }
+      }
+    },
+    "%@ lb" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lb"
+          }
+        }
+      }
+    },
+    "%@ no longer comes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya no viene"
+          }
+        }
+      }
+    },
+    "%@ no longer comes?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%@ ya no viene?"
+          }
+        }
+      }
+    },
+    "%@ passed away" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ falleció"
+          }
+        }
+      }
+    },
+    "%@ passed away?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%@ falleció?"
           }
         }
       }
@@ -55,12 +155,232 @@
         }
       }
     },
+    "%@ was added" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se añadió a %@"
+          }
+        }
+      }
+    },
+    "%@ was removed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quitó a %@"
+          }
+        }
+      }
+    },
+    "%@ will no longer show before a groom." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” ya no aparecerá antes de un grooming."
+          }
+        }
+      }
+    },
+    "%lld minutes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutes"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minuto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld months" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld month"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld months"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld mes"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld meses"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld years" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld year"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld years"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld año"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld años"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "8 digits" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "8 dígitos"
+          }
+        }
+      }
+    },
+    "A birth date is today or earlier." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La fecha de nacimiento es hoy o antes."
+          }
+        }
+      }
+    },
+    "A client shows here once you have a visit with their pet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cliente aparece aquí cuando usted tiene una visita con su mascota."
+          }
+        }
+      }
+    },
+    "A file can hold up to 20 MB. Take a photo of it instead." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un archivo puede tener hasta 20 MB. Mejor tómele una foto."
+          }
+        }
+      }
+    },
+    "A photo belongs to a visit. The first one can be added once %@ checks in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada foto es de una visita. La primera se puede añadir cuando llegue %@."
+          }
+        }
+      }
+    },
+    "A photo of the certificate is enough." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basta con una foto del certificado."
+          }
+        }
+      }
+    },
+    "A photo or a PDF, up to 20 MB." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una foto o un PDF, hasta 20 MB."
+          }
+        }
+      }
+    },
+    "A photo, up to 20 MB." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una foto, hasta 20 MB."
           }
         }
       }
@@ -85,12 +405,52 @@
         }
       }
     },
+    "A saved note cannot be changed or erased." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una nota guardada no se puede cambiar ni borrar."
+          }
+        }
+      }
+    },
+    "About %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos de %@"
+          }
+        }
+      }
+    },
     "Accept %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aceptar %@"
+          }
+        }
+      }
+    },
+    "Accept the document" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptar el documento"
+          }
+        }
+      }
+    },
+    "Accepted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptado"
           }
         }
       }
@@ -105,6 +465,16 @@
         }
       }
     },
+    "Accepted. Expires %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptado. Vence el %@."
+          }
+        }
+      }
+    },
     "Add a client" : {
       "localizations" : {
         "es" : {
@@ -115,12 +485,222 @@
         }
       }
     },
+    "Add a contact" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un contacto"
+          }
+        }
+      }
+    },
+    "Add a document" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un documento"
+          }
+        }
+      }
+    },
+    "Add a note" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una nota"
+          }
+        }
+      }
+    },
+    "Add a pet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una mascota"
+          }
+        }
+      }
+    },
+    "Add a photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una foto"
+          }
+        }
+      }
+    },
+    "Add alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir aviso"
+          }
+        }
+      }
+    },
+    "Add an alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un aviso"
+          }
+        }
+      }
+    },
+    "Add client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir cliente"
+          }
+        }
+      }
+    },
+    "Add contact" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir contacto"
+          }
+        }
+      }
+    },
+    "Add pet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir mascota"
+          }
+        }
+      }
+    },
+    "Add the first one with their phone number and one pet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añada el primero con su teléfono y una mascota."
+          }
+        }
+      }
+    },
+    "Adding the alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadiendo el aviso"
+          }
+        }
+      }
+    },
+    "Adding the client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadiendo el cliente"
+          }
+        }
+      }
+    },
+    "Adding the pet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadiendo la mascota"
+          }
+        }
+      }
+    },
+    "After grooming" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después del grooming"
+          }
+        }
+      }
+    },
+    "Age" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edad"
+          }
+        }
+      }
+    },
     "Aggressive with dogs" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agresividad con otros perros"
+          }
+        }
+      }
+    },
+    "Agreements" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acuerdos"
+          }
+        }
+      }
+    },
+    "Alert added" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aviso añadido"
+          }
+        }
+      }
+    },
+    "Alert not added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se añadió el aviso."
+          }
+        }
+      }
+    },
+    "Alert not removed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se quitó el aviso."
+          }
+        }
+      }
+    },
+    "Alert removed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aviso quitado"
           }
         }
       }
@@ -145,12 +725,42 @@
         }
       }
     },
+    "Another animal" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro animal"
+          }
+        }
+      }
+    },
     "Another document" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otro documento"
+          }
+        }
+      }
+    },
+    "Answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta"
+          }
+        }
+      }
+    },
+    "Answer saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta guardada"
           }
         }
       }
@@ -165,12 +775,92 @@
         }
       }
     },
+    "Answers not saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardaron las respuestas."
+          }
+        }
+      }
+    },
+    "Anyone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquiera"
+          }
+        }
+      }
+    },
+    "Archive %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Archivar a %@?"
+          }
+        }
+      }
+    },
+    "Archive the client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivar el cliente"
+          }
+        }
+      }
+    },
+    "Archived" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivado"
+          }
+        }
+      }
+    },
+    "Around %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alrededor de %@"
+          }
+        }
+      }
+    },
     "Arriving" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por llegar"
+          }
+        }
+      }
+    },
+    "Ask %@, who gets the messages." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregúntele a %@, quien recibe los mensajes."
+          }
+        }
+      }
+    },
+    "Back to accepting it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a aceptarlo"
           }
         }
       }
@@ -195,6 +885,26 @@
         }
       }
     },
+    "Before grooming" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes del grooming"
+          }
+        }
+      }
+    },
+    "Birth date" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fecha de nacimiento"
+          }
+        }
+      }
+    },
     "Bites" : {
       "localizations" : {
         "es" : {
@@ -211,6 +921,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cita creada"
+          }
+        }
+      }
+    },
+    "Born %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nació el %@"
           }
         }
       }
@@ -255,12 +975,32 @@
         }
       }
     },
+    "Call" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llamar"
+          }
+        }
+      }
+    },
     "Call %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Llamar a %@"
+          }
+        }
+      }
+    },
+    "Call in an emergency" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llamar en una emergencia"
           }
         }
       }
@@ -301,6 +1041,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancelar, mover la cita y marcar ausencias todavía no están en el teléfono."
+          }
+        }
+      }
+    },
+    "Cat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gato"
+          }
+        }
+      }
+    },
+    "Change the name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el nombre"
           }
         }
       }
@@ -455,12 +1215,82 @@
         }
       }
     },
+    "Choose a file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir un archivo"
+          }
+        }
+      }
+    },
+    "Choose a photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir una foto"
+          }
+        }
+      }
+    },
+    "Choose a photo, or a PDF for a document." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija una foto, o un PDF si es un documento."
+          }
+        }
+      }
+    },
     "Choose a salon" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elija un salón"
+          }
+        }
+      }
+    },
+    "Choose the duplicate. Everything it has moves to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija el duplicado. Todo lo que tiene pasa a %@."
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar"
+          }
+        }
+      }
+    },
+    "Client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliente"
+          }
+        }
+      }
+    },
+    "Client archived" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliente archivado"
           }
         }
       }
@@ -475,6 +1305,36 @@
         }
       }
     },
+    "Client not added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se añadió el cliente."
+          }
+        }
+      }
+    },
+    "Client restored" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliente restaurado"
+          }
+        }
+      }
+    },
+    "Client's instructions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instrucciones del cliente"
+          }
+        }
+      }
+    },
     "Clients" : {
       "localizations" : {
         "es" : {
@@ -485,12 +1345,52 @@
         }
       }
     },
+    "Close" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        }
+      }
+    },
+    "Coat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pelaje"
+          }
+        }
+      }
+    },
     "Code" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Código"
+          }
+        }
+      }
+    },
+    "Comes back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regresa"
+          }
+        }
+      }
+    },
+    "Coming visits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximas visitas"
           }
         }
       }
@@ -531,6 +1431,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confirmada"
+          }
+        }
+      }
+    },
+    "Contact saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contacto guardado"
           }
         }
       }
@@ -595,6 +1505,16 @@
         }
       }
     },
+    "Curly, double, long" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rizado, doble, largo"
+          }
+        }
+      }
+    },
     "Decline" : {
       "localizations" : {
         "es" : {
@@ -625,6 +1545,76 @@
         }
       }
     },
+    "Do not accept" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No aceptar"
+          }
+        }
+      }
+    },
+    "Document accepted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documento aceptado"
+          }
+        }
+      }
+    },
+    "Document not saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó el documento."
+          }
+        }
+      }
+    },
+    "Document saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documento guardado"
+          }
+        }
+      }
+    },
+    "Documents" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documentos"
+          }
+        }
+      }
+    },
+    "Does %@ come again?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%@ vuelve a venir?"
+          }
+        }
+      }
+    },
+    "Dog" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perro"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "es" : {
@@ -641,6 +1631,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Llegada"
+          }
+        }
+      }
+    },
+    "Earlier signatures cannot be listed here yet. A visit says which agreement is still missing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las firmas anteriores todavía no se pueden ver aquí. Cada visita dice qué acuerdo falta."
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar"
+          }
+        }
+      }
+    },
+    "Edit %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar a %@"
+          }
+        }
+      }
+    },
+    "Edit the contact" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar el contacto"
           }
         }
       }
@@ -695,6 +1725,96 @@
         }
       }
     },
+    "Every %lld weeks" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Every week"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Every %lld weeks"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cada semana"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cada %lld semanas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Every other service has the salon's price for this size." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los demás servicios tienen el precio del salón para este tamaño."
+          }
+        }
+      }
+    },
+    "Everyone at the salon sees it before they touch the pet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos en el salón lo ven antes de tocar a la mascota."
+          }
+        }
+      }
+    },
+    "Expired" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vencido"
+          }
+        }
+      }
+    },
+    "Expired %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venció el %@"
+          }
+        }
+      }
+    },
+    "Expires on" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vence el"
+          }
+        }
+      }
+    },
     "Extra charges" : {
       "localizations" : {
         "es" : {
@@ -715,12 +1835,102 @@
         }
       }
     },
+    "Extra large" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra grande"
+          }
+        }
+      }
+    },
+    "File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo"
+          }
+        }
+      }
+    },
+    "Find the duplicate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar el duplicado"
+          }
+        }
+      }
+    },
     "First and last name" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombre y apellido"
+          }
+        }
+      }
+    },
+    "For emergencies" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para emergencias"
+          }
+        }
+      }
+    },
+    "For the report card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para el reporte"
+          }
+        }
+      }
+    },
+    "For the report card and the salon's posts. Each answer can change later on the client's page." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para el reporte y las publicaciones del salón. Cada respuesta se puede cambiar después en la página del cliente."
+          }
+        }
+      }
+    },
+    "For the team" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para el equipo"
+          }
+        }
+      }
+    },
+    "For the visit on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para la visita del %@"
+          }
+        }
+      }
+    },
+    "From the visit on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De la visita del %@"
           }
         }
       }
@@ -745,12 +1955,102 @@
         }
       }
     },
+    "Getting more clients" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando más clientes"
+          }
+        }
+      }
+    },
+    "Getting older notes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando notas anteriores"
+          }
+        }
+      }
+    },
+    "Getting the agreements" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando los acuerdos"
+          }
+        }
+      }
+    },
+    "Getting the client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando el cliente"
+          }
+        }
+      }
+    },
     "Getting the extra charges" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscando los cargos adicionales"
+          }
+        }
+      }
+    },
+    "Getting the file ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando el archivo"
+          }
+        }
+      }
+    },
+    "Getting the last grooms" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando los últimos grooming"
+          }
+        }
+      }
+    },
+    "Getting the notes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando las notas"
+          }
+        }
+      }
+    },
+    "Getting the pet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando la mascota"
+          }
+        }
+      }
+    },
+    "Getting the photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando las fotos"
           }
         }
       }
@@ -765,12 +2065,52 @@
         }
       }
     },
+    "Getting the visit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando la visita"
+          }
+        }
+      }
+    },
+    "Getting the visits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando las visitas"
+          }
+        }
+      }
+    },
     "Getting today's appointments" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscando las citas de hoy"
+          }
+        }
+      }
+    },
+    "Getting your clients" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando sus clientes"
+          }
+        }
+      }
+    },
+    "Groom card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ficha de grooming"
           }
         }
       }
@@ -865,12 +2205,72 @@
         }
       }
     },
+    "How messages are sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo se envían los mensajes"
+          }
+        }
+      }
+    },
+    "How the client likes it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo le gusta al cliente"
+          }
+        }
+      }
+    },
+    "How the pet arrived" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo llegó la mascota"
+          }
+        }
+      }
+    },
     "How they accepted" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cómo aceptó"
+          }
+        }
+      }
+    },
+    "How they answered" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo contestó"
+          }
+        }
+      }
+    },
+    "How they sign" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo firma"
+          }
+        }
+      }
+    },
+    "If the paper says it. It can be added when the document is reviewed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el papel lo dice. Se puede añadir al revisar el documento."
           }
         }
       }
@@ -901,6 +2301,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En el salón después del cierre"
+          }
+        }
+      }
+    },
+    "In writing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por escrito"
+          }
+        }
+      }
+    },
+    "Incident" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incidente"
           }
         }
       }
@@ -965,12 +2385,62 @@
         }
       }
     },
+    "Kind of animal" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo de animal"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
+          }
+        }
+      }
+    },
+    "Large" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grande"
+          }
+        }
+      }
+    },
     "Last read at %@." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Última lectura: %@"
+          }
+        }
+      }
+    },
+    "Last visit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última visita"
+          }
+        }
+      }
+    },
+    "Leave a field empty to use the salon's price or time." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deje un campo vacío para usar el precio o el tiempo del salón."
           }
         }
       }
@@ -985,12 +2455,52 @@
         }
       }
     },
+    "Look at it, then accept it or say what is wrong." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mírelo y acéptelo, o diga qué tiene mal."
+          }
+        }
+      }
+    },
+    "Looking for clients" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando clientes"
+          }
+        }
+      }
+    },
+    "Looking for clients with the same phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando clientes con el mismo teléfono"
+          }
+        }
+      }
+    },
     "Main contact" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contacto principal"
+          }
+        }
+      }
+    },
+    "Make another person the main contact first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero haga contacto principal a otra persona."
           }
         }
       }
@@ -1025,6 +2535,16 @@
         }
       }
     },
+    "Marked as not accepted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcado como no aceptado"
+          }
+        }
+      }
+    },
     "Marked ready" : {
       "localizations" : {
         "es" : {
@@ -1045,12 +2565,92 @@
         }
       }
     },
+    "May not pick up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puede recoger"
+          }
+        }
+      }
+    },
     "May pick up" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puede recoger"
+          }
+        }
+      }
+    },
+    "May pick up the pets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede recoger las mascotas"
+          }
+        }
+      }
+    },
+    "May we send messages about appointments?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Podemos enviar mensajes sobre las citas?"
+          }
+        }
+      }
+    },
+    "May we send offers and news?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Podemos enviar ofertas y noticias?"
+          }
+        }
+      }
+    },
+    "May we take photos for the report card?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Podemos tomar fotos para el reporte?"
+          }
+        }
+      }
+    },
+    "May we take photos of the pet and use them?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Podemos tomar fotos de la mascota y usarlas?"
+          }
+        }
+      }
+    },
+    "May we use photos in the salon's posts?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Podemos usar fotos en las publicaciones del salón?"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mediano"
           }
         }
       }
@@ -1065,12 +2665,92 @@
         }
       }
     },
+    "Merge" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unir"
+          }
+        }
+      }
+    },
+    "Merge with a duplicate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unir con un duplicado"
+          }
+        }
+      }
+    },
+    "Merging the two clients" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniendo los dos clientes"
+          }
+        }
+      }
+    },
+    "Messages about appointments" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensajes sobre las citas"
+          }
+        }
+      }
+    },
+    "Messages and photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensajes y fotos"
+          }
+        }
+      }
+    },
+    "Messages need the phone or the email they go to." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los mensajes necesitan el teléfono o el correo al que llegan."
+          }
+        }
+      }
+    },
     "Messages not sent" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensajes sin enviar"
+          }
+        }
+      }
+    },
+    "Messages with offers and news" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensajes con ofertas y noticias"
+          }
+        }
+      }
+    },
+    "Minutes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutos"
           }
         }
       }
@@ -1095,12 +2775,42 @@
         }
       }
     },
+    "More about it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más detalles"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombre"
+          }
+        }
+      }
+    },
+    "Name of the document" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre del documento"
+          }
+        }
+      }
+    },
+    "Name saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre guardado"
           }
         }
       }
@@ -1145,12 +2855,72 @@
         }
       }
     },
+    "New client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliente nuevo"
+          }
+        }
+      }
+    },
     "New ones show here as soon as someone books them." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las nuevas aparecen aquí en cuanto alguien las agenda."
+          }
+        }
+      }
+    },
+    "New pet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mascota nueva"
+          }
+        }
+      }
+    },
+    "New visits can be booked for %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se le pueden dar citas a %@."
+          }
+        }
+      }
+    },
+    "New visits can be booked for this client again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se le pueden volver a dar citas a este cliente."
+          }
+        }
+      }
+    },
+    "No" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        }
+      }
+    },
+    "No alerts for this pet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta mascota no tiene avisos."
           }
         }
       }
@@ -1185,6 +2955,26 @@
         }
       }
     },
+    "No clients for you yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no tiene clientes"
+          }
+        }
+      }
+    },
+    "No clients yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay clientes"
+          }
+        }
+      }
+    },
     "No connection" : {
       "localizations" : {
         "es" : {
@@ -1201,6 +2991,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin conexión."
+          }
+        }
+      }
+    },
+    "No documents yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay documentos."
+          }
+        }
+      }
+    },
+    "No finished visit yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay visitas terminadas."
           }
         }
       }
@@ -1235,6 +3045,86 @@
         }
       }
     },
+    "No longer comes to the salon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no viene al salón"
+          }
+        }
+      }
+    },
+    "No messages" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin mensajes"
+          }
+        }
+      }
+    },
+    "No new visits can be booked for %@. Every visit and document stays on file." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se le pueden dar más citas a %@. Todas sus visitas y documentos quedan archivados."
+          }
+        }
+      }
+    },
+    "No notes yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay notas."
+          }
+        }
+      }
+    },
+    "No other client has this phone number. Search for the duplicate." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún otro cliente tiene este teléfono. Busque el duplicado."
+          }
+        }
+      }
+    },
+    "No pets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin mascotas"
+          }
+        }
+      }
+    },
+    "No pets yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay mascotas."
+          }
+        }
+      }
+    },
+    "No photos of this visit yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay fotos de esta visita."
+          }
+        }
+      }
+    },
     "No salon has invited %@. If your salon already uses VELANI, ask its owner to invite this email." : {
       "localizations" : {
         "es" : {
@@ -1255,12 +3145,72 @@
         }
       }
     },
+    "No visit booked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay cita."
+          }
+        }
+      }
+    },
+    "No visits yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay visitas."
+          }
+        }
+      }
+    },
     "No-shows" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ausencias"
+          }
+        }
+      }
+    },
+    "No-shows: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausencias: %lld"
+          }
+        }
+      }
+    },
+    "Not a photo or PDF." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es una foto ni un PDF."
+          }
+        }
+      }
+    },
+    "Not accepted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No aceptado"
+          }
+        }
+      }
+    },
+    "Not asked yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin preguntar"
           }
         }
       }
@@ -1345,12 +3295,42 @@
         }
       }
     },
+    "Not merged." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se unieron."
+          }
+        }
+      }
+    },
+    "Not noted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin anotar"
+          }
+        }
+      }
+    },
     "Not performed" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se realizó"
+          }
+        }
+      }
+    },
+    "Not readable." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer."
           }
         }
       }
@@ -1405,6 +3385,46 @@
         }
       }
     },
+    "Note" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota"
+          }
+        }
+      }
+    },
+    "Note not saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó la nota."
+          }
+        }
+      }
+    },
+    "Note saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota guardada"
+          }
+        }
+      }
+    },
+    "Notes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notas"
+          }
+        }
+      }
+    },
     "Nothing due" : {
       "localizations" : {
         "es" : {
@@ -1425,12 +3445,72 @@
         }
       }
     },
+    "Nothing is erased. The client shows as archived until someone restores it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se borra nada. El cliente aparece como archivado hasta que alguien lo restaure."
+          }
+        }
+      }
+    },
+    "On paper, with a photo of it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En papel, con una foto"
+          }
+        }
+      }
+    },
+    "On this screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En esta pantalla"
+          }
+        }
+      }
+    },
+    "Open that client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir ese cliente"
+          }
+        }
+      }
+    },
+    "Open the file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir el archivo"
+          }
+        }
+      }
+    },
     "Opening VELANI" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abriendo VELANI"
+          }
+        }
+      }
+    },
+    "Opening the file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abriendo el archivo"
           }
         }
       }
@@ -1475,6 +3555,16 @@
         }
       }
     },
+    "Owner, pet or phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dueño, mascota o teléfono"
+          }
+        }
+      }
+    },
     "Partly completed" : {
       "localizations" : {
         "es" : {
@@ -1485,12 +3575,132 @@
         }
       }
     },
+    "Passed away" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falleció"
+          }
+        }
+      }
+    },
+    "Past visits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visitas anteriores"
+          }
+        }
+      }
+    },
+    "Pet not added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se añadió la mascota."
+          }
+        }
+      }
+    },
+    "Pet's name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la mascota"
+          }
+        }
+      }
+    },
+    "Pets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mascotas"
+          }
+        }
+      }
+    },
     "Pets at one time" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mascotas a la vez"
+          }
+        }
+      }
+    },
+    "Phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teléfono"
+          }
+        }
+      }
+    },
+    "Photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        }
+      }
+    },
+    "Photo not saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó la foto."
+          }
+        }
+      }
+    },
+    "Photo saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto guardada"
+          }
+        }
+      }
+    },
+    "Photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos"
+          }
+        }
+      }
+    },
+    "Photos for the report card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos para el reporte"
+          }
+        }
+      }
+    },
+    "Photos in the salon's posts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos en las publicaciones del salón"
           }
         }
       }
@@ -1565,6 +3775,16 @@
         }
       }
     },
+    "Preferred groomer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groomer preferido"
+          }
+        }
+      }
+    },
     "Price accepted" : {
       "localizations" : {
         "es" : {
@@ -1585,12 +3805,52 @@
         }
       }
     },
+    "Price in dollars" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precio en dólares"
+          }
+        }
+      }
+    },
     "Price not saved." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se guardó el precio."
+          }
+        }
+      }
+    },
+    "Prices for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precios de %@"
+          }
+        }
+      }
+    },
+    "Prices not saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardaron los precios."
+          }
+        }
+      }
+    },
+    "Prices saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precios guardados"
           }
         }
       }
@@ -1635,6 +3895,106 @@
         }
       }
     },
+    "Remove" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar: %@"
+          }
+        }
+      }
+    },
+    "Remove %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar a %@?"
+          }
+        }
+      }
+    },
+    "Remove alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar aviso"
+          }
+        }
+      }
+    },
+    "Remove the contact" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar el contacto"
+          }
+        }
+      }
+    },
+    "Remove this alert?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar este aviso?"
+          }
+        }
+      }
+    },
+    "Removing the alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitando el aviso"
+          }
+        }
+      }
+    },
+    "Required before grooming" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requerido antes del grooming"
+          }
+        }
+      }
+    },
+    "Restore %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restaurar a %@?"
+          }
+        }
+      }
+    },
+    "Restore the client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar el cliente"
+          }
+        }
+      }
+    },
     "Returned to grooming" : {
       "localizations" : {
         "es" : {
@@ -1675,6 +4035,96 @@
         }
       }
     },
+    "Same phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mismo teléfono"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar"
+          }
+        }
+      }
+    },
+    "Save the answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar la respuesta"
+          }
+        }
+      }
+    },
+    "Save the answers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar las respuestas"
+          }
+        }
+      }
+    },
+    "Save the document" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar el documento"
+          }
+        }
+      }
+    },
+    "Save the note" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar la nota"
+          }
+        }
+      }
+    },
+    "Save the photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar la foto"
+          }
+        }
+      }
+    },
+    "Save the prices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar los precios"
+          }
+        }
+      }
+    },
+    "Save the signature" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar la firma"
+          }
+        }
+      }
+    },
     "Saved" : {
       "localizations" : {
         "es" : {
@@ -1695,6 +4145,76 @@
         }
       }
     },
+    "Saving the answers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando las respuestas"
+          }
+        }
+      }
+    },
+    "Saving the client" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando el cliente"
+          }
+        }
+      }
+    },
+    "Saving the contact" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando el contacto"
+          }
+        }
+      }
+    },
+    "Saving the document" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando el documento"
+          }
+        }
+      }
+    },
+    "Saving the note" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando la nota"
+          }
+        }
+      }
+    },
+    "Saving the pet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando la mascota"
+          }
+        }
+      }
+    },
+    "Saving the photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando la foto"
+          }
+        }
+      }
+    },
     "Saving the price" : {
       "localizations" : {
         "es" : {
@@ -1705,12 +4225,52 @@
         }
       }
     },
+    "Saving the prices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando los precios"
+          }
+        }
+      }
+    },
+    "Saving the review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando la revisión"
+          }
+        }
+      }
+    },
+    "Saving the signature" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando la firma"
+          }
+        }
+      }
+    },
     "Search by owner, pet or phone." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Busque por dueño, mascota o teléfono."
+          }
+        }
+      }
+    },
+    "Search clients" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar clientes"
           }
         }
       }
@@ -1735,6 +4295,16 @@
         }
       }
     },
+    "Send %@ a text message" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un mensaje de texto a %@"
+          }
+        }
+      }
+    },
     "Send a new code" : {
       "localizations" : {
         "es" : {
@@ -1751,6 +4321,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envíe un código nuevo para continuar."
+          }
+        }
+      }
+    },
+    "Send a text message" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar mensaje de texto"
           }
         }
       }
@@ -1775,6 +4355,16 @@
         }
       }
     },
+    "Sending the file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando el archivo"
+          }
+        }
+      }
+    },
     "Senior" : {
       "localizations" : {
         "es" : {
@@ -1795,6 +4385,16 @@
         }
       }
     },
+    "Sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado"
+          }
+        }
+      }
+    },
     "Service" : {
       "localizations" : {
         "es" : {
@@ -1811,6 +4411,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Servicios"
+          }
+        }
+      }
+    },
+    "Show all %lld past visits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver las %lld visitas anteriores"
+          }
+        }
+      }
+    },
+    "Show older notes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver notas anteriores"
           }
         }
       }
@@ -1845,12 +4465,82 @@
         }
       }
     },
+    "Sign with a finger. If that is hard, sign on paper and add a photo of it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firme con el dedo. Si es difícil, firme en papel y añada una foto."
+          }
+        }
+      }
+    },
+    "Signature not saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó la firma."
+          }
+        }
+      }
+    },
+    "Signature of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firma de %@"
+          }
+        }
+      }
+    },
+    "Signature pad, empty" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio para firmar, vacío"
+          }
+        }
+      }
+    },
+    "Signature pad, signed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio para firmar, firmado"
+          }
+        }
+      }
+    },
+    "Signed by %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firmado por %@"
+          }
+        }
+      }
+    },
     "Signing in needs a connection." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para iniciar sesión hace falta conexión."
+          }
+        }
+      }
+    },
+    "Size" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño"
           }
         }
       }
@@ -1865,12 +4555,62 @@
         }
       }
     },
+    "Small" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pequeño"
+          }
+        }
+      }
+    },
+    "Someone else changed this first. Close this to see how it stands now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra persona cambió esto primero. Cierre para ver cómo está ahora."
+          }
+        }
+      }
+    },
     "Someone else changed this visit first. This screen shows where it stands now." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otra persona cambió esta visita primero. Esta pantalla muestra cómo está ahora."
+          }
+        }
+      }
+    },
+    "Someone who left the salon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien que ya no trabaja aquí"
+          }
+        }
+      }
+    },
+    "Something else" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra cosa"
+          }
+        }
+      }
+    },
+    "Something is wrong with it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene algo mal"
           }
         }
       }
@@ -1915,12 +4655,52 @@
         }
       }
     },
+    "Such as when it happens and what helps." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por ejemplo, cuándo pasa y qué ayuda."
+          }
+        }
+      }
+    },
     "Switch salon" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar de salón"
+          }
+        }
+      }
+    },
+    "Take a photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomar una foto"
+          }
+        }
+      }
+    },
+    "Text message" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensaje de texto"
+          }
+        }
+      }
+    },
+    "That client was merged or archived." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese cliente se unió a otro o está archivado."
           }
         }
       }
@@ -1985,12 +4765,132 @@
         }
       }
     },
+    "The client reads it in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cliente lo lee en"
+          }
+        }
+      }
+    },
+    "The connection was lost. The file is still here, so try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se perdió la conexión. El archivo sigue aquí, así que intente de nuevo."
+          }
+        }
+      }
+    },
+    "The date cannot be read" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La fecha no se puede leer"
+          }
+        }
+      }
+    },
+    "The date is a guess" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La fecha es aproximada"
+          }
+        }
+      }
+    },
+    "The file did not arrive whole. Try again to send it from the start." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo no llegó completo. Intente de nuevo para enviarlo desde el principio."
+          }
+        }
+      }
+    },
+    "The file storage did not answer. The file is still here, so try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El almacén de archivos no respondió. El archivo sigue aquí, así que intente de nuevo."
+          }
+        }
+      }
+    },
+    "The main contact gets the salon's messages. A client has one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El contacto principal recibe los mensajes del salón. Cada cliente tiene uno."
+          }
+        }
+      }
+    },
+    "The main contact has no way to get messages yet. Choose one under the contact." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El contacto principal todavía no tiene cómo recibir mensajes. Elíjalo al editar el contacto."
+          }
+        }
+      }
+    },
+    "The name the salon knows this client by. Each contact has their own." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre con que el salón conoce a este cliente. Cada contacto tiene el suyo."
+          }
+        }
+      }
+    },
+    "The pets, visits, records and balance of %@ move to %@. The duplicate is removed. This cannot be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las mascotas, visitas, documentos y balance de %1$@ pasan a %2$@. El duplicado se elimina. No se puede deshacer."
+          }
+        }
+      }
+    },
     "The phone has no connection." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El teléfono no tiene conexión."
+          }
+        }
+      }
+    },
+    "The phone has no connection. The file is still here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El teléfono no tiene conexión. El archivo sigue aquí."
+          }
+        }
+      }
+    },
+    "The photo to send" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La foto que se va a enviar"
           }
         }
       }
@@ -2005,6 +4905,16 @@
         }
       }
     },
+    "The record counts until this day." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El certificado vale hasta ese día."
+          }
+        }
+      }
+    },
     "The rest of this visit needs a connection." : {
       "localizations" : {
         "es" : {
@@ -2015,12 +4925,82 @@
         }
       }
     },
+    "The salon has no agreements yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El salón todavía no tiene acuerdos."
+          }
+        }
+      }
+    },
+    "The salon has no services yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El salón todavía no tiene servicios."
+          }
+        }
+      }
+    },
+    "The salon's price" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El precio del salón"
+          }
+        }
+      }
+    },
+    "The salon's prices for this size." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los precios del salón para este tamaño."
+          }
+        }
+      }
+    },
+    "The server did not accept it. Check what you wrote." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no lo aceptó. Revise lo que escribió."
+          }
+        }
+      }
+    },
     "The server did not accept it. Pull down to read the visit again, then try." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El servidor no lo aceptó. Deslice hacia abajo para leer la visita de nuevo y luego intente."
+          }
+        }
+      }
+    },
+    "The server did not accept that email." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no aceptó ese correo."
+          }
+        }
+      }
+    },
+    "The server did not accept that phone number." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no aceptó ese teléfono."
           }
         }
       }
@@ -2085,12 +5065,132 @@
         }
       }
     },
+    "The signed paper" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El papel firmado"
+          }
+        }
+      }
+    },
+    "The two clients are one now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dos clientes ya son uno"
+          }
+        }
+      }
+    },
+    "They leave this client's contacts. What they signed or answered stays on file." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sale de los contactos de este cliente. Lo que firmó o contestó queda archivado."
+          }
+        }
+      }
+    },
+    "This client has not said yes to photos for the report card." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este cliente no ha dicho que sí a las fotos para el reporte."
+          }
+        }
+      }
+    },
+    "This client is not in your list." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este cliente no está en su lista."
+          }
+        }
+      }
+    },
+    "This client was merged into another one, with every pet and visit." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este cliente se unió a otro, con todas sus mascotas y visitas."
+          }
+        }
+      }
+    },
+    "This file is empty or damaged. Choose another one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo está vacío o dañado. Elija otro."
+          }
+        }
+      }
+    },
+    "This is the main contact, who gets the salon's messages. To change that, make another person the main contact." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este es el contacto principal, quien recibe los mensajes del salón. Para cambiarlo, haga contacto principal a otra persona."
+          }
+        }
+      }
+    },
     "This needs an owner." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esto requiere a un dueño."
+          }
+        }
+      }
+    },
+    "This part needs a connection." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta parte necesita conexión."
+          }
+        }
+      }
+    },
+    "This pet already has that alert." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta mascota ya tiene ese aviso."
+          }
+        }
+      }
+    },
+    "This pet is not in your list." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta mascota no está en su lista."
+          }
+        }
+      }
+    },
+    "This phone number already belongs to a client. Open them, or keep going to add a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono ya es de un cliente. Ábralo, o continúe para añadir uno nuevo."
           }
         }
       }
@@ -2155,6 +5255,16 @@
         }
       }
     },
+    "Too large." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiado grande."
+          }
+        }
+      }
+    },
     "Too many requests." : {
       "localizations" : {
         "es" : {
@@ -2181,6 +5291,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Total"
+          }
+        }
+      }
+    },
+    "Translated automatically. As it was written:" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traducción automática. Como se escribió:"
           }
         }
       }
@@ -2305,12 +5425,32 @@
         }
       }
     },
+    "Visits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visitas"
+          }
+        }
+      }
+    },
     "Wait a few minutes and try again." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espere unos minutos e intente de nuevo."
+          }
+        }
+      }
+    },
+    "Waiting for review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendiente de revisar"
           }
         }
       }
@@ -2335,6 +5475,36 @@
         }
       }
     },
+    "Weeks between visits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semanas entre visitas"
+          }
+        }
+      }
+    },
+    "Weight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peso"
+          }
+        }
+      }
+    },
+    "Weight in pounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peso en libras"
+          }
+        }
+      }
+    },
     "What happened" : {
       "localizations" : {
         "es" : {
@@ -2345,12 +5515,132 @@
         }
       }
     },
+    "What is wrong" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué tiene mal"
+          }
+        }
+      }
+    },
+    "What it is" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué es"
+          }
+        }
+      }
+    },
+    "What it is about" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De qué se trata"
+          }
+        }
+      }
+    },
+    "What to know" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué hay que saber"
+          }
+        }
+      }
+    },
+    "When it was taken" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuándo se tomó"
+          }
+        }
+      }
+    },
+    "Who signs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quién firma"
+          }
+        }
+      }
+    },
     "Why grooming can start" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por qué puede empezar"
+          }
+        }
+      }
+    },
+    "Write a number, such as 62 or 7.5." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba un número, como 62 o 7.5."
+          }
+        }
+      }
+    },
+    "Write a price such as 45 or 45.50, and whole minutes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba un precio como 45 o 45.50, y minutos enteros."
+          }
+        }
+      }
+    },
+    "Write a whole number of weeks." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba un número entero de semanas."
+          }
+        }
+      }
+    },
+    "Write ten digits, or a plus sign and the country code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba diez dígitos, o el signo de más y el código del país."
+          }
+        }
+      }
+    },
+    "Write the date the record expires." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba la fecha en que vence el certificado."
+          }
+        }
+      }
+    },
+    "Written in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escrito en"
           }
         }
       }

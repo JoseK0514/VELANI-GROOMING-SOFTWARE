@@ -1,0 +1,207 @@
+// Clients against the real server: a new household with its answers, the same
+// phone twice, a merge, a pet's records, files that go to storage and back,
+// a signature, and a visit opened from the client's page.
+// Usage: CAPTURE_FILE=<file> node clients.mjs <web address> [folder for pictures]
+import { randomUUID } from "node:crypto";
+import { openSalon } from "../salon.mjs";
+
+const [web, shots] = process.argv.slice(2);
+
+async function walk() {
+  const salon = await openSalon({ web, mail: process.env.CAPTURE_FILE });
+  const { page, api, must, log, base, location, member } = salon;
+  const picture = async (name) => shots && page.screenshot({ path: `${shots}/clients-${name}.png` });
+  const dialog = page.getByRole("dialog");
+  const main = page.locator(".pane");
+  const saved = async (words) => {
+    await dialog.getByRole("button", { name: words }).waitFor();
+    await dialog.waitFor({ state: "detached" });
+  };
+  const equal = (what, got, wanted) => {
+    if (JSON.stringify(got) !== JSON.stringify(wanted)) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`);
+  };
+  const { serviceId } = await salon.makeBookable();
+  await must("agreement", api("POST", `${base}/agreements`, {
+    id: randomUUID(), kind: "other", nameEn: "Grooming agreement", nameEs: "Acuerdo de grooming", required: true,
+    firstVersion: { id: randomUUID(), textEn: "The salon calls before it changes the price.", textEs: "El salón llama antes de cambiar el precio." },
+  }));
+
+  // 1. A new client, with a pet and the two answers.
+  await page.getByRole("button", { name: "Clients" }).click();
+  await page.getByRole("heading", { name: "No clients yet" }).waitFor();
+  await page.getByRole("button", { name: "Add a client" }).last().click();
+  await dialog.getByLabel("Name", { exact: true }).fill("María Santiago");
+  await dialog.getByLabel("Phone").fill("787 555 0142");
+  await dialog.getByLabel("Pet's name").fill("Max");
+  await dialog.getByRole("radio", { name: "Large", exact: true }).click();
+  await dialog.getByRole("radiogroup", { name: /send messages/ }).getByRole("radio", { name: "Yes" }).click();
+  await dialog.getByRole("radio", { name: "WhatsApp" }).click();
+  await dialog.getByRole("radiogroup", { name: /take photos/ }).getByRole("radio", { name: "Yes" }).click();
+  await dialog.getByRole("button", { name: "Add client" }).click();
+  await saved("María Santiago is a client now");
+  await page.getByRole("heading", { level: 1, name: "María Santiago" }).waitFor();
+  await page.waitForLoadState("networkidle");
+  await picture("1-new");
+  const clientId = page.url().split("/").at(-1);
+  const read = () => must("GET client", api("GET", `${base}/customers/${clientId}`));
+  const first = await read();
+  const consents = first.consents.filter((one) => one.granted).map((one) => one.kind).sort();
+  equal("answers", consents, ["appointment_messages", "marketing_photos", "report_card_photos"]);
+  equal("the contact the messages go to", first.consents.find((one) => one.kind === "appointment_messages").contactId, first.contacts[0].id);
+  log("ok   the client, the pet and the answers are on the server");
+
+  // 2. The same phone again: the form shows whose it is and still adds the new one.
+  await page.getByRole("button", { name: "Add a client" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Maria S. Ortiz");
+  await dialog.getByLabel("Phone").fill("(787) 555-0142");
+  await dialog.getByRole("button", { name: /^María Santiago/ }).waitFor();
+  await picture("2-same-phone");
+  await dialog.getByLabel("Pet's name").fill("Luna");
+  await dialog.getByRole("radio", { name: "Small", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add client" }).click();
+  await saved("Maria S. Ortiz is a client now");
+  await page.getByRole("heading", { level: 1, name: "Maria S. Ortiz" }).waitFor();
+  log("ok   the same phone showed the first client, and the second one could still be added");
+
+  // 3. Search by the pet's name, and the merge.
+  await page.getByRole("searchbox").fill("Max");
+  await page.getByRole("button", { name: /^Maria S. Ortiz/ }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /^María Santiago/ }).click();
+  await page.getByRole("searchbox").fill("");
+  await main.getByRole("button", { name: "Merge with a duplicate" }).click();
+  await dialog.getByRole("radio", { name: /^Maria S. Ortiz/ }).click();
+  await picture("3-merge");
+  await dialog.getByRole("button", { name: "Merge", exact: true }).click();
+  await saved("The two clients are one now");
+  await main.getByRole("button", { name: /^Luna/ }).waitFor();
+  await page.locator(".list").getByRole("button", { name: /^Maria S. Ortiz/ }).waitFor({ state: "detached" });
+  log("ok   the merge moved the pet over and took the duplicate off the list");
+
+  // 4. A contact who may pick up.
+  await main.getByRole("button", { name: "Add a contact" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Carlos Santiago");
+  await dialog.getByLabel("Phone").fill("787 555 0177");
+  await dialog.getByRole("button", { name: "Add contact" }).click();
+  await saved("Carlos Santiago was added");
+  await main.getByRole("link", { name: "Call Carlos Santiago" }).waitFor();
+  log("ok   a second contact was added");
+
+  // 5. A signature drawn with the mouse.
+  await main.getByRole("button", { name: /^Grooming agreement|^Acuerdo de grooming/ }).click();
+  await dialog.getByText("El salón llama antes de cambiar el precio.").waitFor();
+  const pad = dialog.getByRole("img", { name: /Signature pad/ });
+  await pad.scrollIntoViewIfNeeded();
+  const box = await pad.boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 160, box.y + 40, { steps: 8 });
+  await page.mouse.move(box.x + 260, box.y + 110, { steps: 8 });
+  await page.mouse.up();
+  await picture("4-sign");
+  await dialog.getByRole("button", { name: "Save the signature" }).click();
+  await saved("Signed by María Santiago");
+  log("ok   the agreement was read in Spanish and signed, and the drawing is in storage");
+
+  // 6. The pet: an alert, its facts, its price and a note.
+  await main.getByRole("button", { name: /^Max/ }).click();
+  await page.getByRole("heading", { level: 1, name: "Max" }).waitFor();
+  await main.getByRole("button", { name: "Add an alert" }).click();
+  await dialog.getByRole("radio", { name: "Bites" }).click();
+  await dialog.getByLabel("More about it").fill("When the nails are cut");
+  await dialog.getByRole("button", { name: "Add alert" }).click();
+  await saved("Alert added");
+  await main.getByText("When the nails are cut").waitFor();
+  await main.getByRole("button", { name: "Edit" }).first().click();
+  await dialog.getByLabel("Breed").fill("Goldendoodle");
+  await dialog.getByLabel("Weight in pounds").fill("62");
+  await dialog.getByLabel("Birth date").fill("2020-04-30");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await saved("Max is saved");
+  await main.getByText("62 lb").waitFor();
+  await main.getByRole("button", { name: "Edit" }).last().click();
+  await dialog.getByLabel("Price in dollars").fill("75.50");
+  await dialog.getByRole("button", { name: "Save the prices" }).click();
+  await saved("Prices saved");
+  await main.getByText("$75.50").waitFor();
+  await main.getByRole("button", { name: "Add a note" }).click();
+  await dialog.getByLabel("Note").fill("Calm with the door closed");
+  await dialog.getByRole("button", { name: "Save the note" }).click();
+  await saved("Note saved");
+  await main.getByText("Calm with the door closed").waitFor();
+  log("ok   an alert, facts, a price and a note were saved and read back");
+
+  // 7. A document goes to storage, comes back and is accepted.
+  const jpeg = Buffer.from(
+    await page.evaluate(async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 480;
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#e8e0d2";
+      context.fillRect(0, 0, 640, 480);
+      context.fillStyle = "#6b4a2f";
+      context.fillRect(180, 120, 280, 240);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      return [...new Uint8Array(await blob.arrayBuffer())];
+    }),
+  );
+  const send = (name) => dialog.locator("input[type=file]").last().setInputFiles({ name, mimeType: "image/jpeg", buffer: jpeg });
+  await main.getByRole("button", { name: "Add a document" }).click();
+  await send("record.jpg");
+  await dialog.getByRole("button", { name: "Save the document" }).click();
+  await saved("Document saved");
+  await main.getByRole("button", { name: /^Vaccination record/ }).click();
+  const shown = () => page.waitForFunction(() => [...document.querySelectorAll("dialog .picture img")].some((image) => image.complete && image.naturalWidth === 640));
+  await shown();
+  const accept = dialog.getByRole("button", { name: "Accept the document" });
+  if (!(await accept.isDisabled())) throw new Error("a vaccination record could be accepted with no date");
+  await dialog.getByLabel("Expires on").fill("2031-04-30");
+  await picture("5-review");
+  await accept.click();
+  await saved("Document accepted");
+  await main.getByText("Accepted. Expires").waitFor();
+  log("ok   a vaccination record was sent, opened from storage and accepted with its date");
+
+  // 8. A visit that has begun takes a photo, and opens from the client's page.
+  const petId = page.url().split("/").at(-1);
+  if (await main.getByRole("button", { name: "Add a photo" }).isVisible()) throw new Error("a photo is offered with no visit to keep it");
+  const appointment = randomUUID();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: location.timeZone }).format(new Date());
+  const soon = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 5 * 60_000).toISOString();
+  await must("appointment", api("POST", `${base}/appointments`, {
+    id: appointment, locationId: location.id, petId, serviceIds: [serviceId], groomerId: member.id, serviceDate: today, dropOff: { exactTime: soon },
+  }));
+  await must("check in", api("POST", `${base}/appointments/${appointment}/check-in`, {}));
+  await page.reload({ waitUntil: "networkidle" });
+  await main.getByRole("button", { name: "Add a photo" }).click();
+  await send("before.jpg");
+  await dialog.getByRole("button", { name: "Save the photo" }).click();
+  await saved("Photo saved");
+  await page.waitForFunction(() => [...document.querySelectorAll(".photos img")].some((image) => image.complete && image.naturalWidth === 640));
+  await page.waitForLoadState("networkidle");
+  await picture("6-pet");
+  await main.getByRole("button", { name: "María Santiago" }).click();
+  await main.getByRole("button", { name: /Max, Full groom/ }).click();
+  await page.getByRole("heading", { level: 1, name: "Max" }).waitFor();
+  await main.getByText("History").waitFor();
+  await main.getByRole("button", { name: "María Santiago" }).click();
+  await page.getByRole("heading", { level: 1, name: "María Santiago" }).waitFor();
+  log("ok   a photo was kept with the visit, and the visit opened from the client's page");
+
+  // 9. A photo too large for the server is made smaller on this device.
+  await main.getByRole("button", { name: /^Max/ }).click();
+  await main.getByRole("button", { name: "Add a photo" }).click();
+  const large = Buffer.concat([jpeg, Buffer.alloc(21 * 1024 * 1024)]);
+  await dialog.locator("input[type=file]").last().setInputFiles({ name: "large.jpg", mimeType: "image/jpeg", buffer: large });
+  await dialog.getByText(/^0\.1 MB$/).waitFor();
+  await dialog.getByRole("radio", { name: "After grooming" }).click();
+  await dialog.getByRole("button", { name: "Save the photo" }).click();
+  await saved("Photo saved");
+  log("ok   a 21 MB photo was made smaller here and accepted");
+  await salon.finish();
+}
+
+walk().catch((error) => {
+  console.error("FAIL " + error.message.split("\n").slice(0, 3).join(" "));
+  process.exit(1);
+});
