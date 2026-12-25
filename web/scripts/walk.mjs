@@ -1,6 +1,8 @@
 // Walks the scenes the way a person would, with a mouse and with a keyboard,
 // and stops at the first thing that does not behave.
 // Usage: node scripts/walk.mjs <address>
+// PART=2/8 walks one part of eight, so parts can go at the same time.
+// ONLY="the price" walks the ones with those words in their name.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -12,8 +14,12 @@ if (!address) {
 }
 
 const browser = await chromium.launch();
-const steps = [];
+const [part, parts] = (process.env.PART ?? "0/1").split("/").map(Number);
+const { ONLY: only = "" } = process.env;
+let named = 0;
+let failed = 0;
 async function walk(name, viewport, work) {
+  if (named++ % parts !== part || !name.includes(only)) return;
   const context = await browser.newContext({ viewport, timezoneId: "America/Puerto_Rico", locale: "en-US" });
   const page = await context.newPage();
   const errors = [];
@@ -22,9 +28,10 @@ async function walk(name, viewport, work) {
   try {
     await work(page);
     if (errors.length > 0) throw new Error(`the browser reported: ${errors.join(" | ")}`);
-    steps.push(`ok    ${name}`);
+    console.log(`ok    ${name}`);
   } catch (error) {
-    steps.push(`FAIL  ${name}: ${error.message.split("\n")[0]}`);
+    failed += 1;
+    console.log(`FAIL  ${name}: ${error.message.split("\n")[0]}`);
   }
   await context.close();
 }
@@ -148,19 +155,24 @@ await walk("phone: at the largest text no screen is wider than the page", { widt
   const lists = new URL("scenes/", import.meta.url);
   const scenes = readdirSync(lists).flatMap((name) => readFileSync(new URL(name, lists), "utf8").split("\n").filter(Boolean));
   const wide = [];
-  for (const scene of scenes) {
-    await page.goto(`${address}/scenes/${scene}?lang=es`, { waitUntil: "load" });
-    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-    // The page and what it shows arrive a moment after the empty one.
-    await page.locator("main, dialog").first().waitFor();
-    await page.waitForLoadState("networkidle");
-    const over = await page.evaluate(() => {
-      // A card cuts what is too wide for it, so each one is asked too.
-      const areas = [document.documentElement, ...document.querySelectorAll(".sheet-body, .card")];
-      return Math.max(...areas.map((area) => area.scrollWidth - area.clientWidth));
-    });
-    if (over > 1) wide.push(`${scene} by ${over}px`);
-  }
+  // Four pages share the list, because it holds every scene.
+  const measure = async (tab) => {
+    for (let scene = scenes.pop(); scene; scene = scenes.pop()) {
+      await tab.goto(`${address}/scenes/${scene}?lang=es`, { waitUntil: "load" });
+      await tab.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+      // The page and what it shows arrive a moment after the empty one.
+      await tab.locator("main, dialog").first().waitFor();
+      await tab.waitForLoadState("networkidle");
+      const over = await tab.evaluate(() => {
+        // A card cuts what is too wide for it, so each one is asked too.
+        const areas = [document.documentElement, ...document.querySelectorAll(".sheet-body, .card")];
+        return Math.max(...areas.map((area) => area.scrollWidth - area.clientWidth));
+      });
+      if (over > 1) wide.push(`${scene} by ${over}px`);
+    }
+  };
+  const others = await Promise.all([1, 2, 3].map(() => page.context().newPage()));
+  await Promise.all([page, ...others].map(measure));
   if (wide.length > 0) throw new Error(`too wide: ${wide.join(", ")}`);
 });
 
@@ -200,5 +212,4 @@ for (const name of existsSync(more) ? readdirSync(more).filter((name) => name.en
 }
 
 await browser.close();
-console.log(steps.join("\n"));
-if (steps.some((step) => step.startsWith("FAIL"))) process.exit(1);
+if (failed > 0) process.exit(1);
