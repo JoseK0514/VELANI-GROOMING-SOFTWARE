@@ -154,7 +154,7 @@ struct MemberPage: View {
         RowCard {
             EditRow(
                 title: String(localized: "Name and roles"),
-                lines: [member.roles.text, member.email],
+                lines: [member.roles.text, SetupWords.wrapping(member.email)],
                 action: edit(.roles(memberId: member.id))
             )
             if member.roles.groomer {

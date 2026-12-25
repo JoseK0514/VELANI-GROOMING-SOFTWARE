@@ -4,6 +4,11 @@ import Foundation
 enum SetupWords {
     private static let utc = TimeZone.gmt
 
+    /// An email address that breaks after its "@" and dots when it is long. Without these places the system adds a hyphen the address does not have.
+    static func wrapping(_ email: String) -> String {
+        email.map { "@.".contains($0) ? "\($0)\u{200B}" : String($0) }.joined()
+    }
+
     /// A moment that reads as this time of day in UTC, for the formatters and the pickers. Its date means nothing.
     static func moment(_ time: String) -> Date {
         // January 5, 2026.

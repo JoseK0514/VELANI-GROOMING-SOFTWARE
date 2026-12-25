@@ -81,8 +81,11 @@ extension View {
         ScrollViewReader { proxy in
             self.backgroundPreferenceValue(MissingMarks.self) { marks in
                 Color.clear
-                    .onAppear {
-                        if let mark = marks.first { proxy.scrollTo(mark.id, anchor: .center) }
+                    .task {
+                        // Something can be missing from the start. The page has to be laid out before it can scroll.
+                        guard let mark = marks.first else { return }
+                        try? await Task.sleep(for: .milliseconds(400))
+                        proxy.scrollTo(mark.id, anchor: .center)
                     }
                     .onChange(of: marks) { before, marks in
                         if before.isEmpty { show(marks.first, proxy) }
