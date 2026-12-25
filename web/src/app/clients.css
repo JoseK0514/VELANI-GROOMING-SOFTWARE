@@ -570,11 +570,6 @@
   margin: var(--space-4);
 }
 
-/* A line shows where the page passes under the button. */
-.clients-sheet .action-bar {
-  border-top: 1px solid var(--separator);
-}
-
 /* A long name takes as many lines as it needs, and the (i) stays by the first one. */
 .visit-head .title-line {
   align-items: flex-start;

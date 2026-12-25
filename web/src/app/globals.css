@@ -666,6 +666,10 @@ a.row:active {
 .action-bar .note {
   padding: 0 var(--space-4);
 }
+/* A line shows where the page passes under the button. */
+.sheet .action-bar {
+  border-top: 1px solid var(--separator);
+}
 
 /* Dialogs: a sheet from the bottom on a phone, a panel in the middle on a wider screen. */
 
@@ -1047,7 +1051,6 @@ dialog.ask .link {
 .back {
   align-self: flex-start;
   gap: var(--space-8);
-  margin-left: calc(-1 * var(--space-4));
 }
 .back svg {
   width: 0.5rem;

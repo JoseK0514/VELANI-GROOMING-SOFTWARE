@@ -99,7 +99,9 @@ export function Today({
   const paneOpen = visit !== undefined;
   // Each visit opens at its top, beside the list too.
   const pane = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => pane.current?.scrollTo(0, 0), [openId]);
+  useLayoutEffect(() => {
+    pane.current?.scrollTo(0, 0);
+  }, [openId]);
   useListInSight(model, route.attention !== undefined, paneOpen);
 
   return (
