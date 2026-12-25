@@ -96,7 +96,7 @@ struct HoursDraftTests {
     @Test("suggested windows follow the hours until the owner changes one")
     func follows() {
         var draft = OpeningDraft(Fx.fresh, at: Fx.place, newId: Fx.ids())
-        #expect(draft.arrival.way == .windows)
+        #expect(draft.arrival.way == .both)
         #expect(draft.arrival.isSuggestion)
         let first = draft.arrival.windows[0].id
         var week = draft.hours.week
@@ -113,13 +113,24 @@ struct HoursDraftTests {
         #expect(draft.arrival.windows == own)
     }
 
-    @Test("the first save sets the hours, the windows and windows alone")
+    @Test("the first save sets the hours and the windows, and the salon keeps taking exact times")
     func firstSave() {
-        let plan = OpeningDraft(Fx.fresh, at: Fx.place, newId: Fx.ids()).plan(Fx.fresh)
-        #expect(plan.map(\.kind) == [.hours, .windows, .salon])
+        var draft = OpeningDraft(Fx.fresh, at: Fx.place, newId: Fx.ids())
+        #expect(draft.plan(Fx.fresh).map(\.kind) == [.hours, .windows])
+        draft.arrival.way = .windows
+        let alone = draft.plan(Fx.fresh)
+        #expect(alone.map(\.kind) == [.hours, .windows, .salon])
         var salon = Fx.fresh.salon
         salon.offersExactTimes = false
-        #expect(plan.last == .salon(salon))
+        #expect(alone.last == .salon(salon))
+    }
+
+    @Test("a salon that takes windows alone keeps them, with or without a window")
+    func windowsAlone() {
+        var windowsOnly = Fx.fresh
+        windowsOnly.salon.offersExactTimes = false
+        #expect(ArrivalDraft(windowsOnly, at: Fx.place, newId: Fx.ids()).way == .windows)
+        #expect(ArrivalDraft(Fx.ready, at: Fx.ready.locations[0], newId: Fx.ids()).way == .windows)
     }
 
     @Test("nothing is sent for what the server already has")

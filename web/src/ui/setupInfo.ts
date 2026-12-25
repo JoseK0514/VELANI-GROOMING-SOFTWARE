@@ -7,6 +7,7 @@ const booked = (): ScreenInfo["items"][number] => ({ text: t("Appointments that 
 
 const windows = () => `${t("Clients come at any time inside a window.")} ${t("A window is offered on the days you are open for all of it.")}`;
 const exact = () => t("Clients come at one time, on the hour or half hour.");
+const both = () => t("Each client takes a window or a time. A pet can walk in at any hour you are open.");
 
 export const hoursInfo = (): ScreenInfo => ({ title: t("About hours"), items: [booked()] });
 
@@ -14,7 +15,7 @@ export const shiftsInfo = (): ScreenInfo => ({ title: t("About shifts"), items: 
 
 export const arrivalInfo = (): ScreenInfo => ({
   title: t("About arrivals"),
-  items: [{ head: t("Drop-off windows"), text: windows() }, { head: t("Exact times"), text: exact() }, booked()],
+  items: [{ head: t("Drop-off windows"), text: windows() }, { head: t("Exact times"), text: exact() }, { head: t("Both"), text: both() }, booked()],
 });
 
 export const serviceInfo = (isNew: boolean): ScreenInfo => ({

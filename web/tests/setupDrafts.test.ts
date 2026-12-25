@@ -72,7 +72,7 @@ describe("hours and arrivals", () => {
 
   it("suggested windows follow the hours until the owner changes one", () => {
     let draft = drafts.openingDraft(fresh, place, ids());
-    expect(draft.arrival).toMatchObject({ way: "windows", isSuggestion: true });
+    expect(draft.arrival).toMatchObject({ way: "both", isSuggestion: true });
     const first = draft.arrival.windows[0]!.id;
     draft = drafts.openingWithWeek(draft, drafts.toggleDay(drafts.setSpan(draft.hours.week, "id-1", { to: "13:00" }), 6), ids("new"));
     expect(draft.arrival.windows.map((one) => one.closesAt)).toEqual(["11:00"]);
@@ -82,10 +82,18 @@ describe("hours and arrivals", () => {
     expect(drafts.openingWithWeek(own, drafts.toggleDay(own.hours.week, 1), ids()).arrival.windows).toEqual(own.arrival.windows);
   });
 
-  it("the first save sets the hours, the windows and windows alone", () => {
-    const plan = drafts.openingPlan(drafts.openingDraft(fresh, place, ids()), fresh);
-    expect(plan.map((change) => change.kind)).toEqual(["hours", "windows", "salon"]);
-    expect(plan[2]).toMatchObject({ salon: { offersWindows: true, offersExactTimes: false, version: 1 } });
+  it("the first save sets the hours and the windows, and the salon keeps taking exact times", () => {
+    const draft = drafts.openingDraft(fresh, place, ids());
+    expect(drafts.openingPlan(draft, fresh).map((change) => change.kind)).toEqual(["hours", "windows"]);
+    const alone = drafts.openingPlan({ ...draft, arrival: { ...draft.arrival, way: "windows" } }, fresh);
+    expect(alone.map((change) => change.kind)).toEqual(["hours", "windows", "salon"]);
+    expect(alone[2]).toMatchObject({ salon: { offersWindows: true, offersExactTimes: false, version: 1 } });
+  });
+
+  it("a salon that takes windows alone keeps them, with or without a window", () => {
+    const windowsOnly = { ...fresh, salon: { ...fresh.salon, offersExactTimes: false } };
+    expect(drafts.arrivalDraft(windowsOnly, place, ids()).way).toBe("windows");
+    expect(drafts.arrivalDraft(ready, ready.locations[0]!, ids()).way).toBe("windows");
   });
 
   it("nothing is sent for what the server already has", () => {

@@ -206,11 +206,11 @@ struct ArrivalDraft: Equatable, Sendable {
         locationId = location.id
         isSuggestion = location.windows.isEmpty
         windows = location.windows.isEmpty ? Self.suggestedWindows(location.hours, newId: newId) : location.windows
-        // A salon that has no windows yet starts from windows alone. The owner can add exact times.
+        // The server starts a new salon with both, so a pet can walk in at any hour.
         if !book.salon.offersWindows {
             way = .exact
         } else {
-            way = location.windows.isEmpty || !book.salon.offersExactTimes ? .windows : .both
+            way = book.salon.offersExactTimes ? .both : .windows
         }
     }
 

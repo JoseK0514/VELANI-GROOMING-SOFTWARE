@@ -20,6 +20,13 @@ enum SetupInfo {
         .init(head: String(localized: "Exact times"), text: String(localized: "Clients come at one time, on the hour or half hour."))
     }
 
+    private static var both: ScreenInfo.Item {
+        .init(
+            head: String(localized: "Both"),
+            text: String(localized: "Each client takes a window or a time. A pet can walk in at any hour you are open.")
+        )
+    }
+
     private static var stopOffering: ScreenInfo.Item {
         .init(head: String(localized: "Stop offering it"), text: String(localized: "Past and booked visits keep it. You can bring it back."))
     }
@@ -28,7 +35,7 @@ enum SetupInfo {
 
     static var shifts: ScreenInfo { ScreenInfo(title: String(localized: "About shifts"), items: [booked]) }
 
-    static var arrival: ScreenInfo { ScreenInfo(title: String(localized: "About arrivals"), items: [windows, exact, booked]) }
+    static var arrival: ScreenInfo { ScreenInfo(title: String(localized: "About arrivals"), items: [windows, exact, both, booked]) }
 
     static func service(isNew: Bool) -> ScreenInfo {
         ScreenInfo(title: String(localized: "About services"), items: [
