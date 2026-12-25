@@ -19,7 +19,8 @@ struct InvitationView: View {
         EntryPage(
             title: Text("Join \(invitation.businessName)?"),
             text: Text("\(invitation.inviterName) invited you. Accept only if you work there."),
-            welcomes: model.session
+            welcomes: model.session,
+            notice: notice
         ) {
             EntryCard {
                 EntryRow(label: "Salon", value: invitation.businessName)
@@ -30,6 +31,7 @@ struct InvitationView: View {
             }
             if let notice {
                 StatusNote(.failed, notice: notice)
+                    .id(EntryPart.notice)
             }
             VStack(spacing: Metrics.space8) {
                 switch model.work {
