@@ -181,12 +181,12 @@ await walk("sign in: after a wrong code, typing again takes the message away and
   if (await page.getByRole("button", { name: "Sign in" }).isDisabled()) throw new Error("the button stays off with a new code");
 });
 
-await walk("sign in: a message taller than the screen is shown from its first words", { width: 320, height: 568 }, async (page) => {
+await walk("sign in: a message taller than the screen is shown from its first words", { width: 320, height: 420 }, async (page) => {
   await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = "200%")));
   await page.goto(`${address}/scenes/signInWrongCode?lang=es`, { waitUntil: "networkidle" });
   await page.waitForTimeout(300);
   const note = await page.locator(".note.failed").boundingBox();
-  if (note.height <= 568) throw new Error("the message fits, so this checks nothing");
+  if (note.height <= 420) throw new Error("the message fits, so this checks nothing");
   if (Math.abs(note.y) > 2) throw new Error(`the message starts at ${Math.round(note.y)}px`);
 });
 
