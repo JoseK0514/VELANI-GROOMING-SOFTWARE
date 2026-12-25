@@ -7560,7 +7560,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Regresar a %@ al grooming"
+            "value" : "Regresar a %@ a grooming"
           }
         }
       }
@@ -7600,7 +7600,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Regresando a %@ al grooming"
+            "value" : "Regresando a %@ a grooming"
           }
         }
       }

@@ -199,6 +199,7 @@ struct LinkButton: View {
         Button(title, action: action)
             .font(.body)
             .tint(isDestructive ? Palette.danger.color : Palette.accentText.color)
+            .multilineTextAlignment(leads ? .leading : .center)
             .padding(.horizontal, leads ? Metrics.space4 : 0)
             .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: leads ? .leading : .center)
     }
