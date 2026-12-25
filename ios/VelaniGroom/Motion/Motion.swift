@@ -45,6 +45,26 @@ struct MotionCurve: Equatable, Sendable {
     }
 }
 
+/// Counts how long a drawing has played, from the frames the screen really
+/// shows. When the screen stalls, such as while the keyboard leaves, the drawing
+/// waits with it: nobody misses the start, and nothing jumps.
+///
+/// A class that views do not observe, because it is read while they draw.
+@MainActor
+final class MotionClock {
+    /// The longest step between two frames, in seconds.
+    static let longestStep = 0.1
+    private var last: Date?
+    private var played = 0.0
+
+    /// The seconds played at a frame shown at `now`.
+    func read(_ now: Date) -> Double {
+        if let last { played += min(Self.longestStep, max(0, now.timeIntervalSince(last))) }
+        last = now
+        return played
+    }
+}
+
 /// The timings every transition in the app shares, and how long each drawn
 /// moment lasts. The web app holds the same values in `src/core/motion.ts`.
 ///

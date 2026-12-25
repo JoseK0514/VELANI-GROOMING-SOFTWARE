@@ -15,7 +15,7 @@ struct MotionDrawing: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var began: Date? = nil
+    @State private var clock = MotionClock()
     @State private var isOver = false
     @State private var isShown = false
 
@@ -23,11 +23,14 @@ struct MotionDrawing: View {
     private var waitsToFade: Bool { plays && at == nil && reduceMotion && !isShown }
 
     var body: some View {
-        TimelineView(.animation(paused: !moves || began == nil)) { timeline in
+        TimelineView(.animation(paused: !moves)) { timeline in
             let time = instant(timeline.date)
             let pieces = drawing(time)
             Canvas { context, size in
                 draw(pieces, in: context, size: size)
+            }
+            .onChange(of: time >= seconds) { _, isAtEnd in
+                if isAtEnd { isOver = true }
             }
         }
         .frame(width: width, height: width * box.height / box.width)
@@ -36,15 +39,7 @@ struct MotionDrawing: View {
         .onAppear {
             withAnimation(Motion.fade.animation) { isShown = true }
         }
-        .task {
-            guard moves else { return }
-            // Set here and not in onAppear: a task with `began` as its id is
-            // cancelled by this change, and a cancelled sleep ends the moment.
-            began = .now
-            // Also over when the view goes away and the sleep is cut short.
-            try? await Task.sleep(for: .seconds(seconds))
-            isOver = true
-        }
+        .onDisappear { isOver = true }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { isOver = true }
         }
@@ -53,8 +48,7 @@ struct MotionDrawing: View {
     private func instant(_ now: Date) -> Double {
         if let at { return at }
         guard moves else { return seconds }
-        guard let began else { return 0 }
-        return min(seconds, max(0, now.timeIntervalSince(began)))
+        return min(seconds, clock.read(now))
     }
 
     private func draw(_ pieces: [MotionPiece], in context: GraphicsContext, size: CGSize) {
@@ -309,12 +303,14 @@ struct SavingLine: View {
 /// then fade. Nothing is drawn before or after, and nothing at all with
 /// Reduce Motion on.
 private struct CombedLine: View {
-    let began: Date?
+    /// Runs while the row travels and the line is combed after it.
+    let clock: MotionClock?
     var at: Double?
+    let ended: () -> Void
 
     var body: some View {
-        TimelineView(.animation(paused: began == nil)) { timeline in
-            let time = at ?? began.map { timeline.date.timeIntervalSince($0) } ?? Motion.Length.combedLine
+        TimelineView(.animation(paused: clock == nil)) { timeline in
+            let time = at ?? clock.map { $0.read(timeline.date) - Motion.row.seconds } ?? Motion.Length.combedLine
             Canvas { context, size in
                 guard time >= 0 else { return }
                 let line = MotionDrawings.combedLine(time, width: size.width)
@@ -324,6 +320,9 @@ private struct CombedLine: View {
                 var layer = context
                 layer.opacity = line.opacity
                 layer.stroke(path, with: .color(Palette.brand.color), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            }
+            .onChange(of: time >= Motion.Length.combedLine) { _, isAtEnd in
+                if isAtEnd { ended() }
             }
         }
         .frame(height: MotionDrawings.combedLineHeight)
@@ -337,26 +336,18 @@ private struct Combed: ViewModifier {
     var at: Double?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var began: Date?
-    /// Coming back to the screen does not comb the same row again.
-    @State private var isCombed = false
+    @State private var clock: MotionClock?
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .bottom) { CombedLine(began: began, at: at) }
-            // Also on the first look: a row that changes group is a new view there.
-            .task(id: isJustReady) {
-                guard isJustReady else {
-                    isCombed = false
-                    return
-                }
-                guard at == nil, !reduceMotion, !isCombed else { return }
-                isCombed = true
-                let start = Date.now.addingTimeInterval(Motion.row.seconds)
-                began = start
-                try? await Task.sleep(for: .seconds(Motion.row.seconds + Motion.Length.combedLine))
-                if began == start { began = nil }
+            .overlay(alignment: .bottom) {
+                CombedLine(clock: clock, at: at, ended: { clock = nil })
             }
+            // Also on the first look: a row that changes group is a new view there.
+            .onChange(of: isJustReady, initial: true) { _, now in
+                clock = now && at == nil && !reduceMotion ? MotionClock() : nil
+            }
+            .onDisappear { clock = nil }
     }
 }
 

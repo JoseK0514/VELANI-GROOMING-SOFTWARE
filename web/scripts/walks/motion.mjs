@@ -1,5 +1,14 @@
 /** What the drawing shows now: its outlines, or nothing when it is not there. */
 const outlines = (page, box) => page.evaluate((box) => document.querySelector(`.motion-drawing[viewBox="${box}"]`)?.innerHTML ?? "", box);
+/** Waits until the drawing has stopped, however slow the machine is, and gives its last frame. */
+const stopped = async (page, box) => {
+  for (let last = ""; ; ) {
+    await page.waitForTimeout(500);
+    const now = await outlines(page, box);
+    if (now === last) return now;
+    last = now;
+  }
+};
 const brush = "12 8 100 112";
 const settled = "-18 4 164 90";
 
@@ -10,9 +19,9 @@ export default async function add({ walk, open, desktop, phone }) {
       const button = page.getByRole("button", { name: /^Join/ });
       const before = await button.boundingBox();
       const start = await outlines(page, brush);
-      await page.waitForTimeout(3000);
+      const end = await stopped(page, brush);
       const after = await button.boundingBox();
-      if (!start || start === (await outlines(page, brush))) throw new Error("it did not play");
+      if (!start || start === end) throw new Error("it did not play");
       if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error("the button moved");
       if (await page.evaluate(() => document.activeElement !== document.body)) throw new Error("something took the focus");
     });
@@ -20,8 +29,7 @@ export default async function add({ walk, open, desktop, phone }) {
   await walk("phone: a page opened again has no brush, and the pet of the empty day is asleep at once", phone, async (page) => {
     await open(page, "motionOnce");
     if (!(await outlines(page, brush))) throw new Error("no brush on the first visit");
-    await page.waitForTimeout(3000);
-    const asleep = await outlines(page, settled);
+    const asleep = await stopped(page, settled);
     await open(page, "motionOnce");
     await page.getByRole("button", { name: /^Join/ }).waitFor();
     if (await outlines(page, brush)) throw new Error("the brush came back");

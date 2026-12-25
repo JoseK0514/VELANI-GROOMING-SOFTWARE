@@ -42,7 +42,7 @@ interface Playing {
  */
 function run(element: Element, seconds: number, draw: (time: number) => void, ended?: () => void): () => void {
   let frame = 0;
-  let began: number | undefined;
+  let clock: motion.MotionClock | undefined;
   const end = () => {
     cancelAnimationFrame(frame);
     watch.disconnect();
@@ -50,16 +50,16 @@ function run(element: Element, seconds: number, draw: (time: number) => void, en
     ended?.();
   };
   const next = (now: number) => {
-    began ??= now;
-    const time = (now - began) / 1000;
+    clock ??= new motion.MotionClock();
+    const time = clock.read(now / 1000);
     if (time >= seconds) return end();
     draw(time);
     frame = requestAnimationFrame(next);
   };
   const watch = new IntersectionObserver((entries) => {
     const isSeen = entries.at(-1)?.isIntersecting ?? false;
-    if (isSeen && began === undefined) frame = requestAnimationFrame(next);
-    else if (!isSeen && began !== undefined) end();
+    if (isSeen && !clock) frame = requestAnimationFrame(next);
+    else if (!isSeen && clock) end();
   });
   watch.observe(element);
   return () => {

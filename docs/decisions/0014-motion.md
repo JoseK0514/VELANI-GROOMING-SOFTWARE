@@ -92,8 +92,9 @@ and finds no brush and a sleeping pet. The iPhone build films the first sign-in
 and every moment (`ios/scripts/videos.sh`), also with Reduce Motion on.
 
 A picture of the end cannot show that a moment played. The first films did: on
-the iPhone every drawing jumped to its last frame, and the words of a moving row
-crossed each other. A test now watches a drawing on the screen from its first
+the iPhone every drawing jumped to its last frame, the words of a moving row
+crossed each other, and the first brush lost its start while the keyboard left.
+Drawings now count the frames the screen shows, so a stall pauses them. A test now watches a drawing on the screen from its first
 frame to its last. A row that changes group must not be clipped by its card, so
 `RowCard` on Today has to stop clipping before a row there can travel.
 

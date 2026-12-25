@@ -70,7 +70,7 @@ describe("motion", () => {
     );
     expect(theirs).toEqual(motion.timings);
     const lengths = Object.fromEntries([...swift.matchAll(/static let (\w+) = ([\d.]+)$/gm)].map((match) => [match[1], Number(match[2])]));
-    expect(lengths).toEqual({ ...motion.lengths, confirmationHold: motion.confirmationHold });
+    expect(lengths).toEqual({ ...motion.lengths, confirmationHold: motion.confirmationHold, longestStep: motion.MotionClock.longestStep });
   });
 
   it("holds the same timings in the styles", () => {
@@ -159,6 +159,15 @@ describe("motion", () => {
     expect(motion.firstTime(memory, "homewardPet", "norte", "2026-12-25")).toBe(true);
     expect(motion.firstTime(memory, "homewardPet", "norte", "2026-12-25")).toBe(false);
     expect(motion.firstTime(memory, "homewardPet", "norte", "2026-12-26")).toBe(true);
+  });
+
+  it("waits when the screen stalls, instead of jumping ahead", () => {
+    const clock = new motion.MotionClock();
+    expect(clock.read(10)).toBe(0);
+    expect(clock.read(10.05)).toBeCloseTo(0.05);
+    expect(clock.read(12.05)).toBeCloseTo(0.15);
+    expect(clock.read(12.05)).toBeCloseTo(0.15);
+    expect(clock.read(12.1)).toBeCloseTo(0.2);
   });
 
   it("lies down on the first look at an empty day, for each person, salon and date", () => {

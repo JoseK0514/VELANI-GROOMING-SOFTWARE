@@ -399,6 +399,27 @@ export function combedLine(time: number, width: number): { hairs: Outline[]; opa
   return { hairs, opacity: Math.min(span(time, 0, 0.08), 1 - span(time, 0.5, lengths.combedLine)) };
 }
 
+// MARK: Time
+
+/**
+ * Counts how long a drawing has played, from the frames the screen really
+ * shows. When the screen stalls, such as while the keyboard leaves, the drawing
+ * waits with it: nobody misses the start, and nothing jumps.
+ */
+export class MotionClock {
+  /** The longest step between two frames, in seconds. */
+  static readonly longestStep = 0.1;
+  private last: number | undefined;
+  private played = 0;
+
+  /** The seconds played at a frame shown at `now`, also in seconds. */
+  read(now: number): number {
+    if (this.last !== undefined) this.played += Math.min(MotionClock.longestStep, Math.max(0, now - this.last));
+    this.last = now;
+    return this.played;
+  }
+}
+
 // MARK: Rare means rare
 
 /**

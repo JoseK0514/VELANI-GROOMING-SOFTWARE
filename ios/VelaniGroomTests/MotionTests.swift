@@ -197,10 +197,20 @@ struct MotionTests {
         }
         window.isHidden = true
         let times = seen.withLock { $0 }
-        // The clock may start a few milliseconds before the first draw.
-        #expect((times.first ?? seconds) < 0.25)
+        #expect(times.first == 0)
         #expect(times.contains { $0 > 0 && $0 < seconds })
         #expect(times.last == seconds)
+    }
+
+    @MainActor
+    @Test func waitsWhenTheScreenStallsInsteadOfJumpingAhead() {
+        let clock = MotionClock()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        #expect(clock.read(start) == 0)
+        #expect(abs(clock.read(start + 0.05) - 0.05) < 0.0001)
+        #expect(abs(clock.read(start + 2.05) - 0.15) < 0.0001)
+        #expect(abs(clock.read(start + 2.05) - 0.15) < 0.0001)
+        #expect(abs(clock.read(start + 2.1) - 0.2) < 0.0001)
     }
 
     @Test func liesDownOnTheFirstLookAtAnEmptyDayForEachPersonSalonAndDate() throws {
