@@ -60,7 +60,7 @@ enum Motion {
     /// A notice, or a line of content that was being read, appears.
     static let noticeIn = MotionTiming(seconds: 0.24, curve: .arrive)
     static let noticeOut = MotionTiming(seconds: 0.16, curve: .leave)
-    /// A panel the app draws itself. The system's own sheets keep the system's timing.
+    /// A panel the app draws itself. The system's own sheets, the (i) among them, keep the system's timing.
     static let sheetIn = MotionTiming(seconds: 0.32, curve: .arrive)
     static let sheetOut = MotionTiming(seconds: 0.2, curve: .leave)
     /// A row moves to another group, and the rows around it make room.

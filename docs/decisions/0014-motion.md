@@ -30,13 +30,13 @@ The logo is not drawn, moved or imitated here. No moment depends on it.
 ### Timings
 
 Every transition takes its time and its curve from this list. The iPhone's own
-sheets keep the system's timing.
+sheets keep the system's timing, and the (i) opens in one.
 
 | Name | Seconds | Curve | For |
 | --- | --- | --- | --- |
 | press | 0.12 | arrive | A finger goes down |
 | swap | 0.18 | glide | A label gives way to another |
-| noticeIn, noticeOut | 0.24, 0.16 | arrive, leave | A notice |
+| noticeIn, noticeOut | 0.24, 0.16 | arrive, leave | A notice, and the panel of the (i) on the web |
 | sheetIn, sheetOut | 0.32, 0.2 | arrive, leave | A panel the app draws |
 | row | 0.36 | glide | A row changes group |
 | fade | 0.18 | glide | All of these with Reduce Motion |
@@ -49,6 +49,7 @@ sheets keep the system's timing.
 - What the server has not confirmed. The paw works and no check is drawn.
 - A list that refreshes itself. Only a pet that changed group moves its row.
 - Anything under a field while a person is typing.
+- The (i) at rest. It does not draw attention to itself.
 - Tabs, buttons at rest and the background. No drawing repeats, and only the paw
   loops, while there is work.
 

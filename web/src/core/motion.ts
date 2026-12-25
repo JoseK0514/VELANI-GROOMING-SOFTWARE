@@ -37,7 +37,7 @@ export const timings = {
   /** A notice, or a line of content that was being read, appears. */
   noticeIn: { seconds: 0.24, curve: curves.arrive },
   noticeOut: { seconds: 0.16, curve: curves.leave },
-  /** A sheet or a panel. The iPhone's own sheets keep the system's timing. */
+  /** A panel that covers the page. The iPhone's own sheets keep the system's timing. */
   sheetIn: { seconds: 0.32, curve: curves.arrive },
   sheetOut: { seconds: 0.2, curve: curves.leave },
   /** A row moves to another group, and the rows around it make room. */

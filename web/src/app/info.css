@@ -80,9 +80,20 @@
     background: none;
   }
 }
+/* It fades as it closes, and stays drawn until it has. */
+.info-panel {
+  opacity: 0;
+  transition:
+    opacity var(--motion-notice-out),
+    overlay 0.16s allow-discrete,
+    display 0.16s allow-discrete;
+}
+.info-panel:popover-open {
+  opacity: 1;
+}
 @media (prefers-reduced-motion: no-preference) {
   .info-panel:popover-open {
-    animation: info-in 0.18s ease-out;
+    animation: info-in var(--motion-notice-in);
   }
 }
 @keyframes info-in {
