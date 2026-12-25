@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import type { Species } from "@/core/motion";
-import { CombedLine, FirstBrush, HomewardPet, PawCheck, PetHead, SavingLine, SettledPet } from "@/ui/motion";
+import { CombedLine, FirstBrush, HomewardPet, moveRows, PawCheck, PetHead, SavingLine, SettledPet } from "@/ui/motion";
 
 /** Every moment at its start, on its way and at its end. List each name in scripts/scenes/motion.txt too. */
 
@@ -24,11 +24,11 @@ function Instant({ at, children }: { at?: number; children: ReactNode }) {
   );
 }
 
-const row = (name: string, line: ReactNode) => (
+const readyCard = (line: ReactNode) => (
   <div className="card">
     <div className="row motion-row">
       <span className="row-main">
-        <strong>{name}</strong>
+        <strong>Toby</strong>
         <span className="good">Ready since 10:42 AM</span>
       </span>
       {line}
@@ -79,6 +79,40 @@ function Saving() {
   return <SavingLine working="Checking in Coco" done="Coco is checked in" isDone={isDone} />;
 }
 
+/** A row travels to its new group, then its line is combed. */
+function Moving() {
+  const [isReady, setIsReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => moveRows(() => setIsReady(true)), 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const pet = (name: string, ready: boolean) => (
+    <div className="row motion-row" data-moves={name} key={name}>
+      <span className="row-main">
+        <strong>{name}</strong>
+        <span className={ready ? "good" : "quiet"}>{ready ? "Ready since 10:42 AM" : "Grooming since 8:35 AM"}</span>
+      </span>
+      {ready && name === "Toby" ? <CombedLine /> : null}
+    </div>
+  );
+  const group = (title: string, rows: ReactNode) => (
+    <section className="group">
+      <h2 className="group-title" data-makes-room={title}>
+        {title}
+      </h2>
+      <div className="card" data-makes-room={title}>
+        {rows}
+      </div>
+    </section>
+  );
+  return (
+    <>
+      {group("In the salon", [isReady ? null : pet("Toby", false), pet("Luna", false)])}
+      {group("Ready for pickup", [isReady ? pet("Toby", true) : null, pet("Bella", true)])}
+    </>
+  );
+}
+
 export const motionScenes: Record<string, () => ReactNode> = {
   motionPawCheck: () => (
     <Stage title="The server confirmed it">
@@ -104,7 +138,7 @@ export const motionScenes: Record<string, () => ReactNode> = {
     <Stage title="A pet is ready">
       {[0.08, 0.24, 0.36, 0.66].map((at) => (
         <Instant key={at} at={at}>
-          {row("Toby", <CombedLine at={at} />)}
+          {readyCard(<CombedLine at={at} />)}
         </Instant>
       ))}
     </Stage>
@@ -149,7 +183,7 @@ export const motionScenes: Record<string, () => ReactNode> = {
       <Instant>
         <Saving />
       </Instant>
-      <Instant>{row("Toby", <CombedLine />)}</Instant>
+      <Moving />
       <Instant>{goneHome(<HomewardPet />)}</Instant>
       <Instant>
         <SettledPet />

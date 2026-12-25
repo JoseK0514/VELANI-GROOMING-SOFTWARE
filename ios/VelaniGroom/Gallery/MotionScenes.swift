@@ -184,19 +184,48 @@ private struct MotionReadyCard: View {
 /// that each one stopped on its last frame.
 private struct MotionPlaying: View {
     @State private var isDone = false
+    @Namespace private var rows
 
     var body: some View {
         MotionStage(title: "Every moment, playing") {
             MotionInstant { SavingLine(working: "Checking in Coco", done: "Coco is checked in", isDone: isDone) }
-            MotionInstant { MotionReadyCard(isReady: isDone) }
+            groups
             MotionInstant { MotionGone(pet: HomewardPet()) }
             MotionInstant { SettledPet() }
             MotionInstant { FirstBrush() }
         }
         .task {
             try? await Task.sleep(for: .seconds(0.6))
-            isDone = true
+            withAnimation(Motion.row.animation) { isDone = true }
         }
+    }
+
+    /// A row travels to its new group, then its line is combed.
+    @ViewBuilder
+    private var groups: some View {
+        Text(verbatim: "In the salon").font(.headline)
+        RowCard {
+            if !isDone { row("Toby", isReady: false) }
+            row("Luna", isReady: false)
+        }
+        Text(verbatim: "Ready for pickup").font(.headline)
+        RowCard {
+            if isDone { row("Toby", isReady: true).combed(when: true) }
+            row("Bella", isReady: true)
+        }
+    }
+
+    private func row(_ name: String, isReady: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: name).font(.headline)
+            Text(verbatim: isReady ? "Ready since 10:42 AM" : "Grooming since 8:35 AM")
+                .font(.subheadline)
+                .foregroundStyle(isReady ? Palette.positive.color : Palette.secondaryText.color)
+        }
+        .padding(.horizontal, Metrics.space16)
+        .padding(.vertical, Metrics.space12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .movesBetweenGroups(name, in: rows)
     }
 }
 #endif
