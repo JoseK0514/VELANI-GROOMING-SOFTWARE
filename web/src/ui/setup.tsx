@@ -600,7 +600,7 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
           ) : null}
           {/* At the end of the page nothing stands under it, so it is there at once and can be scrolled to. */}
           {model.trouble?.work === "removal" && !props.isSheetOpen ? (
-            <div className="stale arrives clears-bar" ref={(element) => element?.scrollIntoView({ block: "nearest" })}>
+            <div className="stale arrives clears-bar" ref={bringIntoView}>
               <StatusNote kind={model.trouble.visits ? "review" : "failed"} notice={words.setupNotice(model.trouble)} />
             </div>
           ) : null}
@@ -623,6 +623,11 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
     member.status === "invited" ? invitedInfo(member.name, member.email) : undefined,
   );
 }
+
+/** Once, when it appears. It returns nothing, because React would call what a ref returns. */
+const bringIntoView = (element: HTMLElement | null): void => {
+  element?.scrollIntoView({ block: "nearest" });
+};
 
 /** Where an invited person stands, and the email about it, which an owner can send again. */
 function Invitation({ model, member, isSheetOpen }: { model: SetupModel; member: TeamMember; isSheetOpen: boolean }) {

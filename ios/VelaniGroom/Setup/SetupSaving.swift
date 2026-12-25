@@ -356,14 +356,12 @@ struct SetupSheetPage<Content: View>: View {
                 .motion(Motion.row, value: shape)
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)
-                .padding(.bottom, Metrics.space8)
                 .frame(maxWidth: .infinity)
             }
             .showsNotes(after: tries)
             .scrollDismissesKeyboard(.interactively)
             .background(Palette.screen.color)
-            // The space keeps the field being typed in whole above the bar when the keyboard is open.
-            .safeAreaInset(edge: .bottom, spacing: Metrics.space16) {
+            .barAtFoot {
                 SaveBar(title: action, model: model, isEnabled: canPress, onAct: press)
             }
             .navigationBarTitleDisplayMode(.inline)

@@ -55,7 +55,7 @@ struct SetupPage<Content: View, Foot: View>: View {
             .frame(maxWidth: 640, alignment: .leading)
             .padding(.horizontal, Metrics.space16)
             .padding(.top, Metrics.space8)
-            .padding(.bottom, hasFoot ? Metrics.space8 : Metrics.space24)
+            .padding(.bottom, hasFoot ? 0 : Metrics.space24)
             .frame(maxWidth: .infinity)
             .motion(Motion.swap, value: model.book == nil)
             .motion(overtaken == nil ? Motion.noticeOut : Motion.noticeIn, value: overtaken)
@@ -64,8 +64,7 @@ struct SetupPage<Content: View, Foot: View>: View {
         .showsNotes(after: tries)
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.screen.color)
-        // The space keeps the field being typed in whole above the bar when the keyboard is open.
-        .safeAreaInset(edge: .bottom, spacing: hasFoot ? Metrics.space16 : 0) {
+        .barAtFoot(isShown: hasFoot && model.book != nil) {
             if hasFoot, model.book != nil { foot }
         }
         .refreshable { await model.load() }
@@ -526,22 +525,39 @@ struct TimeSpan: View {
     let name: String
     let from: String
     let to: String
+    /// On one line or on two. Without it, whichever fits.
+    var isStacked: Bool?
     let onFrom: (String) -> Void
     let onTo: (String) -> Void
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Metrics.space8) {
-                first
-                dash
-                last
-            }
-            VStack(alignment: .leading, spacing: Metrics.space4) {
-                first
-                last
+        Group {
+            switch isStacked {
+            case true?: stack
+            case false?: line
+            case nil:
+                ViewThatFits(in: .horizontal) {
+                    line
+                    stack
+                }
             }
         }
         .onSalonClock()
+    }
+
+    private var line: some View {
+        HStack(spacing: Metrics.space8) {
+            first
+            dash
+            last
+        }
+    }
+
+    private var stack: some View {
+        VStack(alignment: .leading, spacing: Metrics.space4) {
+            first
+            last
+        }
     }
 
     private var first: some View {

@@ -264,28 +264,49 @@ private struct ArrivalFields: View {
     private func row(_ window: DropOffWindow, _ name: String, number: Int) -> some View {
         let note = self.note(window)
         return Noted(note?.text, tone: note?.tone ?? .bad, isInCard: true) {
-            HStack(spacing: Metrics.space8) {
-                TimeSpan(name: name, from: window.opensAt, to: window.closesAt) {
-                    draft.set(window.id, opensAt: $0)
-                } onTo: {
-                    draft.set(window.id, closesAt: $0)
+            // At the largest text on a small phone, the button goes under the times.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Metrics.space8) {
+                    times(window, name, isStacked: false)
+                    Spacer(minLength: 0)
+                    remove(window, number: number)
                 }
-                Spacer(minLength: 0)
-                Button { draft.remove(window.id) } label: {
-                    Image(systemName: "minus.circle")
-                        .font(.title3)
-                        .foregroundStyle(Palette.danger.color)
-                        .frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget)
-                        .contentShape(Rectangle())
+                HStack(spacing: Metrics.space8) {
+                    times(window, name, isStacked: true)
+                    Spacer(minLength: 0)
+                    remove(window, number: number)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Remove window \(number)")
+                VStack(alignment: .leading, spacing: Metrics.space4) {
+                    times(window, name, isStacked: true)
+                    remove(window, number: number)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.leading, Metrics.space16)
         .padding(.trailing, Metrics.space8)
         .padding(.vertical, Metrics.space8)
         .transition(.room)
+    }
+
+    private func times(_ window: DropOffWindow, _ name: String, isStacked: Bool) -> some View {
+        TimeSpan(name: name, from: window.opensAt, to: window.closesAt, isStacked: isStacked) {
+            draft.set(window.id, opensAt: $0)
+        } onTo: {
+            draft.set(window.id, closesAt: $0)
+        }
+    }
+
+    private func remove(_ window: DropOffWindow, number: Int) -> some View {
+        Button { draft.remove(window.id) } label: {
+            Image(systemName: "minus.circle")
+                .font(.title3)
+                .foregroundStyle(Palette.danger.color)
+                .frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Remove window \(number)")
     }
 }
 
