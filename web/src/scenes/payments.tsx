@@ -173,7 +173,7 @@ export const paymentsScenes: Record<string, () => ReactNode> = {
     return scene(detail, { sheet: { kind: "refund", entryId: inFull.id }, refund: new RefundDraft(inFull, 5500), working: "refund" });
   })(),
   paymentsRefundDone: scene(bella(refunded, pedro), {
-    done: { parts: [{ kind: "refund", entry: { kind: "refund", cents: 1500, method: "cash", answersId: inFull.id } }], entryIds: ["scene-money-refund"], dueCents: 1500 },
+    done: { parts: [{ kind: "refund", entry: { kind: "refund", cents: 1500, method: "cash", answersId: inFull.id } }], entryIds: ["scene-money-refund"], dueCents: 0 },
   }),
   paymentsLongNames: scene(long([longPaid], { name: longPerson, authorizedBy: "Sonia Alejandra Rosario Maldonado" })),
   paymentsLongNamesPickup: (() => {

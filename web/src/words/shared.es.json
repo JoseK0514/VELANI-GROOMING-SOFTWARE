@@ -273,6 +273,7 @@
   "The app does not message clients yet. Call %@ once this is saved.": "La app todavía no envía mensajes a los clientes. Llame a %@ cuando esto se guarde.",
   "The app does not message clients yet. Call the client once this is saved.": "La app todavía no envía mensajes a los clientes. Llame al cliente cuando esto se guarde.",
   "The app does not message clients yet. Call to say %@ is ready.": "La app todavía no envía mensajes a los clientes. Llame para avisar que ya pueden recoger a %@.",
+  "The client does not owe this money again. If the payment itself was a mistake, undo it instead.": "El cliente no vuelve a deber este dinero. Si el pago fue un error, anúlelo en vez de reembolsarlo.",
   "The connection dropped. Trying again cannot save it twice.": "Se perdió la conexión. Intentar de nuevo no lo guarda dos veces.",
   "The owner undoes the refund first. Then this can be undone.": "El dueño anula primero el reembolso. Después se puede anular este pago.",
   "The payments on this visit changed while this was open. It now owes %@.": "Los pagos de esta visita cambiaron mientras esto estaba abierto. Ahora debe %@.",

@@ -115,7 +115,7 @@ export default async function payments({ walk, open, desktop, phone }) {
     await near(page, "Undone by");
   });
 
-  await walk("payments: a refund is recorded and the visit owes again", desktop, async (page) => {
+  await walk("payments: a refund is recorded and the client owes nothing", desktop, async (page) => {
     await open(page, "paymentsRefund");
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Amount").fill("80");
@@ -125,7 +125,8 @@ export default async function payments({ walk, open, desktop, phone }) {
     await dialog.getByRole("button", { name: "Record $15.00" }).click();
     await gone(page);
     await near(page, "Refund of $15.00 saved.");
-    await near(page, "Owes $15.00");
+    await near(page, "Nothing due");
+    if (await page.getByText("Owes $15.00").count()) throw new Error("the client owes the refund again");
   });
 
   await walk("payments: what the pickup explains is behind its (i)", phone, async (page) => {

@@ -96,9 +96,11 @@ async function payments() {
   await dialog.getByRole("button", { name: "Record $10.00" }).click();
   await closed();
   await said("Refund of $10.00 saved.");
-  if ((await balance(coco)).refundedCents !== 1000) throw new Error("the refund is not on the server");
+  const after = await balance(coco);
+  if (after.refundedCents !== 1000) throw new Error("the refund is not on the server");
+  if (after.dueCents !== 0) throw new Error("the client owes the refund again");
   await picture("payments-3-corrections.png");
-  log("ok   the owner records a refund of $10.00");
+  log("ok   the owner records a refund of $10.00, and the client owes nothing");
 
   const nala = await ready("Nala", "Luis Ortiz");
   await show("Nala");

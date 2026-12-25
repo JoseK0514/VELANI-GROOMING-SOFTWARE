@@ -486,8 +486,8 @@ describe("Corrections", () => {
     expect(await s.model.giveRefund()).toBe("saved");
     expect(entriesOf(s)).toEqual(["payment 5500", "refund 1500"]);
     expect(refundable(s.model.money.entries[0]!, s.model.money)).toBe(4000);
-    // The server counts returned money as owed again.
-    expect(s.visit.visit?.dueCents).toBe(1500);
+    // Money that went back is not owed again.
+    expect(s.visit.visit?.dueCents).toBe(0);
   });
 
   test("A refund is undone before the payment it came from, and only by the owner", () => {
