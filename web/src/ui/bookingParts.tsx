@@ -8,7 +8,7 @@ import { dayLabel, gapText, monthTitle, timeOf, weekdayShort } from "@/core/book
 import { t } from "@/core/words";
 import type { Notice } from "@/core/stepWords";
 import { Arrow } from "./icons";
-import { LinkButton } from "./parts";
+import { LinkButton, StatusNote } from "./parts";
 
 /** One of two or three ways to look at the same thing. */
 export function Segments<T extends string>({ label, options, chosen, onChoose }: { label: string; options: { id: T; title: string }[]; chosen: T; onChoose: (id: T) => void }) {
@@ -200,9 +200,9 @@ export function Times({
 /** What the server just saved, in words that name it. */
 export function SavedNote({ notice }: { notice: Notice }) {
   return (
-    <p className="saved-note" role="status">
-      <strong>{notice.head}</strong> <span className="detail">{notice.detail}</span>
-    </p>
+    <div className="saved-note">
+      <StatusNote kind="done" notice={notice} />
+    </div>
   );
 }
 

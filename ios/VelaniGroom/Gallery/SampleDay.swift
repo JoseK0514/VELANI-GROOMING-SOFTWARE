@@ -129,6 +129,49 @@ enum SampleDay {
         attention: []
     )
 
+    /// A quiet moment, short enough to see a row go from one group to the other above the tab bar.
+    static let quietDay = SalonDay(
+        serviceDate: "",
+        visits: [toby, bella, luna, simba],
+        occupancy: Occupancy(holdingPlaces: 8, occupiedPlaces: 3),
+        attention: []
+    )
+    static let quietDayTobyIsReady: SalonDay = {
+        var day = quietDay
+        day.visits = day.visits.map { $0.id == toby.id ? readyToby : $0 }
+        return day
+    }()
+
+    static let readyToby: DayVisit = {
+        var visit = toby
+        visit.status = .ready
+        visit.statusSince = at(10, 50)
+        visit.steps = ScriptedSalon.steps(.ready)
+        return visit
+    }()
+
+    /// Bella is the last one here, and then she has gone too.
+    static let lastPet = SalonDay(
+        serviceDate: "",
+        visits: [bella, simba, kira],
+        occupancy: Occupancy(holdingPlaces: 8, occupiedPlaces: 1),
+        attention: []
+    )
+
+    static let allGone: SalonDay = {
+        var gone = bella
+        gone.status = .completed
+        gone.statusSince = at(10, 50)
+        gone.dueCents = 0
+        gone.steps = []
+        return SalonDay(
+            serviceDate: "",
+            visits: [gone, simba, kira],
+            occupancy: Occupancy(holdingPlaces: 8, occupiedPlaces: 0),
+            attention: []
+        )
+    }()
+
     static let emptyDay = SalonDay(
         serviceDate: "",
         visits: [],
@@ -176,6 +219,20 @@ enum SampleDay {
         events: [
             VisitEvent(id: "scene-event-7", status: .scheduled, from: nil, at: at(11, 20, daysAgo: 3), actorId: andres.id),
         ],
+        acceptedTotalCents: nil,
+        missingAgreements: [],
+        missingDocuments: [],
+        services: [groomService]
+    )
+
+    /// Names as long as people really have them.
+    static let longInFull = VisitDetail(
+        visit: visit(
+            "Maximiliano Fernando de la Vega", "María de los Ángeles Rodríguez Maldonado", .checkedIn,
+            from: at(10), dueCents: 5500, since: at(10, 48)
+        ),
+        contacts: [],
+        events: [],
         acceptedTotalCents: nil,
         missingAgreements: [],
         missingDocuments: [],

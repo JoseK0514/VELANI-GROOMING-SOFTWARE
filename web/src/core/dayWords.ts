@@ -21,9 +21,12 @@ export interface Line {
   tone: Tone;
 }
 
+/** Keeps a time whole at the end of a line. Spanish writes "8:20 a. m.", which has two spaces to break at. */
+const whole = (text: string) => text.replace(/\s/g, "\u00a0");
+
 /** "9:00 AM", in the salon's time zone. */
 export function time(date: Date, zone: string): string {
-  return new Intl.DateTimeFormat(currentLocale(), { hour: "numeric", minute: "2-digit", timeZone: zone }).format(date);
+  return whole(new Intl.DateTimeFormat(currentLocale(), { hour: "numeric", minute: "2-digit", timeZone: zone }).format(date));
 }
 
 /**
@@ -33,13 +36,15 @@ export function time(date: Date, zone: string): string {
 export function clock(date: Date, zone: string): string {
   const text = time(date, zone);
   if (currentLanguage() !== "es") return text;
-  return (text.startsWith("1:") ? "la " : "las ") + text;
+  return (text.startsWith("1:") ? "la\u00a0" : "las\u00a0") + text;
 }
 
 /** "9:00 – 9:30 AM", or one time when the salon gave an exact one. */
 export function timeWindow(from: Date, to: Date, zone: string): string {
   if (to <= from) return time(from, zone);
-  return new Intl.DateTimeFormat(currentLocale(), { hour: "numeric", minute: "2-digit", timeZone: zone }).formatRange(from, to);
+  const both = new Intl.DateTimeFormat(currentLocale(), { hour: "numeric", minute: "2-digit", timeZone: zone }).formatRange(from, to);
+  // Where there is no room for both, the second time goes under the first.
+  return whole(both).replace(/\u2013\u00a0?/, "\u2013 ");
 }
 
 /** "Thursday, December 24" */
@@ -65,7 +70,9 @@ export function moment(date: Date, visitDay: Date, zone: string): string {
     hour: "numeric",
     minute: "2-digit",
     timeZone: zone,
-  }).format(date);
+  })
+    .format(date)
+    .replace(/\d\s[ap]\.?\s?m/i, whole);
 }
 
 /** "$55.00". Every salon charges in US dollars. */
@@ -160,11 +167,8 @@ export function rowLine(visit: DayVisit, zone: string): Line {
 }
 
 /** What the client still owes, for a pet that is ready or already gone. */
-export function owedLine(visit: DayVisit): Line | undefined {
-  if (visit.dueCents <= 0) return undefined;
-  if (visit.status === "ready") return { text: t("Owes %@", money(visit.dueCents)), tone: "quiet" };
-  if (visit.status === "completed") return { text: t("Owes %@", money(visit.dueCents)), tone: "bad" };
-  return undefined;
+export function owedCents(visit: DayVisit): number | undefined {
+  return visit.dueCents > 0 && (visit.status === "ready" || visit.status === "completed") ? visit.dueCents : undefined;
 }
 
 /** What happened, for the history of a visit. */

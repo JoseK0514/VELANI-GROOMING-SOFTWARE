@@ -15,13 +15,14 @@ import {
   type VisitContact,
   type VisitDetail,
 } from "@/core/salon";
-import { isOvertaken, methodName, type Notice, outcomeName, troubleNotice, undoReasons, workLine } from "@/core/stepWords";
+import { confirmationHold } from "@/core/motion";
+import { doneLine, isOvertaken, methodName, type Notice, outcomeName, troubleNotice, undoReasons, workLine } from "@/core/stepWords";
 import type { MainStep, VisitModel, Work } from "@/core/visitModel";
 import { currentLanguage, t } from "@/core/words";
 import { Arrow, CareIcon } from "./icons";
 import { MoneySheets, MoneyStep, VisitMoney } from "./payments";
 import { VisitChanges, type VisitChangesStart } from "./visitChanges";
-import { ActionBar, AmountStepper, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, PickGroup, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
+import { ActionBar, AmountStepper, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, Owed, PickGroup, type Saving, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 
 export type VisitSheet = "price" | "ready" | "undoCheckIn" | "startAnyway";
 
@@ -77,6 +78,17 @@ export function Visit({
     title.current?.focus({ preventScroll: true });
   }, [model]);
 
+  // What was saved stays long enough to read. A dialog that says it leaves with it.
+  const said = model.done;
+  useEffect(() => {
+    if (!said) return;
+    const timer = window.setTimeout(() => {
+      setSheet(undefined);
+      model.settle();
+    }, confirmationHold * 1000);
+    return () => window.clearTimeout(timer);
+  }, [model, said]);
+
   const visit = model.visit;
   if (!visit) {
     return (
@@ -93,24 +105,28 @@ export function Visit({
   // A step taken with one press shows its trouble above the button. A step taken in a dialog shows it there.
   const direct = model.trouble && (!sheet || isOvertaken(model.trouble)) ? model.trouble : undefined;
   const retry = direct !== undefined && !isOvertaken(direct);
-  const working = model.working && !sheet ? workLine(model.working, visit.petName) : undefined;
+  const open = (one: VisitSheet) => {
+    model.settle();
+    setSheet(one);
+  };
 
   const act = () => {
     switch (step) {
       case "checkIn":
         return void model.checkIn();
       case "confirmPrice":
-        return setSheet("price");
+        return open("price");
       case "start":
         return void model.start();
       case "startAnyway":
-        return setSheet("startAnyway");
+        return open("startAnyway");
       case "markReady":
-        return setSheet("ready");
+        return open("ready");
     }
   };
   const close = () => {
     setSheet(undefined);
+    model.settle();
     if (model.trouble && !isOvertaken(model.trouble)) model.dismissTrouble();
   };
   const status = words.statusLine(visit, zone);
@@ -185,8 +201,7 @@ export function Visit({
             {visit.status === "ready" || visit.status === "completed" ? (
               <Fact
                 label={t("Balance")}
-                value={visit.dueCents > 0 ? t("Owes %@", words.money(visit.dueCents)) : t("Nothing due")}
-                tone={visit.dueCents > 0 && visit.status === "completed" ? "bad" : undefined}
+                value={visit.dueCents > 0 ? <Owed cents={visit.dueCents} /> : t("Nothing due")}
               />
             ) : null}
             {words.serviceDate(visit.dropOffFrom, zone) === words.serviceDate(model.now(), zone) ? null : <Fact label={t("Day")} value={words.dateLine(visit.dropOffFrom, zone)} />}
@@ -230,12 +245,12 @@ export function Visit({
         {model.canChangePrice || model.canUndoCheckIn ? (
           <div className="more-steps">
             {model.canChangePrice ? (
-              <LinkButton onClick={() => setSheet("price")} disabled={model.working !== undefined}>
+              <LinkButton onClick={() => open("price")} disabled={model.working !== undefined}>
                 {t("Change the price")}
               </LinkButton>
             ) : null}
             {model.canUndoCheckIn ? (
-              <LinkButton onClick={() => setSheet("undoCheckIn")} disabled={model.working !== undefined}>
+              <LinkButton onClick={() => open("undoCheckIn")} disabled={model.working !== undefined}>
                 {t("Undo check-in")}
               </LinkButton>
             ) : null}
@@ -246,7 +261,7 @@ export function Visit({
       <div className="visit-foot">
         <ActionBar
           title={retry ? t("Try again") : step ? stepLabel(step) : undefined}
-          working={working}
+          saving={sheet ? undefined : saving(model, visit.petName)}
           notice={direct ? troubleNotice(direct, zone) : undefined}
           noticeIsReview={direct ? isOvertaken(direct) : false}
           onAct={act}
@@ -317,11 +332,17 @@ function role(contact: VisitContact): string | undefined {
   return contact.isPrimary ? t("Main contact") : contact.mayPickUp ? t("May pick up") : undefined;
 }
 
-/** What a dialog shows about its own step: what is being saved, or why it was not. */
-function progress(model: VisitModel, sheet: VisitSheet, pet: string, zone: string): { working?: string; notice?: Notice } {
+/** The step on its way to the server, or the one it just confirmed. */
+function saving(model: VisitModel, pet: string): Saving | undefined {
+  const work = model.working ?? model.done;
+  return work ? { working: workLine(work, pet), done: doneLine(work, pet), isDone: model.working === undefined } : undefined;
+}
+
+/** What a dialog shows about its own step: what is being saved, what was, or why it was not. */
+function progress(model: VisitModel, sheet: VisitSheet, pet: string, zone: string): { saving?: Saving; notice?: Notice } {
   const mine = sheetWork[sheet];
   return {
-    working: model.working === mine ? workLine(mine, pet) : undefined,
+    saving: (model.working ?? model.done) === mine ? saving(model, pet) : undefined,
     notice: model.trouble && model.trouble.work === mine && !isOvertaken(model.trouble) ? troubleNotice(model.trouble, zone) : undefined,
   };
 }
@@ -341,13 +362,13 @@ function PriceSheet({ model, detail, zone, onClose }: { model: VisitModel; detai
   const state = progress(model, "price", detail.visit.petName, zone);
   const language = currentLanguage();
   const save = async () => {
-    if ((await model.accept(draft.accepted(language))) !== "notSaved") onClose();
+    if ((await model.accept(draft.accepted(language))) === "overtaken") onClose();
   };
   return (
     <Sheet
       title={t("Price for %@", detail.visit.petName)}
       action={t("Accept %@", words.money(draft.totalCents))}
-      working={state.working}
+      saving={state.saving}
       notice={state.notice}
       onAct={() => void save()}
       onClose={onClose}
@@ -441,7 +462,7 @@ function ReadySheet({ model, visit, zone, onClose }: { model: VisitModel; visit:
   const needsReason = outcome !== "complete";
   const main = model.detail?.contacts.find((contact) => contact.isPrimary) ?? model.detail?.contacts[0];
   const save = async () => {
-    if ((await model.markReady(outcome, needsReason ? reason.trim() : undefined)) !== "notSaved") onClose();
+    if ((await model.markReady(outcome, needsReason ? reason.trim() : undefined)) === "overtaken") onClose();
   };
   return (
     <Sheet
@@ -453,7 +474,7 @@ function ReadySheet({ model, visit, zone, onClose }: { model: VisitModel; visit:
       }
       action={state.notice ? t("Try again") : t("Mark ready")}
       canAct={!needsReason || reason.trim().length > 0}
-      working={state.working}
+      saving={state.saving}
       notice={state.notice}
       onAct={() => void save()}
       onClose={onClose}
@@ -474,7 +495,7 @@ function UndoSheet({ model, visit, zone, onClose }: { model: VisitModel; visit: 
   const [reason, setReason] = useState<string | undefined>();
   const state = progress(model, "undoCheckIn", visit.petName, zone);
   const save = async () => {
-    if (reason && (await model.undoCheckIn(reason)) !== "notSaved") onClose();
+    if (reason && (await model.undoCheckIn(reason)) === "overtaken") onClose();
   };
   return (
     <Sheet
@@ -482,7 +503,7 @@ function UndoSheet({ model, visit, zone, onClose }: { model: VisitModel; visit: 
       text={t("%@ returns to Arriving. The check-in stays in the history.", visit.petName)}
       action={state.notice ? t("Try again") : t("Undo check-in")}
       canAct={reason !== undefined}
-      working={state.working}
+      saving={state.saving}
       notice={state.notice}
       onAct={() => void save()}
       onClose={onClose}
@@ -496,7 +517,7 @@ function StartAnywaySheet({ model, visit, zone, onClose }: { model: VisitModel; 
   const [reason, setReason] = useState("");
   const state = progress(model, "startAnyway", visit.petName, zone);
   const save = async () => {
-    if ((await model.start(reason.trim())) !== "notSaved") onClose();
+    if ((await model.start(reason.trim())) === "overtaken") onClose();
   };
   return (
     <Sheet
@@ -504,7 +525,7 @@ function StartAnywaySheet({ model, visit, zone, onClose }: { model: VisitModel; 
       text={t("Your reason stays in the history of this visit.")}
       action={state.notice ? t("Try again") : t("Start grooming")}
       canAct={reason.trim().length > 0}
-      working={state.working}
+      saving={state.saving}
       notice={state.notice}
       onAct={() => void save()}
       onClose={onClose}

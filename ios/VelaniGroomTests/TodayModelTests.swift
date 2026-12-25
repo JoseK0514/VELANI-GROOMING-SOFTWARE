@@ -234,6 +234,209 @@ struct TodayModelTests {
     }
 }
 
+@Suite("The moments on Today")
+@MainActor
+struct TodayMomentsTests {
+    /// Counts the times a row was asked to travel.
+    @MainActor
+    private final class Moves {
+        var count = 0
+    }
+
+    private struct Setup {
+        let model: TodayModel
+        let salon: ScriptedSalon
+        let clock: TestClock
+        let moves: Moves
+
+        /// The list is on the screen, as a screen has it.
+        @MainActor
+        func uncover() {
+            model.uncover { [moves] change in
+                moves.count += 1
+                change()
+            }
+        }
+
+        @MainActor var groups: [DayGroup] { model.sections.map(\.group) }
+    }
+
+    /// Today with the list open.
+    private func open(_ visits: [DayVisit]) async -> Setup {
+        let inSalon: [VisitStatus] = [.checkedIn, .inProgress, .ready]
+        let taken = visits.filter { inSalon.contains($0.status) }.count
+        let salon = ScriptedSalon(locations: [Fixture.sanJuan, Fixture.bayamon], day: Fixture.day(visits, taken: taken))
+        let (session, _) = Fixture.session(ScriptedAccount(person: Fixture.person(salons: [Fixture.salon])), salon: salon)
+        let clock = TestClock(Fixture.morning)
+        let model = TodayModel(session: session, salon: Fixture.salon, defaults: Fixture.defaults(), now: { clock.now })
+        let setup = Setup(model: model, salon: salon, clock: clock, moves: Moves())
+        setup.uncover()
+        await model.load()
+        return setup
+    }
+
+    @Test("A first look moves nothing and combs nothing, even with a pet that is ready")
+    func firstLook() async {
+        let s = await open([Fixture.visit("a-1", .ready), Fixture.visit("a-2", .completed)])
+        #expect(s.moves.count == 0)
+        #expect(s.model.justReady.isEmpty)
+        #expect(!s.model.sawLastLeave)
+    }
+
+    @Test("A pet that becomes ready moves its row once and gets its line combed once")
+    func becomesReady() async {
+        let s = await open([Fixture.visit("a-1", .inProgress), Fixture.visit("a-2", .ready)])
+        s.salon.set(Fixture.day([Fixture.visit("a-1", .ready), Fixture.visit("a-2", .ready)], taken: 2))
+        s.model.took(Fixture.visit("a-1", .ready))
+        #expect(s.groups == [.ready])
+        #expect(s.moves.count == 1)
+        #expect(s.model.justReady == ["a-1"])
+        await s.model.reading?.value
+        s.model.took(Fixture.visit("a-1", .ready))
+        await s.model.reading?.value
+        #expect(s.moves.count == 1)
+        s.model.endCombing()
+        await s.model.load()
+        #expect(s.model.justReady.isEmpty)
+    }
+
+    @Test("A pet that someone else marked ready gets the same when the list reads itself again")
+    func markedByAnother() async {
+        let s = await open([Fixture.visit("a-1", .inProgress)])
+        s.salon.set(Fixture.day([Fixture.visit("a-1", .ready)], taken: 1))
+        await s.model.load()
+        #expect(s.moves.count == 1)
+        #expect(s.model.justReady == ["a-1"])
+    }
+
+    @Test("A list that reads itself again and finds every pet where it was moves nothing")
+    func nothingMoved() async {
+        let s = await open([Fixture.visit("a-1", .inProgress), Fixture.visit("a-2", .ready)])
+        s.salon.set(Fixture.day(
+            [Fixture.visit("a-1", .inProgress), Fixture.visit("a-2", .ready, dueCents: 5500), Fixture.visit("a-3")],
+            taken: 2
+        ))
+        await s.model.load()
+        #expect(s.model.shown?.visits.count == 3)
+        #expect(s.moves.count == 0)
+        #expect(s.model.justReady.isEmpty)
+    }
+
+    @Test("A pet that moves anywhere else travels, and no line is combed")
+    func movesElsewhere() async {
+        let s = await open([Fixture.visit("a-1"), Fixture.visit("a-2", .ready)])
+        s.model.took(Fixture.visit("a-1", .checkedIn))
+        #expect(s.moves.count == 1)
+        #expect(s.model.justReady.isEmpty)
+    }
+
+    @Test("An answer that left before a visit moved does not send its row back")
+    func staleAnswer() async {
+        let s = await open([Fixture.visit("a-1", .inProgress)])
+        s.salon.holdDay()
+        let late = Task { await s.model.load() }
+        while s.salon.calls.filter({ $0 == .day }).count < 2 { await Task.yield() }
+        s.salon.set(Fixture.day([Fixture.visit("a-1", .ready)], taken: 1))
+        s.model.took(Fixture.visit("a-1", .ready))
+        s.salon.releaseDay()
+        await late.value
+        #expect(s.groups == [.ready])
+        await s.model.reading?.value
+        #expect(s.groups == [.ready])
+        #expect(s.moves.count == 1)
+    }
+
+    @Test("While a visit covers the list nothing moves, and the move shows once when the person comes back")
+    func covered() async {
+        let s = await open([Fixture.visit("a-1", .inProgress)])
+        s.model.cover()
+        s.salon.set(Fixture.day([Fixture.visit("a-1", .ready)], taken: 1))
+        s.model.took(Fixture.visit("a-1", .ready))
+        await s.model.reading?.value
+        #expect(s.groups == [.inSalon])
+        #expect(s.model.day?.visits.first?.status == .ready)
+        #expect(s.moves.count == 0)
+
+        s.uncover()
+        #expect(s.groups == [.ready])
+        #expect(s.moves.count == 1)
+        #expect(s.model.justReady == ["a-1"])
+
+        s.model.cover()
+        s.uncover()
+        #expect(s.moves.count == 1)
+        #expect(s.model.justReady.isEmpty)
+    }
+
+    @Test("A pet that goes back to grooming and is ready again moves its row, and its line is not combed again")
+    func readyAgain() async {
+        let s = await open([Fixture.visit("a-1", .inProgress)])
+        s.model.took(Fixture.visit("a-1", .ready))
+        s.model.endCombing()
+        s.model.took(Fixture.visit("a-1", .inProgress))
+        s.model.took(Fixture.visit("a-1", .ready))
+        #expect(s.moves.count == 3)
+        #expect(s.model.justReady.isEmpty)
+    }
+
+    @Test("Another location, another day and a list read after a long break are in their place at once")
+    func inPlaceAtOnce() async {
+        let s = await open([Fixture.visit("a-1", .inProgress)])
+        let ready = Fixture.day([Fixture.visit("a-1", .ready)], taken: 1)
+        s.salon.set(ready)
+        await s.model.choose(Fixture.bayamon)
+        #expect(s.groups == [.ready])
+
+        s.salon.set(Fixture.day([Fixture.visit("a-1", .inProgress)], taken: 1))
+        s.clock.now = Fixture.morning.addingTimeInterval(16 * 3600)
+        await s.model.load()
+        s.salon.set(ready)
+        s.clock.now = Fixture.morning.addingTimeInterval(16 * 3600 + 5 * 60)
+        await s.model.load()
+        #expect(s.groups == [.ready])
+        #expect(s.moves.count == 0)
+        #expect(s.model.justReady.isEmpty)
+    }
+
+    @Test("The pet that goes home is seen only by a person who had the list open when the last one left")
+    func lastLeaves() async {
+        let gone = Fixture.day([Fixture.visit("a-1", .completed), Fixture.visit("a-2", .completed)], taken: 0)
+        let s = await open([Fixture.visit("a-1", .ready), Fixture.visit("a-2", .completed)])
+        s.salon.set(gone)
+        s.model.took(Fixture.visit("a-1", .completed))
+        // The places are the server's to say, so the words wait for its answer.
+        #expect(s.model.shown?.everyoneHasGone == false)
+        await s.model.reading?.value
+        #expect(s.model.shown?.everyoneHasGone == true)
+        #expect(s.model.sawLastLeave)
+
+        let later = await open([Fixture.visit("a-1", .completed), Fixture.visit("a-2", .completed)])
+        #expect(later.model.shown?.everyoneHasGone == true)
+        #expect(!later.model.sawLastLeave)
+    }
+
+    @Test("Everyone has gone home only when a pet came, none is still to come and no place is taken")
+    func everyoneHasGone() {
+        let left = Fixture.visit("a-1", .completed)
+        #expect(Fixture.day([left, Fixture.visit("a-2", .cancelled), Fixture.visit("a-3", .noShow)], taken: 0).everyoneHasGone)
+        #expect(!Fixture.day([], taken: 0).everyoneHasGone)
+        #expect(!Fixture.day([Fixture.visit("a-2", .cancelled)], taken: 0).everyoneHasGone)
+        for status in [VisitStatus.scheduled, .checkedIn, .inProgress, .ready] {
+            #expect(!Fixture.day([left, Fixture.visit("a-2", status)], taken: 0).everyoneHasGone)
+        }
+        // A groomer sees their own pets. Another groomer's pet is still here.
+        #expect(!Fixture.day([left], taken: 1).everyoneHasGone)
+    }
+
+    @Test("A last visit that is cancelled brings the words and sends no pet home")
+    func lastIsCancelled() async {
+        let s = await open([Fixture.visit("a-1", .completed), Fixture.visit("a-2")])
+        s.model.took(Fixture.visit("a-2", .cancelled))
+        #expect(s.model.shown?.everyoneHasGone == true)
+        #expect(!s.model.sawLastLeave)
+    }
+}
+
 @Suite("A visit")
 @MainActor
 struct VisitModelTests {

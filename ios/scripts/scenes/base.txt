@@ -14,7 +14,8 @@ today large
 todayGroomer
 todayStale large
 todayLate large
-todayEmpty
+todayEmpty large
+todayAllGone large
 todayReading
 todayUnread
 attentionList
@@ -25,8 +26,12 @@ calendar
 more
 visitArriving
 visitCheckingIn
+visitCheckedIn
+visitCheckedInLong large
+visitSavingReady
+visitSavedReady
 visitNotSaved large
-visitOvertaken
+visitOvertaken large
 visitPrice large
 visitPriceNotSaved
 visitStart

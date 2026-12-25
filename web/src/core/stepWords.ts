@@ -26,6 +26,22 @@ export function workLine(work: Work, pet: string): string {
   }
 }
 
+/** Shown once the server has confirmed it. */
+export function doneLine(work: Work, pet: string): string {
+  switch (work) {
+    case "checkingIn":
+      return t("%@ is checked in", pet);
+    case "undoingCheckIn":
+      return t("Check-in undone");
+    case "savingPrice":
+      return t("Price accepted");
+    case "starting":
+      return t("Grooming started");
+    case "markingReady":
+      return t("%@ is ready for pickup", pet);
+  }
+}
+
 /** What did not happen, in front of the reason. */
 export function notDone(work: Work): string {
   switch (work) {

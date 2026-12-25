@@ -653,7 +653,7 @@ struct WeekEditor: View {
                 HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
                     Image(systemName: day.isOn ? "checkmark.circle.fill" : "circle")
                         .font(.title3)
-                        .foregroundStyle(day.isOn ? Palette.accentText.color : Palette.secondaryText.color)
+                        .foregroundStyle(day.isOn ? Palette.text.color : Palette.secondaryText.color)
                         .accessibilityHidden(true)
                     Text(verbatim: name)
                         .foregroundStyle(Palette.text.color)

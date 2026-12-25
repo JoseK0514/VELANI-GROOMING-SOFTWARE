@@ -50,8 +50,17 @@ export interface TodayStart {
 export class TodayModel extends Model {
   /** How long a list may sit on screen before Today reads it again. */
   static readonly refreshEveryMs = 30_000;
+  /** After a longer break than this, what changed meanwhile is news to nobody's eyes: it shows at once and nothing plays. */
+  static readonly longBreakMs = 90_000;
 
+  /** The day as it was last read, with the visits that moved since. */
   day: SalonDay | undefined;
+  /** The day as the list shows it. It waits while the list is covered, so a row travels where the person can see it. */
+  shown: SalonDay | undefined;
+  /** The pets that just became ready in front of the person. Their rows get the combed line. */
+  justReady: ReadonlySet<string> = new Set();
+  /** True once the last pet left in front of the person. */
+  sawLastLeave = false;
   /** Why the latest load failed. Undefined after a load that worked. */
   failure: Failure | undefined;
   /** When the list on screen was read. */
@@ -64,6 +73,15 @@ export class TodayModel extends Model {
   private readonly now: () => Date;
   private knowsStaff = false;
   private running: Promise<void> | undefined;
+  /** How many times a visit was put in the list by hand. */
+  private taken = 0;
+  private isCovered = false;
+  /** A move was asked for and the screen has not made it yet. It shows whatever is known by then. */
+  private isMoving = false;
+  /** The pets whose line was combed already. Each gets it once. */
+  private readonly combed = new Set<string>();
+  /** How a change that moves rows is made. The screen says it, because only the screen can move them. */
+  private move: (change: () => void) => void = (change) => change();
 
   constructor(
     private readonly session: Session,
@@ -76,6 +94,7 @@ export class TodayModel extends Model {
     this.location = start.location;
     this.locations = start.location ? [start.location] : [];
     this.day = start.day;
+    this.shown = start.day;
     this.loadedAt = start.loadedAt;
     this.failure = start.failure;
     if (start.staff) {
@@ -114,11 +133,17 @@ export class TodayModel extends Model {
         this.staff = await this.session.salon.staff(this.salon.businessId);
         this.knowsStaff = true;
       }
+      const before = this.taken;
       const fresh = await this.session.salon.day(serviceDate(this.now(), location.timeZone), location.id, this.salon.businessId);
       // The person may have switched location while the answer travelled.
       if (location.id !== this.location?.id) return;
+      // An answer that left before a visit moved here would send its row back. A newer read is on its way.
+      if (before !== this.taken) return;
+      const now = this.now();
+      const isLate = this.loadedAt !== undefined && now.getTime() - this.loadedAt.getTime() > TodayModel.longBreakMs;
       this.day = fresh;
-      this.loadedAt = this.now();
+      this.loadedAt = now;
+      this.show(isLate);
       this.failure = undefined;
     } catch (error) {
       const failure = failureOf(error);
@@ -136,15 +161,75 @@ export class TodayModel extends Model {
    */
   took(visit: DayVisit): void {
     if (!this.day) return;
+    this.taken += 1;
     const index = this.day.visits.findIndex((item) => item.id === visit.id);
     // A visit that was just booked is not in the list yet. The read below brings it if it is for today.
     if (index >= 0) {
       const visits = [...this.day.visits];
       visits[index] = visit;
       this.day = { ...this.day, visits };
+      this.show();
       this.changed();
     }
     void this.readAfterChange();
+  }
+
+  /** The list is on the screen, and `move` is how it moves its rows. */
+  uncover(move: (change: () => void) => void): void {
+    this.move = move;
+    this.isCovered = false;
+    this.show();
+  }
+
+  /** Something else is over the list, such as an open visit. What changes meanwhile shows when it is seen again. */
+  cover(): void {
+    this.isCovered = true;
+    this.justReady = new Set();
+  }
+
+  /** The lines have been combed. */
+  endCombing(): void {
+    if (this.justReady.size === 0) return;
+    this.justReady = new Set();
+    this.changed();
+  }
+
+  /**
+   * Brings the list up to date. Rows travel only when a pet changed group in
+   * front of the person. A first look, another day or location, and a list
+   * read after a long break are in their place at once.
+   */
+  private show(isLate = false): void {
+    if (this.shown === this.day) return;
+    if (!this.shown || !this.day || this.shown.serviceDate !== this.day.serviceDate || isLate) {
+      if (this.shown?.serviceDate !== this.day?.serviceDate) this.sawLastLeave = false;
+      this.shown = this.day;
+      return;
+    }
+    if (this.isCovered || this.isMoving) return;
+    const groups = new Map(this.shown.visits.map((visit) => [visit.id, groupOf(visit.status)]));
+    const travels = this.day.visits.some((visit) => groups.has(visit.id) && groups.get(visit.id) !== groupOf(visit.status));
+    if (!travels) return this.place();
+    this.isMoving = true;
+    this.move(() => {
+      this.isMoving = false;
+      if (this.isCovered) return;
+      this.place();
+      this.changed();
+    });
+  }
+
+  /** Shows the day as it stands, and notes what the person just saw happen. */
+  private place(): void {
+    const { shown, day } = this;
+    if (!shown || !day) return;
+    const wasReady = new Map(shown.visits.map((visit) => [visit.id, visit.status === "ready"]));
+    const fresh = day.visits.filter((visit) => visit.status === "ready" && wasReady.get(visit.id) === false && !this.combed.has(visit.id));
+    if (fresh.length > 0) this.justReady = new Set(fresh.map((visit) => visit.id));
+    for (const visit of fresh) this.combed.add(visit.id);
+    if (!everyoneHasGone(day)) this.sawLastLeave = false;
+    else if (!everyoneHasGone(shown) && shown.occupancy.occupiedPlaces > 0) this.sawLastLeave = true;
+    this.shown = day;
   }
 
   /** A read already on its way may have left before the change, so this one starts after it. */
@@ -159,6 +244,9 @@ export class TodayModel extends Model {
     this.location = other;
     this.memory.write(this.locationKey, other.id);
     this.day = undefined;
+    this.shown = undefined;
+    this.justReady = new Set();
+    this.sawLastLeave = false;
     this.loadedAt = undefined;
     this.failure = undefined;
     this.changed();
@@ -167,16 +255,21 @@ export class TodayModel extends Model {
     await this.load();
   }
 
+  /** The groups of the list on screen. */
   get sections(): Section[] {
-    const day = this.day;
+    const day = this.shown;
     if (!day) return [];
     return dayGroups
       .map((group) => ({ group, visits: day.visits.filter((visit) => groupOf(visit.status) === group) }))
       .filter((section) => section.visits.length > 0);
   }
 
+  /** What needs a person now. The list itself passes the day it shows to `attentionIn`. */
   get attention(): Attention[] {
-    const day = this.day;
+    return this.attentionIn(this.day);
+  }
+
+  attentionIn(day: SalonDay | undefined): Attention[] {
     if (!day) return [];
     return attentionKinds.flatMap((kind) => {
       const items = day.attention.filter((item) => item.kind === kind);
@@ -212,6 +305,16 @@ export class TodayModel extends Model {
   private get locationKey(): string {
     return `chosenLocationId.${this.salon.businessId}`;
   }
+}
+
+/**
+ * True when pets came today and the last one has left. The places taken are
+ * the whole salon's, so a groomer who sees only their own pets is not told
+ * so while others still wait.
+ */
+export function everyoneHasGone(day: SalonDay): boolean {
+  const isDone = (visit: DayVisit) => groupOf(visit.status) !== "arriving" && groupOf(visit.status) !== "inSalon" && groupOf(visit.status) !== "ready";
+  return day.occupancy.occupiedPlaces === 0 && day.visits.every(isDone) && day.visits.some((visit) => visit.status === "completed");
 }
 
 /** Noon of a date the server named, in the salon's time zone. */

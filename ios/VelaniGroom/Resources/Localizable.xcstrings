@@ -145,6 +145,16 @@
         }
       }
     },
+    "%@ is checked in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegada de %@ registrada"
+          }
+        }
+      }
+    },
     "%@ is no longer offered." : {
       "localizations" : {
         "es" : {
@@ -211,6 +221,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ para recoger"
+          }
+        }
+      }
+    },
+    "%@ is ready for pickup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya pueden recoger a %@"
           }
         }
       }

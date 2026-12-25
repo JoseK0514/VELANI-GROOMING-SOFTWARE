@@ -546,8 +546,9 @@ a.row:active {
   white-space: nowrap;
   color: var(--text);
 }
-.row-side .owed.bad {
-  color: var(--danger);
+.row-side .owed strong,
+.fact dd strong {
+  font-weight: 600;
 }
 .row-side .who {
   color: var(--secondary);
@@ -1012,6 +1013,7 @@ dialog.ask .link {
 }
 .visit-head h1 {
   font: var(--large-title);
+  overflow-wrap: anywhere;
 }
 .visit-head h1:focus {
   outline: none;
@@ -1126,7 +1128,7 @@ dialog.ask .link {
 
 @media (max-width: 43.99rem) {
   .visit-foot {
-    bottom: calc(3.75rem + env(safe-area-inset-bottom));
+    bottom: calc(3.75rem - 1px + env(safe-area-inset-bottom));
   }
 }
 

@@ -21,6 +21,7 @@ enum DebugScene: String, CaseIterable {
     case todayStale
     case todayLate
     case todayEmpty
+    case todayAllGone
     case todayReading
     case todayUnread
     case attentionList
@@ -29,6 +30,10 @@ enum DebugScene: String, CaseIterable {
     case visitReady
     case visitArriving
     case visitCheckingIn
+    case visitCheckedIn
+    case visitCheckedInLong
+    case visitSavingReady
+    case visitSavedReady
     case visitNotSaved
     case visitOvertaken
     case visitPrice
@@ -98,6 +103,8 @@ enum DebugScene: String, CaseIterable {
             Self.tabs(salon: SampleDay.salon(day: SampleDay.lateDay))
         case .todayEmpty:
             Self.tabs(salon: SampleDay.salon(day: SampleDay.emptyDay))
+        case .todayAllGone:
+            Self.tabs(salon: SampleDay.salon(day: SampleDay.allGone))
         case .todayReading:
             Self.tabs(salon: SlowSalon())
         case .todayUnread:
@@ -125,6 +132,19 @@ enum DebugScene: String, CaseIterable {
             Self.visitScreen(SampleDay.coco, salon: SampleDay.salon())
         case .visitCheckingIn:
             Self.visitScreen(SampleDay.coco, salon: SampleDay.salon(), working: .checkingIn)
+        case .visitCheckedIn:
+            Self.visitScreen(SampleDay.luna, salon: SampleDay.salon(), done: .checkingIn)
+        case .visitCheckedInLong:
+            Self.visitScreen(
+                SampleDay.longInFull.visit,
+                salon: SampleDay.salon(max: SampleDay.longInFull),
+                detail: SampleDay.longInFull,
+                done: .checkingIn
+            )
+        case .visitSavingReady:
+            Self.visitScreen(SampleDay.toby, salon: SampleDay.salon(), detail: SampleDay.tobyInFull, working: .markingReady, opening: .ready)
+        case .visitSavedReady:
+            Self.visitScreen(SampleDay.bella, salon: SampleDay.salon(), detail: SampleDay.bellaInFull, done: .markingReady, opening: .ready)
         case .visitNotSaved:
             Self.visitScreen(
                 SampleDay.coco,
@@ -203,6 +223,7 @@ enum DebugScene: String, CaseIterable {
         desk: Desk = Desk(),
         detail: VisitDetail? = nil,
         working: VisitModel.Work? = nil,
+        done: VisitModel.Work? = nil,
         trouble: VisitModel.Trouble? = nil,
         payments: PaymentsModel.Start = PaymentsModel.Start(),
         opening sheet: VisitSheet? = nil
@@ -217,12 +238,14 @@ enum DebugScene: String, CaseIterable {
                     known: visit,
                     detail: detail,
                     working: working,
+                    done: done,
                     trouble: trouble,
                     payments: payments
                 ),
                 zone: SampleDay.location.timeZone,
                 staff: SampleDay.staff,
-                opening: sheet
+                opening: sheet,
+                settles: false
             )
         }
     }

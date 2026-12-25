@@ -35,6 +35,8 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     /// The visits a step changed here.
     private var moved: Set<String> = []
     private var lostAnswers = 0
+    private var isDayHeld = false
+    private var slowness: Duration?
 
     init(
         locations: [SalonLocation],
@@ -61,6 +63,23 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     func loseAnswers(_ count: Int) {
         lock.withLock { lostAnswers = count }
     }
+
+    /// Keeps back the answers to the day that are asked for from now on, as they stand when asked, until `releaseDay`.
+    func holdDay() {
+        lock.withLock { isDayHeld = true }
+    }
+
+    func releaseDay() {
+        lock.withLock { isDayHeld = false }
+    }
+
+    /// How long the salon thinks about a step, so a film shows the work.
+    func takes(_ time: Duration) {
+        lock.withLock { slowness = time }
+    }
+
+    private var isHoldingDay: Bool { lock.withLock { isDayHeld } }
+    private var thinks: Duration? { lock.withLock { slowness } }
 
     /// Replaces a visit, as when someone else at the salon moved it.
     func set(_ detail: VisitDetail) {
@@ -117,7 +136,7 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     }
 
     func day(_ serviceDate: String, at locationId: String, of businessId: String) async throws(APIFailure) -> SalonDay {
-        try run(.day) {
+        let answer: SalonDay = try run(.day) {
             asked.append("\(locationId)/\(serviceDate)")
             guard var day = days[locationId] ?? anyDay else { return nil }
             day.serviceDate = serviceDate
@@ -125,6 +144,8 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
             day.visits = day.visits.map { visit in moved.contains(visit.id) ? details[visit.id]?.visit ?? visit : visit }
             return day
         }
+        while isHoldingDay { await Task.yield() }
+        return answer
     }
 
     func visit(_ id: String, of businessId: String) async throws(APIFailure) -> VisitDetail {
@@ -136,6 +157,7 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     }
 
     func apply(_ change: VisitChange, to visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail {
+        if let thinks { try? await Task.sleep(for: thinks) }
         let result: Result<VisitDetail, APIFailure> = lock.withLock {
             made.append(.apply)
             if let failure = failures[.apply] { return .failure(failure) }

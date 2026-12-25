@@ -13,6 +13,9 @@ todayLocations
 todayOwn
 todayFull
 todayEmpty
+todayBecomesReady
+todayLastLeaves
+todayAllGone
 todayLoading
 todayOffline
 todayNoLocation
@@ -21,6 +24,10 @@ attentionList
 visit
 visitArriving
 visitCheckingIn
+visitCheckedIn
+visitCheckedInLong
+visitSavingReady
+visitSavedReady
 visitNotSaved
 visitOvertaken
 visitPrice

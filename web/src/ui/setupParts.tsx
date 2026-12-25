@@ -9,6 +9,7 @@ import { dayName, isSetupOvertaken, savedNotice, setupNotice, setupWorkLine } fr
 import { t } from "@/core/words";
 import { InfoButton, type ScreenInfo } from "./info";
 import { ChosenIcon, NoAnswerIcon, NoConnectionIcon, NotChosenIcon } from "./icons";
+import { PawCheck } from "./motion";
 import { Arrow, LinkButton, Paw, PrimaryButton, StatusNote } from "./parts";
 
 /** The parts the setup screens share. Their look is in setup.css. */
@@ -16,13 +17,6 @@ import { Arrow, LinkButton, Paw, PrimaryButton, StatusNote } from "./parts";
 /** How long a confirmation stays before its sheet leaves: time to read one short line. */
 const confirmedFor = 1500;
 const leavesIn = 180;
-
-/** A check that draws itself once, when the server has confirmed. */
-const CheckMark = () => (
-  <svg className="check-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M5 12.5 10 17.5 19.5 7" pathLength="1" />
-  </svg>
-);
 
 /**
  * The one main button of a form, and in its place what is being saved and
@@ -80,7 +74,7 @@ export function SavedLine({ model, start = false }: { model: SetupModel; start?:
   const notice = savedNotice(model.saved);
   return (
     <p className={`save-state confirmed${start ? " start" : ""}`} role="status" key={model.saved.count}>
-      <CheckMark />
+      <PawCheck done play />
       <span>
         <strong>{notice.head}</strong> {notice.detail}
       </span>

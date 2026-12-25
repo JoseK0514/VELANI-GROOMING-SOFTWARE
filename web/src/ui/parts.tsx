@@ -2,10 +2,12 @@
 
 import { type ReactNode, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import type { Model } from "@/core/model";
+import { money } from "@/core/dayWords";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
-import { Arrow, AttentionIcon, ChosenIcon, DoneIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
+import { Arrow, AttentionIcon, ChosenIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
+import { PawCheck, SavingLine } from "./motion";
 
 /** Draws the screen again each time the model says it changed. */
 export function useModel<M extends Model>(model: M): M {
@@ -99,16 +101,19 @@ export function StatusNote({
   notice,
   actionTitle,
   onAction,
+  plays = true,
 }: {
   kind: "failed" | "review" | "done";
   notice: Notice;
   actionTitle?: string;
   onAction?: () => void;
+  /** False shows a confirmation that was on the screen before, with its check at rest. */
+  plays?: boolean;
 }) {
   return (
     <div className={`note ${kind}`} role={kind === "failed" ? "alert" : "status"}>
       <p className="note-text">
-        {kind === "done" ? <DoneIcon /> : <AttentionIcon />}
+        {kind === "done" ? <PawCheck done play={plays} /> : <AttentionIcon />}
         <span>
           <strong>{notice.head}</strong> <span className="detail">{notice.detail}</span>
         </span>
@@ -118,11 +123,24 @@ export function StatusNote({
   );
 }
 
-/** One primary button, with what went wrong above it and what is being saved in its place. */
+/** A save with its own words for the work and for the end of it. */
+export interface Saving {
+  working: string;
+  done: string;
+  /** True only once the server has confirmed it. */
+  isDone: boolean;
+}
+
+/**
+ * One primary button, with what went wrong above it and what is being saved
+ * in its place. Once the server confirms, the paw there closes into a check.
+ * The next step can be pressed at once, under what was saved.
+ */
 export function ActionBar({
   title,
   enabled = true,
   working,
+  saving,
   notice,
   noticeIsReview = false,
   onAct,
@@ -131,21 +149,34 @@ export function ActionBar({
   title?: string;
   enabled?: boolean;
   working?: string;
+  saving?: Saving;
   notice?: Notice;
   noticeIsReview?: boolean;
   onAct?: () => void;
   submit?: boolean;
 }) {
-  if (!title && !working && !notice) return null;
+  if (!title && !working && !saving && !notice) return null;
+  const isBusy = working !== undefined || saving?.isDone === false;
   return (
     <div className="action-bar">
-      {notice && !working ? <StatusNote kind={noticeIsReview ? "review" : "failed"} notice={notice} /> : null}
-      {working ? (
+      {notice && !isBusy && !saving ? <StatusNote kind={noticeIsReview ? "review" : "failed"} notice={notice} /> : null}
+      {saving ? (
+        <div className={`motion-said${saving.isDone ? " done" : ""}`}>
+          <div>
+            <SavingLine {...saving} />
+          </div>
+        </div>
+      ) : working ? (
         <WorkingLine>{working}</WorkingLine>
-      ) : title ? (
-        <PrimaryButton onClick={onAct} disabled={!enabled} submit={submit}>
-          {title}
-        </PrimaryButton>
+      ) : null}
+      {title && !isBusy ? (
+        <div className={saving ? "motion-next" : undefined}>
+          <div>
+            <PrimaryButton onClick={onAct} disabled={!enabled} submit={submit}>
+              {title}
+            </PrimaryButton>
+          </div>
+        </div>
       ) : null}
     </div>
   );
@@ -214,8 +245,20 @@ export function Card({ children, list = false }: { children: ReactNode; list?: b
   return list ? <dl className="card">{children}</dl> : <div className="card">{children}</div>;
 }
 
+/** "Owes $55.00", with the amount in bold. */
+export function Owed({ cents }: { cents: number }) {
+  const [before, after] = t("Owes %@", "\0").split("\0");
+  return (
+    <>
+      {before}
+      <strong>{money(cents)}</strong>
+      {after}
+    </>
+  );
+}
+
 /** A label and its value, inside a `Card list`. */
-export function Fact({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: string }) {
+export function Fact({ label, value, note, tone }: { label: string; value: ReactNode; note?: string; tone?: string }) {
   return (
     <div className="fact">
       <dt>{label}</dt>
@@ -349,18 +392,21 @@ export function Sheet({
   action,
   canAct = true,
   working,
+  saving,
   notice,
   info,
   onAct,
   onClose,
   children,
-  closeTitle = t("Cancel"),
+  closeTitle = saving?.isDone ? t("Close") : t("Cancel"),
 }: {
   title: string;
   text?: string;
   action: string;
   canAct?: boolean;
   working?: string;
+  /** For a dialog that says what was saved before it leaves. */
+  saving?: Saving;
   notice?: Notice;
   /** What the (i) across from Cancel explains. */
   info?: ScreenInfo;
@@ -372,6 +418,7 @@ export function Sheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
+  const isBusy = working !== undefined || saving?.isDone === false;
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
@@ -386,7 +433,7 @@ export function Sheet({
       aria-labelledby={heading}
       onCancel={(event) => {
         event.preventDefault();
-        if (!working) onClose();
+        if (!isBusy) onClose();
       }}
     >
       <form
@@ -394,12 +441,12 @@ export function Sheet({
         method="dialog"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canAct && !working) onAct();
+          if (canAct && !isBusy && !saving) onAct();
         }}
       >
         <div className="sheet-head">
           {closeTitle === null ? null : (
-            <LinkButton onClick={onClose} disabled={working !== undefined}>
+            <LinkButton onClick={onClose} disabled={isBusy}>
               {closeTitle}
             </LinkButton>
           )}
@@ -407,6 +454,8 @@ export function Sheet({
         </div>
         <div className="sheet-body">
           <div className="sheet-intro">
+            {/* Everything is saved, so the title says what was. */}
+            {closeTitle === null ? <PawCheck done play /> : null}
             <h2 className="sheet-title" id={heading} tabIndex={-1}>
               {title}
             </h2>
@@ -414,7 +463,7 @@ export function Sheet({
           </div>
           {children}
         </div>
-        <ActionBar title={action} enabled={canAct} working={working} notice={notice} submit />
+        <ActionBar title={saving ? undefined : action} enabled={canAct} working={working} saving={saving} notice={notice} submit />
       </form>
     </dialog>
   );

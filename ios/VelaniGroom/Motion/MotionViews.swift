@@ -234,10 +234,11 @@ struct FirstBrush: View {
 struct PawCheck: View {
     let isDone: Bool
     var size: CGFloat = 22
+    /// Says so where another part showed the paw. Without it, a check that was there from the start does not play.
+    var plays: Bool?
     var at: Double?
 
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
-    /// A check that was there from the start does not play.
     @State private var hasWorked = false
 
     var body: some View {
@@ -247,7 +248,7 @@ struct PawCheck: View {
                     box: MotionDrawings.Box.pawCheck,
                     width: size * textScale,
                     seconds: Motion.Length.pawCheck,
-                    plays: hasWorked,
+                    plays: plays ?? hasWorked,
                     at: at,
                     drawing: { time in MotionDrawings.pawCheck(time) }
                 )

@@ -366,11 +366,7 @@ struct SavedNote: View {
     let notice: Notice
 
     var body: some View {
-        Text("\(Text(verbatim: notice.head).fontWeight(.semibold)) \(Text(verbatim: notice.detail).foregroundStyle(Palette.secondaryText.color))")
-            .foregroundStyle(Palette.text.color)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .font(.body)
+        DoneNote(notice: notice)
             .padding(.horizontal, Metrics.space16)
             .padding(.vertical, Metrics.space12)
             .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))

@@ -11,11 +11,16 @@ enum VisitSheet: String, Identifiable {
 }
 
 extension VisitModel {
-    /// What a sheet shows about its own step: the line while it saves, and the reason when it failed.
-    func progress(of work: Work, pet: String, in zone: TimeZone) -> (working: String?, notice: Notice?) {
-        if working == work { return (work.line(pet: pet), nil) }
+    /// What a sheet shows about its own step: the line while it saves and once it is saved, and the reason when it failed.
+    func progress(of work: Work, pet: String, in zone: TimeZone) -> (saving: Saving?, notice: Notice?) {
+        if (working ?? done) == work { return (saving(pet: pet), nil) }
         guard let trouble, trouble.work == work, !trouble.isOvertaken else { return (nil, nil) }
         return (nil, trouble.notice(in: zone))
+    }
+
+    /// The step on its way to the server, or the one it just confirmed.
+    func saving(pet: String) -> Saving? {
+        (working ?? done).map { Saving(working: $0.line(pet: pet), done: $0.doneLine(pet: pet), isDone: working == nil) }
     }
 }
 
@@ -38,7 +43,7 @@ struct PriceSheet: View {
         SheetPage(
             title: String(localized: "Price for \(pet)"),
             action: String(localized: "Accept \(DayWords.money(draft.totalCents))"),
-            working: progress.working,
+            saving: progress.saving,
             notice: progress.notice,
             onAct: save
         ) {
@@ -141,7 +146,7 @@ struct PriceSheet: View {
 
     private func save() {
         Task {
-            if await model.accept(draft.accepted(in: .current)) != .notSaved { dismiss() }
+            if await model.accept(draft.accepted(in: .current)) == .overtaken { dismiss() }
         }
     }
 }
@@ -161,7 +166,7 @@ struct ReadySheet: View {
             title: String(localized: "\(pet) is ready"),
             action: progress.notice == nil ? String(localized: "Mark ready") : String(localized: "Try again"),
             canAct: outcome == .complete || !said.isEmpty,
-            working: progress.working,
+            saving: progress.saving,
             notice: progress.notice,
             onAct: save
         ) {
@@ -197,7 +202,7 @@ struct ReadySheet: View {
 
     private func save() {
         Task {
-            if await model.markReady(outcome, reason: outcome == .complete ? nil : said) != .notSaved { dismiss() }
+            if await model.markReady(outcome, reason: outcome == .complete ? nil : said) == .overtaken { dismiss() }
         }
     }
 }
@@ -217,7 +222,7 @@ struct UndoCheckInSheet: View {
             text: String(localized: "\(pet) returns to Arriving. The check-in stays in the history."),
             action: progress.notice == nil ? String(localized: "Undo check-in") : String(localized: "Try again"),
             canAct: reason != nil,
-            working: progress.working,
+            saving: progress.saving,
             notice: progress.notice,
             onAct: save
         ) {
@@ -236,7 +241,7 @@ struct UndoCheckInSheet: View {
     private func save() {
         guard let reason else { return }
         Task {
-            if await model.undoCheckIn(reason: reason.text) != .notSaved { dismiss() }
+            if await model.undoCheckIn(reason: reason.text) == .overtaken { dismiss() }
         }
     }
 }
@@ -256,7 +261,7 @@ struct StartAnywaySheet: View {
             text: String(localized: "Your reason stays in the history of this visit."),
             action: progress.notice == nil ? String(localized: "Start grooming") : String(localized: "Try again"),
             canAct: !said.isEmpty,
-            working: progress.working,
+            saving: progress.saving,
             notice: progress.notice,
             onAct: save
         ) {
@@ -271,7 +276,7 @@ struct StartAnywaySheet: View {
 
     private func save() {
         Task {
-            if await model.start(exceptionReason: said) != .notSaved { dismiss() }
+            if await model.start(exceptionReason: said) == .overtaken { dismiss() }
         }
     }
 }

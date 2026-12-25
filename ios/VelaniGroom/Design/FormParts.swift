@@ -15,7 +15,7 @@ struct PickRow: View {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isChosen ? Palette.accentText.color : Palette.secondaryText.color)
+                    .foregroundStyle(isChosen ? Palette.text.color : Palette.secondaryText.color)
                     .accessibilityHidden(true)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
@@ -137,14 +137,26 @@ struct AmountStepper: View {
     }
 }
 
+/// A save with its own words for the work and for the end of it, both already in the person's language.
+struct Saving: Equatable {
+    let working: String
+    let done: String
+    /// True only once the server has confirmed it.
+    let isDone: Bool
+}
+
 /// The foot of a screen or a sheet: what went wrong with the last try, then
-/// the one main button, or the line that stands in for it while the server works.
+/// the one main button, or the line that stands in for it while the server
+/// works. Once the server confirms, the paw there closes into a check, and
+/// the next step can be pressed at once, under what was saved.
 struct ActionBar: View {
     /// The button's label, already in the person's language. Nil when there is no step to take.
     var title: String?
     var isEnabled = true
     /// What is being saved. The button gives way to this line until the server answers.
     var working: String?
+    /// The same, for a step that says what was saved in that place.
+    var saving: Saving?
     var notice: Notice?
     /// A notice about someone else's change asks the person to look. Any other is a failure.
     var noticeIsReview = false
@@ -153,28 +165,34 @@ struct ActionBar: View {
     var action: () -> Void = {}
 
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Whether the next step shows under what was saved. It waits for the check to close.
+    @State private var isOpen = true
+
+    private var isBusy: Bool { working != nil || saving?.isDone == false }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
-            if let notice, working == nil {
-                StatusNote(noticeIsReview ? .review : .failed, notice: notice)
-                    .padding(.horizontal, Metrics.space4)
-                    // Any larger and a note in the bar covers the page it is about.
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            if let notice, !isBusy, saving == nil {
+                NoteInBar { StatusNote(noticeIsReview ? .review : .failed, notice: notice) }
             }
-            if let done, working == nil {
-                DoneNote(notice: done)
-                    .padding(.horizontal, Metrics.space4)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            if let done, !isBusy, saving == nil {
+                NoteInBar { DoneNote(notice: done) }
             }
-            if let working {
+            if let saving {
+                SavingLine(working: saving.working, done: saving.done, isDone: saving.isDone)
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            } else if let working {
                 WorkingLine(verbatim: working)
-            } else if let title {
+            }
+            if let title, !isBusy, isOpen || saving == nil {
                 Button(action: action) {
                     Text(verbatim: title)
                 }
                 .buttonStyle(.primary)
                 .disabled(!isEnabled)
+                .transition(.asymmetric(insertion: .opacity.animation((reduceMotion ? Motion.fade : Motion.swap).animation), removal: .identity))
             }
         }
         .frame(maxWidth: 640)
@@ -187,7 +205,60 @@ struct ActionBar: View {
         .overlay(alignment: .top) {
             Palette.separator.color.frame(height: 1 / displayScale)
         }
-        .announces(working == nil ? notice : nil)
+        // The line folds away. Work takes the button's place at once.
+        .animation(saving == nil ? Motion.noticeOut.animation : nil, value: saving == nil)
+        // The next step opens under what was saved. The button comes where the last one was,
+        // and the line and the edge of the bar step up together.
+        .task(id: saving?.isDone) {
+            guard saving?.isDone == true else {
+                isOpen = saving == nil
+                return
+            }
+            guard !isOpen else { return }
+            if reduceMotion {
+                isOpen = true
+            } else {
+                try? await Task.sleep(for: .seconds(Motion.Length.pawCheck))
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.swap.animation) { isOpen = true }
+            }
+        }
+        .announces(isBusy ? nil : notice)
+    }
+}
+
+/// A note above the button. It grows with the text like everything else. A very
+/// large one scrolls in its own space, so it does not cover the page it is about.
+private struct NoteInBar<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            HeightLimit(most: 280) {
+                ScrollView { content }
+                    .scrollBounceBehavior(.basedOnSize)
+            }
+            .padding(.horizontal, Metrics.space4)
+        } else {
+            content
+                .padding(.horizontal, Metrics.space4)
+        }
+    }
+}
+
+/// As tall as what is inside, up to a limit.
+private struct HeightLimit: Layout {
+    let most: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        return CGSize(width: proposal.width ?? ideal.width, height: min(ideal.height, most))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -200,6 +271,8 @@ struct SheetPage<Content: View>: View {
     let action: String?
     var canAct = true
     var working: String?
+    /// For a sheet that says what was saved before it leaves.
+    var saving: Saving?
     var notice: Notice?
     /// Replaces "Cancel" once something in the sheet was saved.
     let closeTitle: String?
@@ -219,6 +292,7 @@ struct SheetPage<Content: View>: View {
         action: String?,
         canAct: Bool = true,
         working: String? = nil,
+        saving: Saving? = nil,
         notice: Notice? = nil,
         closeTitle: String? = nil,
         info: ScreenInfo? = nil,
@@ -232,6 +306,7 @@ struct SheetPage<Content: View>: View {
         self.action = action
         self.canAct = canAct
         self.working = working
+        self.saving = saving
         self.notice = notice
         self.closeTitle = closeTitle
         self.info = info
@@ -241,11 +316,18 @@ struct SheetPage<Content: View>: View {
         self.content = content()
     }
 
+    private var isBusy: Bool { working != nil || saving?.isDone == false }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.space24) {
                     VStack(alignment: .leading, spacing: Metrics.space4) {
+                        // Everything is saved, so the title says what was.
+                        if isSaved {
+                            PawCheck(isDone: true, size: 28, plays: true)
+                                .padding(.bottom, Metrics.space4)
+                        }
                         Text(verbatim: title)
                             .font(.title2)
                             .fontWeight(.bold)
@@ -272,16 +354,23 @@ struct SheetPage<Content: View>: View {
             .background(Palette.screen.color)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if action != nil {
-                    ActionBar(title: action, isEnabled: canAct, working: working, notice: notice, action: onAct)
+                    ActionBar(
+                        title: saving == nil ? action : nil,
+                        isEnabled: canAct,
+                        working: working,
+                        saving: saving,
+                        notice: notice,
+                        action: onAct
+                    )
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !isSaved {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(closeTitle ?? String(localized: "Cancel")) { dismiss() }
+                        Button(closeTitle ?? (saving?.isDone == true ? String(localized: "Close") : String(localized: "Cancel"))) { dismiss() }
                             .tint(Palette.accentText.color)
-                            .disabled(working != nil)
+                            .disabled(isBusy)
                     }
                 }
                 if let info {
@@ -289,7 +378,7 @@ struct SheetPage<Content: View>: View {
                 }
             }
         }
-        .interactiveDismissDisabled(working != nil)
+        .interactiveDismissDisabled(isBusy)
     }
 }
 

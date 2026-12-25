@@ -257,7 +257,7 @@ struct MergeSheet: View {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isChosen ? Palette.accentText.color : Palette.secondaryText.color)
+                    .foregroundStyle(isChosen ? Palette.text.color : Palette.secondaryText.color)
                     .accessibilityHidden(true)
                 ClientLines(row: row)
             }

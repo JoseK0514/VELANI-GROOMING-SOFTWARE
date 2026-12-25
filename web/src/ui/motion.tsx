@@ -254,9 +254,16 @@ const identifier = (name = "") => name.replace(/[^\w-]/g, "_");
  * Makes a change that moves rows, and shows where each one went. Every row
  * carries `data-moves` with the pet's own name for it, such as the visit's
  * number. Every group's title and card carry `data-makes-room` with the
- * group's name. A browser without view transitions makes the change at once.
+ * group's name. What lies over the list, such as the bar with the places of the
+ * app, carries `data-stays`. A browser without view transitions makes the
+ * change at once.
  */
 export function moveRows(change: () => void): void {
+  // Behind an open dialog nobody sees it, so it waits until the dialog has gone.
+  if (document.querySelector("dialog[open]")) {
+    window.setTimeout(() => moveRows(change), 60);
+    return;
+  }
   if (!document.startViewTransition || document.visibilityState !== "visible") {
     change();
     return;
@@ -264,11 +271,17 @@ export function moveRows(change: () => void): void {
   const root = document.documentElement;
   const named = new Set<HTMLElement>();
   const cameFrom = new Map<string, string | undefined>();
+  const rows = new Map<string, { row: HTMLElement; from: DOMRect; to: DOMRect }>();
   const name = () => {
     // With less motion nothing travels: the page fades from one state to the other.
     if (window.matchMedia(lessMotion).matches) return;
     for (const element of document.querySelectorAll<HTMLElement>("[data-makes-room]")) {
       element.style.viewTransitionName = `room-${identifier(element.dataset.makesRoom)}-${element.tagName.toLowerCase()}`;
+      named.add(element);
+    }
+    for (const element of document.querySelectorAll<HTMLElement>("[data-stays]")) {
+      element.style.viewTransitionName = `stays-${identifier(element.dataset.stays)}`;
+      element.style.setProperty("view-transition-class", "over");
       named.add(element);
     }
     for (const element of document.querySelectorAll<HTMLElement>("[data-moves]")) {
@@ -278,6 +291,8 @@ export function moveRows(change: () => void): void {
       // The row that changes group passes over the ones that make room for it.
       element.style.setProperty("view-transition-class", cameFrom.has(row) && cameFrom.get(row) !== group ? "travels" : "stays");
       cameFrom.set(row, group);
+      const to = element.getBoundingClientRect();
+      rows.set(row, { row: element, from: rows.get(row)?.from ?? to, to });
       named.add(element);
     }
   };
@@ -287,7 +302,40 @@ export function moveRows(change: () => void): void {
     flushSync(change);
     name();
   });
+  let began = 0;
+  transition.ready.then(
+    () => {
+      began = performance.now();
+    },
+    () => {},
+  );
+  // The browser sends no press to what it shows moving, so the press goes to what the person sees there.
+  const press = (event: MouseEvent) => {
+    if (began === 0) return;
+    const { seconds, curve } = motion.timings.row;
+    const way = motion.ease(curve, Math.min(1, (performance.now() - began) / 1000 / seconds));
+    const between = (from: number, to: number) => from + (to - from) * way;
+    const isAt = (from: DOMRect, to: DOMRect) =>
+      event.clientX >= between(from.left, to.left) &&
+      event.clientX <= between(from.right, to.right) &&
+      event.clientY >= between(from.top, to.top) &&
+      event.clientY <= between(from.bottom, to.bottom);
+    const over = [...named].filter((element) => element.dataset.stays !== undefined);
+    const button =
+      over.flatMap((element) => [...element.querySelectorAll<HTMLElement>("button, a")]).find((one) => isAt(one.getBoundingClientRect(), one.getBoundingClientRect())) ??
+      [...rows.values()].find(({ from, to }) => isAt(from, to))?.row.querySelector<HTMLElement>("button, a");
+    if (!button) return;
+    event.stopPropagation();
+    event.preventDefault();
+    transition.skipTransition();
+    button.click();
+  };
+  const listen = (event: MouseEvent) => {
+    if (event.isTrusted) press(event);
+  };
+  document.addEventListener("click", listen, true);
   const tidy = () => {
+    document.removeEventListener("click", listen, true);
     for (const element of named) {
       element.style.viewTransitionName = "";
       element.style.removeProperty("view-transition-class");

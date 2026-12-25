@@ -37,7 +37,7 @@ struct ClientsStepButton: View {
         } label: {
             HStack(spacing: Metrics.space8) {
                 if done != nil {
-                    DrawnCheck()
+                    PawCheck(isDone: true, plays: true)
                 } else if working != nil {
                     PawProgress(size: 22)
                         .foregroundStyle(Palette.secondaryText.color)

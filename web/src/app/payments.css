@@ -238,13 +238,6 @@
   .arrived {
     animation: money-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .money-done svg > * {
-    stroke-dasharray: 1;
-    animation: money-draw 0.32s ease-out both;
-  }
-  .money-done svg > :last-child {
-    animation-delay: 0.24s;
-  }
   .money-row strong,
   .money-row .money-amount {
     transition: color 0.24s ease-out;
@@ -270,14 +263,6 @@
   from {
     transform: translateY(0.5rem);
     opacity: 0;
-  }
-}
-@keyframes money-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
   }
 }
 @keyframes money-sheet-out {

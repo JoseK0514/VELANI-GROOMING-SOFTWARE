@@ -69,6 +69,11 @@ const scenes: Record<string, () => ReactNode> = {
   todayOwn: () => today({ as: sample.groomer, day: sample.ownDay }),
   todayFull: () => today({ day: sample.fullDay }),
   todayEmpty: () => today({ day: sample.emptyDay }),
+  /** Toby becomes ready while the list is looked at. */
+  todayBecomesReady: () => today({ then: sample.tobyIsReady }),
+  /** Bella is picked up while the list is looked at, and she was the last. */
+  todayLastLeaves: () => today({ day: sample.lastPet, then: sample.allGone }),
+  todayAllGone: () => today({ day: sample.allGone }),
   todayLoading: () => today({ first: "waiting" }),
   todayOffline: () => today({ first: { kind: "offline" } }),
   todayNoLocation: () => today({ first: { kind: "notFound" } }),
@@ -78,6 +83,10 @@ const scenes: Record<string, () => ReactNode> = {
   visit: () => today({ path: visitPath(sample.maxInFull) }),
   visitArriving: () => today({ path: visitPath(sample.cocoInFull) }),
   visitCheckingIn: () => today({ path: visitPath(sample.cocoInFull), visitStart: { detail: sample.cocoInFull, working: "checkingIn" } }),
+  visitCheckedIn: () => today({ path: visitPath(sample.lunaInFull), visitStart: { detail: sample.lunaInFull, done: "checkingIn" } }),
+  visitCheckedInLong: () => today({ path: visitPath(sample.longInFull), visit: sample.longInFull, visitStart: { detail: sample.longInFull, done: "checkingIn" } }),
+  visitSavingReady: () => today({ path: visitPath(sample.tobyInFull), opening: "ready", visitStart: { detail: sample.tobyInFull, working: "markingReady" } }),
+  visitSavedReady: () => today({ path: visitPath(sample.bellaInFull), opening: "ready", visitStart: { detail: sample.bellaInFull, done: "markingReady" } }),
   visitNotSaved: () =>
     today({ path: visitPath(sample.cocoInFull), visitStart: { detail: sample.cocoInFull, trouble: { work: "checkingIn", failure: { kind: "offline" } } } }),
   visitOvertaken: () =>

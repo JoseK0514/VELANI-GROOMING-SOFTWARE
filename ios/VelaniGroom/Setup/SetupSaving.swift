@@ -140,7 +140,7 @@ struct SavedLine: View {
     var body: some View {
         let notice = saved.notice
         HStack(alignment: .center, spacing: Metrics.space8) {
-            CheckMark()
+            PawCheck(isDone: true, plays: true)
             Text("\(Text(verbatim: notice.head).fontWeight(.semibold).foregroundStyle(Palette.positive.color)) \(Text(verbatim: notice.detail))")
                 .font(.body)
                 .foregroundStyle(Palette.text.color)

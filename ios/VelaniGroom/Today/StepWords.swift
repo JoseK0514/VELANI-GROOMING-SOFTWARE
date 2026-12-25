@@ -14,6 +14,17 @@ extension VisitModel.Work {
         }
     }
 
+    /// Shown once the server has confirmed it.
+    func doneLine(pet: String) -> String {
+        switch self {
+        case .checkingIn: String(localized: "\(pet) is checked in")
+        case .undoingCheckIn: String(localized: "Check-in undone")
+        case .savingPrice: String(localized: "Price accepted")
+        case .starting: String(localized: "Grooming started")
+        case .markingReady: String(localized: "\(pet) is ready for pickup")
+        }
+    }
+
     /// What did not happen, in front of the reason.
     var notDone: String {
         switch self {

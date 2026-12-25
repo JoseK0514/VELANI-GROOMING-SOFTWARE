@@ -93,13 +93,6 @@ export const CareIcon = () => (
   </Icon>
 );
 
-export const DoneIcon = () => (
-  <Icon>
-    <circle cx="12" cy="12" r="8.500" />
-    <path d="m8.3 12.3 2.5 2.5 4.9-5.3" />
-  </Icon>
-);
-
 export const ChosenIcon = () => (
   <Icon fill>
     <path
