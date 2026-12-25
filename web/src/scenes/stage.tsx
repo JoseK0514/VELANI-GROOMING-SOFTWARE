@@ -10,6 +10,7 @@ import { ScriptedPayments } from "@/core/paymentsScript";
 import type { SalonDay, VisitDetail } from "@/core/salon";
 import { noSetup } from "@/core/setup";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
+import { ScriptedBooking } from "@/core/scriptedBooking";
 import { type Phase, Session } from "@/core/session";
 import { TodayModel } from "@/core/todayModel";
 import type { VisitStart } from "@/core/visitModel";
@@ -17,6 +18,7 @@ import { Router } from "@/ui/router";
 import { Shell } from "@/ui/shell";
 import { Today } from "@/ui/today";
 import type { VisitSheet } from "@/ui/visit";
+import { files, offers, rules } from "./bookingSample";
 import * as sample from "./sample";
 
 /** Sets a scene: a made-up salon with somebody signed in, and one place of the app open in it. */
@@ -30,13 +32,13 @@ export interface World {
 
 export function world(person: Person, phase?: Phase, day: SalonDay = sample.busyDay, visits: VisitDetail[] = sample.everyVisit, desk: Partial<Desk> = {}): World {
   const account = new ScriptedAccount(person);
-  const salon = new ScriptedSalon({ locations: [sample.location], staff: sample.staff, day, visits, surcharges: sample.surcharges });
+  const salon = new ScriptedSalon({ locations: [sample.location], staff: sample.staff, day, visits, surcharges: sample.surcharges, services: offers.map((offer) => offer.service) });
   const memory = new PlainMemory();
   // The motion scenes show the first sign-in. Everywhere else the person has been here before.
   markPlayed(memory, "welcome", person.id);
   const me = person.salons[0];
   const payments = new ScriptedPayments(salon, me?.memberId ?? "", me?.roles.owner ?? false);
-  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, setup: noSetup, ...desk }), salon, account, memory };
+  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, setup: noSetup, booking: new ScriptedBooking({ rules, files }), ...desk }), salon, account, memory };
 }
 
 export interface TodayScene {

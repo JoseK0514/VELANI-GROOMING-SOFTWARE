@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Membership } from "@/core/account";
+import { changeSaved, changeTrouble } from "@/core/bookingWords";
 import { ChangesModel } from "@/core/changesModel";
 import type { DayVisit } from "@/core/salon";
 import { VisitModel } from "@/core/visitModel";
@@ -80,6 +81,20 @@ describe("Changing a booked visit", () => {
     await other.model.startOver();
     expect(other.model.otherGroomers).toEqual({ free: [], full: [sonia] });
     expect(booking.changes[0]?.change).toEqual({ kind: "reassign", groomerId: "m-2" });
+  });
+
+  it("changes the services, and says why when they do not fit", async () => {
+    const { model, booking } = open();
+    expect(model.canChangeServices).toBe(true);
+    booking.refuse("p-max", "full");
+    expect(await model.changeServices(["s-1", "s-3"])).toBe("notSaved");
+    expect(changeTrouble(model.trouble!, "Max", "UTC").detail).toBe("They need more time than the groomer has then. Move the appointment first, or choose fewer services.");
+    const next = open();
+    expect(await next.model.changeServices(["s-1", "s-3"])).toBe("saved");
+    expect(next.visit.detail?.services.map((service) => service.id)).toEqual(["s-1", "s-3"]);
+    expect(changeSaved("services", next.visit.visit!, "UTC")).toEqual({ head: "Services changed.", detail: "Full groom, Nail trim" });
+    expect(open({ status: "checked_in", steps: ["accept_price"] }).model.canChangeServices).toBe(false);
+    expect(open({}, groomer).model.canChangeServices).toBe(false);
   });
 
   it("confirms, cancels with a reason, and marks a no-show", async () => {

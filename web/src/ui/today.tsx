@@ -142,7 +142,16 @@ export function Today({
       </div>
       <div className="pane" ref={pane}>
         {visit ? (
-          <Visit key={visit.visitId} model={visit} zone={zone} staff={model.staff} onBack={back} opening={opening} />
+          <Visit
+            key={visit.visitId}
+            model={visit}
+            zone={zone}
+            staff={model.staff}
+            onBack={back}
+            onPet={(shown) => router.go({ place: "clients", rest: [shown.customerId, "pets", shown.petId] })}
+            onClient={(shown) => router.go({ place: "clients", rest: [shown.customerId] })}
+            opening={opening}
+          />
         ) : (
           // Nothing to choose from yet: the list says why, and this side stays quiet.
           <div className="center">{model.day && model.day.visits.length > 0 ? <p>{t("Choose a visit to open it here.")}</p> : null}</div>

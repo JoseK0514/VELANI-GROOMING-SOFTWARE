@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { Membership } from "@/core/account";
-import { PriceDraft } from "@/core/priceDraft";
+import { type OfferedService, PriceDraft } from "@/core/priceDraft";
 import type { BookedService, DayVisit, DocumentKind, Surcharge, VisitContact, VisitDetail, VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
-import { doneLine, isOvertaken, troubleNotice, undoReasons } from "@/core/stepWords";
+import { discountText, doneLine, isOvertaken, troubleNotice, undoReasons } from "@/core/stepWords";
+import { ScriptedBooking } from "@/core/scriptedBooking";
 import { VisitModel } from "@/core/visitModel";
 import { setLanguage } from "@/core/words";
+import { rules } from "./bookingFixtures";
 import * as fx from "./fixtures";
 
 /** A visit moved step by step, against a salon that follows the server's rules. */
@@ -16,6 +18,20 @@ const groom: BookedService = { id: "s-1", name: { en: "Full groom", es: "Groomin
 const nails: BookedService = { id: "s-2", name: { en: "Nail trim", es: "Corte de uñas" }, fromCents: 1000, toCents: 1000 };
 const matting: Surcharge = { id: "x-1", name: { en: "Matting", es: "Nudos" }, amountCents: 1500 };
 const shedding: Surcharge = { id: "x-2", name: { en: "De-shedding", es: "Deslanado" }, amountCents: 1000 };
+
+const teeth: BookedService = { id: "s-3", name: { en: "Teeth brushing", es: "Cepillado de dientes" }, fromCents: 1500, toCents: 1500 };
+const bath: BookedService = { id: "s-4", name: { en: "Bath", es: "Baño" }, fromCents: 3000, toCents: 3000 };
+const offers: OfferedService[] = [
+  { service: groom, isAddOn: false },
+  { service: bath, isAddOn: false },
+  { service: teeth, isAddOn: true },
+];
+const small = ({ id, name, fromCents, toCents }: BookedService, isAddOn = false) => ({ id, name, isAddOn, prices: { small: { fromCents, toCents } } });
+/** The salon also has a service without a price for a small pet, and it stopped offering nail trims. */
+const booking = new ScriptedBooking({
+  rules: { ...rules, services: [small(groom), small(bath), small(teeth, true), { id: "s-9", name: groom.name, isAddOn: false, prices: {} }] },
+  files: { "p-max": { agreedCents: { "s-4": 2500 } } },
+});
 
 function detail(
   status: VisitStatus,
@@ -34,8 +50,8 @@ function detail(
 }
 
 function setup(start: VisitDetail, membership: Membership = fx.salon) {
-  const salon = new ScriptedSalon({ locations: [fx.sanJuan], visits: [start], surcharges: [matting, shedding] });
-  const { session } = fx.session(new ScriptedAccount(fx.person({ salons: [membership] })), salon);
+  const salon = new ScriptedSalon({ locations: [fx.sanJuan], visits: [start], surcharges: [matting, shedding], services: [bath, teeth] });
+  const { session } = fx.session(new ScriptedAccount(fx.person({ salons: [membership] })), salon, true, { booking });
   const clock = new fx.TestClock(fx.morning);
   const seen: DayVisit[] = [];
   const model = new VisitModel(session, membership, "a-1", {
@@ -331,7 +347,7 @@ describe("Steps of a visit", () => {
 
   test("A price agreed again starts from the one the client accepted, extras included", async () => {
     const s = setup(detail("checked_in"));
-    const first = new PriceDraft(s.model.detail!, () => [matting, shedding]);
+    const first = new PriceDraft(s.model.detail!, { surcharges: () => [matting, shedding] });
     first.raise("s-1");
     first.raise("s-1");
     first.toggle(matting);
@@ -339,7 +355,7 @@ describe("Steps of a visit", () => {
 
     // The extra charges are not read yet, so the ones accepted stand on their own.
     const read: { list?: Surcharge[] } = {};
-    const again = new PriceDraft(s.model.detail!, () => read.list);
+    const again = new PriceDraft(s.model.detail!, { surcharges: () => read.list });
     expect(again.totalCents).toBe(8000);
     read.list = [matting, shedding];
     expect(again.includes(matting)).toBe(true);
@@ -348,6 +364,113 @@ describe("Steps of a visit", () => {
     expect(await s.model.accept(again.accepted("es"))).toBe("saved");
     expect(s.model.detail?.acceptedTotalCents).toBe(9000);
     expect(s.model.detail?.acceptedLines?.map((line) => line.cents)).toEqual([5500, 1000, 1500, 1000]);
+  });
+
+  test("Services join and leave the price, and the visit follows once the client accepts", async () => {
+    const s = setup(detail("checked_in"));
+    await s.model.loadOffers();
+    const draft = new PriceDraft(s.model.detail!, { offers: () => s.model.offers });
+    // The salon's order, with the nail trim it stopped offering first because it is on the visit.
+    expect(draft.offers?.map((offer) => offer.service.id)).toEqual(["s-2", "s-1", "s-4", "s-3"]);
+    // A price agreed for this pet stands in for the price of its size.
+    expect(draft.offers?.find((offer) => offer.service.id === "s-4")?.service.fromCents).toBe(2500);
+    draft.raise("s-1");
+    draft.toggleService("s-3");
+    expect(draft.totalCents).toBe(7500);
+    // A service that comes back has the price it had.
+    draft.toggleService("s-1");
+    draft.toggleService("s-1");
+    expect(draft.services.find((line) => line.service.id === "s-1")?.cents).toBe(4500);
+    draft.toggleService("s-2");
+    expect(await s.model.accept(draft.accepted("en"))).toBe("saved");
+    expect(s.model.detail?.services.map((service) => service.id)).toEqual(["s-1", "s-3"]);
+    expect(s.model.visit?.services.map((name) => name.en)).toEqual(["Full groom", "Teeth brushing"]);
+  });
+
+  test("The last service stays, and only an owner swaps a main service for a cheaper one", () => {
+    const draft = new PriceDraft({ ...detail("checked_in"), services: [groom] }, { offers: () => offers });
+    draft.toggleService("s-1");
+    expect(draft.has("s-1")).toBe(true);
+    draft.toggleService("s-4");
+    draft.toggleService("s-1");
+    expect(draft.needsOwner).toBe(true);
+    draft.toggleService("s-3");
+    // Together they cost what was quoted.
+    expect(draft.totalCents).toBe(4500);
+    expect(draft.needsOwner).toBe(false);
+    const addOn = new PriceDraft({ ...detail("checked_in"), services: [groom, teeth] }, { offers: () => offers });
+    addOn.toggleService("s-3");
+    expect(addOn.needsOwner).toBe(false);
+  });
+
+  test("A discount in dollars or percent shows the new total and needs a reason", () => {
+    const draft = new PriceDraft(detail("checked_in"));
+    draft.surcharges = [matting];
+    draft.toggle(matting);
+    draft.discount = { way: "dollars", amount: "", reason: "Tenth visit" };
+    expect(draft.discountProblem).toBe("nothing");
+    expect(draft.totalCents).toBe(7000);
+    draft.discount.amount = "7.50";
+    expect(draft.discountProblem).toBeUndefined();
+    expect(draft.totalCents).toBe(6250);
+    draft.discount = { way: "percent", amount: "12.5", reason: " " };
+    expect(draft.discountCents).toBe(875);
+    expect(draft.discountProblem).toBe("noReason");
+    draft.discount = { way: "percent", amount: "101", reason: "Too kind" };
+    expect(draft.discountProblem).toBe("tooMuch");
+    expect(draft.totalCents).toBe(7000);
+    expect(discountText(draft)).toBe("The most you can take off is $70.00.");
+    draft.discount.amount = "ten";
+    expect(discountText(draft)).toBe("Write a percent, such as 10.");
+    draft.discount = { way: "percent", amount: "10", reason: " Tenth visit " };
+    expect(draft.accepted("en").lines.at(-1)).toEqual({ kind: "discount", cents: -700, reason: "Tenth visit" });
+  });
+
+  test("A discount stays when the price is agreed again", async () => {
+    const s = setup(detail("checked_in"));
+    const first = new PriceDraft(s.model.detail!);
+    first.discount = { way: "percent", amount: "10", reason: "Tenth visit" };
+    expect(await s.model.accept(first.accepted("en"))).toBe("saved");
+    const again = new PriceDraft(s.model.detail!, { surcharges: () => [matting] });
+    expect(again.discount).toEqual({ way: "dollars", amount: "5.50", reason: "Tenth visit" });
+    again.toggle(matting);
+    expect(again.totalCents).toBe(6450);
+  });
+
+  test("Once the pet is ready the price only goes down, on the lines the client accepted", async () => {
+    const s = setup(detail("checked_in"));
+    const first = new PriceDraft(s.model.detail!, { surcharges: () => [matting] });
+    first.toggle(matting);
+    await s.model.accept(first.accepted("en"));
+    await s.model.markReady("complete");
+    expect(s.model.canLowerPrice).toBe(true);
+    expect(s.model.canChangePrice).toBe(false);
+    // The salon's list costs more today. What was accepted stands.
+    const draft = new PriceDraft(s.model.detail!, { surcharges: () => [{ ...matting, amountCents: 9900 }] });
+    expect(draft.onlyLowers).toBe(true);
+    expect(draft.discountProblem).toBe("nothing");
+    draft.discount = { way: "dollars", amount: "10", reason: "Waited too long" };
+    expect(draft.totalCents).toBe(6000);
+    expect(await s.model.accept(draft.accepted("en"))).toBe("saved");
+    expect(s.model.done).toBe("loweringPrice");
+    expect(s.model.detail?.acceptedTotalCents).toBe(6000);
+    const higher = new PriceDraft(s.model.detail!);
+    higher.discount!.amount = "5";
+    expect(higher.discountProblem).toBe("notLower");
+    expect(discountText(higher)).toBe("The new price has to be lower than $60.00.");
+  });
+
+  test("A ready pet goes back to grooming with a reason", async () => {
+    const s = setup(detail("ready", { accepted: true }));
+    expect(s.model.canReturnToGrooming).toBe(true);
+    expect(await s.model.returnToGrooming("Needs more work")).toBe("saved");
+    expect(s.model.visit?.status).toBe("in_progress");
+    expect(s.model.detail?.events.at(-1)).toMatchObject({ from: "ready", correctionReason: "Needs more work" });
+    expect(s.model.mainStep).toBe("markReady");
+    expect(doneLine("returning", "Max")).toBe("Max is back in grooming");
+    // Neither step is offered to someone the server does not offer it to.
+    const other = setup({ ...detail("ready"), visit: fx.visit("a-1", "ready", { steps: [] }) });
+    expect([other.model.canReturnToGrooming, other.model.canLowerPrice]).toEqual([false, false]);
   });
 
   test("The main contact is the one who accepts unless staff pick someone else, and a household with no contact uses the client's name", () => {

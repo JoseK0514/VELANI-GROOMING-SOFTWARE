@@ -79,6 +79,11 @@ export class ChangesModel extends Model {
     return this.may && (this.shown?.steps.includes("reschedule") ?? false);
   }
 
+  /** Before check-in the services change here. After it they change with the price. */
+  get canChangeServices(): boolean {
+    return this.may && (this.shown?.steps.includes("change_services") ?? false);
+  }
+
   get canReassign(): boolean {
     const status = this.shown?.status;
     return this.may && (status === "scheduled" || status === "checked_in" || status === "in_progress");
@@ -103,7 +108,7 @@ export class ChangesModel extends Model {
   }
 
   get offersAny(): boolean {
-    return this.canMove || this.canReassign || this.canConfirm || this.canCancel || this.canMarkNoShow;
+    return this.canMove || this.canChangeServices || this.canReassign || this.canConfirm || this.canCancel || this.canMarkNoShow;
   }
 
   // ── Times for a move ──────────────────────────────────────────────────────
@@ -222,6 +227,10 @@ export class ChangesModel extends Model {
 
   reassign(groomerId: string): Promise<Outcome> {
     return this.send({ kind: "reassign", groomerId });
+  }
+
+  changeServices(serviceIds: string[]): Promise<Outcome> {
+    return this.send({ kind: "services", serviceIds });
   }
 
   confirm(): Promise<Outcome> {

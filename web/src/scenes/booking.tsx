@@ -205,6 +205,8 @@ export const bookingScenes: Record<string, () => ReactNode> = {
   bookingMove: () => change({ opening: "move", choice: later }),
   bookingMoving: () => change({ opening: "move", choice: later, working: "move" }),
   bookingMoved: () => change({ saved: "move" }, { dropOffFrom: book.at(book.today, 14, 30), dropOffTo: book.at(book.today, 14, 30), expectedPickupAt: book.at(book.today, 17, 30), groomer: later.groomer }),
+  bookingChangeServices: () => change({ opening: "services" }),
+  bookingServicesDoNotFit: () => change({ opening: "services", trouble: { work: "services", failure: { kind: "booking", reason: "full" } } }),
   bookingChangeGroomer: () => change({ opening: "reassign" }),
   bookingGroomerChanged: () => change({ saved: "reassign" }, { groomer: later.groomer }),
   bookingCancel: () => change({ opening: "cancel" }),

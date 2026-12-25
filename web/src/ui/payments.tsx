@@ -67,6 +67,11 @@ export function VisitMoney({ model, staff, zone }: Given) {
               ))}
             </ul>
           ) : null}
+          {payments.giveBackFrom ? (
+            <LinkButton className="money-link" onClick={() => payments.giveBackFrom && payments.open({ kind: "refund", entryId: payments.giveBackFrom.id }, staff)}>
+              {t("Give back %@", words.money(payments.giveBackCents))}
+            </LinkButton>
+          ) : null}
           {quiet ? (
             <LinkButton className="money-link" onClick={() => payments.open({ kind: "takePayment" }, staff)}>
               {quiet === "addTip" ? t("Add a tip") : t("Take payment")}
@@ -589,14 +594,16 @@ function Problem({ text, id }: { text?: string; id?: string }) {
 const widthOf = (amount: string) => `${amount.length - 0.5 * (amount.match(/[.,]/g)?.length ?? 0) + 0.1}ch`;
 
 /** An amount of money typed on one line. */
-function AmountRow({
+export function AmountRow({
   label,
+  unit = "$",
   value,
   onChange,
   problem,
   placeholder,
 }: {
   label: string;
+  unit?: "$" | "%";
   value: string;
   onChange: (text: string) => void;
   problem?: string;
@@ -616,7 +623,7 @@ function AmountRow({
     <div ref={row} className="amount" data-missing={problem ? "" : undefined} onClick={() => input.current?.focus()}>
       <label htmlFor={id}>{label}</label>
       <span className="amount-value">
-        <span aria-hidden="true">$</span>
+        {unit === "$" ? <span aria-hidden="true">$</span> : null}
         <input
           ref={input}
           id={id}
@@ -632,6 +639,7 @@ function AmountRow({
           onFocus={(event) => event.target.select()}
           onChange={(event) => onChange(event.target.value)}
         />
+        {unit === "%" ? <span aria-hidden="true">%</span> : null}
       </span>
       <Problem id={`${id}-problem`} text={problem} />
     </div>

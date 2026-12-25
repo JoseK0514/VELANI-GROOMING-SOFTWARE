@@ -1,4 +1,6 @@
 import type { Invitation, Membership, Person, Roles } from "@/core/account";
+import { type MoneyEntry, noMoney, type VisitMoney } from "@/core/paymentsMoney";
+import { balanceOf } from "@/core/paymentsScript";
 import type {
   BookedService,
   DayVisit,
@@ -36,6 +38,7 @@ export const staff = [kiara, sonia, andres];
 
 const roles = (some: Partial<Roles>): Roles => ({ owner: false, frontDesk: false, groomer: false, ...some });
 export const owner: Membership = { businessId: "scene-salon", businessName: "Salón Patitas", memberId: sonia.id, roles: roles({ owner: true, groomer: true }) };
+export const frontDesk: Membership = { ...owner, memberId: "scene-andres", roles: roles({ frontDesk: true }) };
 export const groomer: Membership = { ...owner, memberId: kiara.id, roles: roles({ groomer: true }) };
 const otherSalon: Membership = { businessId: "scene-salon-2", businessName: "Peluquería Canina Luna", memberId: "scene-other", roles: roles({ groomer: true }) };
 
@@ -78,8 +81,11 @@ function visit(pet: string, client: string, status: VisitStatus, from: Date, som
     dropOffFrom: from,
     dropOffTo: minutes(some.window ?? 30),
     expectedPickupAt: minutes(240),
+    petId: `scene-pet-${pet.toLowerCase()}`,
+    petSize: "small",
     petName: pet,
     alerts: some.alerts ?? [],
+    customerId: `scene-client-${pet.toLowerCase()}`,
     customerName: client,
     groomer: who ? { id: who.id, name: who.name } : undefined,
     services: some.services ?? [fullGroom],
@@ -148,7 +154,7 @@ export const allGone: SalonDay = {
 
 export const emptyDay: SalonDay = { serviceDate: "", visits: [], occupancy: { holdingPlaces: 8, occupiedPlaces: 0 }, attention: [] };
 
-const groomService: BookedService = { id: "scene-service-1", name: fullGroom, fromCents: 4500, toCents: 6000 };
+const groomService: BookedService = { id: "scene-groom", name: fullGroom, fromCents: 4500, toCents: 6000 };
 
 export const surcharges: Surcharge[] = [
   { id: "scene-extra-1", name: { en: "Matting", es: "Nudos" }, amountCents: 1500 },
@@ -231,6 +237,29 @@ export const bellaInFull: VisitDetail = {
   missingAgreements: [],
   missingDocuments: [],
   services: [groomService],
+};
+
+const matting = { kind: "surcharge", id: "scene-extra-1", cents: 1500, reason: "Matting" } as const;
+const paid = (cents: number): VisitMoney => {
+  const entries: MoneyEntry[] = [{ id: "scene-paid", kind: "payment", cents, method: "card", byId: andres.id, at: at(10, 46) }];
+  return { ...noMoney, entries, balance: balanceOf(7000, entries) };
+};
+
+/** Bella with an extra charge on her price, and all of it paid before the owner lowers it. */
+export const bellaPaid: VisitDetail = {
+  ...bellaInFull,
+  visit: { ...bella, dueCents: 0 },
+  acceptedTotalCents: 7000,
+  acceptedLines: [{ kind: "service", id: groomService.id, cents: 5500 }, matting],
+  money: paid(7000),
+};
+
+/** Toby, whose owner already took something off. */
+export const tobyDiscounted: VisitDetail = {
+  ...tobyInFull,
+  visit: { ...toby, dueCents: 5000 },
+  acceptedTotalCents: 5000,
+  acceptedLines: [{ kind: "service", id: groomService.id, cents: 5500 }, { kind: "discount", cents: -500, reason: "Décima visita" }],
 };
 
 export const everyVisit = [maxInFull, cocoInFull, lunaInFull, tobyInFull, bellaInFull];

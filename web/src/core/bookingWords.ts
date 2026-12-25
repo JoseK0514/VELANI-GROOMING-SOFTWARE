@@ -3,7 +3,7 @@ import { endOf, startOf } from "./booking";
 import type { BookingRefusal } from "./bookingRefusals";
 import type { BookingModel, PetBooking } from "./bookingModel";
 import type { ChangeTrouble, ChangeWork } from "./changesModel";
-import { clock, dateLine, price, timeWindow } from "./dayWords";
+import { clock, dateLine, price, serviceNames, timeWindow } from "./dayWords";
 import type { Failure } from "./failure";
 import type { DayVisit } from "./salon";
 import { type Notice, refusalText } from "./stepWords";
@@ -164,6 +164,8 @@ export function changeLine(work: ChangeWork, pet: string): string {
       return t("Moving %@", pet);
     case "reassign":
       return t("Changing the groomer");
+    case "services":
+      return t("Changing the services");
     case "confirm":
       return t("Marking as confirmed");
     case "cancel":
@@ -179,6 +181,8 @@ function changeNotDone(work: ChangeWork): string {
       return t("Not moved.");
     case "reassign":
       return t("The groomer did not change.");
+    case "services":
+      return t("The services did not change.");
     case "confirm":
       return t("Not marked as confirmed.");
     case "cancel":
@@ -204,7 +208,24 @@ export function changeTrouble(trouble: ChangeTrouble, pet: string, zone: string)
           : t("Someone else changed this visit first. This screen shows where it stands now."),
     };
   }
-  return { head: changeNotDone(trouble.work), detail: because(failure, pet) ?? t("The server did not answer. Trying again cannot save it twice.") };
+  const short = trouble.work === "services" && failure.kind === "booking" ? tooLong(failure.reason, pet) : undefined;
+  return { head: changeNotDone(trouble.work), detail: short ?? because(failure, pet) ?? t("The server did not answer. Trying again cannot save it twice.") };
+}
+
+/** Why the visit cannot hold other services at the time it has. */
+function tooLong(reason: BookingRefusal, pet: string): string | undefined {
+  switch (reason) {
+    case "full":
+      return t("They need more time than the groomer has then. Move the appointment first, or choose fewer services.");
+    case "petBusy":
+      return t("They would run into another visit of %@. Move the appointment first, or choose fewer services.", pet);
+    case "cannotDoService":
+      return t("The groomer does not do all of these services. Change the groomer first, or choose others.");
+    case "outsideShift":
+      return t("The groomer's day ends before that. Move the appointment first, or choose fewer services.");
+    default:
+      return undefined;
+  }
 }
 
 /** What the server just saved, in words that name it. */
@@ -214,6 +235,8 @@ export function changeSaved(work: ChangeWork, visit: DayVisit, zone: string): No
       return { head: t("Moved."), detail: whenAndWho(visit, zone) };
     case "reassign":
       return { head: t("Groomer changed."), detail: visit.groomer?.name ?? t("No groomer") };
+    case "services":
+      return { head: t("Services changed."), detail: serviceNames(visit.services) };
     case "confirm":
       return { head: t("Marked as confirmed."), detail: whenAndWho(visit, zone) };
     case "cancel":

@@ -1,4 +1,5 @@
 import type { Invitation, Membership, Person, Roles } from "@/core/account";
+import { type Desk, liveDesk } from "@/core/desk";
 import { PlainMemory } from "@/core/memory";
 import type { AttentionItem, DayVisit, SalonAPI, SalonDay, SalonLocation, StaffMember, VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
@@ -38,10 +39,10 @@ export function person(some: Partial<Person> = {}): Person {
   };
 }
 
-export function session(account: ScriptedAccount, api: SalonAPI = new ScriptedSalon(), signedIn = true) {
+export function session(account: ScriptedAccount, api: SalonAPI = new ScriptedSalon(), signedIn = true, desk: Partial<Desk> = {}) {
   const memory = new PlainMemory();
   const phase: Phase = signedIn ? { kind: "signedIn", person: account.person } : { kind: "signedOut" };
-  return { session: new Session(account, api, memory, phase), memory };
+  return { session: new Session(account, api, memory, phase, { ...liveDesk, ...desk }), memory };
 }
 
 export const sanJuan: SalonLocation = { id: "l-1", name: "Salón Patitas", timeZone: "America/Puerto_Rico" };
@@ -63,8 +64,11 @@ export function visit(id: string, status: VisitStatus = "scheduled", some: Parti
     dropOffFrom: after(minutes),
     dropOffTo: after(minutes + 30),
     expectedPickupAt: after(minutes + 240),
+    petId: "p-max",
+    petSize: "small",
     petName: "Max",
     alerts: [],
+    customerId: "c-1",
     customerName: "Ana Rivera",
     groomer: { id: kiara.id, name: kiara.name },
     services: [{ en: "Full groom", es: "Grooming completo" }],

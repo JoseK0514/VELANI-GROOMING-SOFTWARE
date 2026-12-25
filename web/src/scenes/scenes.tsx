@@ -3,9 +3,14 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { CreateSalonModel } from "@/core/createSalonModel";
 import { InvitationModel } from "@/core/invitationModel";
+import type { Membership } from "@/core/account";
+import { PriceDraft } from "@/core/priceDraft";
+import type { VisitDetail } from "@/core/salon";
 import { SignInModel } from "@/core/signInModel";
 import { type Language, setLanguage } from "@/core/words";
 import { CreateSalon, InvitationPage, NoSalon, SalonPicker, SignIn, Starting, Unreachable } from "@/ui/entry";
+import type { VisitSheet } from "@/ui/visit";
+import { offers } from "./bookingSample";
 import { bookingScenes, madeUpBooking } from "./booking";
 import { clientsScenes } from "./clients";
 import { infoScenes } from "./info";
@@ -14,6 +19,13 @@ import { paymentsScenes } from "./payments";
 import * as sample from "./sample";
 import { setupScenes } from "./setup";
 import { place, today, visitPath, world } from "./stage";
+
+/** A visit whose price dialog opens already filled in. */
+function priced(detail: VisitDetail, opening: VisitSheet, fill: (draft: PriceDraft) => void, some: { as?: Membership } = {}): ReactNode {
+  const draft = new PriceDraft(detail, { surcharges: () => sample.surcharges, offers: () => offers });
+  fill(draft);
+  return today({ ...some, path: visitPath(detail), visit: detail, visitStart: { detail, surcharges: sample.surcharges, offers, price: draft }, opening });
+}
 
 /** One screen in one state, built from made-up data, so every state can be looked at without a server. */
 const scenes: Record<string, () => ReactNode> = {
@@ -104,6 +116,34 @@ const scenes: Record<string, () => ReactNode> = {
       visitStart: { detail: sample.maxInFull, surcharges: sample.surcharges, trouble: { work: "savingPrice", failure: { kind: "noAnswer" } } },
       opening: "price",
     }),
+  /** Services picked from the salon's list while the price is agreed. */
+  visitPriceServices: () => priced(sample.maxInFull, "price", (draft) => {
+    draft.isChoosing = true;
+    draft.toggleService("scene-nails");
+  }),
+  /** Front desk swaps the full groom for a bath, which costs less than what was booked. */
+  visitPriceNeedsOwner: () =>
+    priced(
+      sample.maxInFull,
+      "price",
+      (draft) => {
+        draft.isChoosing = true;
+        draft.toggleService("scene-bath");
+        draft.toggleService("scene-groom");
+      },
+      { as: sample.frontDesk },
+    ),
+  visitPriceDiscount: () => priced(sample.maxInFull, "price", (draft) => (draft.discount = { way: "percent", amount: "10", reason: "Décima visita" })),
+  visitPriceTooMuch: () => priced(sample.maxInFull, "price", (draft) => (draft.discount = { way: "dollars", amount: "80", reason: "" })),
+  /** An owner's discount stays while front desk agrees the price again. */
+  visitPriceKeepsDiscount: () => priced(sample.tobyDiscounted, "price", () => {}, { as: sample.frontDesk }),
+  visitLowerPrice: () => today({ path: visitPath(sample.bellaPaid), visit: sample.bellaPaid, visitStart: { detail: sample.bellaPaid }, opening: "lowerPrice" }),
+  visitLowerPriceFilled: () => priced(sample.bellaPaid, "lowerPrice", (draft) => (draft.discount = { way: "dollars", amount: "10", reason: "Esperó demasiado" })),
+  visitGiveBack: () => {
+    const lowered = { ...sample.bellaPaid, acceptedTotalCents: 6000, money: sample.bellaPaid.money && { ...sample.bellaPaid.money, balance: { ...sample.bellaPaid.money.balance, chargeCents: 6000 } } };
+    return today({ path: visitPath(lowered), visit: lowered, visitStart: { detail: lowered, done: "loweringPrice" } });
+  },
+  visitReturn: () => today({ path: visitPath(sample.bellaInFull), opening: "returning" }),
   visitStart: () => today({ path: visitPath(sample.lunaInFull) }),
   visitOwnerStart: () => today({ path: visitPath(sample.maxAccepted), visit: sample.maxAccepted, opening: "startAnyway" }),
   visitGrooming: () => today({ path: visitPath(sample.tobyInFull) }),

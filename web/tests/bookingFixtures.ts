@@ -92,7 +92,7 @@ export async function newBooking(start: BookingStart = {}, script: Partial<Booki
 /** Max's visit on Thursday at 9:00 with Kiara, booked and waiting. */
 export function booked(some: Partial<DayVisit> = {}): BookedVisit {
   const detail: VisitDetail = {
-    visit: { ...visit("a-1"), dropOffTo: at(thursday, 11), steps: ["check_in", "cancel", "mark_no_show", "reschedule"], ...some },
+    visit: { ...visit("a-1"), dropOffTo: at(thursday, 11), steps: ["check_in", "cancel", "mark_no_show", "reschedule", "change_services"], ...some },
     contacts: [],
     events: [],
     missingAgreements: [],

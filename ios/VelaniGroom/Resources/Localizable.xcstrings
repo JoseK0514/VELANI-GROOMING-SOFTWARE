@@ -135,6 +135,16 @@
         }
       }
     },
+    "%@ is back in grooming" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ regresó a grooming"
+          }
+        }
+      }
+    },
     "%@ is booked, not checked in." : {
       "localizations" : {
         "es" : {
@@ -341,6 +351,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De %1$@ a %2$@"
+          }
+        }
+      }
+    },
+    "%@ to give back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ por devolver"
           }
         }
       }
@@ -1955,6 +1975,16 @@
         }
       }
     },
+    "Call the client if they already know %@ was ready." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el cliente ya sabe que podía recoger a %@, llámelo."
+          }
+        }
+      }
+    },
     "Can be booked. Sees and works on their own visits." : {
       "localizations" : {
         "es" : {
@@ -2105,6 +2135,16 @@
         }
       }
     },
+    "Change price or services" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el precio o los servicios"
+          }
+        }
+      }
+    },
     "Change the groomer" : {
       "localizations" : {
         "es" : {
@@ -2125,22 +2165,22 @@
         }
       }
     },
-    "Change the price" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar el precio"
-          }
-        }
-      }
-    },
     "Change the rest" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar lo demás"
+          }
+        }
+      }
+    },
+    "Change the services" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar los servicios"
           }
         }
       }
@@ -2171,6 +2211,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiando de groomer"
+          }
+        }
+      }
+    },
+    "Changing the services" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiando los servicios"
           }
         }
       }
@@ -2511,6 +2561,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cliente archivado"
+          }
+        }
+      }
+    },
+    "Client asked for a change" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cliente pidió un cambio"
           }
         }
       }
@@ -2985,6 +3045,16 @@
         }
       }
     },
+    "Discount" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descuento"
+          }
+        }
+      }
+    },
     "Do not accept" : {
       "localizations" : {
         "es" : {
@@ -3065,12 +3135,32 @@
         }
       }
     },
+    "Dollars" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dólares"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entregados"
+          }
+        }
+      }
+    },
+    "Done choosing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminar de elegir"
           }
         }
       }
@@ -3741,6 +3831,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscando sus clientes"
+          }
+        }
+      }
+    },
+    "Give a discount" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar un descuento"
+          }
+        }
+      }
+    },
+    "Give back %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devolver %@"
           }
         }
       }
@@ -4465,6 +4575,46 @@
         }
       }
     },
+    "Lower the price" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajar el precio"
+          }
+        }
+      }
+    },
+    "Lower the price for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajar el precio de %@"
+          }
+        }
+      }
+    },
+    "Lower to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajar a %@"
+          }
+        }
+      }
+    },
+    "Lowering the price" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajando el precio"
+          }
+        }
+      }
+    },
     "Main contact" : {
       "localizations" : {
         "es" : {
@@ -4581,6 +4731,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marcado para recoger"
+          }
+        }
+      }
+    },
+    "Marked ready by mistake" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se marcó por error"
           }
         }
       }
@@ -5035,6 +5195,16 @@
         }
       }
     },
+    "Needs more work" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta trabajo"
+          }
+        }
+      }
+    },
     "Needs review." : {
       "localizations" : {
         "es" : {
@@ -5121,6 +5291,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mascota nueva"
+          }
+        }
+      }
+    },
+    "New price" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precio nuevo"
           }
         }
       }
@@ -5975,6 +6155,16 @@
         }
       }
     },
+    "Not returned to grooming." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No regresó a grooming."
+          }
+        }
+      }
+    },
     "Not saved" : {
       "localizations" : {
         "es" : {
@@ -6515,6 +6705,16 @@
         }
       }
     },
+    "Percent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porcentaje"
+          }
+        }
+      }
+    },
     "Pet is sick" : {
       "localizations" : {
         "es" : {
@@ -6821,6 +7021,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Precio en dólares"
+          }
+        }
+      }
+    },
+    "Price lowered" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precio rebajado"
+          }
+        }
+      }
+    },
+    "Price not lowered." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El precio no bajó."
           }
         }
       }
@@ -7135,6 +7355,16 @@
         }
       }
     },
+    "Remove the discount" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar el descuento"
+          }
+        }
+      }
+    },
     "Remove this alert?" : {
       "localizations" : {
         "es" : {
@@ -7215,6 +7445,26 @@
         }
       }
     },
+    "Return %@ to grooming" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regresar a %@ al grooming"
+          }
+        }
+      }
+    },
+    "Return to grooming" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regresar a grooming"
+          }
+        }
+      }
+    },
     "Returned to grooming" : {
       "localizations" : {
         "es" : {
@@ -7231,6 +7481,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Devuelto con"
+          }
+        }
+      }
+    },
+    "Returning %@ to grooming" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regresando a %@ al grooming"
           }
         }
       }
@@ -7895,6 +8155,16 @@
         }
       }
     },
+    "Services changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servicios cambiados."
+          }
+        }
+      }
+    },
     "Services for %@" : {
       "localizations" : {
         "es" : {
@@ -8345,6 +8615,16 @@
         }
       }
     },
+    "Take off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rebajar"
+          }
+        }
+      }
+    },
     "Take payment" : {
       "localizations" : {
         "es" : {
@@ -8685,12 +8965,32 @@
         }
       }
     },
+    "The groomer does not do all of these services. Change the groomer first, or choose others." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El groomer no hace todos estos servicios. Cambie primero el groomer o elija otros."
+          }
+        }
+      }
+    },
     "The groomer does not work at that time. Choose another time." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El groomer no trabaja a esa hora. Elija otra hora."
+          }
+        }
+      }
+    },
+    "The groomer's day ends before that. Move the appointment first, or choose fewer services." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El turno del groomer termina antes. Mueva primero la cita o elija menos servicios."
           }
         }
       }
@@ -8741,6 +9041,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El momento del día con más mascotas reservadas a la vez."
+          }
+        }
+      }
+    },
+    "The most you can take off is %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo más que puede rebajar es %@."
+          }
+        }
+      }
+    },
+    "The new price has to be lower than %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El precio nuevo tiene que ser menor de %@."
           }
         }
       }
@@ -9155,6 +9475,16 @@
         }
       }
     },
+    "The services did not change." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los servicios no cambiaron."
+          }
+        }
+      }
+    },
     "The signed paper" : {
       "localizations" : {
         "es" : {
@@ -9275,6 +9605,26 @@
         }
       }
     },
+    "They need more time than the groomer has then. Move the appointment first, or choose fewer services." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toman más tiempo del que el groomer tiene a esa hora. Mueva primero la cita o elija menos servicios."
+          }
+        }
+      }
+    },
+    "They would run into another visit of %@. Move the appointment first, or choose fewer services." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chocarían con otra visita de %@. Mueva primero la cita o elija menos servicios."
+          }
+        }
+      }
+    },
     "This applies to %@ from now on." : {
       "localizations" : {
         "es" : {
@@ -9341,6 +9691,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este cliente se unió a otro, con todas sus mascotas y visitas."
+          }
+        }
+      }
+    },
+    "This costs less than what was booked, so an owner has to accept it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto cuesta menos de lo que se reservó, así que tiene que aceptarlo un dueño."
           }
         }
       }
@@ -9631,6 +9991,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para darle citas de inmediato"
+          }
+        }
+      }
+    },
+    "To give back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por devolver"
           }
         }
       }
@@ -10275,6 +10645,16 @@
         }
       }
     },
+    "Why it costs less" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por qué cuesta menos"
+          }
+        }
+      }
+    },
     "Window %lld" : {
       "localizations" : {
         "es" : {
@@ -10311,6 +10691,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escriba un número, como 62 o 7.5."
+          }
+        }
+      }
+    },
+    "Write a percent, such as 10." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba un porcentaje, por ejemplo 10."
           }
         }
       }

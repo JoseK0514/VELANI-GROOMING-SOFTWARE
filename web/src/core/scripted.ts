@@ -1,8 +1,10 @@
 import type { AccountAPI, Person, SalonDraft } from "./account";
 import { type Failure, fail } from "./failure";
+import { balanceOf } from "./paymentsScript";
 import type {
   AcceptedPrice,
   Attempt,
+  BookedService,
   SalonAPI,
   SalonDay,
   SalonLocation,
@@ -133,6 +135,8 @@ export interface SalonScript {
   day?: SalonDay;
   visits?: VisitDetail[];
   surcharges?: Surcharge[];
+  /** What the salon offers besides what is on the visits. */
+  services?: BookedService[];
 }
 
 export class ScriptedSalon implements SalonAPI {
@@ -156,7 +160,7 @@ export class ScriptedSalon implements SalonAPI {
   private lostAnswers = 0;
   private holds: Promise<void> | undefined;
 
-  constructor(script: SalonScript = {}) {
+  constructor(private readonly script: SalonScript = {}) {
     this.allLocations = script.locations ?? [];
     this.allStaff = script.staff ?? [];
     this.allSurcharges = script.surcharges ?? [];
@@ -282,14 +286,28 @@ export class ScriptedSalon implements SalonAPI {
       const detail = this.details.get(visitId);
       if (!detail) return undefined;
       const total = price.lines.reduce((sum, line) => sum + line.cents, 0);
+      const known = [...detail.services, ...(this.script.services ?? [])];
+      const services = price.lines.flatMap((line) => (line.kind === "service" ? (known.find((service) => service.id === line.id) ?? []) : []));
+      const money = detail.money && { ...detail.money, balance: balanceOf(total, detail.money.entries) };
+      const isLower = detail.visit.status === "ready" && detail.acceptedTotalCents !== undefined;
       if (!this.applied.has(attempt.key)) {
         this.applied.add(attempt.key);
-        if (detail.visit.status !== "checked_in" && detail.visit.status !== "in_progress") {
+        if (isLower && total > (detail.acceptedTotalCents ?? 0)) throw fail({ kind: "invalid", fields: ["lines"] });
+        if (detail.visit.status !== "checked_in" && detail.visit.status !== "in_progress" && !isLower) {
           throw fail({ kind: "moved", conflict: { status: detail.visit.status, at: detail.visit.statusSince } });
         }
         this.details.set(visitId, {
           ...detail,
-          visit: { ...detail.visit, isPriceAccepted: true, dueCents: total },
+          visit: {
+            ...detail.visit,
+            isPriceAccepted: true,
+            dueCents: money?.balance.dueCents ?? total,
+            services: services.map((service) => service.name),
+            quotedFromCents: services.reduce((sum, service) => sum + service.fromCents, 0),
+            quotedToCents: services.reduce((sum, service) => sum + service.toCents, 0),
+          },
+          services,
+          money,
           acceptedTotalCents: total,
           acceptedLines: price.lines,
         });
@@ -312,13 +330,13 @@ export class ScriptedSalon implements SalonAPI {
 export function stepsFrom(status: VisitStatus): VisitStep[] {
   switch (status) {
     case "scheduled":
-      return ["check_in", "cancel", "mark_no_show", "reschedule"];
+      return ["check_in", "cancel", "mark_no_show", "reschedule", "change_services"];
     case "checked_in":
       return ["accept_price", "start", "mark_ready"];
     case "in_progress":
       return ["accept_price", "mark_ready"];
     case "ready":
-      return ["pick_up"];
+      return ["pick_up", "return_to_grooming", "lower_price"];
     default:
       return [];
   }
@@ -346,6 +364,11 @@ function movedBy(detail: VisitDetail, change: VisitChange, moment: Date): VisitD
     case "markReady":
       if (before !== "checked_in" && before !== "in_progress") return undefined;
       after = "ready";
+      break;
+    case "returnToGrooming":
+      if (before !== "ready") return undefined;
+      after = "in_progress";
+      correction = change.reason;
       break;
   }
   return {

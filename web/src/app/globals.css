@@ -821,6 +821,11 @@ a.row:active {
   font-variant-numeric: tabular-nums;
 }
 
+/* What the total is made of. */
+.total.part {
+  font: var(--body);
+}
+
 /* The one main step, with what went wrong above it. */
 
 .action-bar {
@@ -1303,6 +1308,40 @@ dialog.ask .link {
 }
 .visit-head .client {
   color: var(--secondary);
+}
+/* The name itself opens the page, and the arrow says so. It keeps the line it had as plain text. */
+.name-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  position: relative;
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+/* The area a finger can hit is taller than the line. */
+.name-link::after {
+  content: "";
+  position: absolute;
+  inset: -0.5rem 0;
+}
+.name-link > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.name-link > svg {
+  flex: none;
+  width: 0.55em;
+  max-width: 0.75rem;
+  color: var(--secondary);
+}
+@media (hover: hover) {
+  .name-link:hover > span {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    text-decoration-thickness: 1px;
+  }
 }
 .visit-head .status {
   font: var(--headline);

@@ -98,7 +98,17 @@ export function Calendar({ session, salon, router: givenRouter, memory, onChange
       </div>
       <div className="pane">
         {visit ? (
-          <Visit key={visit.visitId} model={visit} zone={zone} staff={staff} onBack={() => router.go({ place: "calendar" })} backTitle={t("Calendar")} changes={start?.changes} />
+          <Visit
+            key={visit.visitId}
+            model={visit}
+            zone={zone}
+            staff={staff}
+            onBack={() => router.go({ place: "calendar" })}
+            onPet={(shown) => router.go({ place: "clients", rest: [shown.customerId, "pets", shown.petId] })}
+            onClient={(shown) => router.go({ place: "clients", rest: [shown.customerId] })}
+            backTitle={t("Calendar")}
+            changes={start?.changes}
+          />
         ) : (
           <div className="center">{model.booked.length > 0 ? <p>{t("Choose a visit to open it here.")}</p> : null}</div>
         )}

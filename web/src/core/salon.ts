@@ -58,6 +58,7 @@ export function alertNote(alert: PetAlert, language: Language): { main: string; 
 
 /** A step of a visit, as the server names the ones a person may take. */
 export type VisitStep = components["schemas"]["NextAction"];
+export type PetSize = components["schemas"]["PetSize"];
 
 /** One pet's visit on one day: a row on Today. */
 export interface DayVisit {
@@ -69,8 +70,11 @@ export interface DayVisit {
   /** The same as `dropOffFrom` for an exact time; later for a window. */
   dropOffTo: Date;
   expectedPickupAt: Date;
+  petId: string;
+  petSize: PetSize;
   petName: string;
   alerts: PetAlert[];
+  customerId: string;
   customerName: string;
   groomer?: PersonRef;
   bather?: PersonRef;
@@ -191,12 +195,16 @@ export type VisitChange =
   | { kind: "undoCheckIn"; reason: string }
   /** An owner gives a reason to start while something required is missing. */
   | { kind: "start"; exceptionReason?: string }
-  | { kind: "markReady"; outcome: ServiceOutcome; reason?: string };
+  | { kind: "markReady"; outcome: ServiceOutcome; reason?: string }
+  /** A ready pet needs more work. The reason stays in the visit's history. */
+  | { kind: "returnToGrooming"; reason: string };
 
 export type PriceLine =
   | { kind: "service"; id: string; cents: number }
   /** The server keeps a reason with every extra charge. The app sends the charge's name. */
-  | { kind: "surcharge"; id: string; cents: number; reason: string };
+  | { kind: "surcharge"; id: string; cents: number; reason: string }
+  /** What an owner takes off, as cents below zero. */
+  | { kind: "discount"; cents: number; reason: string };
 
 /** The price a client accepted, line by line. */
 export interface AcceptedPrice {
@@ -269,6 +277,8 @@ export function visitFrom(row: Schemas["AppointmentRow"]): DayVisit {
     dropOffFrom: new Date(row.dropOffFrom),
     dropOffTo: new Date(row.dropOffTo),
     expectedPickupAt: new Date(row.expectedPickupAt),
+    petId: row.pet.id,
+    petSize: row.pet.size,
     petName: row.pet.name,
     alerts: row.pet.alerts.map((alert) => ({
       code: alert.code,
@@ -276,6 +286,7 @@ export function visitFrom(row: Schemas["AppointmentRow"]): DayVisit {
       detailLanguage: alert.detailLanguage ?? undefined,
       translation: alert.detailTranslation ?? undefined,
     })),
+    customerId: row.customer.id,
     customerName: row.customer.name,
     groomer: row.groomer ?? undefined,
     bather: row.bather ?? undefined,
@@ -310,6 +321,7 @@ export function detailFrom(appointment: Schemas["Appointment"]): VisitDetail {
     acceptedTotalCents: appointment.priceAcceptances.at(-1)?.totalCents,
     acceptedLines: appointment.priceAcceptances.at(-1)?.lines.flatMap((line): PriceLine[] => {
       if (line.kind === "service" && line.serviceId) return [{ kind: "service", id: line.serviceId, cents: line.amountCents }];
+      if (line.kind === "discount") return [{ kind: "discount", cents: line.amountCents, reason: line.reason ?? line.labelEn }];
       if (line.kind !== "surcharge" || !line.surchargeId) return [];
       return [{ kind: "surcharge", id: line.surchargeId, cents: line.amountCents, reason: line.reason ?? line.labelEn }];
     }),
@@ -393,6 +405,9 @@ export const liveSalon: SalonAPI = {
           notifyCustomer: false,
         } satisfies Schemas["MarkReadyBody"]);
         break;
+      case "returnToGrooming":
+        answer = await send("/return-to-grooming", { occurredAt, reason: change.reason, notifyCustomer: false } satisfies Schemas["ReturnToGroomingBody"]);
+        break;
     }
     return detailFrom(answer.body);
   },
@@ -400,11 +415,16 @@ export const liveSalon: SalonAPI = {
     const body: Schemas["AcceptPriceBody"] = {
       // The try's key names the acceptance, so one try can never record two.
       id: attempt.key,
-      lines: price.lines.map((line) =>
-        line.kind === "service"
-          ? { kind: "service", serviceId: line.id, amountCents: line.cents }
-          : { kind: "surcharge", surchargeId: line.id, amountCents: line.cents, reason: line.reason },
-      ),
+      lines: price.lines.map((line): Schemas["NewPriceLine"] => {
+        switch (line.kind) {
+          case "service":
+            return { kind: "service", serviceId: line.id, amountCents: line.cents };
+          case "surcharge":
+            return { kind: "surcharge", surchargeId: line.id, amountCents: line.cents, reason: line.reason };
+          case "discount":
+            return { kind: "discount", amountCents: line.cents, reason: line.reason };
+        }
+      }),
       ...(price.contactId ? { acceptedByContactId: price.contactId } : {}),
       acceptedByName: price.acceptedBy,
       method: price.method,

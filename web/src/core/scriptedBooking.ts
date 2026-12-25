@@ -245,6 +245,20 @@ export class ScriptedBooking implements BookingAPI {
       case "reassign":
         this.mustFit(entry.petId, change.groomerId, { kind: "window", id: "", from: visit.dropOffFrom, to: visit.dropOffTo });
         return { ...entry, detail: { ...detail, visit: { ...visit, groomer: this.groomer(change.groomerId) } } };
+      case "services": {
+        const refusal = this.refusals.get(entry.petId);
+        if (refusal) throw fail({ kind: "booking", reason: refusal });
+        const services = this.script.rules.services.filter((service) => change.serviceIds.includes(service.id));
+        const price = this.quote(entry.petId, change.serviceIds);
+        return {
+          ...entry,
+          detail: {
+            ...detail,
+            services: services.map((service) => ({ id: service.id, name: service.name, ...this.quote(entry.petId, [service.id]) })),
+            visit: { ...visit, services: services.map((service) => service.name), quotedFromCents: price.fromCents, quotedToCents: price.toCents },
+          },
+        };
+      }
       case "move": {
         this.mustFit(entry.petId, change.groomerId, change.dropOff);
         const from = startOf(change.dropOff);
@@ -320,8 +334,11 @@ export class ScriptedBooking implements BookingAPI {
         dropOffFrom: from,
         dropOffTo: endOf(visit.dropOff),
         expectedPickupAt: new Date(from.getTime() + 90 * 60_000),
+        petId: visit.petId,
+        petSize: pet?.size ?? "small",
         petName: pet?.name ?? "",
         alerts: [],
+        customerId: household?.id ?? "",
         customerName: household?.name ?? "",
         groomer: this.groomer(visit.groomerId),
         services: services.map((service) => service.name),

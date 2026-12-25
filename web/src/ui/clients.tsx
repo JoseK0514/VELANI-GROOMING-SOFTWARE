@@ -11,6 +11,7 @@ import type { ClientsWork } from "@/core/clientsSend";
 import { petNames } from "@/core/clientsWords";
 import { phone } from "@/core/dayWords";
 import { type Failure, failureOf } from "@/core/failure";
+import type { DayVisit } from "@/core/salon";
 import { VisitModel } from "@/core/visitModel";
 import { t } from "@/core/words";
 import { NewClientForm } from "./clientsForms";
@@ -89,6 +90,8 @@ export function Clients({ session, salon, router: givenRouter, scene }: ClientsP
         visitId={visitId}
         now={now}
         onBack={() => (petId ? go(client.clientId, "pets", petId) : openClient(client.clientId))}
+        onPet={(shown) => go(client.clientId, "pets", shown.petId)}
+        onClient={() => openClient(client.clientId)}
       />
     );
   } else if (client && pet) {
@@ -308,7 +311,7 @@ function MoreRows({ onSeen }: { onSeen: () => void }) {
 }
 
 /** A visit opened from a client's page. */
-function VisitInside({ client: given, from, visitId, now, onBack }: { client: ClientModel; /** The pet whose page it was opened from. */ from?: PetModel; visitId: string; now?: () => Date; onBack: () => void }) {
+function VisitInside({ client: given, from, visitId, now, onBack, onPet, onClient }: { client: ClientModel; /** The pet whose page it was opened from. */ from?: PetModel; visitId: string; now?: () => Date; onBack: () => void; onPet: (visit: DayVisit) => void; onClient: () => void }) {
   const client = useModel(given);
   const back = from ? ((from.detail?.pet ?? from.known)?.name ?? t("Pets")) : (client.client?.name ?? t("Client"));
   const [visit] = useState(
@@ -335,7 +338,7 @@ function VisitInside({ client: given, from, visitId, now, onBack }: { client: Cl
         <BackTo deeper title={back} onBack={onBack} />
       </div>
       {zone ? (
-        <Visit model={visit} zone={zone} staff={client.facts.staff} onBack={onBack} />
+        <Visit model={visit} zone={zone} staff={client.facts.staff} onBack={onBack} onPet={onPet} onClient={onClient} />
       ) : (
         <div className="visit-body">
           {failure ? (

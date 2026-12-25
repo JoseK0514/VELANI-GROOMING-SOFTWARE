@@ -4,7 +4,7 @@ import { newId } from "./http";
 import { Model } from "./model";
 import type { NewEntry, NewRelease } from "./payments";
 import { PaymentDraft, RefundDraft } from "./paymentsDraft";
-import { type MoneyEntry, noMoney, refundable, undoRule, type VisitMoney } from "./paymentsMoney";
+import { type MoneyEntry, noMoney, overpaidCents, refundable, undoRule, type VisitMoney } from "./paymentsMoney";
 import type { Attempt, StaffMember, VisitDetail } from "./salon";
 import type { Session } from "./session";
 import type { Outcome, VisitModel } from "./visitModel";
@@ -142,6 +142,16 @@ export class PaymentsModel extends Model {
     return this.salon.roles.owner ? refundable(entry, this.money) : 0;
   }
 
+  /** What the client should get back after the price went down. */
+  get giveBackCents(): number {
+    return this.visit.visit?.isPriceAccepted ? overpaidCents(this.money) : 0;
+  }
+
+  /** Where an owner gives it back from: the last payment that still has money to return. */
+  get giveBackFrom(): MoneyEntry | undefined {
+    return this.giveBackCents > 0 ? this.money.entries.filter((entry) => this.refundableCents(entry) > 0).at(-1) : undefined;
+  }
+
   /** The entry the open screen is about. */
   get entry(): MoneyEntry | undefined {
     const sheet = this.sheet;
@@ -162,10 +172,16 @@ export class PaymentsModel extends Model {
       if (sheet.kind === "pickUp" || sheet.kind === "takePayment") {
         this.draft = new PaymentDraft(detail, staff, sheet.kind === "pickUp");
       } else if (sheet.kind === "refund" && this.entry) {
-        this.refund = new RefundDraft(this.entry, this.refundableCents(this.entry));
+        this.refund = this.refundOf(this.entry);
       }
     }
     this.changed();
+  }
+
+  /** Starts at what the client should get back, or at all of it when nothing says less. */
+  private refundOf(entry: MoneyEntry): RefundDraft {
+    const most = this.refundableCents(entry);
+    return new RefundDraft(entry, most, Math.min(most, this.giveBackCents || most));
   }
 
   private sheetFor(plan: Plan): MoneySheet {
@@ -289,7 +305,7 @@ export class PaymentsModel extends Model {
       if (isNew && this.mark !== seen) {
         this.trouble = { part: first.part.kind, cause: { kind: "paymentsChanged" }, isUnconfirmed: false, saved: [] };
         if (this.detail && this.draft) this.draft = this.draft.over(this.detail);
-        if (this.entry && this.refund) this.refund = new RefundDraft(this.entry, this.refundableCents(this.entry));
+        if (this.entry && this.refund) this.refund = this.refundOf(this.entry);
         return "notSaved";
       }
       for (const one of pending) {

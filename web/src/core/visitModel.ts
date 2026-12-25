@@ -1,8 +1,10 @@
 import type { Membership } from "./account";
+import { priceFor } from "./booking";
 import { type Failure, failureOf } from "./failure";
 import { newId } from "./http";
 import { Model } from "./model";
 import { PaymentsModel, type PaymentsStart } from "./paymentsModel";
+import type { OfferedService, PriceDraft } from "./priceDraft";
 import type {
   AcceptedPrice,
   Attempt,
@@ -16,7 +18,7 @@ import type {
 import type { Session } from "./session";
 
 /** What is on its way to the server. */
-export type Work = "checkingIn" | "undoingCheckIn" | "savingPrice" | "starting" | "markingReady";
+export type Work = "checkingIn" | "undoingCheckIn" | "savingPrice" | "loweringPrice" | "starting" | "markingReady" | "returning";
 
 /** How a step ended, for the dialog that asked for it. */
 export type Outcome =
@@ -51,6 +53,9 @@ export interface VisitStart {
   done?: Work;
   trouble?: Trouble;
   surcharges?: Surcharge[];
+  offers?: OfferedService[];
+  /** A price already filled in when its dialog opens. */
+  price?: PriceDraft;
   payments?: PaymentsStart;
   now?: () => Date;
   /** Tells Today that the visit moved, so its list is right at once. */
@@ -80,6 +85,10 @@ export class VisitModel extends Model {
   /** The salon's extra charges. Undefined until they are read. */
   surcharges: Surcharge[] | undefined;
   surchargesFailure: Failure | undefined;
+  /** What this pet can have now, in the salon's order. Undefined until someone changes the services. */
+  offers: OfferedService[] | undefined;
+  offersFailure: Failure | undefined;
+  readonly startingPrice: PriceDraft | undefined;
   /** How many steps the server has confirmed from this screen. */
   saves = 0;
   /** The money on this visit, and handing the pet over. */
@@ -91,7 +100,7 @@ export class VisitModel extends Model {
   readonly now: () => Date;
   private readonly onChange: (visit: DayVisit) => void;
   /** The last try that did not go through, kept to send again as it was. */
-  private unsent: { step: string; attempt: Attempt; statusThen?: VisitStatus; acceptedThen: boolean } | undefined;
+  private unsent: { step: string; attempt: Attempt; statusThen?: VisitStatus; acceptedThen: boolean; totalThen?: number } | undefined;
 
   constructor(
     readonly session: Session,
@@ -107,6 +116,8 @@ export class VisitModel extends Model {
     this.done = start.done;
     this.trouble = start.trouble;
     this.surcharges = start.surcharges;
+    this.offers = start.offers;
+    this.startingPrice = start.price;
     this.now = start.now ?? (() => new Date());
     this.onChange = start.onChange ?? (() => {});
     this.payments = new PaymentsModel(session, salon, this, { now: this.now, ...start.payments });
@@ -157,6 +168,27 @@ export class VisitModel extends Model {
     this.changed();
   }
 
+  /** Reads the services this pet can have. One the salon has no price for is left out. */
+  async loadOffers(): Promise<void> {
+    const pet = this.visit;
+    if (!pet || this.offers !== undefined) return;
+    this.offersFailure = undefined;
+    this.changed();
+    const { booking } = this.session.desk;
+    try {
+      const [rules, file] = await Promise.all([booking.rules(this.salon.businessId), booking.petFile(pet.petId, this.salon.businessId)]);
+      this.offers = rules.services.flatMap((service) => {
+        const price = priceFor(service, pet.petSize, file);
+        return price ? [{ service: { id: service.id, name: service.name, ...price }, isAddOn: service.isAddOn }] : [];
+      });
+    } catch (error) {
+      const failure = failureOf(error);
+      if (failure.kind === "signedOut") this.session.expire();
+      else this.offersFailure = failure;
+    }
+    this.changed();
+  }
+
   checkIn(): Promise<Outcome> {
     return this.send({ kind: "change", change: { kind: "checkIn" } }, "checkingIn");
   }
@@ -174,8 +206,12 @@ export class VisitModel extends Model {
     return this.send({ kind: "change", change: { kind: "markReady", outcome, reason } }, "markingReady");
   }
 
+  returnToGrooming(reason: string): Promise<Outcome> {
+    return this.send({ kind: "change", change: { kind: "returnToGrooming", reason } }, "returning");
+  }
+
   accept(price: AcceptedPrice): Promise<Outcome> {
-    return this.send({ kind: "price", price }, "savingPrice");
+    return this.send({ kind: "price", price }, this.visit?.status === "ready" ? "loweringPrice" : "savingPrice");
   }
 
   /** Forgets a step that did not go through, when the person closes the dialog it came from. */
@@ -241,6 +277,7 @@ export class VisitModel extends Model {
             attempt,
             statusThen: this.visit?.status,
             acceptedThen: this.visit?.isPriceAccepted ?? false,
+            totalThen: this.detail?.acceptedTotalCents,
           };
           this.trouble = { work, failure };
           return "notSaved";
@@ -265,7 +302,8 @@ export class VisitModel extends Model {
     this.visit = fresh.visit;
     // A step that got no answer may have been saved all the same. Once the
     // visit is seen to have moved, the note that it was not saved is wrong.
-    if (this.unsent && (fresh.visit.status !== this.unsent.statusThen || fresh.visit.isPriceAccepted !== this.unsent.acceptedThen)) {
+    const then = this.unsent;
+    if (then && (fresh.visit.status !== then.statusThen || fresh.visit.isPriceAccepted !== then.acceptedThen || fresh.acceptedTotalCents !== then.totalThen)) {
       this.unsent = undefined;
       this.trouble = undefined;
     }
@@ -297,6 +335,16 @@ export class VisitModel extends Model {
   /** Owners and front desk may take back a check-in made by mistake. */
   get canUndoCheckIn(): boolean {
     return this.visit?.status === "checked_in" && (this.salon.roles.owner || this.salon.roles.frontDesk);
+  }
+
+  /** Owners and front desk may send a ready pet back when it needs more work. */
+  get canReturnToGrooming(): boolean {
+    return this.visit?.steps.includes("return_to_grooming") ?? false;
+  }
+
+  /** An owner may take something off until the pet leaves. */
+  get canLowerPrice(): boolean {
+    return this.detail !== undefined && (this.visit?.steps.includes("lower_price") ?? false);
   }
 
   /** The price can be agreed again while the pet is in the salon, when the work turns out different. */

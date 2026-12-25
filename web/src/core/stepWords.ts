@@ -1,5 +1,6 @@
-import { clock } from "./dayWords";
+import { clock, money } from "./dayWords";
 import type { Failure, Refusal } from "./failure";
+import type { PriceDraft } from "./priceDraft";
 import type { AcceptanceMethod, ServiceOutcome } from "./salon";
 import type { Trouble, Work } from "./visitModel";
 import { t } from "./words";
@@ -19,6 +20,10 @@ export function workLine(work: Work, pet: string): string {
       return t("Undoing the check-in");
     case "savingPrice":
       return t("Saving the price");
+    case "loweringPrice":
+      return t("Lowering the price");
+    case "returning":
+      return t("Returning %@ to grooming", pet);
     case "starting":
       return t("Starting grooming");
     case "markingReady":
@@ -35,6 +40,10 @@ export function doneLine(work: Work, pet: string): string {
       return t("Check-in undone");
     case "savingPrice":
       return t("Price accepted");
+    case "loweringPrice":
+      return t("Price lowered");
+    case "returning":
+      return t("%@ is back in grooming", pet);
     case "starting":
       return t("Grooming started");
     case "markingReady":
@@ -51,6 +60,10 @@ export function notDone(work: Work): string {
       return t("Check-in not undone.");
     case "savingPrice":
       return t("Price not saved.");
+    case "loweringPrice":
+      return t("Price not lowered.");
+    case "returning":
+      return t("Not returned to grooming.");
     case "starting":
       return t("Not started.");
     case "markingReady":
@@ -138,6 +151,25 @@ export function methodName(method: AcceptanceMethod): string {
       return t("By phone");
     case "message":
       return t("By message");
+  }
+}
+
+/** The reasons a ready pet goes back. The chosen one stays in the visit's history as written here. */
+export function returnReasons(): string[] {
+  return [t("Needs more work"), t("Client asked for a change"), t("Marked ready by mistake")];
+}
+
+/** What to fix in a discount before it can be saved. A field still empty says nothing yet. */
+export function discountText(draft: PriceDraft): string | undefined {
+  switch (draft.discountProblem) {
+    case "notANumber":
+      return draft.discount?.way === "percent" ? t("Write a percent, such as 10.") : t("Write an amount, such as 25.50.");
+    case "tooMuch":
+      return t("The most you can take off is %@.", money(draft.subtotalCents));
+    case "notLower":
+      return t("The new price has to be lower than %@.", money(draft.beforeCents ?? 0));
+    default:
+      return undefined;
   }
 }
 

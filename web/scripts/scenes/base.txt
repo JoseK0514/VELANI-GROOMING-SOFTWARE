@@ -32,6 +32,15 @@ visitNotSaved
 visitOvertaken
 visitPrice
 visitPriceNotSaved
+visitPriceServices
+visitPriceNeedsOwner
+visitPriceDiscount
+visitPriceTooMuch
+visitPriceKeepsDiscount
+visitLowerPrice
+visitLowerPriceFilled
+visitGiveBack
+visitReturn
 visitStart
 visitOwnerStart
 visitGrooming

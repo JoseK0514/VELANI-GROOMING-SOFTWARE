@@ -96,6 +96,9 @@ export const listed = (entries: MoneyEntry[]): MoneyEntry[] => entries.filter((e
 /** The entries that count. */
 export const standing = (entries: MoneyEntry[]): MoneyEntry[] => listed(entries).filter((entry) => !undoOf(entry, entries));
 
+/** What the client paid beyond a price that went down, and has not got back. */
+export const overpaidCents = ({ balance }: VisitMoney): number => Math.max(0, balance.paidCents - balance.refundedCents - balance.chargeCents);
+
 /** How much of a payment or a deposit can still go back to the client. */
 export function refundable(entry: MoneyEntry, money: VisitMoney): number {
   if ((entry.kind !== "payment" && entry.kind !== "deposit") || undoOf(entry, money.entries)) return 0;

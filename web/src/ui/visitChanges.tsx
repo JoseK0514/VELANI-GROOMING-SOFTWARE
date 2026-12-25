@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { addDays, weekOf } from "@/core/bookingDates";
-import { cancelReasons, changeLine, changeSaved, changeTrouble, isOvertakenChange, readTrouble, timeOf, whenAndWho } from "@/core/bookingWords";
+import { cancelReasons, changeLine, changeSaved, changeTrouble, isOvertakenChange, readTrouble, timeOf, unread, whenAndWho } from "@/core/bookingWords";
 import { ChangesModel, type ChangesStart, type ChangeWork } from "@/core/changesModel";
-import type { DayVisit } from "@/core/salon";
+import { price } from "@/core/dayWords";
+import { PriceDraft } from "@/core/priceDraft";
+import { type DayVisit, nameIn, type VisitDetail } from "@/core/salon";
 import type { VisitModel } from "@/core/visitModel";
-import { t } from "@/core/words";
+import { currentLanguage, t } from "@/core/words";
 import { type ActionRow, ActionRows } from "./actionRows";
-import { Days, SavedNote, Times, Unread, useSteadyEnd } from "./bookingParts";
-import { PickGroup, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
+import { Days, HeldChoices, SavedNote, Times, Unread, useSteadyEnd } from "./bookingParts";
+import { CheckRow, PickGroup, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 
 export type ChangeSheet = Exclude<ChangeWork, "confirm">;
 
@@ -56,6 +58,7 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
   const rows: ActionRow[] = [
     ...(model.canConfirm ? [{ id: "confirm", title: t("Mark as confirmed"), working: model.working === "confirm" ? changeLine("confirm", pet) : undefined, onAct: () => void model.confirm() }] : []),
     ...(model.canMove ? [{ id: "move", title: t("Move"), onAct: () => open("move") }] : []),
+    ...(model.canChangeServices && visit.detail ? [{ id: "services", title: t("Change the services"), onAct: () => open("services") }] : []),
     ...(model.canReassign ? [{ id: "reassign", title: t("Change the groomer"), onAct: () => open("reassign") }] : []),
     ...(model.canCancel ? [{ id: "cancel", title: t("Cancel the appointment"), destructive: true, onAct: () => open("cancel") }] : []),
     ...(model.canMarkNoShow ? [{ id: "noShow", title: t("Mark as no-show"), destructive: true, onAct: () => open("noShow") }] : []),
@@ -79,6 +82,7 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
       ) : null}
       <ActionRows rows={rows} disabled={busy} />
       {sheet === "move" ? <MoveSheet {...parts} /> : null}
+      {sheet === "services" && visit.detail ? <ServicesSheet {...parts} booked={visit} detail={visit.detail} /> : null}
       {sheet === "reassign" ? <GroomerSheet {...parts} /> : null}
       {sheet === "cancel" ? <CancelSheet {...parts} /> : null}
       {sheet === "noShow" ? <NoShowSheet {...parts} /> : null}
@@ -157,6 +161,68 @@ function MoveSheet(props: SheetProps) {
         ) : null}
       </div>
     </Sheet>
+  );
+}
+
+function ServicesSheet(props: SheetProps & { booked: VisitModel; detail: VisitDetail }) {
+  const { model, pet, booked, detail, onClose, onSave } = props;
+  const [draft] = useState(() => new PriceDraft(detail, { offers: () => booked.offers }));
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    void booked.loadOffers();
+  }, [booked]);
+  const chosen = draft.services.map((line) => line.service.id);
+  const isNew = chosen.length !== detail.services.length || detail.services.some((service) => !draft.has(service.id));
+  const sum = (end: "fromCents" | "toCents") => draft.services.reduce((total, line) => total + line.service[end], 0);
+  return (
+    <Sheet
+      title={t("Services for %@", pet)}
+      action={t("Change the services")}
+      canAct={isNew}
+      onAct={() => void onSave(model.changeServices(chosen))}
+      onClose={onClose}
+      {...progress(props, "services")}
+    >
+      <ServiceChoices
+        visit={booked}
+        draft={draft}
+        onToggle={(id) => {
+          draft.toggleService(id);
+          model.dismissTrouble();
+          redraw((count) => count + 1);
+        }}
+      />
+      <div className="card">
+        <div className="total" aria-live="polite">
+          <span>{t("Estimate")}</span>
+          <span>{price(sum("fromCents"), sum("toCents"))}</span>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Every service this pet can have, with the ones on the visit ticked. */
+export function ServiceChoices({ visit, draft, onToggle }: { visit: VisitModel; draft: PriceDraft; onToggle: (id: string) => void }) {
+  if (!draft.offers) {
+    return visit.offersFailure ? (
+      <Unread notice={unread(visit.offersFailure)} onRetry={() => void visit.loadOffers()} />
+    ) : (
+      <HeldChoices count={3} label={t("Getting the services")} />
+    );
+  }
+  return (
+    <div className="card" role="group" aria-label={t("Services")}>
+      {draft.offers.map(({ service }) => (
+        <CheckRow
+          key={service.id}
+          title={nameIn(service.name, currentLanguage())}
+          value={price(service.fromCents, service.toCents)}
+          checked={draft.has(service.id)}
+          onToggle={() => onToggle(service.id)}
+        />
+      ))}
+    </div>
   );
 }
 

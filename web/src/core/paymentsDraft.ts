@@ -183,8 +183,9 @@ export class RefundDraft {
   constructor(
     readonly entry: MoneyEntry,
     readonly mostCents: number,
+    startCents = mostCents,
   ) {
-    this.amount = amountText(mostCents);
+    this.amount = amountText(startCents);
     this.method = entry.method;
   }
 

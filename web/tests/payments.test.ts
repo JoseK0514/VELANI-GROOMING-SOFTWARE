@@ -77,6 +77,25 @@ const entriesOf = (s: Setup) => s.model.money.entries.map((entry) => `${entry.ki
 
 beforeEach(() => setLanguage("en"));
 
+describe("A price that went down after it was paid", () => {
+  test("The owner is offered the difference, from the last payment that can return it", async () => {
+    const paid = [line("e-1", "payment", 3000), line("e-2", "payment", 2500, { method: "card" })];
+    const lowered = detail("ready", paid, { acceptedTotalCents: 4000, money: moneyOf(4000, paid) });
+    const s = setup(lowered);
+    expect(s.model.giveBackCents).toBe(1500);
+    expect(s.model.giveBackFrom?.id).toBe("e-2");
+    s.model.open({ kind: "refund", entryId: "e-2" }, staff);
+    expect(s.model.refund?.amount).toBe("15.00");
+    expect(await s.model.giveRefund()).toBe("saved");
+    expect(s.model.giveBackCents).toBe(0);
+    // Everybody sees what is to give back. Only an owner returns it.
+    const desk = setup(lowered, fx.frontDesk);
+    expect(desk.model.giveBackCents).toBe(1500);
+    expect(desk.model.giveBackFrom).toBeUndefined();
+    expect(setup(detail("ready", paid)).model.giveBackCents).toBe(0);
+  });
+});
+
 describe("Amounts and references", () => {
   test("An amount is read the way people write it", () => {
     expect(["55", "55.5", "$1,234.56", " 12,50 ", "1,250", ".75", ""].map(centsFrom)).toEqual([5500, 5550, 123456, 1250, 125000, 75, 0]);

@@ -1,10 +1,9 @@
 import type { components } from "@/api/schema";
 import { call } from "./http";
-import { detailFrom, type Attempt, type DayVisit, type PersonRef, type TwoNames, type VisitDetail, visitFrom } from "./salon";
+import { detailFrom, type Attempt, type DayVisit, type PersonRef, type PetSize, type TwoNames, type VisitDetail, visitFrom } from "./salon";
 
 type Schemas = components["schemas"];
 
-export type PetSize = Schemas["PetSize"];
 
 /** One location, as far as booking needs to know it. Times of day are the salon's, such as "08:00". */
 export interface BookingLocation {
@@ -16,6 +15,8 @@ export interface BookingLocation {
   /** A weekday that is missing is a day the salon is closed. 0 is Sunday. */
   hours: { weekday: number; opensAt: string; closesAt: string }[];
 }
+
+export type { PetSize };
 
 export interface PriceRange {
   fromCents: number;
@@ -171,6 +172,7 @@ export interface BookedVisit {
 export type BookingChange =
   | { kind: "move"; serviceDate: string; dropOff: DropOff; groomerId: string }
   | { kind: "reassign"; groomerId: string }
+  | { kind: "services"; serviceIds: string[] }
   | { kind: "confirm" }
   | { kind: "cancel"; reason: string }
   | { kind: "noShow" };
@@ -332,8 +334,8 @@ export const liveBooking: BookingAPI = {
     return { detail: detailFrom(appointment), locationId: appointment.locationId, serviceDate: appointment.serviceDate, petId: appointment.pet.id };
   },
   async change(change, visitId, businessId, attempt) {
-    const send = async (path: string, body?: object) =>
-      detailFrom((await call<Schemas["Appointment"]>("POST", `/businesses/${businessId}/appointments/${visitId}${path}`, { body, idempotencyKey: attempt.key })).body);
+    const send = async (path: string, body?: object, method: "POST" | "PUT" = "POST") =>
+      detailFrom((await call<Schemas["Appointment"]>(method, `/businesses/${businessId}/appointments/${visitId}${path}`, { body, idempotencyKey: attempt.key })).body);
     switch (change.kind) {
       case "move":
         return send("/reschedule", {
@@ -343,6 +345,8 @@ export const liveBooking: BookingAPI = {
         } satisfies Schemas["RescheduleAppointmentBody"]);
       case "reassign":
         return send("/reassign", { groomerId: change.groomerId } satisfies Schemas["ReassignAppointmentBody"]);
+      case "services":
+        return send("/services", { serviceIds: change.serviceIds } satisfies Schemas["ReplaceAppointmentServicesBody"], "PUT");
       case "confirm":
         return send("/confirm");
       case "cancel":
