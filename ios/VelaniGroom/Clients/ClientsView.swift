@@ -41,7 +41,7 @@ final class ClientsShelf {
     func client(_ id: String) -> ClientModel {
         if let open = clients[id] { return open }
         let model = ClientModel(session: session, salon: salon, clientId: id, facts: facts, onChange: { [list] in
-            Task { await list.load() }
+            Task { await list.reload() }
         })
         model.sender.working = start?.working
         clients[id] = model
@@ -59,7 +59,7 @@ final class ClientsShelf {
             onChange: { [list] in
                 Task {
                     await client.load()
-                    await list.load()
+                    await list.reload()
                 }
             }
         )
@@ -91,7 +91,9 @@ struct ClientsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ClientListView(model: shelf.list, onOpen: { path.append(.client($0)) }, onNew: { isAdding = true })
-                .navigationDestination(for: ClientsRoute.self) { destination($0) }
+                .navigationDestination(for: ClientsRoute.self) { route in
+                    ClientsDestination(shelf: shelf, route: route, start: start) { path.append($0) }
+                }
         }
         .onAppear { shelf.facts.renew() }
         .sheet(isPresented: $isAdding) {
@@ -109,29 +111,6 @@ struct ClientsView: View {
                 },
                 onUseExisting: { path = [.client($0.id)] }
             )
-        }
-    }
-
-    @ViewBuilder
-    private func destination(_ route: ClientsRoute) -> some View {
-        switch route {
-        case .client(let id):
-            ClientPage(
-                model: shelf.client(id),
-                known: shelf.list.rows?.first { $0.id == id },
-                opening: start?.clientSheet,
-                done: start?.done,
-                open: { path.append($0) }
-            )
-        case .pet(let clientId, let id):
-            PetPage(
-                model: shelf.pet(id, of: clientId),
-                opening: start?.petSheet,
-                done: start?.done,
-                onVisit: { path.append(.visit(client: clientId, visit: $0)) }
-            )
-        case .visit(let clientId, let id):
-            ClientVisit(client: shelf.client(clientId), visitId: id)
         }
     }
 }
@@ -256,43 +235,5 @@ struct ClientLines: View {
             row.phone.map { .init(text: DayWords.phone($0), isWhole: true) },
             row.isArchived ? .init(text: String(localized: "Archived")) : nil,
         ])
-    }
-}
-
-/// A visit opened from a client's or a pet's page.
-private struct ClientVisit: View {
-    let client: ClientModel
-    @State private var visit: VisitModel
-    @State private var failure: APIFailure?
-
-    init(client: ClientModel, visitId: String) {
-        self.client = client
-        _visit = State(initialValue: VisitModel(
-            session: client.session,
-            salon: client.salon,
-            visitId: visitId,
-            known: client.visits?.first { $0.id == visitId },
-            onChange: { _ in Task { await client.load() } }
-        ))
-    }
-
-    var body: some View {
-        if let zone = client.facts.zone {
-            VisitView(model: visit, zone: zone, staff: client.facts.staff)
-        } else {
-            ClientsPage(title: "") {
-                if let failure {
-                    ClientsUnread(failure: failure) { await read() }
-                } else {
-                    WorkingLine("Getting the visit")
-                }
-            }
-            .task { await read() }
-        }
-    }
-
-    private func read() async {
-        failure = nil
-        do { try await client.facts.read() } catch { failure = error }
     }
 }

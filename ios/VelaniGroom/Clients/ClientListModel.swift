@@ -134,6 +134,11 @@ final class SalonFacts {
         self.staff = staff
     }
 
+    /// Reads the list again after a change. Where only one client's page is open there is no list to read.
+    func reload() async {
+        if rows != nil { await load() }
+    }
+
     /// Clients came back on screen. Someone may have joined the salon since, so the next read asks again.
     func renew() {
         if zone != nil { isOld = true }

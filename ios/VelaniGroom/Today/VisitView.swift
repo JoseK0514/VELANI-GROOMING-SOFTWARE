@@ -14,17 +14,23 @@ struct VisitView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let zone: TimeZone
     let staff: [StaffMember]
+    /// Opens the page of the client or the pet. Nil where there is no such page to go to.
+    private let onOpen: ((ClientsRoute) -> Void)?
     private let changes: VisitChangesView.Start
+    private let price: PriceDraft?
     private let settles: Bool
 
     /// - Parameters:
+    ///   - price: For a debug scene: the price as it is filled in.
     ///   - changes: For a debug scene: how the changes to the booking start.
     ///   - settles: False in a debug scene keeps what was saved on the screen.
     init(
         model: VisitModel,
         zone: TimeZone,
         staff: [StaffMember],
+        onOpen: ((ClientsRoute) -> Void)? = nil,
         opening sheet: VisitSheet? = nil,
+        price: PriceDraft? = nil,
         changes: VisitChangesView.Start = .init(),
         settles: Bool = true
     ) {
@@ -33,6 +39,8 @@ struct VisitView: View {
         _isInSheet = State(initialValue: sheet != nil)
         self.zone = zone
         self.staff = staff
+        self.onOpen = onOpen
+        self.price = price
         self.changes = changes
         self.settles = settles
     }
@@ -93,17 +101,18 @@ struct VisitView: View {
         .sheet(item: $sheet, onDismiss: closed) { sheet in
             Group {
                 switch sheet {
-                case .price:
+                case .price, .lowerPrice:
                     if let detail = model.detail {
-                        PriceSheet(model: model, detail: detail, zone: zone)
+                        PriceSheet(model: model, detail: detail, zone: zone, start: price)
                     }
                 case .ready: ReadySheet(model: model, zone: zone)
+                case .returning: ReturnSheet(model: model, zone: zone)
                 case .undoCheckIn: UndoCheckInSheet(model: model, zone: zone)
                 case .startAnyway: StartAnywaySheet(model: model, zone: zone)
                 }
             }
             // Half height holds a short choice. At the largest text sizes it does not, so the sheet opens full.
-            .presentationDetents(sheet == .price || typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+            .presentationDetents(sheet == .price || sheet == .lowerPrice || typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
             .presentationDragIndicator(.visible)
         }
         .modifier(MoneySheets(model: model, staff: staff, zone: zone))
@@ -183,10 +192,16 @@ struct VisitView: View {
     /// The smaller steps.
     @ViewBuilder
     private func more(_ visit: DayVisit) -> some View {
-        if model.canChangePrice || model.canUndoCheckIn {
+        if model.canChangePrice || model.canLowerPrice || model.canReturnToGrooming || model.canUndoCheckIn {
             VStack(spacing: 0) {
                 if model.canChangePrice {
-                    LinkButton("Change the price") { open(.price) }
+                    LinkButton("Change price or services") { open(.price) }
+                }
+                if model.canLowerPrice {
+                    LinkButton("Lower the price") { open(.lowerPrice) }
+                }
+                if model.canReturnToGrooming {
+                    LinkButton("Return to grooming") { open(.returning) }
                 }
                 if model.canUndoCheckIn {
                     LinkButton("Undo check-in") { open(.undoCheckIn) }
@@ -200,23 +215,48 @@ struct VisitView: View {
 
     private func top(_ visit: DayVisit) -> some View {
         let line = visit.statusLine(in: zone)
-        return VStack(alignment: .leading, spacing: Metrics.space4) {
-            Text(verbatim: visit.petName)
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .foregroundStyle(Palette.text.color)
-                .accessibilityAddTraits(.isHeader)
-            Text(verbatim: visit.customerName)
-                .font(.body)
-                .foregroundStyle(Palette.secondaryText.color)
+        return VStack(alignment: .leading, spacing: 0) {
+            name(opens: .pet(client: visit.customerId, pet: visit.petId)) {
+                Text(verbatim: visit.petName)
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Palette.text.color)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            name(opens: .client(visit.customerId)) {
+                Text(verbatim: visit.customerName)
+                    .font(.body)
+                    .foregroundStyle(Palette.secondaryText.color)
+            }
             Text(verbatim: line.text)
                 .font(.body)
                 .fontWeight(.semibold)
                 .foregroundStyle(line.tone == .quiet ? Palette.text.color : line.tone.color)
-                .padding(.top, Metrics.space4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Metrics.space4)
+    }
+
+    /// A name that opens its own page. The arrow after it says so.
+    @ViewBuilder
+    private func name(opens route: ClientsRoute, @ViewBuilder _ label: () -> some View) -> some View {
+        if let onOpen {
+            Button {
+                onOpen(route)
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
+                    label()
+                    RowArrow()
+                }
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: Metrics.minimumTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            label()
+                .frame(minHeight: Metrics.minimumTarget)
+        }
     }
 
     private func alerts(_ alerts: [PetAlert]) -> some View {
@@ -288,7 +328,7 @@ struct VisitView: View {
                     EntryDivider()
                     EntryRow(
                         label: "Balance",
-                        value: visit.dueCents > 0 ? owedText(visit.dueCents) : Text("Nothing due")
+                        value: balance(visit)
                     )
                 }
                 if TodayModel.serviceDate(at: visit.dropOffFrom, in: zone) != TodayModel.serviceDate(at: model.now(), in: zone) {
@@ -318,6 +358,12 @@ struct VisitView: View {
                 }
             }
         }
+    }
+
+    private func balance(_ visit: DayVisit) -> Text {
+        if visit.dueCents > 0 { return owedText(visit.dueCents) }
+        let back = model.payments?.giveBackCents ?? 0
+        return back > 0 ? Text("\(DayWords.money(back)) to give back") : Text("Nothing due")
     }
 
     // MARK: Who to call

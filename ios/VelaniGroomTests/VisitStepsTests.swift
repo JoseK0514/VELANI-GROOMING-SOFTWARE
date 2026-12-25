@@ -10,6 +10,13 @@ struct VisitStepsTests {
     private static let luis = VisitContact(id: "k-2", name: "Luis Rivera", phone: nil, isPrimary: false, mayPickUp: true)
     private static let groom = BookedService(id: "s-1", name: TwoNames(en: "Full groom", es: "Grooming completo"), fromCents: 4500, toCents: 6000)
     private static let nails = BookedService(id: "s-2", name: TwoNames(en: "Nail trim", es: "Corte de uñas"), fromCents: 1000, toCents: 1000)
+    private static let teeth = BookedService(id: "s-3", name: TwoNames(en: "Teeth brushing", es: "Cepillado de dientes"), fromCents: 1500, toCents: 1500)
+    private static let bath = BookedService(id: "s-4", name: TwoNames(en: "Bath", es: "Baño"), fromCents: 3000, toCents: 3000)
+    private static let offers = [
+        OfferedService(service: groom, isAddOn: false),
+        OfferedService(service: bath, isAddOn: false),
+        OfferedService(service: teeth, isAddOn: true),
+    ]
     private static let matting = Surcharge(id: "x-1", name: TwoNames(en: "Matting", es: "Nudos"), amountCents: 1500)
     private static let shedding = Surcharge(id: "x-2", name: TwoNames(en: "De-shedding", es: "Deslanado"), amountCents: 1000)
 
@@ -46,8 +53,12 @@ struct VisitStepsTests {
     }
 
     private func setup(_ detail: VisitDetail, as membership: Membership = Fixture.salon) -> Setup {
-        let salon = ScriptedSalon(locations: [Fixture.sanJuan], visits: [detail], surcharges: [Self.matting, Self.shedding])
-        let (session, _) = Fixture.session(ScriptedAccount(person: Fixture.person(salons: [membership])), salon: salon)
+        let salon = ScriptedSalon(
+            locations: [Fixture.sanJuan], visits: [detail], surcharges: [Self.matting, Self.shedding], services: [Self.bath, Self.teeth]
+        )
+        let (session, _) = Fixture.session(
+            ScriptedAccount(person: Fixture.person(salons: [membership])), salon: salon, desk: Desk(booking: Self.booking())
+        )
         let clock = TestClock(Fixture.morning)
         let seen = Seen()
         let model = VisitModel(
@@ -59,6 +70,23 @@ struct VisitStepsTests {
             onChange: { seen.visits.append($0) }
         )
         return Setup(model: model, salon: salon, clock: clock, seen: seen)
+    }
+
+    /// The salon also has a service without a price for a small pet, and it stopped offering nail trims.
+    private static func booking() -> ScriptedBooking {
+        func small(_ service: BookedService, isAddOn: Bool = false) -> BookableService {
+            BookableService(
+                id: service.id, name: service.name, isAddOn: isAddOn,
+                prices: [.small: PriceRange(fromCents: service.fromCents, toCents: service.toCents)]
+            )
+        }
+        return ScriptedBooking(BookingFixture.script {
+            $0.rules.services = [
+                small(groom), small(bath), small(teeth, isAddOn: true),
+                BookableService(id: "s-9", name: groom.name, isAddOn: false, prices: [:]),
+            ]
+            $0.files = ["p-max": PetFile(usualGroomerId: nil, agreedCents: ["s-4": 2500])]
+        })
     }
 
     private static let frontDesk = Membership(businessId: "b-1", businessName: "Salón Patitas", memberId: "m-3", roles: Roles(frontDesk: true))
@@ -77,7 +105,7 @@ struct VisitStepsTests {
         #expect(s.model.mainStep == .confirmPrice)
 
         var draft = PriceDraft(s.model.detail!)
-        draft.surcharges = [Self.matting, Self.shedding]
+        draft.list([Self.matting, Self.shedding])
         draft.raise("s-1")
         draft.toggle(Self.matting)
         #expect(await s.model.accept(draft.accepted(in: .es)) == .saved)
@@ -283,7 +311,7 @@ struct VisitStepsTests {
         let s = setup(detail(.inProgress, accepted: true))
         #expect(s.model.canChangePrice)
         var draft = PriceDraft(s.model.detail!)
-        draft.surcharges = [Self.matting]
+        draft.list([Self.matting])
         draft.toggle(Self.matting)
         #expect(await s.model.accept(draft.accepted(in: .en)) == .saved)
         #expect(s.model.detail?.acceptedTotalCents == 7000)
@@ -356,7 +384,7 @@ struct VisitStepsTests {
     @Test("Extras cost what the price list says and go to the server after the services")
     func extras() {
         var draft = PriceDraft(detail(.checkedIn))
-        draft.surcharges = [Self.matting, Self.shedding]
+        draft.list([Self.matting, Self.shedding])
         draft.toggle(Self.shedding)
         draft.toggle(Self.matting)
         #expect(draft.totalCents == 8000)
@@ -378,7 +406,7 @@ struct VisitStepsTests {
     func agreedAgain() async {
         let s = setup(detail(.checkedIn))
         var first = PriceDraft(s.model.detail!)
-        first.surcharges = [Self.matting, Self.shedding]
+        first.list([Self.matting, Self.shedding])
         first.raise("s-1")
         first.raise("s-1")
         first.toggle(Self.matting)
@@ -387,7 +415,7 @@ struct VisitStepsTests {
         // The extra charges are not read yet, so the ones accepted stand on their own.
         var again = PriceDraft(s.model.detail!)
         #expect(again.totalCents == 8000)
-        again.surcharges = [Self.matting, Self.shedding]
+        again.list([Self.matting, Self.shedding])
         #expect(again.includes(Self.matting))
         #expect(again.totalCents == 8000)
         again.toggle(Self.shedding)
@@ -397,6 +425,133 @@ struct VisitStepsTests {
             .service(id: "s-1", cents: 5500), .service(id: "s-2", cents: 1000),
             .surcharge(id: "x-1", cents: 1500, reason: "Nudos"), .surcharge(id: "x-2", cents: 1000, reason: "Deslanado"),
         ])
+    }
+
+    @Test("Services join and leave the price, and the visit follows once the client accepts")
+    func services() async {
+        let s = setup(detail(.checkedIn))
+        await s.model.loadOffers()
+        var draft = PriceDraft(s.model.detail!)
+        draft.offer(s.model.offers ?? [])
+        // The salon's order, with the nail trim it stopped offering first because it is on the visit.
+        #expect(draft.offers?.map(\.id) == ["s-2", "s-1", "s-4", "s-3"])
+        // A price agreed for this pet stands in for the price of its size.
+        #expect(draft.offers?.first { $0.id == "s-4" }?.service.fromCents == 2500)
+        draft.raise("s-1")
+        draft.toggleService("s-3")
+        #expect(draft.totalCents == 7500)
+        // A service that comes back has the price it had.
+        draft.toggleService("s-1")
+        draft.toggleService("s-1")
+        #expect(draft.services.first { $0.id == "s-1" }?.cents == 4500)
+        draft.toggleService("s-2")
+        #expect(await s.model.accept(draft.accepted(in: .en)) == .saved)
+        #expect(s.model.detail?.services.map(\.id) == ["s-1", "s-3"])
+        #expect(s.model.visit?.services.map(\.en) == ["Full groom", "Teeth brushing"])
+    }
+
+    @Test("The last service stays, and only an owner swaps a main service for a cheaper one")
+    func needsOwner() {
+        func offered(_ services: [BookedService]) -> PriceDraft {
+            var detail = detail(.checkedIn)
+            detail.services = services
+            var draft = PriceDraft(detail)
+            draft.offer(Self.offers)
+            return draft
+        }
+        var draft = offered([Self.groom])
+        draft.toggleService("s-1")
+        #expect(draft.has("s-1"))
+        draft.toggleService("s-4")
+        draft.toggleService("s-1")
+        #expect(draft.needsOwner)
+        draft.toggleService("s-3")
+        // Together they cost what was quoted.
+        #expect(draft.totalCents == 4500)
+        #expect(!draft.needsOwner)
+        var addOn = offered([Self.groom, Self.teeth])
+        addOn.toggleService("s-3")
+        #expect(!addOn.needsOwner)
+    }
+
+    @Test("A discount in dollars or percent shows the new total and needs a reason")
+    func discounts() {
+        var draft = PriceDraft(detail(.checkedIn))
+        draft.list([Self.matting])
+        draft.toggle(Self.matting)
+        draft.discount = .init(way: .dollars, amount: "", reason: "Tenth visit")
+        #expect(draft.discountProblem == .nothing)
+        #expect(draft.totalCents == 7000)
+        draft.discount?.amount = "7.50"
+        #expect(draft.discountProblem == nil)
+        #expect(draft.totalCents == 6250)
+        draft.discount = .init(way: .percent, amount: "12.5", reason: " ")
+        #expect(draft.discountCents == 875)
+        #expect(draft.discountProblem == .noReason)
+        draft.discount = .init(way: .percent, amount: "101", reason: "Too kind")
+        #expect(draft.discountProblem == .tooMuch)
+        #expect(draft.totalCents == 7000)
+        #expect(draft.discountText?.contains(DayWords.money(7000)) == true)
+        draft.discount?.amount = "ten"
+        #expect(draft.discountProblem == .notANumber)
+        draft.discount = .init(way: .percent, amount: "10", reason: " Tenth visit ")
+        #expect(draft.accepted(in: .en).lines.last == .discount(cents: -700, reason: "Tenth visit"))
+    }
+
+    @Test("A discount stays when the price is agreed again")
+    func keepsDiscount() async {
+        let s = setup(detail(.checkedIn))
+        var first = PriceDraft(s.model.detail!)
+        first.discount = .init(way: .percent, amount: "10", reason: "Tenth visit")
+        #expect(await s.model.accept(first.accepted(in: .en)) == .saved)
+        var again = PriceDraft(s.model.detail!)
+        again.list([Self.matting])
+        #expect(again.discount == .init(way: .dollars, amount: "5.50", reason: "Tenth visit"))
+        again.toggle(Self.matting)
+        #expect(again.totalCents == 6450)
+    }
+
+    @Test("Once the pet is ready the price only goes down, on the lines the client accepted")
+    func lowers() async {
+        let s = setup(detail(.checkedIn))
+        var first = PriceDraft(s.model.detail!)
+        first.list([Self.matting])
+        first.toggle(Self.matting)
+        #expect(await s.model.accept(first.accepted(in: .en)) == .saved)
+        #expect(await s.model.start() == .saved)
+        #expect(await s.model.markReady(.complete, reason: nil) == .saved)
+        #expect(s.model.canLowerPrice)
+        #expect(!s.model.canChangePrice)
+        // The salon's list costs more today. What was accepted stands.
+        var draft = PriceDraft(s.model.detail!)
+        draft.list([Surcharge(id: "x-1", name: Self.matting.name, amountCents: 9900)])
+        #expect(draft.onlyLowers)
+        #expect(draft.discountProblem == .nothing)
+        draft.discount = .init(way: .dollars, amount: "10", reason: "Waited too long")
+        #expect(draft.totalCents == 6000)
+        #expect(await s.model.accept(draft.accepted(in: .en)) == .saved)
+        #expect(s.model.done == .loweringPrice)
+        #expect(s.model.detail?.acceptedTotalCents == 6000)
+        var higher = PriceDraft(s.model.detail!)
+        higher.discount?.amount = "5"
+        #expect(higher.discountProblem == .notLower)
+        #expect(higher.discountText?.contains(DayWords.money(6000)) == true)
+    }
+
+    @Test("A ready pet goes back to grooming with a reason")
+    func returns() async {
+        let s = setup(detail(.ready, accepted: true))
+        #expect(s.model.canReturnToGrooming)
+        #expect(await s.model.returnToGrooming(reason: "Needs more work") == .saved)
+        #expect(s.model.visit?.status == .inProgress)
+        #expect(s.model.detail?.events.last?.from == .ready)
+        #expect(s.model.detail?.events.last?.correctionReason == "Needs more work")
+        #expect(s.model.mainStep == .markReady)
+        // Neither step is offered to someone the server does not offer it to.
+        var quiet = detail(.ready)
+        quiet.visit.steps = []
+        let other = setup(quiet)
+        #expect([other.model.canReturnToGrooming, other.model.canLowerPrice] == [false, false])
     }
 
     @Test("A read that left before a step does not take the step back on the screen")

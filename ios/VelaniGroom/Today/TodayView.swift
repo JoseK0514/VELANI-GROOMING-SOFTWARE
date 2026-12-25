@@ -17,6 +17,8 @@ struct TodayView: View {
     private let returnsAfter: Duration?
 
     @State private var path: NavigationPath
+    /// The client and pet pages opened from a visit.
+    @State private var clients: ClientsShelf
     @Namespace private var rows
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,6 +31,7 @@ struct TodayView: View {
         self.session = session
         self.model = model
         self.returnsAfter = returnsAfter
+        _clients = State(initialValue: ClientsShelf(session: session, salon: model.salon, start: nil))
         _path = State(initialValue: route.map { NavigationPath([$0]) } ?? NavigationPath())
     }
 
@@ -71,6 +74,9 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: TodayRoute.self) { route in
                 destination(route)
+            }
+            .navigationDestination(for: ClientsRoute.self) { route in
+                ClientsDestination(shelf: clients, route: route) { path.append($0) }
             }
         }
         .task {
@@ -421,7 +427,8 @@ struct TodayView: View {
                     onChange: { [model] visit in model.took(visit) }
                 ),
                 zone: zone,
-                staff: model.staff
+                staff: model.staff,
+                onOpen: { path.append($0) }
             )
         case .attention(let kind):
             AttentionListView(model: model, kind: kind)

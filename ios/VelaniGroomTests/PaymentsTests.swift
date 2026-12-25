@@ -107,6 +107,30 @@ private enum Pay {
     }
 }
 
+@Suite("A price that went down after it was paid")
+@MainActor
+struct GiveBackTests {
+    @Test("The owner is offered the difference, from the last payment that can return it")
+    func givesBack() async {
+        let paid = [Pay.line("e-1", .payment, 3000), Pay.line("e-2", .payment, 2500)]
+        var lowered = Pay.detail(.ready, paid)
+        lowered.acceptedTotalCents = 4000
+        lowered.money = VisitMoney(entries: paid, balance: Balance(charge: 4000, entries: paid))
+        let s = Pay.setup(lowered)
+        #expect(s.model.giveBackCents == 1500)
+        #expect(s.model.giveBackFrom?.id == "e-2")
+        s.model.open(.refund("e-2"), staff: Pay.staff)
+        #expect(s.model.refund?.amount == "15.00")
+        #expect(await s.model.giveRefund() == .saved)
+        #expect(s.model.giveBackCents == 0)
+        // Everybody sees what is to give back. Only an owner returns it.
+        let desk = Pay.setup(lowered, as: Pay.frontDesk)
+        #expect(desk.model.giveBackCents == 1500)
+        #expect(desk.model.giveBackFrom == nil)
+        #expect(Pay.setup(Pay.detail(.ready, paid)).model.giveBackCents == 0)
+    }
+}
+
 @Suite("Amounts and references")
 @MainActor
 struct PaymentAmountTests {

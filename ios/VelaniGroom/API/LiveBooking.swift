@@ -349,6 +349,20 @@ struct LiveBooking: BookingAPI {
                 case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
                 case .undocumented(let status, _): return .unknown(status)
                 }
+            case .services(let ids):
+                switch try await client.replaceAppointmentServices(
+                    path: .init(businessId: businessId, appointmentId: visitId),
+                    headers: .init(idempotencyKey: key),
+                    body: .json(.init(serviceIds: ids))
+                ) {
+                case .ok(let ok): return .visit(try? ok.body.json)
+                case .unauthorized: return .signedOut
+                case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
+                case .notFound: return .notFound
+                case .conflict(let no): return .refused(try? no.body.applicationProblemJson, 409)
+                case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
+                case .undocumented(let status, _): return .unknown(status)
+                }
             case .confirm:
                 switch try await client.confirmAppointment(
                     path: .init(businessId: businessId, appointmentId: visitId),
@@ -424,16 +438,5 @@ private extension DropOff {
 private extension HouseholdPet {
     init(_ pet: Components.Schemas.PetSummary) {
         self.init(id: pet.id, name: pet.name, size: Size(pet.size), isActive: pet.status == .active)
-    }
-}
-
-private extension HouseholdPet.Size {
-    init(_ wire: Components.Schemas.PetSize) {
-        switch wire {
-        case .small: self = .small
-        case .medium: self = .medium
-        case .large: self = .large
-        case .extraLarge: self = .extraLarge
-        }
     }
 }

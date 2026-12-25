@@ -40,3 +40,12 @@ visitUndo small
 visitOwnerStart small keyboard
 visitGrooming
 visitReadySheet large small
+visitPriceServices small
+visitPriceNeedsOwner
+visitPriceDiscount large small keyboard
+visitPriceTooMuch
+visitPriceKeepsDiscount
+visitLowerPrice
+visitLowerPriceFilled small
+visitGiveBack
+visitReturn large

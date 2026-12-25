@@ -30,6 +30,8 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     private var made: [Call] = []
     private var asked: [String] = []
     private var allSurcharges: [Surcharge] = []
+    /// What the salon offers besides what is on the visits.
+    private var allServices: [BookedService] = []
     private var got: [Received] = []
     private var applied: Set<String> = []
     /// The visits a step changed here.
@@ -44,12 +46,14 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
         staff: [StaffMember] = [],
         day: SalonDay? = nil,
         visits: [VisitDetail] = [],
-        surcharges: [Surcharge] = []
+        surcharges: [Surcharge] = [],
+        services: [BookedService] = []
     ) {
         self.allLocations = locations
         self.allStaff = staff
         self.anyDay = day
         self.allSurcharges = surcharges
+        self.allServices = services
         for detail in visits { details[detail.visit.id] = detail }
     }
 
@@ -208,17 +212,25 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
             if let failure = failures[.accept] { return .failure(failure) }
             got.append(Received(what: .price(price), visitId: visitId, attempt: attempt))
             guard var detail = details[visitId] else { return .failure(.notFound) }
-            let total = price.lines.reduce(0) { sum, line in
-                switch line {
-                case .service(_, let cents), .surcharge(_, let cents, _): sum + cents
-                }
-            }
+            let total = price.lines.reduce(0) { $0 + $1.cents }
             if applied.insert(attempt.key).inserted {
-                guard detail.visit.status == .checkedIn || detail.visit.status == .inProgress else {
+                // Once the pet is ready the price can only go down.
+                let before = detail.visit.status == .ready ? detail.acceptedTotalCents : nil
+                if let before, total > before { return .failure(.invalid(fields: ["lines"])) }
+                guard detail.visit.status == .checkedIn || detail.visit.status == .inProgress || before != nil else {
                     return .failure(.moved(StatusConflict(status: detail.visit.status, byName: nil, at: detail.visit.statusSince)))
                 }
                 detail.visit.isPriceAccepted = true
-                detail.visit.dueCents = total
+                let known = detail.services + allServices
+                detail.services = price.lines.compactMap { line in
+                    guard case .service(let id, _) = line else { return nil }
+                    return known.first { $0.id == id }
+                }
+                detail.visit.services = detail.services.map(\.name)
+                detail.visit.quotedFromCents = detail.services.reduce(0) { $0 + $1.fromCents }
+                detail.visit.quotedToCents = detail.services.reduce(0) { $0 + $1.toCents }
+                if let entries = detail.money?.entries { detail.money?.balance = Balance(charge: total, entries: entries) }
+                detail.visit.dueCents = detail.money?.balance.dueCents ?? total
                 detail.acceptedTotalCents = total
                 detail.acceptedLines = price.lines
                 details[visitId] = detail
@@ -253,6 +265,10 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
         case .markReady:
             guard before == .checkedIn || before == .inProgress else { return nil }
             after = .ready
+        case .returnToGrooming(let reason):
+            guard before == .ready else { return nil }
+            after = .inProgress
+            correction = reason
         }
         detail.visit.status = after
         detail.visit.statusSince = moment
@@ -271,10 +287,10 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     /// The steps the server offers from each status to a person who may take them all.
     static func steps(_ status: VisitStatus) -> Set<VisitStep> {
         switch status {
-        case .scheduled: [.checkIn, .cancel, .markNoShow, .reschedule]
+        case .scheduled: [.checkIn, .cancel, .markNoShow, .reschedule, .changeServices]
         case .checkedIn: [.acceptPrice, .start, .markReady]
         case .inProgress: [.acceptPrice, .markReady]
-        case .ready: [.pickUp]
+        case .ready: [.pickUp, .returnToGrooming, .lowerPrice]
         case .completed, .cancelled, .noShow: []
         }
     }

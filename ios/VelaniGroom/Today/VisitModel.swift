@@ -18,8 +18,10 @@ final class VisitModel {
         case checkingIn
         case undoingCheckIn
         case savingPrice
+        case loweringPrice
         case starting
         case markingReady
+        case returning
     }
 
     /// How a step ended, for the sheet that asked for it.
@@ -49,6 +51,9 @@ final class VisitModel {
     /// The salon's extra charges. Nil until they are read.
     private(set) var surcharges: [Surcharge]?
     private(set) var surchargesFailure: APIFailure?
+    /// What this pet can have now, in the salon's order. Nil until someone changes the services.
+    private(set) var offers: [OfferedService]?
+    private(set) var offersFailure: APIFailure?
     /// How many steps the server has confirmed from this screen.
     private(set) var saves = 0
     /// The money on this visit, and handing the pet over.
@@ -64,7 +69,7 @@ final class VisitModel {
     /// Tells Today that the visit moved, so its list is right the moment the person goes back.
     @ObservationIgnored private let onChange: (DayVisit) -> Void
     /// The last try that did not go through, kept to send again as it was.
-    @ObservationIgnored private var unsent: (step: Step, attempt: Attempt, statusThen: VisitStatus?, acceptedThen: Bool)?
+    @ObservationIgnored private var unsent: (step: Step, attempt: Attempt, statusThen: VisitStatus?, acceptedThen: Bool, totalThen: Int?)?
 
     private enum Step: Equatable {
         case change(VisitChange)
@@ -82,6 +87,7 @@ final class VisitModel {
         done: Work? = nil,
         trouble: Trouble? = nil,
         surcharges: [Surcharge]? = nil,
+        offers: [OfferedService]? = nil,
         payments: PaymentsModel.Start = PaymentsModel.Start(),
         now: @escaping () -> Date = Date.init,
         onChange: @escaping (DayVisit) -> Void = { _ in }
@@ -96,6 +102,7 @@ final class VisitModel {
         self.done = done
         self.trouble = trouble
         self.surcharges = surcharges
+        self.offers = offers
         self.now = now
         self.onChange = onChange
         self.payments = PaymentsModel(session: session, salon: salon, visit: self, start: payments, now: now)
@@ -141,6 +148,34 @@ final class VisitModel {
         }
     }
 
+    /// Reads the services this pet can have. One the salon has no price for is left out.
+    func loadOffers() async {
+        guard let visit, offers == nil else { return }
+        offersFailure = nil
+        let booking = session.desk.booking
+        let businessId = salon.businessId
+        do {
+            async let rules = booking.rules(of: businessId)
+            async let file = booking.petFile(visit.petId, of: businessId)
+            let (services, pet) = try await (rules.services, file)
+            offers = services.compactMap { service in
+                service.price(for: visit.petSize, file: pet).map { price in
+                    OfferedService(
+                        service: BookedService(id: service.id, name: service.name, fromCents: price.fromCents, toCents: price.toCents),
+                        isAddOn: service.isAddOn
+                    )
+                }
+            }
+        } catch {
+            let failure = (error as? APIFailure) ?? APIFailure(thrown: error)
+            if failure == .signedOut {
+                session.expire()
+            } else {
+                offersFailure = failure
+            }
+        }
+    }
+
     // MARK: Steps
 
     @discardableResult
@@ -162,8 +197,12 @@ final class VisitModel {
         await send(.change(.markReady(outcome: outcome, reason: reason)), as: .markingReady)
     }
 
+    func returnToGrooming(reason: String) async -> Outcome {
+        await send(.change(.returnToGrooming(reason: reason)), as: .returning)
+    }
+
     func accept(_ price: AcceptedPrice) async -> Outcome {
-        await send(.price(price), as: .savingPrice)
+        await send(.price(price), as: visit?.status == .ready ? .loweringPrice : .savingPrice)
     }
 
     /// Forgets a step that did not go through, when the person closes the sheet it came from.
@@ -220,7 +259,7 @@ final class VisitModel {
                 await loadAfterChange()
                 return .overtaken
             default:
-                unsent = (step, attempt, visit?.status, visit?.isPriceAccepted ?? false)
+                unsent = (step, attempt, visit?.status, visit?.isPriceAccepted ?? false, detail?.acceptedTotalCents)
                 trouble = Trouble(work: work, failure: error)
                 return .notSaved
             }
@@ -240,7 +279,8 @@ final class VisitModel {
         visit = fresh.visit
         // A step that got no answer may have been saved all the same. Once the
         // visit is seen to have moved, the note that it was not saved is wrong.
-        if let unsent, fresh.visit.status != unsent.statusThen || fresh.visit.isPriceAccepted != unsent.acceptedThen {
+        if let unsent, fresh.visit.status != unsent.statusThen || fresh.visit.isPriceAccepted != unsent.acceptedThen
+            || fresh.acceptedTotalCents != unsent.totalThen {
             self.unsent = nil
             trouble = nil
         }
@@ -288,4 +328,10 @@ final class VisitModel {
         guard let visit, detail != nil else { return false }
         return visit.isPriceAccepted && visit.steps.contains(.acceptPrice)
     }
+
+    /// Owners and front desk may send a ready pet back when it needs more work.
+    var canReturnToGrooming: Bool { visit?.steps.contains(.returnToGrooming) == true }
+
+    /// An owner may take something off until the pet leaves.
+    var canLowerPrice: Bool { detail != nil && visit?.steps.contains(.lowerPrice) == true }
 }

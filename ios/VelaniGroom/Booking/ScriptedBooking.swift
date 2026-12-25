@@ -269,6 +269,16 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
             entry.detail.cancellationReason = reason
         case .noShow:
             end(&entry, as: .noShow, attempt)
+        case .services(let ids):
+            if let refusal = refusals[entry.petId] { throw .booking(refusal) }
+            let price = quote(entry.petId, ids)
+            entry.detail.services = script.rules.services.filter { ids.contains($0.id) }.map { service in
+                let one = quote(entry.petId, [service.id])
+                return BookedService(id: service.id, name: service.name, fromCents: one.fromCents, toCents: one.toCents)
+            }
+            entry.detail.visit.services = entry.detail.services.map(\.name)
+            entry.detail.visit.quotedFromCents = price.fromCents
+            entry.detail.visit.quotedToCents = price.toCents
         case .reassign(let groomerId):
             try mustFit(entry.petId, groomerId, .window(id: "", from: visit.dropOffFrom, to: visit.dropOffTo))
             entry.detail.visit.groomer = groomer(groomerId)
@@ -343,7 +353,10 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
                 dropOffFrom: visit.dropOff.start,
                 dropOffTo: visit.dropOff.end,
                 expectedPickupAt: visit.dropOff.start.addingTimeInterval(90 * 60),
+                petId: visit.petId,
                 petName: pet?.name ?? "",
+                petSize: pet?.size ?? .small,
+                customerId: household?.id ?? "",
                 customerName: household?.name ?? "",
                 groomer: groomer(visit.groomerId),
                 services: services.map(\.name),

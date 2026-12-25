@@ -333,7 +333,7 @@ private struct MotionVisit: View {
 
     var body: some View {
         NavigationStack {
-            VisitView(model: model, zone: SampleDay.location.timeZone, staff: SampleDay.staff, opening: opening)
+            VisitView(model: model, zone: SampleDay.location.timeZone, staff: SampleDay.staff, onOpen: { _ in }, opening: opening)
         }
         .task {
             try? await Task.sleep(for: .seconds(3))

@@ -78,8 +78,11 @@ struct DayVisit: Equatable, Identifiable, Sendable {
     /// The same as `dropOffFrom` for an exact time; later for a window.
     var dropOffTo: Date
     var expectedPickupAt: Date
+    var petId: String
     var petName: String
+    var petSize: PetSize
     var alerts: [PetAlert] = []
+    var customerId: String
     var customerName: String
     var groomer: PersonRef?
     var bather: PersonRef?
@@ -103,6 +106,9 @@ enum VisitStep: String, Equatable, Sendable, CaseIterable {
     case cancel
     case markNoShow
     case reschedule
+    case changeServices
+    case returnToGrooming
+    case lowerPrice
 }
 
 /// How full the location is.
@@ -200,6 +206,8 @@ enum VisitChange: Equatable, Sendable {
     /// An owner gives a reason to start while something required is missing.
     case start(exceptionReason: String?)
     case markReady(outcome: ServiceOutcome, reason: String?)
+    /// A ready pet needs more work. The reason stays in the visit's history.
+    case returnToGrooming(reason: String)
 }
 
 /// The price a client accepted, line by line.
@@ -208,6 +216,14 @@ struct AcceptedPrice: Equatable, Sendable {
         case service(id: String, cents: Int)
         /// The server keeps a reason with every extra charge. The app sends the charge's name.
         case surcharge(id: String, cents: Int, reason: String)
+        /// What an owner takes off, as cents below zero.
+        case discount(cents: Int, reason: String)
+
+        var cents: Int {
+            switch self {
+            case .service(_, let cents), .surcharge(_, let cents, _), .discount(let cents, _): cents
+            }
+        }
     }
 
     var lines: [Line]

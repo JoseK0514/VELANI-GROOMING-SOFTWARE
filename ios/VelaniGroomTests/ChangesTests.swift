@@ -65,6 +65,23 @@ struct ChangesTests {
         #expect(o.seen.visits.count == 1)
     }
 
+    @Test("Changes the services, and says why when they do not fit")
+    func services() async {
+        let o = open()
+        #expect(o.model.canChangeServices)
+        o.booking.refuse("p-max", .full)
+        #expect(await o.model.changeServices(["s-1", "s-3"]) == .notSaved)
+        let full = o.model.trouble?.notice(pet: "Max", in: .gmt)
+        #expect(full?.detail != ChangesModel.Trouble(work: .move, failure: .booking(.full)).notice(pet: "Max", in: .gmt).detail)
+        let next = open()
+        #expect(await next.model.changeServices(["s-1", "s-3"]) == .saved)
+        #expect(next.visit.detail?.services.map(\.id) == ["s-1", "s-3"])
+        #expect(next.model.saved == .services)
+        #expect(next.visit.visit?.quotedFromCents == 5500)
+        #expect(!open { $0.status = .checkedIn; $0.steps = [.acceptPrice] }.model.canChangeServices)
+        #expect(!open(as: F.groomer).model.canChangeServices)
+    }
+
     @Test("Does not move a visit to where it already is")
     func stays() async {
         let o = open()

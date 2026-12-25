@@ -107,7 +107,7 @@ enum BookingFixture {
     static func booked(_ edit: (inout DayVisit) -> Void = { _ in }) -> BookedVisit {
         var visit = Fixture.visit("a-1")
         visit.dropOffTo = at(thursday, 11)
-        visit.steps = [.checkIn, .cancel, .markNoShow, .reschedule]
+        visit.steps = [.checkIn, .cancel, .markNoShow, .reschedule, .changeServices]
         edit(&visit)
         let detail = VisitDetail(
             visit: visit,

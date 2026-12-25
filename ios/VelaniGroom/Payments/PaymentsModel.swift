@@ -203,6 +203,20 @@ final class PaymentsModel {
         salon.roles.owner ? money.refundable(entry) : 0
     }
 
+    /// What the client should get back after the price went down.
+    var giveBackCents: Int { visit?.visit?.isPriceAccepted == true ? money.overpaidCents : 0 }
+
+    /// Where an owner gives it back from: the last payment that still has money to return.
+    var giveBackFrom: MoneyEntry? {
+        giveBackCents > 0 ? money.entries.last { refundableCents($0) > 0 } : nil
+    }
+
+    /// Starts at what the client should get back, or at all of it when nothing says less.
+    private func newRefund(for entry: MoneyEntry) -> RefundDraft {
+        let most = refundableCents(entry)
+        return RefundDraft(entry, mostCents: most, startCents: giveBackCents > 0 ? min(most, giveBackCents) : most)
+    }
+
     /// The entry the open screen is about.
     var entry: MoneyEntry? {
         switch sheet {
@@ -228,7 +242,7 @@ final class PaymentsModel {
         case .pickUp, .takePayment:
             draft = PaymentDraft(detail, staff: staff, handsOver: sheet == .pickUp)
         case .refund:
-            if let entry { refund = RefundDraft(entry, mostCents: refundableCents(entry)) }
+            if let entry { refund = newRefund(for: entry) }
         case .entry:
             break
         }
@@ -373,7 +387,7 @@ final class PaymentsModel {
         if isNew, mark != seen {
             trouble = Trouble(part: first.part.kind, cause: .paymentsChanged)
             if let detail, let draft { self.draft = draft.over(detail) }
-            if let entry, refund != nil { refund = RefundDraft(entry, mostCents: refundableCents(entry)) }
+            if let entry, refund != nil { refund = newRefund(for: entry) }
             return .notSaved
         }
         for one in pending {

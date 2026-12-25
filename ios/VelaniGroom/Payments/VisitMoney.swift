@@ -76,6 +76,9 @@ struct VisitMoney: Equatable, Sendable {
         return max(0, min(entry.cents - returned, balance.paidCents - balance.refundedCents))
     }
 
+    /// What the client paid beyond a price that went down, and has not got back.
+    var overpaidCents: Int { max(0, balance.paidCents - balance.refundedCents - balance.chargeCents) }
+
     enum UndoRule: Equatable, Sendable {
         case yes
         case no

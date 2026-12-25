@@ -10,7 +10,7 @@ import Observation
 @MainActor
 @Observable
 final class ChangesModel {
-    enum Work: Equatable, Sendable { case move, reassign, confirm, cancel, noShow }
+    enum Work: Equatable, Sendable { case move, services, reassign, confirm, cancel, noShow }
 
     struct Trouble: Equatable, Sendable {
         let work: Work
@@ -62,6 +62,9 @@ final class ChangesModel {
 
     var canMove: Bool { may && visit.visit?.steps.contains(.reschedule) == true }
 
+    /// Before check-in the services change here. After it they change with the price.
+    var canChangeServices: Bool { may && visit.visit?.steps.contains(.changeServices) == true }
+
     var canReassign: Bool {
         switch visit.visit?.status {
         case .scheduled, .checkedIn, .inProgress: may
@@ -79,7 +82,7 @@ final class ChangesModel {
     /// The last change saved, for the note that says so. The note goes once the visit moves on.
     var saved: Work? { kept?.status == visit.visit?.status ? kept?.work : nil }
 
-    var offersAny: Bool { canMove || canReassign || canConfirm || canCancel || canMarkNoShow }
+    var offersAny: Bool { canMove || canChangeServices || canReassign || canConfirm || canCancel || canMarkNoShow }
 
     // MARK: Times for a move
 
@@ -186,6 +189,10 @@ final class ChangesModel {
     func move() async -> VisitModel.Outcome {
         guard let day, let choice else { return .notSaved }
         return await send(.move(serviceDate: day, dropOff: choice.dropOff, groomerId: choice.groomer.id), as: .move)
+    }
+
+    func changeServices(_ ids: [String]) async -> VisitModel.Outcome {
+        await send(.services(ids), as: .services)
     }
 
     func reassign(to groomerId: String) async -> VisitModel.Outcome {

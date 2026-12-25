@@ -247,6 +247,7 @@ enum DebugScene: String, CaseIterable {
                 ),
                 zone: SampleDay.location.timeZone,
                 staff: SampleDay.staff,
+                onOpen: { _ in },
                 opening: sheet,
                 settles: false
             )

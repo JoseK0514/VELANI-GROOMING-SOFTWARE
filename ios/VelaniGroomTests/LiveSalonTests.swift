@@ -127,7 +127,7 @@ struct LiveSalonTests {
         #expect(detail.events.map(\.from) == [nil, .scheduled])
         #expect(detail.events[1].actorId == "m-1")
         #expect(detail.acceptedTotalCents == 5500)
-        #expect(detail.acceptedLines == [.service(id: "s-1", cents: 4000), .surcharge(id: "x-1", cents: 2000, reason: "Nudos")])
+        #expect(detail.acceptedLines == [.service(id: "s-1", cents: 4000), .surcharge(id: "x-1", cents: 2000, reason: "Nudos"), .discount(cents: -500, reason: "Cumpleaños")])
         #expect(detail.missingAgreements == [TwoNames(en: "Grooming agreement", es: "Acuerdo de grooming")])
         #expect(detail.missingDocuments == [.vaccinationRecord])
 
@@ -238,7 +238,7 @@ struct LiveSalonTests {
         """#
         let (salon, transport) = salon(.json(201, answer))
         let price = AcceptedPrice(
-            lines: [.service(id: "s-1", cents: 5000), .surcharge(id: "x-1", cents: 1500, reason: "Nudos")],
+            lines: [.service(id: "s-1", cents: 5000), .surcharge(id: "x-1", cents: 1500, reason: "Nudos"), .discount(cents: -650, reason: "Décima visita")],
             contactId: "k-1",
             acceptedBy: "Ana Rivera",
             method: .phone
@@ -256,7 +256,7 @@ struct LiveSalonTests {
         #expect(body["method"] as? String == "phone")
         #expect(body["acceptedAt"] as? String == "2026-12-24T13:05:00.000Z")
         let lines = try #require(body["lines"] as? [[String: Any]])
-        #expect(lines.count == 2)
+        #expect(lines.count == 3)
         #expect(lines[0]["kind"] as? String == "service")
         #expect(lines[0]["serviceId"] as? String == "s-1")
         #expect(lines[0]["amountCents"] as? Int == 5000)
@@ -265,6 +265,9 @@ struct LiveSalonTests {
         #expect(lines[1]["surchargeId"] as? String == "x-1")
         #expect(lines[1]["amountCents"] as? Int == 1500)
         #expect(lines[1]["reason"] as? String == "Nudos")
+        #expect(lines[2]["kind"] as? String == "discount")
+        #expect(lines[2]["amountCents"] as? Int == -650)
+        #expect(lines[2]["reason"] as? String == "Décima visita")
     }
 
     @Test("The extra charges in use are listed, retired ones are left out")

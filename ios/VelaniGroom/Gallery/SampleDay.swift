@@ -44,8 +44,11 @@ enum SampleDay {
             dropOffFrom: from,
             dropOffTo: from.addingTimeInterval(Double(window) * 60),
             expectedPickupAt: from.addingTimeInterval(4 * 3600),
+            petId: "scene-pet-\(pet.lowercased())",
             petName: pet,
+            petSize: .small,
             alerts: alerts,
+            customerId: "scene-client-\(pet.lowercased())",
             customerName: client,
             groomer: groomer.map { PersonRef(id: $0.id, name: $0.name) },
             services: services,
@@ -195,7 +198,7 @@ enum SampleDay {
         services: [groomService]
     )
 
-    private static let groomService = BookedService(id: "scene-service-1", name: fullGroom, fromCents: 4500, toCents: 6000)
+    private static let groomService = BookedService(id: "scene-groom", name: fullGroom, fromCents: 4500, toCents: 6000)
 
     static let surcharges = [
         Surcharge(id: "scene-extra-1", name: TwoNames(en: "Matting", es: "Nudos"), amountCents: 1500),
@@ -295,7 +298,8 @@ enum SampleDay {
             staff: staff,
             day: day,
             visits: [max, bellaInFull, cocoInFull, lunaInFull, tobyInFull],
-            surcharges: surcharges
+            surcharges: surcharges,
+            services: BookingSample.offers.map(\.service)
         )
         if let failing {
             salon.fail(failing, with: .offline)

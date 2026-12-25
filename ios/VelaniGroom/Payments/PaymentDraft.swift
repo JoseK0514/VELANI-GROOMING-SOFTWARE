@@ -184,10 +184,11 @@ struct RefundDraft: Equatable, Sendable {
     /// How many times the button was pressed with an amount that cannot be returned.
     var asks = 0
 
-    init(_ entry: MoneyEntry, mostCents: Int) {
+    /// - Parameter startCents: The amount it opens with. All that can be returned when nothing says less.
+    init(_ entry: MoneyEntry, mostCents: Int, startCents: Int? = nil) {
         self.entry = entry
         self.mostCents = mostCents
-        amount = MoneyText.amount(mostCents)
+        amount = MoneyText.amount(startCents ?? mostCents)
         method = entry.method
     }
 

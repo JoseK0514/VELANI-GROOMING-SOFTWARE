@@ -140,13 +140,13 @@ struct LiveBookingTests {
         let api = booking(server)
         let all: [BookingChange] = [
             .move(serviceDate: F.thursday, dropOff: F.window(F.thursday), groomerId: "m-2"),
-            .reassign(groomerId: "m-2"), .confirm, .cancel(reason: "Pet is sick"), .noShow,
+            .reassign(groomerId: "m-2"), .confirm, .cancel(reason: "Pet is sick"), .noShow, .services(["s-1", "s-3"]),
         ]
         for change in all {
             _ = try await api.change(change, visit: "a-1", of: "b-1", attempt: Self.attempt)
         }
         let sent = await server.sent
-        #expect(sent.map { $0.address.split(separator: "/").last.map(String.init) } == ["reschedule", "reassign", "confirm", "cancel", "no-show"])
+        #expect(sent.map { $0.address.split(separator: "/").last.map(String.init) } == ["reschedule", "reassign", "confirm", "cancel", "no-show", "services"])
         let bodies = sent.map { (try? JSONSerialization.jsonObject(with: Data($0.body.utf8))) as? [String: Any] }
         #expect((bodies[0]?["dropOff"] as? [String: String]) == ["windowId": "w-1"])
         #expect(bodies[0]?["groomerId"] as? String == "m-2")
@@ -154,6 +154,7 @@ struct LiveBookingTests {
         #expect(bodies[2] == nil)
         #expect(bodies[3]?["reason"] as? String == "Pet is sick")
         #expect(bodies[4] == nil)
+        #expect(bodies[5]?["serviceIds"] as? [String] == ["s-1", "s-3"])
     }
 
     @Test("Reads a refusal as a reason the screen can say", arguments: [

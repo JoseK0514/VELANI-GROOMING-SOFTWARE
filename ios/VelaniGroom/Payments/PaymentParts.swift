@@ -77,6 +77,8 @@ struct AmountField: View {
     let label: LocalizedStringKey
     @Binding var text: String
     var prompt = ""
+    /// What stands beside the number: "$" before it, or "%" after it.
+    var unit = "$"
     var problem: String?
 
     @FocusState private var isFocused: Bool
@@ -126,13 +128,11 @@ struct AmountField: View {
 
     private var value: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: "$")
-                .foregroundStyle(text.isEmpty ? Palette.secondaryText.color : Palette.text.color)
-                .accessibilityHidden(true)
+            if unit == "$" { sign }
             // The field alone stays as wide as its prompt, which leaves a gap after the dollar sign.
             Text(verbatim: [text, prompt, "0"].first { !$0.isEmpty } ?? "0")
                 .lineLimit(1)
-                .padding(.leading, Metrics.space4)
+                .padding(unit == "$" ? .leading : .trailing, Metrics.space4)
                 .hidden()
                 .overlay {
                     TextField(label, text: $text, prompt: Text(verbatim: prompt).foregroundStyle(Palette.secondaryText.color))
@@ -143,9 +143,16 @@ struct AmountField: View {
                         .accessibilityLabel(Text(label))
                         .accessibilityHint(Text(verbatim: problem ?? ""))
                 }
+            if unit != "$" { sign }
         }
         .font(.body)
         .monospacedDigit()
+    }
+
+    private var sign: some View {
+        Text(verbatim: unit)
+            .foregroundStyle(text.isEmpty ? Palette.secondaryText.color : Palette.text.color)
+            .accessibilityHidden(true)
     }
 }
 

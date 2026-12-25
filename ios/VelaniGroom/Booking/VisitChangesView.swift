@@ -3,7 +3,7 @@ import SwiftUI
 /// What can still change about a booked visit, under what the visit says about itself.
 struct VisitChangesView: View {
     enum Sheet: String, Identifiable {
-        case move, reassign, cancel, noShow
+        case move, services, reassign, cancel, noShow
         var id: String { rawValue }
     }
 
@@ -53,7 +53,7 @@ struct VisitChangesView: View {
             .sensoryFeedback(trigger: model.trouble) { _, trouble in trouble == nil ? nil : .error }
             .sheet(item: $sheet, onDismiss: closed) { sheet in
                 page(sheet, shown)
-                    .presentationDetents(sheet == .move || typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+                    .presentationDetents(sheet == .move || sheet == .services || typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
                     .presentationDragIndicator(.visible)
             }
         }
@@ -64,6 +64,8 @@ struct VisitChangesView: View {
         let rows: [ActionRow?] = [
             model.canConfirm ? ActionRow(id: "confirm", title: "Mark as confirmed", working: confirming) { Task { await model.confirm() } } : nil,
             model.canMove ? ActionRow(id: "move", title: "Move") { open(.move) } : nil,
+            model.canChangeServices && visit.detail != nil
+                ? ActionRow(id: "services", title: "Change the services") { open(.services) } : nil,
             model.canReassign ? ActionRow(id: "reassign", title: "Change the groomer") { open(.reassign) } : nil,
             model.canCancel ? ActionRow(id: "cancel", title: "Cancel the appointment", isDestructive: true) { open(.cancel) } : nil,
             model.canMarkNoShow ? ActionRow(id: "noShow", title: "Mark as no-show", isDestructive: true) { open(.noShow) } : nil,
@@ -94,6 +96,10 @@ struct VisitChangesView: View {
         switch sheet {
         case .move:
             MoveSheet(model: model, visit: shown, zone: zone) { settle { await model.move() } }
+        case .services:
+            if let detail = visit.detail {
+                ServicesSheet(model: model, booked: visit, detail: detail, zone: zone) { ids in settle { await model.changeServices(ids) } }
+            }
         case .reassign:
             ReassignSheet(model: model, visit: shown, zone: zone) { id in settle { await model.reassign(to: id) } }
         case .cancel:
@@ -175,6 +181,53 @@ private struct MoveSheet: View {
             title: String(localized: "About moving"),
             items: [.init(text: String(localized: "If the time changes, the client has to confirm again."))]
         )
+    }
+}
+
+private struct ServicesSheet: View {
+    let model: ChangesModel
+    let booked: VisitModel
+    let zone: TimeZone
+    let onChange: ([String]) -> Void
+    @State private var draft: PriceDraft
+
+    init(model: ChangesModel, booked: VisitModel, detail: VisitDetail, zone: TimeZone, onChange: @escaping ([String]) -> Void) {
+        self.model = model
+        self.booked = booked
+        self.zone = zone
+        self.onChange = onChange
+        _draft = State(initialValue: PriceDraft(detail))
+    }
+
+    var body: some View {
+        let pet = booked.visit?.petName ?? ""
+        let progress = model.progress(of: .services, pet: pet, in: zone)
+        SheetPage(
+            title: String(localized: "Services for \(pet)"),
+            action: String(localized: "Change the services"),
+            canAct: draft.changesServices,
+            working: progress.working,
+            notice: progress.notice,
+            onAct: { onChange(draft.services.map(\.id)) }
+        ) {
+            Group {
+                ServiceChoices(visit: booked, draft: $draft)
+                EntryCard {
+                    PriceLine(
+                        title: String(localized: "Estimate"),
+                        amount: DayWords.price(
+                            from: draft.services.reduce(0) { $0 + $1.service.fromCents },
+                            to: draft.services.reduce(0) { $0 + $1.service.toCents }
+                        ),
+                        isTotal: true
+                    )
+                }
+            }
+            .disabled(model.working != nil)
+        }
+        .task { await booked.loadOffers() }
+        .offering(booked, to: $draft)
+        .onChange(of: draft.services) { model.dismissTrouble() }
     }
 }
 

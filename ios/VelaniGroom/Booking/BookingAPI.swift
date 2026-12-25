@@ -232,6 +232,7 @@ struct BookedVisit: Equatable, Sendable {
 enum BookingChange: Equatable, Sendable {
     case move(serviceDate: String, dropOff: DropOff, groomerId: String)
     case reassign(groomerId: String)
+    case services([String])
     case confirm
     case cancel(reason: String)
     case noShow

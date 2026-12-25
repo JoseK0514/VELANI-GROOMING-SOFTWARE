@@ -5,8 +5,8 @@ struct CalendarView: View {
     private enum Route: Hashable {
         case visit(String)
         case setup(SetupPlace)
+        case client(ClientsRoute)
     }
-
 
     let session: Session
     let salon: Membership
@@ -15,6 +15,8 @@ struct CalendarView: View {
 
     @State private var model: CalendarModel
     @State private var path: [Route] = []
+    /// The client and pet pages opened from a visit.
+    @State private var clients: ClientsShelf
     @State private var isBooking = false
     /// When the pet booked last comes in. The calendar goes to that day once the booking closes.
     @State private var lastBooked: Date?
@@ -26,6 +28,7 @@ struct CalendarView: View {
         self.salon = salon
         self.onChange = onChange
         _model = State(initialValue: model ?? CalendarModel(session: session, salon: salon))
+        _clients = State(initialValue: ClientsShelf(session: session, salon: salon, start: nil))
     }
 
     var body: some View {
@@ -71,6 +74,7 @@ struct CalendarView: View {
                 switch route {
                 case .visit(let id): visit(id)
                 case .setup(let place): SetupPlaceView(model: .shared(session, salon), place: place)
+                case .client(let page): ClientsDestination(shelf: clients, route: page) { path.append(.client($0)) }
                 }
             }
         }
@@ -121,7 +125,8 @@ struct CalendarView: View {
                 }
             ),
             zone: model.zone,
-            staff: (model.rules?.groomers ?? []).map { StaffMember(id: $0.id, name: $0.name, isGroomer: true) }
+            staff: (model.rules?.groomers ?? []).map { StaffMember(id: $0.id, name: $0.name, isGroomer: true) },
+            onOpen: { path.append(.client($0)) }
         )
     }
 

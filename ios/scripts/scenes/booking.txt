@@ -26,6 +26,8 @@ bookingConfirmed
 bookingMove small
 bookingMoving
 bookingMoved large
+bookingChangeServices large
+bookingServicesDoNotFit small
 bookingChangeGroomer
 bookingGroomerChanged
 bookingCancel

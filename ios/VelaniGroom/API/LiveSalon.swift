@@ -154,6 +154,21 @@ extension LiveSalon {
                 case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
                 case .undocumented(let status, _): return .unknown(status)
                 }
+            case .returnToGrooming(let reason):
+                // The phone never asks for a message here either.
+                switch try await client.returnToGrooming(
+                    path: .init(businessId: path.businessId, appointmentId: path.appointmentId),
+                    headers: .init(idempotencyKey: key),
+                    body: .json(.init(occurredAt: at, reason: reason, notifyCustomer: false))
+                ) {
+                case .ok(let ok): return .visit(try? ok.body.json)
+                case .unauthorized: return .signedOut
+                case .forbidden(let no): return .refused(try? no.body.applicationProblemJson, 403)
+                case .notFound: return .notFound
+                case .conflict(let no): return .refused(try? no.body.applicationProblemJson, 409)
+                case .unprocessableContent(let no): return .refused(try? no.body.applicationProblemJson, 422)
+                case .undocumented(let status, _): return .unknown(status)
+                }
             }
         }
         switch answer {
@@ -172,6 +187,7 @@ extension LiveSalon {
             switch line {
             case .service(let id, let cents): .init(kind: .service, serviceId: id, amountCents: cents)
             case .surcharge(let id, let cents, let reason): .init(kind: .surcharge, surchargeId: id, amountCents: cents, reason: reason)
+            case .discount(let cents, let reason): .init(kind: .discount, amountCents: cents, reason: reason)
             }
         }
         let output = try await APIFailure.guarding {
@@ -259,6 +275,9 @@ extension VisitStep {
         case .cancel: self = .cancel
         case .markNoShow: self = .markNoShow
         case .reschedule: self = .reschedule
+        case .changeServices: self = .changeServices
+        case .returnToGrooming: self = .returnToGrooming
+        case .lowerPrice: self = .lowerPrice
         }
     }
 }
@@ -301,7 +320,9 @@ extension DayVisit {
             dropOffFrom: row.dropOffFrom,
             dropOffTo: row.dropOffTo,
             expectedPickupAt: row.expectedPickupAt,
+            petId: row.pet.id,
             petName: row.pet.name,
+            petSize: PetSize(row.pet.size),
             alerts: row.pet.alerts.map {
                 PetAlert(
                     code: PetAlert.Code($0.code),
@@ -310,6 +331,7 @@ extension DayVisit {
                     translation: $0.detailTranslation
                 )
             },
+            customerId: row.customer.id,
             customerName: row.customer.name,
             groomer: row.groomer.map { PersonRef(id: $0.id, name: $0.name) },
             bather: row.bather.map { PersonRef(id: $0.id, name: $0.name) },
@@ -361,7 +383,7 @@ extension VisitDetail {
 }
 
 extension AcceptedPrice.Line {
-    /// Nil for a discount or an adjustment, which the app does not offer.
+    /// Nil for an adjustment, which the app does not offer.
     init?(_ line: Components.Schemas.PriceLine) {
         switch line.kind {
         case .service:
@@ -370,7 +392,9 @@ extension AcceptedPrice.Line {
         case .surcharge:
             guard let id = line.surchargeId else { return nil }
             self = .surcharge(id: id, cents: line.amountCents, reason: line.reason ?? line.labelEn)
-        case .discount, .adjustment:
+        case .discount:
+            self = .discount(cents: line.amountCents, reason: line.reason ?? line.labelEn)
+        case .adjustment:
             return nil
         }
     }
@@ -386,6 +410,17 @@ extension VisitStatus {
         case .completed: self = .completed
         case .cancelled: self = .cancelled
         case .noShow: self = .noShow
+        }
+    }
+}
+
+extension PetSize {
+    init(_ wire: Components.Schemas.PetSize) {
+        switch wire {
+        case .small: self = .small
+        case .medium: self = .medium
+        case .large: self = .large
+        case .extraLarge: self = .extraLarge
         }
     }
 }

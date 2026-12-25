@@ -11,6 +11,8 @@ extension VisitModel.Work {
         case .savingPrice: String(localized: "Saving the price")
         case .starting: String(localized: "Starting grooming")
         case .markingReady: String(localized: "Marking \(pet) ready")
+        case .loweringPrice: String(localized: "Lowering the price")
+        case .returning: String(localized: "Returning \(pet) to grooming")
         }
     }
 
@@ -22,6 +24,8 @@ extension VisitModel.Work {
         case .savingPrice: String(localized: "Price accepted")
         case .starting: String(localized: "Grooming started")
         case .markingReady: String(localized: "\(pet) is ready for pickup")
+        case .loweringPrice: String(localized: "Price lowered")
+        case .returning: String(localized: "\(pet) is back in grooming")
         }
     }
 
@@ -33,6 +37,8 @@ extension VisitModel.Work {
         case .savingPrice: String(localized: "Price not saved.")
         case .starting: String(localized: "Not started.")
         case .markingReady: String(localized: "Not marked ready.")
+        case .loweringPrice: String(localized: "Price not lowered.")
+        case .returning: String(localized: "Not returned to grooming.")
         }
     }
 }
@@ -138,6 +144,36 @@ enum UndoReason: CaseIterable, Sendable {
         case .wrongPet: String(localized: "Wrong pet")
         case .clientLeft: String(localized: "Client left before drop-off")
         case .mistake: String(localized: "Checked in by mistake")
+        }
+    }
+}
+
+/// The reasons a ready pet goes back. The chosen one stays in the visit's history as written here.
+enum ReturnReason: CaseIterable, Sendable {
+    case needsWork
+    case clientAsked
+    case mistake
+
+    var text: String {
+        switch self {
+        case .needsWork: String(localized: "Needs more work")
+        case .clientAsked: String(localized: "Client asked for a change")
+        case .mistake: String(localized: "Marked ready by mistake")
+        }
+    }
+}
+
+extension PriceDraft {
+    /// What to fix in a discount before it can be saved. A field still empty says nothing yet.
+    var discountText: String? {
+        switch discountProblem {
+        case .notANumber:
+            discount?.way == .percent
+                ? String(localized: "Write a percent, such as 10.")
+                : String(localized: "Write an amount, such as 25.50.")
+        case .tooMuch: String(localized: "The most you can take off is \(DayWords.money(subtotalCents)).")
+        case .notLower: String(localized: "The new price has to be lower than \(DayWords.money(beforeCents ?? 0)).")
+        case .nothing, .noReason, nil: nil
         }
     }
 }

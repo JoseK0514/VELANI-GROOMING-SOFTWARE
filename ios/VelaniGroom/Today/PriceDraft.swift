@@ -1,11 +1,23 @@
 import Foundation
 
+/// A service this pet can have now, at the salon's price for it.
+struct OfferedService: Equatable, Identifiable, Sendable {
+    let service: BookedService
+    let isAddOn: Bool
+
+    var id: String { service.id }
+}
+
 /// The price while staff and the client agree on it at the counter.
 ///
 /// It starts from what was booked, or from what the client accepted before when
-/// the price is agreed again. A service quoted as a range can move inside that
-/// range and no further, and an extra charge costs what the salon's price
-/// list says, so nothing here needs an owner's approval.
+/// the price is agreed again. Services can be added and left out until the pet
+/// is ready. A service quoted as a range can move inside that range and no
+/// further, and an extra charge costs what the salon's price list says. Only an
+/// owner takes something off.
+///
+/// For a pet that is ready, the services and extra charges stay as they were
+/// accepted and the price can only go down.
 struct PriceDraft: Equatable, Sendable {
     struct ServiceLine: Equatable, Identifiable, Sendable {
         let service: BookedService
@@ -25,17 +37,46 @@ struct PriceDraft: Equatable, Sendable {
         var id: String { contactId ?? name }
     }
 
+    /// What an owner takes off, as typed.
+    struct Discount: Equatable, Sendable {
+        enum Way: Hashable, Sendable { case dollars, percent }
+
+        var way: Way = .dollars
+        var amount = ""
+        /// Stays with the price in the visit's history.
+        var reason = ""
+    }
+
+    /// Why a discount cannot be saved as it is typed.
+    enum DiscountProblem: Equatable, Sendable {
+        case notANumber, nothing, tooMuch, notLower, noReason
+    }
+
     /// How far one tap moves a price that was quoted as a range.
     static let step = 500
 
     private(set) var services: [ServiceLine]
     /// The extra charges on the salon's price list. Until they are read, those accepted before.
-    var surcharges: [Surcharge] = []
+    private(set) var surcharges: [Surcharge] = []
     /// The ids of the extra charges that apply to this visit.
     private(set) var chosen: Set<String> = []
+    var discount: Discount?
+    /// True while the salon's services show in place of the prices.
+    var isChoosing = false
     let people: [Accepter]
     var acceptedBy: Accepter
     var method: AcceptanceMethod = .inPerson
+    /// True once the pet is ready.
+    let onlyLowers: Bool
+    /// What the client accepted before.
+    let beforeCents: Int?
+    /// What the salon offers this pet now. Nil until it is read.
+    private var offered: [OfferedService]?
+    /// The services on the visit, at the price each had when this opened.
+    private let booked: [ServiceLine]
+    private let quotedFromCents: Int
+    /// What the client already paid and did not get back.
+    private let keptCents: Int
 
     init(_ detail: VisitDetail) {
         var before: [String: Int] = [:]
@@ -46,18 +87,62 @@ struct PriceDraft: Equatable, Sendable {
             case .surcharge(let id, let cents, let reason):
                 chosen.insert(id)
                 surcharges.append(Surcharge(id: id, name: TwoNames(en: reason, es: reason), amountCents: cents))
+            case .discount(let cents, let reason):
+                discount = Discount(way: .dollars, amount: MoneyText.amount(-cents), reason: reason)
             }
         }
-        services = detail.services.map { ServiceLine(service: $0, cents: before[$0.id] ?? $0.fromCents) }
+        booked = detail.services.map { ServiceLine(service: $0, cents: before[$0.id] ?? $0.fromCents) }
+        services = booked
+        quotedFromCents = detail.visit.quotedFromCents
+        onlyLowers = detail.visit.status == .ready
+        beforeCents = detail.acceptedTotalCents
+        keptCents = detail.money.map { $0.balance.paidCents - $0.balance.refundedCents } ?? 0
+        if onlyLowers, discount == nil { discount = Discount() }
         let contacts = detail.contacts.map { Accepter(contactId: $0.id, name: $0.name) }
         people = contacts.isEmpty ? [Accepter(contactId: nil, name: detail.visit.customerName)] : contacts
         let main = detail.contacts.first(where: \.isPrimary).map { Accepter(contactId: $0.id, name: $0.name) }
         acceptedBy = main ?? people[0]
     }
 
-    var totalCents: Int {
-        services.reduce(0) { $0 + $1.cents } + surcharges.filter { chosen.contains($0.id) }.reduce(0) { $0 + $1.amountCents }
+    // MARK: Services
+
+    /// Takes in what the salon offers this pet, once it is read.
+    mutating func offer(_ list: [OfferedService]) { offered = list }
+
+    /// Every service this pet can have, in the salon's order. One on the visit keeps the quote it was booked at.
+    var offers: [OfferedService]? {
+        guard let offered else { return nil }
+        let gone = booked.filter { line in !offered.contains { $0.id == line.id } }
+        return gone.map { OfferedService(service: $0.service, isAddOn: false) }
+            + offered.map { OfferedService(service: onVisit($0.id)?.service ?? $0.service, isAddOn: $0.isAddOn) }
     }
+
+    func has(_ id: String) -> Bool { services.contains { $0.id == id } }
+
+    /// Adds a service or leaves it out. The last one stays: a visit is for something.
+    mutating func toggleService(_ id: String) {
+        guard let offers else { return }
+        if has(id) {
+            if services.count > 1 { services.removeAll { $0.id == id } }
+            return
+        }
+        guard let offer = offers.first(where: { $0.id == id }) else { return }
+        services.append(ServiceLine(service: offer.service, cents: onVisit(id)?.cents ?? offer.service.fromCents))
+        let lines = services
+        services = offers.compactMap { offer in lines.first { $0.id == offer.id } }
+    }
+
+    /// True when the services are not the ones on the visit.
+    var changesServices: Bool { Set(services.map(\.id)) != Set(booked.map(\.id)) }
+
+    /// Leaving out a main service for less than was quoted is the owner's call. An add-on is anyone's.
+    var needsOwner: Bool {
+        let list = offers ?? []
+        let dropsMain = booked.contains { line in !has(line.id) && list.first { $0.id == line.id }?.isAddOn != true }
+        return dropsMain && servicesCents < quotedFromCents
+    }
+
+    private func onVisit(_ id: String) -> ServiceLine? { booked.first { $0.id == id } }
 
     func canRaise(_ id: String) -> Bool {
         services.first { $0.id == id }.map { $0.cents < $0.service.toCents } ?? false
@@ -76,6 +161,18 @@ struct PriceDraft: Equatable, Sendable {
         services[index].cents = min(service.toCents, max(service.fromCents, services[index].cents + cents))
     }
 
+    // MARK: Extra charges
+
+    /// Takes in the salon's price list, once it is read. When the pet is ready,
+    /// the charges accepted before stand, and the list only gives them their names.
+    mutating func list(_ charges: [Surcharge]) {
+        surcharges = onlyLowers
+            ? surcharges.map { one in
+                Surcharge(id: one.id, name: charges.first { $0.id == one.id }?.name ?? one.name, amountCents: one.amountCents)
+            }
+            : charges
+    }
+
     func includes(_ surcharge: Surcharge) -> Bool { chosen.contains(surcharge.id) }
 
     mutating func toggle(_ surcharge: Surcharge) {
@@ -86,16 +183,50 @@ struct PriceDraft: Equatable, Sendable {
         }
     }
 
-    /// What goes to the server: every booked service, then the chosen extras in the price list's order.
+    // MARK: The total
+
+    private var servicesCents: Int { services.reduce(0) { $0 + $1.cents } }
+
+    /// The price before anything is taken off.
+    var subtotalCents: Int {
+        servicesCents + surcharges.filter { chosen.contains($0.id) }.reduce(0) { $0 + $1.amountCents }
+    }
+
+    /// The discount as typed, in cents. A percent is of the services and the extra charges together.
+    private var typedCents: Int {
+        guard let discount, let typed = MoneyText.cents(discount.amount) else { return 0 }
+        // "12.5" percent is read the way "12.50" dollars is, as hundredths.
+        return discount.way == .dollars ? typed : (subtotalCents * typed + 5000) / 10_000
+    }
+
+    /// What the discount takes off, in cents. One that is more than the price takes nothing off until it is corrected.
+    var discountCents: Int { typedCents > subtotalCents ? 0 : typedCents }
+
+    var discountProblem: DiscountProblem? {
+        guard let discount else { return nil }
+        if MoneyText.cents(discount.amount) == nil { return .notANumber }
+        if typedCents == 0 { return .nothing }
+        if typedCents > subtotalCents { return .tooMuch }
+        if onlyLowers, let beforeCents, totalCents >= beforeCents { return .notLower }
+        return Self.trimmed(discount.reason).isEmpty ? .noReason : nil
+    }
+
+    var totalCents: Int { subtotalCents - discountCents }
+
+    /// What the client gets back when they already paid more than this.
+    var giveBackCents: Int { max(0, keptCents - totalCents) }
+
+    private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// What goes to the server: the services, the chosen extras in the price list's order, then the discount.
     func accepted(in language: AppLanguage) -> AcceptedPrice {
-        AcceptedPrice(
-            lines: services.map { .service(id: $0.id, cents: $0.cents) }
-                + surcharges.filter { chosen.contains($0.id) }.map {
-                    .surcharge(id: $0.id, cents: $0.amountCents, reason: $0.name.text(in: language))
-                },
-            contactId: acceptedBy.contactId,
-            acceptedBy: acceptedBy.name,
-            method: method
-        )
+        var lines: [AcceptedPrice.Line] = services.map { .service(id: $0.id, cents: $0.cents) }
+        lines += surcharges.filter { chosen.contains($0.id) }.map {
+            .surcharge(id: $0.id, cents: $0.amountCents, reason: $0.name.text(in: language))
+        }
+        if let discount, discountCents > 0 {
+            lines.append(.discount(cents: -discountCents, reason: Self.trimmed(discount.reason)))
+        }
+        return AcceptedPrice(lines: lines, contactId: acceptedBy.contactId, acceptedBy: acceptedBy.name, method: method)
     }
 }

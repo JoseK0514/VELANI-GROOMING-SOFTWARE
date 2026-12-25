@@ -118,6 +118,10 @@ enum BookingScenes {
                 $0.groomer = later.groomer
             }
         },
+        "bookingChangeServices": { change(.init(opening: .services)) },
+        "bookingServicesDoNotFit": {
+            change(.init(changes: .init(trouble: .init(work: .services, failure: .booking(.full))), opening: .services))
+        },
         "bookingChangeGroomer": { change(.init(opening: .reassign)) },
         "bookingGroomerChanged": { change(.init(changes: .init(saved: .reassign))) { $0.groomer = later.groomer } },
         "bookingCancel": { change(.init(opening: .cancel)) },
@@ -256,7 +260,9 @@ enum BookingScenes {
             session: made.session, salon: salon, visitId: entry.detail.visit.id, detail: entry.detail, now: { S.now }
         )
         return AnyView(NavigationStack {
-            VisitView(model: model, zone: SampleDay.location.timeZone, staff: SampleDay.staff, changes: start)
+            VisitView(
+                model: model, zone: SampleDay.location.timeZone, staff: SampleDay.staff, onOpen: { _ in }, changes: start, settles: false
+            )
         })
     }
 }

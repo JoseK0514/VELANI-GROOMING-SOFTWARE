@@ -65,6 +65,16 @@ enum BookingSample {
         groomers: [works(kiara), works(sonia)]
     )
 
+    /// The same services as a visit offers them to a small dog.
+    static let offers: [OfferedService] = rules.services.compactMap { service in
+        service.price(for: .small, file: nil).map {
+            OfferedService(
+                service: BookedService(id: service.id, name: service.name, fromCents: $0.fromCents, toCents: $0.toCents),
+                isAddOn: service.isAddOn
+            )
+        }
+    }
+
     /// A salon somebody just created.
     static let emptyRules = BookingRules(
         offersWindows: true, offersExactTimes: false, locations: [place(windows: [], hours: [])], services: [], groomers: []
@@ -120,7 +130,10 @@ enum BookingSample {
             dropOffFrom: from,
             dropOffTo: after(lasts),
             expectedPickupAt: after(180),
+            petId: "scene-pet-\(pet.lowercased())",
             petName: pet,
+            petSize: .small,
+            customerId: "scene-client-\(pet.lowercased())",
             customerName: client,
             groomer: groomer,
             services: [service],

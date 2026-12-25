@@ -172,6 +172,7 @@ extension ChangesModel.Work {
     func line(pet: String) -> String {
         switch self {
         case .move: String(localized: "Moving \(pet)")
+        case .services: String(localized: "Changing the services")
         case .reassign: String(localized: "Changing the groomer")
         case .confirm: String(localized: "Marking as confirmed")
         case .cancel: String(localized: "Cancelling the appointment")
@@ -182,6 +183,7 @@ extension ChangesModel.Work {
     var notDone: String {
         switch self {
         case .move: String(localized: "Not moved.")
+        case .services: String(localized: "The services did not change.")
         case .reassign: String(localized: "The groomer did not change.")
         case .confirm: String(localized: "Not marked as confirmed.")
         case .cancel: String(localized: "Not cancelled.")
@@ -193,6 +195,7 @@ extension ChangesModel.Work {
     func savedNotice(_ visit: DayVisit, in zone: TimeZone) -> Notice {
         switch self {
         case .move: Notice(head: String(localized: "Moved."), detail: BookingWords.whenAndWho(visit, in: zone))
+        case .services: Notice(head: String(localized: "Services changed."), detail: DayWords.services(visit.services))
         case .reassign: Notice(head: String(localized: "Groomer changed."), detail: visit.groomer?.name ?? String(localized: "No groomer"))
         case .confirm: Notice(head: String(localized: "Marked as confirmed."), detail: BookingWords.whenAndWho(visit, in: zone))
         case .cancel: Notice(head: String(localized: "Appointment cancelled."), detail: String(localized: "The place is open for another pet."))
@@ -215,7 +218,23 @@ extension ChangesModel.Trouble {
             // The same words as for a step of the visit that came too late.
             return VisitModel.Trouble(work: .checkingIn, failure: failure).notice(in: zone)
         }
-        return Notice(head: work.notDone, detail: BookingWords.because(failure, pet: pet) ?? BookingWords.maybeSaved)
+        return Notice(head: work.notDone, detail: tooLong(pet) ?? BookingWords.because(failure, pet: pet) ?? BookingWords.maybeSaved)
+    }
+
+    /// Why the visit cannot hold other services at the time it has.
+    private func tooLong(_ pet: String) -> String? {
+        guard work == .services, case .booking(let reason) = failure else { return nil }
+        return switch reason {
+        case .full:
+            String(localized: "They need more time than the groomer has then. Move the appointment first, or choose fewer services.")
+        case .petBusy:
+            String(localized: "They would run into another visit of \(pet). Move the appointment first, or choose fewer services.")
+        case .cannotDoService:
+            String(localized: "The groomer does not do all of these services. Change the groomer first, or choose others.")
+        case .outsideShift:
+            String(localized: "The groomer's day ends before that. Move the appointment first, or choose fewer services.")
+        default: nil
+        }
     }
 }
 

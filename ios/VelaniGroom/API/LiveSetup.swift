@@ -671,15 +671,6 @@ private extension SizePrice {
 }
 
 private extension PetSize {
-    init(_ wire: Components.Schemas.PetSize) {
-        switch wire {
-        case .small: self = .small
-        case .medium: self = .medium
-        case .large: self = .large
-        case .extraLarge: self = .extraLarge
-        }
-    }
-
     var wire: Components.Schemas.PetSize {
         switch self {
         case .small: .small

@@ -24,6 +24,19 @@ struct VisitMoneyView: View {
                             }
                         }
                     }
+                    if let from = payments.giveBackFrom {
+                        Button {
+                            payments.open(.refund(from.id), staff: staff)
+                        } label: {
+                            Text("Give back \(DayWords.money(payments.giveBackCents))")
+                                .multilineTextAlignment(.leading)
+                                .frame(minHeight: Metrics.minimumTarget)
+                                .contentShape(Rectangle())
+                        }
+                        .tint(Palette.accentText.color)
+                        .padding(.horizontal, Metrics.space4)
+                        .transition(.opacity)
+                    }
                     if let quiet {
                         Button {
                             payments.open(.takePayment, staff: staff)

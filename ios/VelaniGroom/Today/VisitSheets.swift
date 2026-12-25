@@ -3,7 +3,10 @@ import SwiftUI
 /// The decisions a visit asks for, each on its own sheet.
 enum VisitSheet: String, Identifiable {
     case price
+    /// The same price, once the pet is ready and it can only go down.
+    case lowerPrice
     case ready
+    case returning
     case undoCheckIn
     case startAnyway
 
@@ -24,35 +27,69 @@ extension VisitModel {
     }
 }
 
-/// The price staff and the client agree on before grooming starts.
+/// The price staff and the client agree on. Until the pet is ready the
+/// services can change with it. After that an owner can only lower it.
 struct PriceSheet: View {
     let model: VisitModel
     let zone: TimeZone
     @State private var draft: PriceDraft
     @Environment(\.dismiss) private var dismiss
 
-    init(model: VisitModel, detail: VisitDetail, zone: TimeZone) {
+    /// - Parameter start: For a debug scene: the price as it is filled in.
+    init(model: VisitModel, detail: VisitDetail, zone: TimeZone, start: PriceDraft? = nil) {
         self.model = model
         self.zone = zone
-        _draft = State(initialValue: PriceDraft(detail))
+        _draft = State(initialValue: start ?? PriceDraft(detail))
     }
+
+    private var isOwner: Bool { model.salon.roles.owner }
+    private var needsOwner: Bool { !isOwner && draft.needsOwner }
 
     var body: some View {
         let pet = model.visit?.petName ?? ""
-        let progress = model.progress(of: .savingPrice, pet: pet, in: zone)
+        let progress = model.progress(of: draft.onlyLowers ? .loweringPrice : .savingPrice, pet: pet, in: zone)
         SheetPage(
-            title: String(localized: "Price for \(pet)"),
-            action: String(localized: "Accept \(DayWords.money(draft.totalCents))"),
+            title: draft.onlyLowers ? String(localized: "Lower the price for \(pet)") : String(localized: "Price for \(pet)"),
+            action: action,
+            canAct: !needsOwner && draft.discountProblem == nil,
             saving: progress.saving,
             notice: progress.notice,
             onAct: save
         ) {
-            VStack(alignment: .leading, spacing: Metrics.space8) {
-                FieldTitle("Services")
+            Group {
+                services
+                if !draft.onlyLowers { extras }
+                if isOwner { discount }
+                total
+                acceptance
+            }
+            .environment(\.linksLead, true)
+        }
+        .task { await model.loadSurcharges() }
+        .onChange(of: model.surcharges, initial: true) { _, list in
+            if let list { draft.list(list) }
+        }
+        .offering(model, to: $draft)
+    }
+
+    private var action: String {
+        let total = DayWords.money(draft.totalCents)
+        if !draft.onlyLowers { return String(localized: "Accept \(total)") }
+        return draft.discountProblem == nil ? String(localized: "Lower to \(total)") : String(localized: "Lower the price")
+    }
+
+    // MARK: Services
+
+    private var services: some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            FieldTitle("Services")
+            if draft.isChoosing {
+                ServiceChoices(visit: model, draft: $draft)
+            } else {
                 EntryCard {
                     ForEach(Array(draft.services.enumerated()), id: \.element.id) { index, line in
                         if index > 0 { EntryDivider() }
-                        if line.isRange {
+                        if line.isRange, !draft.onlyLowers {
                             AmountStepper(
                                 title: line.service.name.text(in: .current),
                                 note: String(localized: "Quoted \(DayWords.money(line.service.fromCents)) to \(DayWords.money(line.service.toCents))"),
@@ -63,50 +100,30 @@ struct PriceSheet: View {
                                 raise: { draft.raise(line.id) }
                             )
                         } else {
-                            EntryRow(verbatim: line.service.name.text(in: .current), value: DayWords.money(line.cents))
+                            PriceLine(title: line.service.name.text(in: .current), cents: line.cents)
+                        }
+                    }
+                    if draft.onlyLowers {
+                        ForEach(draft.surcharges.filter(draft.includes)) { extra in
+                            EntryDivider()
+                            PriceLine(title: extra.name.text(in: .current), cents: extra.amountCents)
                         }
                     }
                 }
             }
-            extras
-            EntryCard {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Total")
-                    Spacer(minLength: Metrics.space16)
-                    Text(verbatim: DayWords.money(draft.totalCents))
-                        .monospacedDigit()
-                }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Palette.text.color)
-                .padding(.horizontal, Metrics.space16)
-                .padding(.vertical, Metrics.space12)
-                .frame(minHeight: Metrics.minimumTarget)
-                .accessibilityElement(children: .combine)
+            if needsOwner {
+                PartNote(String(localized: "This costs less than what was booked, so an owner has to accept it."))
             }
-            VStack(alignment: .leading, spacing: Metrics.space8) {
-                FieldTitle("Accepted by")
-                RowCard {
-                    ForEach(Array(draft.people.enumerated()), id: \.element.id) { index, person in
-                        if index > 0 { EntryDivider() }
-                        PickRow(title: person.name, isChosen: draft.acceptedBy == person) { draft.acceptedBy = person }
-                    }
+            if !draft.onlyLowers {
+                LinkButton(draft.isChoosing ? "Done choosing" : "Change the services") {
+                    if !draft.isChoosing { Task { await model.loadOffers() } }
+                    draft.isChoosing.toggle()
                 }
             }
-            VStack(alignment: .leading, spacing: Metrics.space8) {
-                FieldTitle("How they accepted")
-                RowCard {
-                    ForEach(Array(AcceptanceMethod.allCases.enumerated()), id: \.element) { index, method in
-                        if index > 0 { EntryDivider() }
-                        PickRow(title: method.name, isChosen: draft.method == method) { draft.method = method }
-                    }
-                }
-            }
-        }
-        .task { await model.loadSurcharges() }
-        .onChange(of: model.surcharges, initial: true) { _, list in
-            if let list { draft.surcharges = list }
         }
     }
+
+    // MARK: Extra charges
 
     @ViewBuilder private var extras: some View {
         if model.surcharges == nil {
@@ -145,10 +162,144 @@ struct PriceSheet: View {
         }
     }
 
+    // MARK: What an owner takes off
+
+    @ViewBuilder private var discount: some View {
+        if let discount = draft.discount {
+            VStack(alignment: .leading, spacing: Metrics.space8) {
+                FieldTitle("Discount")
+                Picker("Discount", selection: Binding(
+                    get: { discount.way },
+                    set: { way in
+                        // An amount in dollars says nothing in percent.
+                        guard way != discount.way else { return }
+                        draft.discount?.way = way
+                        draft.discount?.amount = ""
+                    }
+                )) {
+                    Text("Dollars").tag(PriceDraft.Discount.Way.dollars)
+                    Text("Percent").tag(PriceDraft.Discount.Way.percent)
+                }
+                .pickerStyle(.segmented)
+                EntryCard {
+                    AmountField(
+                        label: "Take off",
+                        text: Binding(get: { discount.amount }, set: { draft.discount?.amount = $0 }),
+                        prompt: "0",
+                        unit: discount.way == .percent ? "%" : "$",
+                        problem: draft.discountText
+                    )
+                }
+                EntryField(
+                    label: "Reason",
+                    prompt: "Why it costs less",
+                    text: Binding(get: { discount.reason }, set: { draft.discount?.reason = String($0.prefix(500)) })
+                )
+                .padding(.top, Metrics.space8)
+                if !draft.onlyLowers {
+                    LinkButton("Remove the discount") { draft.discount = nil }
+                }
+            }
+        } else {
+            LinkButton("Give a discount") { draft.discount = PriceDraft.Discount() }
+        }
+    }
+
+    // MARK: The total
+
+    private var total: some View {
+        EntryCard {
+            if draft.onlyLowers, let before = draft.beforeCents {
+                PriceLine(title: String(localized: "Price accepted"), cents: before)
+                EntryDivider()
+            }
+            if draft.discountCents > 0 {
+                PriceLine(title: String(localized: "Discount"), cents: -draft.discountCents)
+                EntryDivider()
+            }
+            PriceLine(
+                title: draft.onlyLowers ? String(localized: "New price") : String(localized: "Total"),
+                cents: draft.totalCents,
+                isTotal: true
+            )
+            if draft.giveBackCents > 0, draft.discountProblem == nil {
+                EntryDivider()
+                PriceLine(title: String(localized: "To give back"), cents: draft.giveBackCents)
+            }
+        }
+    }
+
+    @ViewBuilder private var acceptance: some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            FieldTitle("Accepted by")
+            RowCard {
+                ForEach(Array(draft.people.enumerated()), id: \.element.id) { index, person in
+                    if index > 0 { EntryDivider() }
+                    PickRow(title: person.name, isChosen: draft.acceptedBy == person) { draft.acceptedBy = person }
+                }
+            }
+        }
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            FieldTitle("How they accepted")
+            RowCard {
+                ForEach(Array(AcceptanceMethod.allCases.enumerated()), id: \.element) { index, method in
+                    if index > 0 { EntryDivider() }
+                    PickRow(title: method.name, isChosen: draft.method == method) { draft.method = method }
+                }
+            }
+        }
+    }
+
     private func save() {
         Task {
             if await model.accept(draft.accepted(in: .current)) == .overtaken { dismiss() }
         }
+    }
+}
+
+/// One line of a price: what it is for, and how much. The total stands out.
+struct PriceLine: View {
+    let title: String
+    let amount: String
+    var isTotal = false
+
+    init(title: String, amount: String, isTotal: Bool = false) {
+        self.title = title
+        self.amount = amount
+        self.isTotal = isTotal
+    }
+
+    init(title: String, cents: Int, isTotal: Bool = false) {
+        self.init(title: title, amount: cents < 0 ? "−" + DayWords.money(-cents) : DayWords.money(cents), isTotal: isTotal)
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                name
+                Spacer(minLength: 0)
+                value
+            }
+            VStack(alignment: .leading, spacing: Metrics.space4) {
+                name
+                value
+            }
+        }
+        .fontWeight(isTotal ? .semibold : nil)
+        .foregroundStyle(Palette.text.color)
+        .padding(.horizontal, Metrics.space16)
+        .padding(.vertical, Metrics.space12)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        Text(verbatim: title)
+            .foregroundStyle(isTotal ? Palette.text.color : Palette.secondaryText.color)
+    }
+
+    private var value: some View {
+        Text(verbatim: amount).monospacedDigit()
     }
 }
 
@@ -243,6 +394,45 @@ struct UndoCheckInSheet: View {
         guard let reason else { return }
         Task {
             if await model.undoCheckIn(reason: reason.text) == .overtaken { dismiss() }
+        }
+    }
+}
+
+/// Sends a ready pet back for more work. The reason stays in the visit's history.
+struct ReturnSheet: View {
+    let model: VisitModel
+    let zone: TimeZone
+    @State private var reason: ReturnReason?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let pet = model.visit?.petName ?? ""
+        let progress = model.progress(of: .returning, pet: pet, in: zone)
+        SheetPage(
+            title: String(localized: "Return \(pet) to grooming"),
+            text: String(localized: "Call the client if they already know \(pet) was ready."),
+            action: progress.notice == nil ? String(localized: "Return to grooming") : String(localized: "Try again"),
+            canAct: reason != nil,
+            saving: progress.saving,
+            notice: progress.notice,
+            onAct: save
+        ) {
+            VStack(alignment: .leading, spacing: Metrics.space8) {
+                FieldTitle("Reason")
+                RowCard {
+                    ForEach(Array(ReturnReason.allCases.enumerated()), id: \.element) { index, choice in
+                        if index > 0 { EntryDivider() }
+                        PickRow(title: choice.text, isChosen: reason == choice) { reason = choice }
+                    }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        guard let reason else { return }
+        Task {
+            if await model.returnToGrooming(reason: reason.text) == .overtaken { dismiss() }
         }
     }
 }
