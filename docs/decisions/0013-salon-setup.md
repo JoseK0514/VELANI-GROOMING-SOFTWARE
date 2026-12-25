@@ -56,8 +56,6 @@ just removed the only groomer.
 ## What it costs
 
 - One tap can be up to four requests, so the wait is longer than for one.
-- Hours, windows, shifts and assigned services carry no version on the server.
-  When two people save them at the same moment, the last one stays.
 - The iPhone sends an emptied field through a small step of its own, because
   the generated client leaves it out and the server then keeps the old value.
 

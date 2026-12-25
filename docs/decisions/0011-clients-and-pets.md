@@ -43,14 +43,3 @@ alerts, facts, groom card, photos, documents, notes and prices.
   the API's `FILES_ENDPOINT`. The bucket needs a CORS rule for the web app's
   address: methods GET and PUT, headers `content-type` and `if-none-match`.
   Without the variable, no file can be sent or seen on the web.
-
-## Not here yet
-
-- The server has no list of a client's signatures. The app shows the ones
-  made on the open page, and a visit says which are missing.
-- The server lists photos by visit only. A pet's page shows the photos of
-  its latest visit that has begun.
-- Opening a document is for owners and front desk, also when a groomer
-  filed it.
-- The search is accent-sensitive on the server: "Maria" does not find
-  "María".
