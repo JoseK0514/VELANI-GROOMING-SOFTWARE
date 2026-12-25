@@ -17,6 +17,8 @@ struct EntryPage<Content: View>: View {
     let notice: Notice?
     let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// On the shortest phones the logo gives way, so the button stays in sight over the keyboard.
+    @State private var isShort = false
 
     init(title: Text, text: Text, showsWordmark: Bool = true, welcomes: Session? = nil, notice: Notice? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -44,8 +46,8 @@ struct EntryPage<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space24) {
                 if showsWordmark {
-                    EntryLogo(welcomes: welcomes)
-                        .padding(.bottom, Metrics.space8)
+                    EntryLogo(welcomes: welcomes, isSmall: isShort)
+                        .padding(.bottom, isShort ? 0 : Metrics.space8)
                         .padding(.horizontal, Metrics.space4)
                 }
                 VStack(alignment: .leading, spacing: Metrics.space8) {
@@ -65,14 +67,19 @@ struct EntryPage<Content: View>: View {
             }
             .frame(maxWidth: 520, alignment: .leading)
             .padding(.horizontal, 20)
-            .padding(.top, showsWordmark ? Metrics.space24 : Metrics.space8)
+            .padding(.top, showsWordmark && !isShort ? Metrics.space24 : Metrics.space8)
             .padding(.bottom, Metrics.space24)
             .frame(maxWidth: .infinity)
         }
         .tellsRoom()
         .scrollDismissesKeyboard(.interactively)
         // Behind the keyboard too, whose rounded corners let the page show.
-        .background { Surfaces.brand.screen.color.ignoresSafeArea() }
+        .background {
+            Surfaces.brand.screen.color
+                // The height of the phone. It stays the same when the keyboard opens.
+                .onGeometryChange(for: Bool.self) { $0.size.height < 700 } action: { isShort = $0 }
+                .ignoresSafeArea()
+        }
         // With the keyboard up the page scrolls. This keeps its text from
         // passing behind the clock and the battery.
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -88,14 +95,15 @@ struct EntryPage<Content: View>: View {
 /// in, Velo trots onto the name, once for each person.
 struct EntryLogo: View {
     let welcomes: Session?
+    var isSmall = false
 
     var body: some View {
         if let welcomes, let person = welcomes.person {
             PlayedOnce(.welcome, whose: person.id, in: welcomes.defaults) { plays in
-                Wordmark(arrives: plays)
+                Wordmark(arrives: plays, isSmall: isSmall)
             }
         } else {
-            Wordmark()
+            Wordmark(isSmall: isSmall)
         }
     }
 }

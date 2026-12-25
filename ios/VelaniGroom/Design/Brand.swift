@@ -74,13 +74,15 @@ struct BrandPicture: View {
 /// `arrives`, Velo trots onto the name, which is there from the start.
 struct Wordmark: View {
     var arrives = false
+    /// For the shortest phones.
+    var isSmall = false
     /// Holds one instant, in seconds. For pictures.
     var at: Double?
     /// It grows with the text, until it would crowd the smallest phone.
     @ScaledMetric(relativeTo: .headline) private var scaled = 144.0
 
     var body: some View {
-        let width = min(scaled, 172)
+        let width = min(scaled, 172) * (isSmall ? 0.56 : 1)
         let split = Brand.nameTop / Brand.logo.file.height
         ZStack {
             if arrives || at != nil {
