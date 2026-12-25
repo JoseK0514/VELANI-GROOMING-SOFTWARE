@@ -21,6 +21,7 @@ import {
   petSizeSchema,
   priceLineKindSchema,
   serviceOutcomeSchema,
+  paymentTextSchema,
   shortTextSchema,
   speciesSchema,
   versionSchema,
@@ -50,7 +51,10 @@ export const balanceSchema = z
       description: "Tips recorded, less the ones reversed. Never counted toward the charge.",
     }),
     refundedCents: centsSchema,
-    dueCents: centsSchema.openapi({ description: "What is still to pay. Never below zero." }),
+    dueCents: centsSchema.openapi({ 
+      description:
+        "What is still to pay. Never below zero. A refund does not add to it, unless the money went back before the price in force was accepted.",
+    }),
     paymentStatus: paymentStatusSchema,
   })
   .openapi("Balance");
@@ -79,8 +83,9 @@ export const recordPaymentBodySchema = z
     kind: paymentKindSchema,
     amountCents: z.int().min(1).max(2_000_000_000).openapi({ description: "Always more than zero, for every kind." }),
     method: paymentMethodSchema,
-    reference: shortTextSchema.optional().openapi({
-      description: "The reference the payer or the bank gave, if any. Never a card number.",
+    reference: paymentTextSchema.optional().openapi({
+      description:
+        "The reference the payer or the bank gave, if any. Never a card number: 13 or more digits in a row are refused, with or without spaces, dots or dashes between them.",
     }),
     tipForId: idSchema.optional().openapi({
       description: "For a tip, and only for a tip: the staff member it belongs to.",
@@ -89,7 +94,7 @@ export const recordPaymentBodySchema = z
       description:
         "The entry a refund or a reversal answers, on the same appointment. Required for a reversal. Not allowed for any other kind.",
     }),
-    note: shortTextSchema.optional(),
+    note: paymentTextSchema.optional().openapi({ description: "Never a card number, as in `reference`." }),
     receivedAt: instantSchema.openapi({
       description: "When the money changed hands. Never stored later than the moment the server received it.",
     }),

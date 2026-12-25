@@ -44,19 +44,34 @@ const assignedTo = (memberId: string) =>
 
 // ── Money ───────────────────────────────────────────────────────────────────
 
+/** The price in force: what the customer accepted last, and when that was recorded. */
+export interface Accepted {
+  totalCents: number;
+  recordedAt: Date;
+}
+
 /**
  * Where an appointment stands on money. A reversal takes its amount back
  * from the entry it answers; a refund is money returned to the customer.
+ *
+ * A refund does not make the customer owe again. Only money returned before
+ * the price in force was accepted, such as a deposit given back, still has to
+ * be paid: that price was agreed on afterwards.
  */
-export function balanceOf(chargeCents: number, entries: PaymentRecord[]): Balance {
-  const kinds = new Map(entries.map((entry) => [entry.id, entry.kind]));
-  let [paid, tips, refunded] = [0, 0, 0];
+export function balanceOf(accepted: Accepted | undefined, entries: PaymentRecord[]): Balance {
+  const chargeCents = accepted?.totalCents ?? 0;
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  let [paid, tips, refunded, returnedBefore] = [0, 0, 0, 0];
   for (const entry of entries) {
-    const kind = entry.kind === "reversal" ? kinds.get(entry.answersId ?? "") : entry.kind;
+    const counted = entry.kind === "reversal" ? byId.get(entry.answersId ?? "") : entry;
+    const kind = counted?.kind;
     const amount = entry.kind === "reversal" ? -entry.amountCents : entry.amountCents;
     if (kind === "payment" || kind === "deposit") paid += amount;
     else if (kind === "tip") tips += amount;
-    else if (kind === "refund") refunded += amount;
+    else if (kind === "refund") {
+      refunded += amount;
+      if (accepted && counted!.recordedAt < accepted.recordedAt) returnedBefore += amount;
+    }
   }
   [paid, tips, refunded] = [Math.max(0, paid), Math.max(0, tips), Math.max(0, refunded)];
   const kept = Math.max(0, paid - refunded);
@@ -65,7 +80,7 @@ export function balanceOf(chargeCents: number, entries: PaymentRecord[]): Balanc
     paidCents: paid,
     tipCents: tips,
     refundedCents: refunded,
-    dueCents: Math.max(0, chargeCents - kept),
+    dueCents: Math.max(0, chargeCents - Math.max(0, paid - returnedBefore)),
     paymentStatus:
       refunded > 0
         ? kept === 0
@@ -212,7 +227,7 @@ function shownRow(record: AppointmentRecord, caller: Caller, all: Related): Appo
   const name = (id: string) => ({ id, name: all.staff.find((member) => member.id === id)!.name });
   const acceptances = all.acceptances.filter((acceptance) => acceptance.appointmentId === record.id);
   const balance = balanceOf(
-    acceptances.at(-1)?.totalCents ?? 0,
+    acceptances.at(-1),
     all.payments.filter((payment) => payment.appointmentId === record.id),
   );
   return {
@@ -534,7 +549,7 @@ export async function shownAppointment(
     notes: notes.map(shownNote),
     photos: photos.map(shownPhoto),
     payments: all.payments.map(shownPayment),
-    balance: balanceOf(all.acceptances.at(-1)?.totalCents ?? 0, all.payments),
+    balance: balanceOf(all.acceptances.at(-1), all.payments),
     requirements,
   };
 }

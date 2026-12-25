@@ -23,6 +23,9 @@ The owner chose these:
 - **Any staff member can undo a wrong entry. Only the owner records a
   refund.** Nothing is erased: an undone entry stays on the visit with who
   undid it and when.
+- **A client never owes a refund again.** Money given back lowers what the
+  visit earned. The one exception is money returned before the price was
+  accepted, such as a deposit: the price agreed on later is owed in full.
 - **The ways to pay are cash, ATH Móvil, card, bank transfer, check and
   other.** The app writes down what was paid. It never charges anyone and
   never keeps a card number.
@@ -48,7 +51,8 @@ The app decides these:
 - **A payment cannot be more than what is owed.** Anything extra is a tip or
   change.
 - **A reference with 13 or more digits in a row is refused,** with spaces,
-  dots or dashes between them or not. That is the shortest card number.
+  dots or dashes between them or not. That is the shortest card number. The
+  two apps and the server refuse it, in the note as well.
 - **A payment with a refund on it cannot be undone.** The owner undoes the
   refund first, as the server requires.
 - **The confirmation appears only after the server answers,** where the
@@ -69,10 +73,8 @@ app makes the amount impossible to miss and lets staff decide.
 - A pickup with a payment and a tip makes four requests. On a slow
   connection the person watches the button name each part.
 - A salon that wants to record more than is owed has to put it in the tip.
-- After a refund the server counts the returned money as owed again, so the
-  visit shows a balance. The refund screen says this before saving.
-- The server does not check references for card numbers. Only the two apps
-  refuse them.
+- Money returned to pay another way has to be undone and recorded again. A
+  refund would leave the visit paid for less. The refund's (i) says so.
 
 ## How it is checked
 

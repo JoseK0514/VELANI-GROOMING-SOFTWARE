@@ -48,7 +48,7 @@ struct PaymentDraft: Equatable, Sendable {
     let petName: String
     let chargeCents: Int
     let dueCents: Int
-    /// The payments, deposits and refunds that count, as they stood when the screen opened.
+    /// What the amount owed is made of, as it stood when the screen opened. A refund is in it only when that money is owed again.
     let counted: [MoneyEntry]
     let takers: [Person]
     let staff: [StaffMember]
@@ -58,7 +58,8 @@ struct PaymentDraft: Equatable, Sendable {
         petName = detail.visit.petName
         dueCents = detail.visit.dueCents
         chargeCents = detail.money?.balance.chargeCents ?? detail.acceptedTotalCents ?? detail.visit.dueCents
-        counted = (detail.money?.standing ?? []).filter { $0.kind != .tip }
+        let owesRefund = dueCents > max(0, chargeCents - (detail.money?.balance.paidCents ?? 0))
+        counted = (detail.money?.standing ?? []).filter { $0.kind != .tip && ($0.kind != .refund || owesRefund) }
         amount = MoneyText.amount(detail.visit.dueCents)
         takers = detail.contacts.filter(\.mayPickUp).map { Person(id: $0.id, name: $0.name) }
         if takers.isEmpty { taker = .someoneElse }

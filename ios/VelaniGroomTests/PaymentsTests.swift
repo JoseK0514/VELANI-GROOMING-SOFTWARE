@@ -586,8 +586,8 @@ struct CorrectionTests {
         #expect(await s.model.giveRefund() == .saved)
         #expect(s.entries == ["payment 5500", "refund 1500"])
         #expect(s.model.money.refundable(entry) == 4000)
-        // The server counts returned money as owed again.
-        #expect(s.visit.visit?.dueCents == 1500)
+        // Money that went back is not owed again.
+        #expect(s.visit.visit?.dueCents == 0)
     }
 
     @Test("A refund is undone before the payment it came from, and only by the owner")

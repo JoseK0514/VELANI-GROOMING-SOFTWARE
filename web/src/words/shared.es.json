@@ -735,6 +735,7 @@
   "The app sends no email. Ask %@ to sign in and accept.": "La app no envía un correo. Pídale a %@ que inicie sesión y acepte.",
   "The calendar uses these to plan the day.": "El calendario los usa para planificar el día.",
   "The camera is off for VELANI": "La cámara está desactivada para VELANI",
+  "The client does not owe this money again. If the payment itself was a mistake, undo it instead.": "El cliente no vuelve a deber este dinero. Si el pago fue un error, anúlelo en vez de reembolsarlo.",
   "The client reads it in": "El cliente lo lee en",
   "The connection dropped. Trying again cannot save it twice.": "Se perdió la conexión. Intentar de nuevo no lo guarda dos veces.",
   "The connection was lost. The file is still here, so try again.": "Se perdió la conexión. El archivo sigue aquí, así que intente de nuevo.",

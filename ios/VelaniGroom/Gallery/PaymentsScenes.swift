@@ -93,7 +93,7 @@ enum PaymentsScenes {
         all["paymentsRefundSaving"] = { refund("55.00") { $0.working = .refund } }
         all["paymentsRefundDone"] = {
             scene(bella(refunded, pedro)) {
-                $0.done = confirmed([.refund(NewEntry(kind: .refund, cents: 1500, method: .cash))], ["scene-money-refund"], due: 1500)
+                $0.done = confirmed([.refund(NewEntry(kind: .refund, cents: 1500, method: .cash))], ["scene-money-refund"], due: 0)
             }
         }
         all["paymentsLongNames"] = { scene(longVisit) }

@@ -1202,12 +1202,14 @@ describe("recording money", () => {
     await field(await pay(id, money("refund", 500, { answersId: tip.payment.id })), "answersId");
     await field(await pay(id, money("refund", 2001, { answersId: deposit.payment.id })), "amountCents");
     const part = await paid(id, money("refund", 1500, { answersId: deposit.payment.id, note: "Did not do the nails" }));
-    expect(part.balance).toMatchObject({ paidCents: 4500, refundedCents: 1500, dueCents: 1500, paymentStatus: "partially_refunded" });
+    expect(part.balance).toMatchObject({ paidCents: 4500, refundedCents: 1500, dueCents: 0, paymentStatus: "partially_refunded" });
     // What is left of the deposit is $5, and what is left on the books is $30.
     await field(await pay(id, money("refund", 501, { answersId: deposit.payment.id })), "amountCents");
     await field(await pay(id, money("refund", 3001)), "amountCents");
     const all = await paid(id, money("refund", 3000));
-    expect(all.balance).toMatchObject({ refundedCents: 4500, paymentStatus: "refunded" });
+    expect(all.balance).toMatchObject({ refundedCents: 4500, dueCents: 0, paymentStatus: "refunded" });
+    // The list says the same as the visit.
+    expect((await read(id)).dueCents).toBe(0);
     expect(await audits(id)).toContain("refund_recorded");
 
     // Taking a refund back is the owner's call too. Then the money can be returned again.
@@ -1217,6 +1219,35 @@ describe("recording money", () => {
     // A payment that was reversed has nothing left to return.
     await paid(id, money("reversal", 2500, { answersId: rest.payment.id }));
     await field(await pay(id, money("refund", 100, { answersId: rest.payment.id })), "answersId");
+  });
+
+  it("does not make a customer owe again what was returned", async () => {
+    const { id } = await visit("ready");
+    const half = await paid(id, money("payment", 3000));
+    // $15 is still to pay, and stays $15 when $10 goes back.
+    const refund = await paid(id, money("refund", 1000, { answersId: half.payment.id }));
+    expect(refund.balance).toMatchObject({ paidCents: 3000, refundedCents: 1000, dueCents: 1500 });
+    const undone = await paid(id, money("reversal", 1000, { answersId: refund.payment.id }));
+    expect(undone.balance).toMatchObject({ refundedCents: 0, dueCents: 1500 });
+  });
+
+  it("charges the whole price after a deposit was returned before it was accepted", async () => {
+    const { id } = await visit("checked_in");
+    const deposit = await paid(id, money("deposit", 2000));
+    await paid(id, money("refund", 2000, { answersId: deposit.payment.id }));
+    expect((await accept(id)).status).toBe(201);
+    const { balance } = await read(id);
+    expect(balance.chargeCents).toBeGreaterThan(0);
+    expect(balance).toMatchObject({ paidCents: 2000, refundedCents: 2000, dueCents: balance.chargeCents });
+  });
+
+  it("refuses a card number beside a payment", async () => {
+    const { id } = await visit("ready");
+    for (const text of ["4111111111111111", "4111 1111 1111 1111", "card 4111-1111-1111-1"]) {
+      await field(await pay(id, money("payment", 100, { reference: text })), "reference");
+      await field(await pay(id, money("payment", 100, { note: text })), "note");
+    }
+    expect((await paid(id, money("payment", 100, { reference: "123456789012", note: "Card ending 1111" }))).payment.reference).toBe("123456789012");
   });
 
   it("does not take a payment off the books while money returned from it is on them", async () => {
