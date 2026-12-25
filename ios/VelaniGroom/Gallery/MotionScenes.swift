@@ -61,6 +61,8 @@ enum MotionScenes {
             // Five beside each other fit at one size only. The lines below grow with the text.
             .dynamicTypeSize(.large)
             MotionInstant { SavingLine(working: "Checking in Coco", done: "Coco is checked in", isDone: false) }
+            // With nothing to say at the end, the paw keeps its place beside the words.
+            MotionInstant { SavingLine(working: "Moving the visit", done: "", isDone: false) }
             MotionInstant(at: 0.36) {
                 SavingLine(
                     working: "Registrando la llegada de Maximiliano Fernando de la Vega",

@@ -17,7 +17,9 @@ import { AmountStepper, Ask, Card, Fact, Field, LinkButton, Paw, PrimaryButton, 
 /** What went wrong. It comes into view, also when the largest text or the keyboard had it out of sight. */
 function EntryNote({ notice }: { notice: Notice }) {
   const place = useRef<HTMLDivElement>(null);
-  useEffect(() => place.current?.scrollIntoView({ block: "nearest" }), [notice.head, notice.detail]);
+  useEffect(() => {
+    place.current?.scrollIntoView({ block: "nearest" });
+  }, [notice.head, notice.detail]);
   return (
     <div ref={place}>
       <StatusNote kind="failed" notice={notice} />
