@@ -216,7 +216,14 @@ function DayList({
             ))}
           </select>
         ) : null}
-        {places ? <p className={`places-line numbers ${places.tone}`}>{places.text}</p> : null}
+        {places ? (
+          <p className={`places-line numbers ${places.tone}`}>{places.text}</p>
+        ) : model.failure ? null : (
+          // Holds the line's place, so nothing under it moves when the day arrives.
+          <p className="places-line" aria-hidden="true">
+            {"\u00a0"}
+          </p>
+        )}
         {action}
       </header>
       {children}

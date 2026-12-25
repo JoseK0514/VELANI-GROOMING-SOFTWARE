@@ -56,7 +56,7 @@ struct TodayView: View {
             // A row travels in front of the person: only while the list is on the screen,
             // and not before they have seen where it was.
             .task(id: reduceMotion) {
-                try? await Task.sleep(for: .seconds(0.35))
+                try? await Task.sleep(for: .seconds(0.5))
                 guard !Task.isCancelled else { return }
                 model.uncover { [reduceMotion] change in Motion.moveRows(reduceMotion: reduceMotion, change) }
             }
@@ -114,6 +114,12 @@ struct TodayView: View {
             if let day = model.shown {
                 places(day.occupancy)
                     .padding(.top, Metrics.space4)
+            } else if model.failure == nil {
+                // Holds the line's place, so nothing under it moves when the day arrives.
+                Text(verbatim: " ")
+                    .font(.subheadline)
+                    .padding(.top, Metrics.space4)
+                    .accessibilityHidden(true)
             }
             if let location = model.location {
                 WalkInButton(session: session, salon: model.salon, locationId: location.id) { visit in
@@ -322,7 +328,12 @@ struct TodayView: View {
                 }
             }
         }
-        .transition(.arriving)
+        // The words wait until the rows are in their place, so they are not read through a title that leaves.
+        .transition(.asymmetric(
+            insertion: AnyTransition(ArrivingTransition())
+                .animation(reduceMotion ? Motion.fade.animation : Motion.noticeIn.animation.delay(Motion.row.seconds)),
+            removal: .opacity
+        ))
     }
 
     @ViewBuilder

@@ -21,7 +21,7 @@ enum MotionScenes {
         // For the videos: sign-in, and two seconds later the first page.
         "motionFirstSignIn": { AnyView(MotionFirstSignIn()) },
         // For the videos: the moments in the screens they live in.
-        "motionTodayReady": { AnyView(MotionToday(day: SampleDay.busyDay, next: SampleDay.tobyIsReady)) },
+        "motionTodayReady": { AnyView(MotionToday(day: SampleDay.quietDay, next: SampleDay.quietDayTobyIsReady)) },
         "motionTodayReturn": { AnyView(MotionTodayReturn()) },
         "motionTodayLastLeaves": { AnyView(MotionToday(day: SampleDay.lastPet, next: SampleDay.allGone)) },
         "motionTodayEmpty": { AnyView(MotionToday(day: SampleDay.emptyDay)) },
@@ -317,7 +317,7 @@ private struct MotionTodayReturn: View {
     @State private var model: TodayModel
 
     init() {
-        let salon = SampleDay.salon()
+        let salon = SampleDay.salon(day: SampleDay.quietDay)
         let session = MotionScenes.newPerson(salons: [DebugScene.sampleSalon], salon: salon)
         self.salon = salon
         _session = State(initialValue: session)
@@ -333,7 +333,7 @@ private struct MotionTodayReturn: View {
         TodayView(session: session, model: model, opening: .visit(SampleDay.toby.id), returnsAfter: .seconds(4))
             .task {
                 try? await Task.sleep(for: .seconds(2.5))
-                salon.set(SampleDay.tobyIsReady)
+                salon.set(SampleDay.quietDayTobyIsReady)
                 model.took(SampleDay.readyToby)
             }
     }

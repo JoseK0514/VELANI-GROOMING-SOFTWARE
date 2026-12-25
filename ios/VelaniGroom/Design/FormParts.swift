@@ -167,16 +167,10 @@ struct ActionBar: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var isBusy: Bool { working != nil || saving?.isDone == false }
+    /// Whether the next step shows under what was saved. It waits for the check to close.
+    @State private var isOpen = true
 
-    private var change: Animation? {
-        switch saving?.isDone {
-        case true?: (reduceMotion ? Motion.fade : Motion.swap).animation.delay(Motion.Length.pawCheck)
-        // The work takes the button's place at once.
-        case false?: nil
-        case nil: Motion.noticeOut.animation
-        }
-    }
+    private var isBusy: Bool { working != nil || saving?.isDone == false }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
@@ -192,13 +186,13 @@ struct ActionBar: View {
             } else if let working {
                 WorkingLine(verbatim: working)
             }
-            if let title, !isBusy {
+            if let title, !isBusy, isOpen || saving == nil {
                 Button(action: action) {
                     Text(verbatim: title)
                 }
                 .buttonStyle(.primary)
                 .disabled(!isEnabled)
-                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                .transition(.asymmetric(insertion: .opacity.animation((reduceMotion ? Motion.fade : Motion.swap).animation), removal: .identity))
             }
         }
         .frame(maxWidth: 640)
@@ -211,9 +205,24 @@ struct ActionBar: View {
         .overlay(alignment: .top) {
             Palette.separator.color.frame(height: 1 / displayScale)
         }
-        // The next step opens under what was saved, once the check has closed. The button
-        // stays where it is and the line above it steps up. Later the line folds away.
-        .animation(change, value: saving?.isDone)
+        // The line folds away. Work takes the button's place at once.
+        .animation(saving == nil ? Motion.noticeOut.animation : nil, value: saving == nil)
+        // The next step opens under what was saved. The button comes where the last one was,
+        // and the line and the edge of the bar step up together.
+        .task(id: saving?.isDone) {
+            guard saving?.isDone == true else {
+                isOpen = saving == nil
+                return
+            }
+            guard !isOpen else { return }
+            if reduceMotion {
+                isOpen = true
+            } else {
+                try? await Task.sleep(for: .seconds(Motion.Length.pawCheck))
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.swap.animation) { isOpen = true }
+            }
+        }
         .announces(isBusy ? nil : notice)
     }
 }

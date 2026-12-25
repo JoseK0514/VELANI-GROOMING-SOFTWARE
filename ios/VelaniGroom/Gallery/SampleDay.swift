@@ -129,9 +129,15 @@ enum SampleDay {
         attention: []
     )
 
-    /// The busy morning a moment later: Toby is ready.
-    static let tobyIsReady: SalonDay = {
-        var day = busyDay
+    /// A quiet moment, short enough to see a row go from one group to the other above the tab bar.
+    static let quietDay = SalonDay(
+        serviceDate: "",
+        visits: [toby, bella, luna, simba],
+        occupancy: Occupancy(holdingPlaces: 8, occupiedPlaces: 3),
+        attention: []
+    )
+    static let quietDayTobyIsReady: SalonDay = {
+        var day = quietDay
         day.visits = day.visits.map { $0.id == toby.id ? readyToby : $0 }
         return day
     }()
