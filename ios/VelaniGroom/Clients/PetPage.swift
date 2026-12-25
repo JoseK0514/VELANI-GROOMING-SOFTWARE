@@ -74,6 +74,8 @@ struct PetPage: View {
             } else if let failure = model.failure {
                 ClientsUnread(failure: failure, again: model.load)
             } else {
+                ClientsHead(title: " ", lines: [" "])
+                    .accessibilityHidden(true)
                 ClientsHeldRows(count: 1, label: "Getting the pet")
                 ClientsHeldRows(count: 2, label: "Getting the pet")
                     .accessibilityHidden(true)
@@ -379,23 +381,26 @@ private struct AlertRow: View {
         let note = alert.note(for: .current)
         // An alert of its own kind is named by what the salon wrote.
         let isOwn = alert.code == .other && note != nil
-        HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
-            Image(systemName: "exclamationmark.triangle")
-                .fontWeight(.medium)
-                .foregroundStyle(Palette.caution.color)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: isOwn ? note?.main ?? alert.code.name : alert.code.name)
-                    .font(.headline)
-                    .foregroundStyle(Palette.text.color)
-                if !isOwn, let note {
-                    Text(verbatim: note.main)
-                        .font(.body)
+        ClientsBeside {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
+                Image(systemName: "exclamationmark.triangle")
+                    .fontWeight(.medium)
+                    .foregroundStyle(Palette.caution.color)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: isOwn ? note?.main ?? alert.code.name : alert.code.name)
+                        .font(.headline)
                         .foregroundStyle(Palette.text.color)
+                    if !isOwn, let note {
+                        Text(verbatim: note.main)
+                            .font(.body)
+                            .foregroundStyle(Palette.text.color)
+                    }
+                    if let original = note?.original { AsWritten(text: original) }
                 }
-                if let original = note?.original { AsWritten(text: original) }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, Metrics.space8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             if let onRemove {

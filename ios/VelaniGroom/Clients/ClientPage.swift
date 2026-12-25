@@ -294,17 +294,18 @@ private struct ClientContactRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
+            ClientsBeside {
                 ClientsLines(title: contact.name, lines: [
                     .init(text: ClientWords.roles(contact)),
                     .init(text: "\(ClientWords.channel(contact.channel)), \(contact.language.name)"),
                 ])
+                .padding(.top, Metrics.space8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 if let onEdit {
                     Button("Edit", action: onEdit)
                         .tint(Palette.accentText.color)
-                        .frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget)
+                        .frame(minHeight: Metrics.minimumTarget)
                         .accessibilityLabel(Text("Edit \(contact.name)"))
                 }
             }
@@ -351,6 +352,7 @@ private struct ClientContactRow: View {
                 label()
                     .font(.body)
                     .multilineTextAlignment(.leading)
+                    .padding(.vertical, Metrics.space8)
                     .frame(minHeight: Metrics.minimumTarget)
                     .contentShape(Rectangle())
             }

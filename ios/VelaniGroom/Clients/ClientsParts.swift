@@ -296,8 +296,11 @@ struct ClientsSheet<Content: View>: View {
                 }
             }
             if let extra {
+                // It keeps its place while the confirmation shows, so the button above does not move.
                 LinkButton(extra.title, isDestructive: extra.isDestructive, action: extra.action)
                     .disabled(isBusy)
+                    .opacity(done == nil ? 1 : 0)
+                    .accessibilityHidden(done != nil)
             }
         }
         .frame(maxWidth: 640)
@@ -351,6 +354,10 @@ struct ClientsField: View {
     var onLeave: () -> Void = {}
 
     @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The largest text wraps, so a name or a phone is read whole.
+    private var axis: Axis { typeSize.isAccessibilitySize ? .vertical : .horizontal }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
@@ -375,7 +382,13 @@ struct ClientsField: View {
         }
         .animation(.easeOut(duration: 0.2), value: problem)
         .onChange(of: text) { _, new in
-            if new.count > maxLength { text = String(new.prefix(maxLength)) }
+            // A field that wraps takes Return as a new line, and only a note has lines.
+            if kind != .lines, new.contains(where: \.isNewline) {
+                text = new.filter { !$0.isNewline }
+                isFocused = false
+            } else if new.count > maxLength {
+                text = String(new.prefix(maxLength))
+            }
         }
         .onChange(of: isFocused) { _, isFocused in
             if !isFocused { onLeave() }
@@ -390,20 +403,20 @@ struct ClientsField: View {
     @ViewBuilder private var field: some View {
         switch kind {
         case .name:
-            TextField(label, text: $text, prompt: hint)
+            TextField(label, text: $text, prompt: hint, axis: axis)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
         case .text:
-            TextField(label, text: $text, prompt: hint)
+            TextField(label, text: $text, prompt: hint, axis: axis)
         case .lines:
             TextField(label, text: $text, prompt: hint, axis: .vertical)
                 .lineLimit(3...8)
         case .phone:
-            TextField(label, text: $text, prompt: hint)
+            TextField(label, text: $text, prompt: hint, axis: axis)
                 .keyboardType(.phonePad)
                 .monospacedDigit()
         case .email:
-            TextField(label, text: $text, prompt: hint)
+            TextField(label, text: $text, prompt: hint, axis: axis)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -593,6 +606,20 @@ struct ClientsLink: View {
                 .contentShape(Rectangle())
         }
         .tint(Palette.accentText.color)
+    }
+}
+
+/// A row's words with its button beside them, or under them when the text is at its largest.
+struct ClientsBeside<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Metrics.space12))
+        layout { content }
     }
 }
 

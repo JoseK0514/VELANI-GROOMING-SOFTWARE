@@ -326,7 +326,7 @@ struct ReviewDocumentSheet: View {
             canAct: !isRefusing || Written.filled(reason) != nil,
             progress: model.sender.progress(.reviewing),
             done: done,
-            extra: done != nil ? nil : ClientsExtra(title: isRefusing ? "Back to accepting it" : "Something is wrong with it") {
+            extra: ClientsExtra(title: isRefusing ? "Back to accepting it" : "Something is wrong with it") {
                 isRefusing.toggle()
             },
             onAct: save

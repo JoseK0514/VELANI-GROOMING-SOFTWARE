@@ -671,11 +671,9 @@ function ReviewSheet({ model, document, done: given, onClose }: SheetProps & { d
       {...progressOf(model.sender, "reviewing")}
       done={done}
       extra={
-        done ? undefined : (
-          <LinkButton className="under-button" disabled={model.sender.working !== undefined} onClick={() => setRefusing(!refusing)}>
-            {refusing ? t("Back to accepting it") : t("Something is wrong with it")}
-          </LinkButton>
-        )
+        <LinkButton className="under-button" disabled={model.sender.working !== undefined || done !== undefined} onClick={() => setRefusing(!refusing)}>
+          {refusing ? t("Back to accepting it") : t("Something is wrong with it")}
+        </LinkButton>
       }
       onAct={() => void save()}
       onClose={onClose}

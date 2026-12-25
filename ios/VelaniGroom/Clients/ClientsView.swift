@@ -228,6 +228,7 @@ private struct ClientListView: View {
                     if isOffice {
                         Button("Add a client", action: onNew)
                             .buttonStyle(.primary)
+                            .padding(.top, Metrics.space12)
                     }
                 }
             } else {

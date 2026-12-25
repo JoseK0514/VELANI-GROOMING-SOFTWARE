@@ -101,7 +101,7 @@ struct ClientContactSheet: View {
     }
 
     private var remove: ClientsExtra? {
-        guard let contact, !contact.isPrimary, done == nil else { return nil }
+        guard let contact, !contact.isPrimary else { return nil }
         return ClientsExtra(title: "Remove the contact", isDestructive: true) { onRemove(contact) }
     }
 

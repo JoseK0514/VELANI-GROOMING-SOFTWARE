@@ -433,8 +433,8 @@ function ContactSheet({ model, contact, done: given, onRemove, onClose }: SheetP
       onAct={() => void save()}
       onClose={onClose}
       extra={
-        contact && !contact.isPrimary && !done ? (
-          <LinkButton destructive className="under-button" disabled={model.sender.working !== undefined} onClick={() => onRemove(contact)}>
+        contact && !contact.isPrimary ? (
+          <LinkButton destructive className="under-button" disabled={model.sender.working !== undefined || done !== undefined} onClick={() => onRemove(contact)}>
             {t("Remove the contact")}
           </LinkButton>
         ) : undefined

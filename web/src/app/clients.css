@@ -483,6 +483,10 @@
 .under-button {
   align-self: center;
 }
+/* It keeps its place while the confirmation shows, so the button above does not move. */
+.step-button.done ~ .under-button {
+  visibility: hidden;
+}
 
 /* The button keeps its box from the press to the confirmation. */
 
