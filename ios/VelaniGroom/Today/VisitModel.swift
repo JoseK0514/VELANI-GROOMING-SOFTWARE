@@ -43,6 +43,8 @@ final class VisitModel {
     private(set) var failure: APIFailure?
     private(set) var isLoading = false
     private(set) var working: Work?
+    /// What the server just confirmed, for as long as the screen says so.
+    private(set) var done: Work?
     private(set) var trouble: Trouble?
     /// The salon's extra charges. Nil until they are read.
     private(set) var surcharges: [Surcharge]?
@@ -77,6 +79,7 @@ final class VisitModel {
         detail: VisitDetail? = nil,
         failure: APIFailure? = nil,
         working: Work? = nil,
+        done: Work? = nil,
         trouble: Trouble? = nil,
         surcharges: [Surcharge]? = nil,
         payments: PaymentsModel.Start = PaymentsModel.Start(),
@@ -90,6 +93,7 @@ final class VisitModel {
         self.detail = detail
         self.failure = failure
         self.working = working
+        self.done = done
         self.trouble = trouble
         self.surcharges = surcharges
         self.now = now
@@ -161,12 +165,18 @@ final class VisitModel {
         trouble = nil
     }
 
+    /// The confirmation has been read.
+    func settle() {
+        done = nil
+    }
+
     private func send(_ step: Step, as work: Work) async -> Outcome {
         // A second tap while the first is on its way does nothing.
         guard working == nil else { return .notSaved }
         // The same step after a failure is the same try. Anything else is a new one.
         let attempt = unsent.flatMap { $0.step == step ? $0.attempt : nil } ?? Attempt(at: now())
         working = work
+        done = nil
         trouble = nil
         defer { working = nil }
         do {
@@ -187,6 +197,7 @@ final class VisitModel {
                 await load()
             }
             saves += 1
+            done = work
             return .saved
         } catch {
             switch error {

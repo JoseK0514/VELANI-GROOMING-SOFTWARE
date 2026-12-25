@@ -147,6 +147,7 @@ export class ScriptedSalon implements SalonAPI {
   private readonly allSurcharges: Surcharge[];
   private readonly days = new Map<string, SalonDay>();
   private anyDay: SalonDay | undefined;
+  private nextDays: SalonDay[] = [];
   private readonly details = new Map<string, VisitDetail>();
   private readonly failures = new Map<SalonCall, Failure>();
   private readonly applied = new Set<string>();
@@ -198,6 +199,11 @@ export class ScriptedSalon implements SalonAPI {
     else this.anyDay = day;
   }
 
+  /** The next answers to the day, in order, before the usual one. */
+  answerNext(...days: SalonDay[]): void {
+    this.nextDays = days;
+  }
+
   /** Keeps every answer back until the returned function is called. A scene uses it to stay in a waiting state. */
   hold(): () => void {
     let release = () => {};
@@ -229,7 +235,7 @@ export class ScriptedSalon implements SalonAPI {
   day(serviceDate: string, locationId: string): Promise<SalonDay> {
     return this.run("day", () => {
       this.askedDays.push(`${locationId}/${serviceDate}`);
-      const day = this.days.get(locationId) ?? this.anyDay;
+      const day = this.nextDays.shift() ?? this.days.get(locationId) ?? this.anyDay;
       if (!day) return undefined;
       // A visit that was moved here shows as moved in the day too, as it would at a real salon.
       const visits = day.visits.map((visit) => (this.moved.has(visit.id) ? (this.details.get(visit.id)?.visit ?? visit) : visit));

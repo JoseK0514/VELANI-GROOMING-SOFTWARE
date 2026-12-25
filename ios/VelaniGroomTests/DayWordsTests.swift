@@ -70,12 +70,12 @@ struct DayWordsTests {
         #expect(Fixture.visit("a", .completed).rowLine(in: sanJuan).tone == .quiet)
     }
 
-    @Test("What is owed shows for a pet that is ready, and stands out once the pet has left")
-    func owedLine() {
-        #expect(Fixture.visit("a", .ready, dueCents: 5500).owedLine?.tone == .quiet)
-        #expect(Fixture.visit("a", .completed, dueCents: 5500).owedLine?.tone == .bad)
-        #expect(Fixture.visit("a", .ready).owedLine == nil)
-        #expect(Fixture.visit("a", .inProgress, dueCents: 5500).owedLine == nil)
+    @Test("What is owed shows for a pet that is ready and for one that has left")
+    func owedCents() {
+        #expect(Fixture.visit("a", .ready, dueCents: 5500).owedCents == 5500)
+        #expect(Fixture.visit("a", .completed, dueCents: 5500).owedCents == 5500)
+        #expect(Fixture.visit("a", .ready).owedCents == nil)
+        #expect(Fixture.visit("a", .inProgress, dueCents: 5500).owedCents == nil)
     }
 
     @Test("A time after a word takes the Spanish article, which is la for one o'clock")

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import type { Membership, Person } from "@/core/account";
 import { type Desk, liveDesk } from "@/core/desk";
 import type { Failure } from "@/core/failure";
@@ -53,8 +53,19 @@ export interface TodayScene {
   stale?: Failure;
   visitFails?: Failure;
   twoLocations?: boolean;
+  /** What the next read brings, a moment after the list was seen. */
+  then?: SalonDay;
   /** Scripts for payments, clients, booking or setup. */
   desk?: Partial<Desk>;
+}
+
+/** Reads the day again once the person has had a look at the list, as its own clock does later. */
+function ReadsAgain({ model }: { model: TodayModel }) {
+  useEffect(() => {
+    const timer = window.setTimeout(() => void model.load(), 900);
+    return () => window.clearTimeout(timer);
+  }, [model]);
+  return null;
 }
 
 export function today(scene: TodayScene = {}): ReactNode {
@@ -70,17 +81,22 @@ export function today(scene: TodayScene = {}): ReactNode {
   if (scene.first === "waiting") api.hold();
   else if (scene.first) api.fail(scene.first.kind === "notFound" ? "locations" : "day", scene.first);
   if (scene.stale) api.fail("day", scene.stale);
+  if (scene.then) {
+    api.answerNext(day);
+    api.setDay(scene.then);
+  }
   if (scene.visitFails) api.fail("visit", scene.visitFails);
   const model = new TodayModel(
     session,
     salon,
     made.memory,
-    scene.first ? { now: sample.now } : { now: sample.now, location: sample.location, day, staff: sample.staff, loadedAt: sample.at(10, 48) },
+    scene.first ? { now: sample.now } : { now: sample.now, location: sample.location, day, staff: sample.staff, loadedAt: scene.then ? sample.now() : sample.at(10, 48) },
   );
   const router = new Router(scene.path ?? "/today");
   return (
     <Shell session={session} salon={salon} router={router} memory={made.memory} today={model}>
       <Today session={session} model={model} router={router} visitStart={scene.visitStart ? { now: sample.now, ...scene.visitStart } : { now: sample.now }} opening={scene.opening} />
+      {scene.then ? <ReadsAgain model={model} /> : null}
     </Shell>
   );
 }

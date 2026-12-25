@@ -135,6 +135,17 @@ export const fullDay: SalonDay = {
   attention: [{ kind: "stillHereAfterClosing", visitId: bella.id }],
 };
 
+/** The busy morning a moment later: Toby is ready. */
+export const tobyIsReady: SalonDay = { ...busyDay, visits: busyDay.visits.map((one) => (one.id === toby.id ? { ...toby, status: "ready", statusSince: now(), steps: stepsFrom("ready") } : one)) };
+
+/** Bella is the last one here, and then she has gone too. */
+export const lastPet: SalonDay = { serviceDate: "", visits: [bella, simba, kira], occupancy: { holdingPlaces: 8, occupiedPlaces: 1 }, attention: [] };
+export const allGone: SalonDay = {
+  ...lastPet,
+  visits: [{ ...bella, status: "completed", statusSince: now(), dueCents: 0, steps: [] }, simba, kira],
+  occupancy: { holdingPlaces: 8, occupiedPlaces: 0 },
+};
+
 export const emptyDay: SalonDay = { serviceDate: "", visits: [], occupancy: { holdingPlaces: 8, occupiedPlaces: 0 }, attention: [] };
 
 const groomService: BookedService = { id: "scene-service-1", name: fullGroom, fromCents: 4500, toCents: 6000 };
@@ -169,6 +180,12 @@ export const cocoInFull: VisitDetail = {
   missingAgreements: [],
   missingDocuments: [],
   services: [groomService],
+};
+
+/** Names as long as people really have them. */
+export const longInFull: VisitDetail = {
+  ...cocoInFull,
+  visit: { ...coco, petName: "Maximiliano Fernando de la Vega", customerName: "María de los Ángeles Rodríguez Maldonado", dueCents: 5500, status: "checked_in", steps: stepsFrom("checked_in") },
 };
 
 export const lunaInFull: VisitDetail = {

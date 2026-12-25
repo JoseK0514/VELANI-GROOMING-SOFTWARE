@@ -26,7 +26,14 @@ final class TodayModel {
         var id: String { kind.rawValue }
     }
 
+    /// The day as it was last read, with the visits that moved since.
     private(set) var day: SalonDay?
+    /// The day as the list shows it. It waits while the list is covered, so a row travels where the person can see it.
+    private(set) var shown: SalonDay?
+    /// The pets that just became ready in front of the person. Their rows get the combed line.
+    private(set) var justReady: Set<String> = []
+    /// True once the last pet left in front of the person.
+    private(set) var sawLastLeave = false
     /// Why the latest load failed. Nil after a load that worked.
     private(set) var failure: APIFailure?
     /// When the list on screen was read.
@@ -42,9 +49,19 @@ final class TodayModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var knowsStaff = false
+    /// How many times a visit was put in the list by hand.
+    @ObservationIgnored private var taken = 0
+    @ObservationIgnored private var isCovered = false
+    /// The pets whose line was combed already. Each gets it once.
+    @ObservationIgnored private var combed: Set<String> = []
+    /// How a change that moves rows is made. The screen says it, because only the screen can move them.
+    @ObservationIgnored private var move: @MainActor (() -> Void) -> Void = { change in change() }
 
     /// How long a list may sit on screen before Today reads it again.
     static let refreshEvery: Duration = .seconds(30)
+    /// After a longer break than this, in seconds, what changed meanwhile is
+    /// news to nobody's eyes: it shows at once and nothing plays.
+    static let longBreak: TimeInterval = 90
 
     init(
         session: Session,
@@ -63,6 +80,7 @@ final class TodayModel {
         self.location = location
         self.locations = location.map { [$0] } ?? []
         self.day = day
+        self.shown = day
         self.loadedAt = loadedAt
         self.failure = failure
     }
@@ -88,6 +106,7 @@ final class TodayModel {
                 staff = try await session.salon.staff(of: salon.businessId)
                 knowsStaff = true
             }
+            let before = taken
             let fresh = try await session.salon.day(
                 Self.serviceDate(at: now(), in: location.timeZone),
                 at: location.id,
@@ -95,8 +114,13 @@ final class TodayModel {
             )
             // The person may have switched location while the answer travelled.
             guard location.id == self.location?.id else { return }
+            // An answer that left before a visit moved here would send its row back. A newer read is on its way.
+            guard before == taken else { return }
+            let moment = now()
+            let isLate = loadedAt.map { moment.timeIntervalSince($0) > Self.longBreak } ?? false
             day = fresh
-            loadedAt = now()
+            loadedAt = moment
+            show(isLate: isLate)
             failure = nil
         } catch {
             if error == .signedOut {
@@ -111,11 +135,66 @@ final class TodayModel {
     /// again: the places taken and what needs attention are the server's to say.
     func took(_ visit: DayVisit) {
         guard day != nil else { return }
+        taken += 1
         // A visit that was just booked is not in the list yet. The read below brings it if it is for today.
         if let index = day?.visits.firstIndex(where: { $0.id == visit.id }) {
             day?.visits[index] = visit
+            show()
         }
         reading = Task { await readAfterChange() }
+    }
+
+    /// The list is on the screen, and `move` is how it moves its rows.
+    func uncover(_ move: @escaping @MainActor (() -> Void) -> Void) {
+        self.move = move
+        isCovered = false
+        show()
+    }
+
+    /// Something else is over the list, such as an open visit. What changes meanwhile shows when it is seen again.
+    func cover() {
+        isCovered = true
+        endCombing()
+    }
+
+    /// The lines have been combed.
+    func endCombing() {
+        if !justReady.isEmpty { justReady = [] }
+    }
+
+    /// Brings the list up to date. Rows travel only when a pet changed group in
+    /// front of the person. A first look, another day or location, and a list
+    /// read after a long break are in their place at once.
+    private func show(isLate: Bool = false) {
+        guard shown != day else { return }
+        guard let shown, let day, shown.serviceDate == day.serviceDate, !isLate else {
+            if self.shown?.serviceDate != self.day?.serviceDate { sawLastLeave = false }
+            self.shown = self.day
+            return
+        }
+        guard !isCovered else { return }
+        let groups = Dictionary(shown.visits.map { ($0.id, DayGroup($0.status)) }) { first, _ in first }
+        let travels = day.visits.contains { visit in groups[visit.id].map { $0 != DayGroup(visit.status) } ?? false }
+        if travels {
+            move { place() }
+        } else {
+            place()
+        }
+    }
+
+    /// Shows the day as it stands, and notes what the person just saw happen.
+    private func place() {
+        guard let shown, let day else { return }
+        let waited = Set(shown.visits.filter { $0.status != .ready }.map(\.id))
+        let fresh = Set(day.visits.filter { $0.status == .ready && waited.contains($0.id) }.map(\.id)).subtracting(combed)
+        if !fresh.isEmpty { justReady = fresh }
+        combed.formUnion(fresh)
+        if !day.everyoneHasGone {
+            sawLastLeave = false
+        } else if !shown.everyoneHasGone, shown.occupancy.occupiedPlaces > 0 {
+            sawLastLeave = true
+        }
+        self.shown = day
     }
 
     /// The read that follows the last change. A test waits for it.
@@ -133,6 +212,9 @@ final class TodayModel {
         location = other
         defaults.set(other.id, forKey: locationKey)
         day = nil
+        shown = nil
+        justReady = []
+        sawLastLeave = false
         loadedAt = nil
         failure = nil
         // A load for the old location may be on its way. Wait for it, then read the new one.
@@ -140,15 +222,19 @@ final class TodayModel {
         await load()
     }
 
+    /// The groups of the list on screen.
     var sections: [Section] {
-        guard let day else { return [] }
+        guard let day = shown else { return [] }
         return DayGroup.allCases.compactMap { group in
             let visits = day.visits.filter { DayGroup($0.status) == group }
             return visits.isEmpty ? nil : Section(group: group, visits: visits)
         }
     }
 
-    var attention: [Attention] {
+    /// What needs a person now. The list itself passes the day it shows to `attention(in:)`.
+    var attention: [Attention] { attention(in: day) }
+
+    func attention(in day: SalonDay?) -> [Attention] {
         guard let day else { return [] }
         return AttentionItem.Kind.allCases.compactMap { kind in
             let items = day.attention.filter { $0.kind == kind }
@@ -196,4 +282,15 @@ final class TodayModel {
     }
 
     private var locationKey: String { "chosenLocationId.\(salon.businessId)" }
+}
+
+extension SalonDay {
+    /// True when pets came today and the last one has left. The places taken are
+    /// the whole salon's, so a groomer who sees only their own pets is not told
+    /// so while others still wait.
+    var everyoneHasGone: Bool {
+        occupancy.occupiedPlaces == 0
+            && visits.contains { $0.status == .completed }
+            && visits.allSatisfy { ![DayGroup.arriving, .inSalon, .ready].contains(DayGroup($0.status)) }
+    }
 }

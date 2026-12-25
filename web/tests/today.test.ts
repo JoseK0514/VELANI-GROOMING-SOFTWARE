@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Membership, Roles } from "@/core/account";
 import * as words from "@/core/dayWords";
 import { PlainMemory } from "@/core/memory";
-import { alertNote, type AttentionItem, occupancyLevel, type PetAlert, type StaffMember } from "@/core/salon";
+import { alertNote, type AttentionItem, type DayVisit, occupancyLevel, type PetAlert, type StaffMember } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
-import { noon, TodayModel } from "@/core/todayModel";
+import { everyoneHasGone, noon, TodayModel } from "@/core/todayModel";
 import { VisitModel } from "@/core/visitModel";
 import { setLanguage } from "@/core/words";
 import * as fx from "./fixtures";
@@ -225,6 +225,171 @@ describe("Today", () => {
   });
 });
 
+describe("The moments on Today", () => {
+  /** Today with the list open, as a screen has it. `moves` counts the times a row was asked to travel. */
+  async function open(visits: DayVisit[], taken = visits.filter((visit) => ["checked_in", "in_progress", "ready"].includes(visit.status)).length) {
+    const salon = new ScriptedSalon({ locations: [fx.sanJuan, fx.bayamon], day: fx.day(visits, taken) });
+    const made = make(salon);
+    const seen = { moves: 0 };
+    const move = (change: () => void) => {
+      seen.moves += 1;
+      change();
+    };
+    made.model.uncover(move);
+    await made.model.load();
+    return { ...made, salon, seen, move };
+  }
+  const groups = (model: TodayModel) => model.sections.map((section) => section.group);
+  const combed = (model: TodayModel) => [...model.justReady];
+  /** The read that follows a change. */
+  const settled = (salon: ScriptedSalon, reads: number) => vi.waitFor(() => expect(salon.calls.filter((call) => call === "day")).toHaveLength(reads));
+
+  test("A first look moves nothing and combs nothing, even with a pet that is ready", async () => {
+    const s = await open([fx.visit("a-1", "ready"), fx.visit("a-2", "completed")]);
+    expect(s.seen.moves).toBe(0);
+    expect(combed(s.model)).toEqual([]);
+    expect(s.model.sawLastLeave).toBe(false);
+  });
+
+  test("A pet that becomes ready moves its row once and gets its line combed once", async () => {
+    const s = await open([fx.visit("a-1", "in_progress"), fx.visit("a-2", "ready")]);
+    s.salon.setDay(fx.day([fx.visit("a-1", "ready"), fx.visit("a-2", "ready")], 2));
+    s.model.took(fx.visit("a-1", "ready"));
+    expect(groups(s.model)).toEqual(["ready"]);
+    expect(s.seen.moves).toBe(1);
+    expect(combed(s.model)).toEqual(["a-1"]);
+    await settled(s.salon, 2);
+    s.model.took(fx.visit("a-1", "ready"));
+    await settled(s.salon, 3);
+    expect(s.seen.moves).toBe(1);
+    s.model.endCombing();
+    await s.model.load();
+    expect(combed(s.model)).toEqual([]);
+  });
+
+  test("A pet that someone else marked ready gets the same when the list reads itself again", async () => {
+    const s = await open([fx.visit("a-1", "in_progress")]);
+    s.salon.setDay(fx.day([fx.visit("a-1", "ready")], 1));
+    await s.model.load();
+    expect(s.seen.moves).toBe(1);
+    expect(combed(s.model)).toEqual(["a-1"]);
+  });
+
+  test("A list that reads itself again and finds every pet where it was moves nothing", async () => {
+    const s = await open([fx.visit("a-1", "in_progress"), fx.visit("a-2", "ready")]);
+    s.salon.setDay(fx.day([fx.visit("a-1", "in_progress"), fx.visit("a-2", "ready", { dueCents: 5500 }), fx.visit("a-3")], 2));
+    await s.model.load();
+    expect(s.model.shown?.visits).toHaveLength(3);
+    expect(s.seen.moves).toBe(0);
+    expect(combed(s.model)).toEqual([]);
+  });
+
+  test("A pet that moves anywhere else travels, and no line is combed", async () => {
+    const s = await open([fx.visit("a-1"), fx.visit("a-2", "ready")]);
+    s.model.took(fx.visit("a-1", "checked_in"));
+    expect(s.seen.moves).toBe(1);
+    expect(combed(s.model)).toEqual([]);
+  });
+
+  test("An answer that left before a visit moved does not send its row back", async () => {
+    const s = await open([fx.visit("a-1", "in_progress")]);
+    const release = s.salon.hold();
+    s.salon.answerNext(fx.day([fx.visit("a-1", "in_progress")], 1));
+    s.salon.setDay(fx.day([fx.visit("a-1", "ready")], 1));
+    const late = s.model.load();
+    s.model.took(fx.visit("a-1", "ready"));
+    release();
+    await late;
+    expect(groups(s.model)).toEqual(["ready"]);
+    await settled(s.salon, 3);
+    expect(groups(s.model)).toEqual(["ready"]);
+    expect(s.seen.moves).toBe(1);
+  });
+
+  test("While a visit covers the list nothing moves, and the move shows once when the person comes back", async () => {
+    const s = await open([fx.visit("a-1", "in_progress")]);
+    s.model.cover();
+    s.salon.setDay(fx.day([fx.visit("a-1", "ready")], 1));
+    s.model.took(fx.visit("a-1", "ready"));
+    await settled(s.salon, 2);
+    expect(groups(s.model)).toEqual(["inSalon"]);
+    expect(s.model.day?.visits[0]?.status).toBe("ready");
+    expect(s.seen.moves).toBe(0);
+
+    s.model.uncover(s.move);
+    expect(groups(s.model)).toEqual(["ready"]);
+    expect(s.seen.moves).toBe(1);
+    expect(combed(s.model)).toEqual(["a-1"]);
+
+    s.model.cover();
+    s.model.uncover(s.move);
+    expect(s.seen.moves).toBe(1);
+    expect(combed(s.model)).toEqual([]);
+  });
+
+  test("A pet that goes back to grooming and is ready again moves its row, and its line is not combed again", async () => {
+    const s = await open([fx.visit("a-1", "in_progress")]);
+    s.model.took(fx.visit("a-1", "ready"));
+    s.model.endCombing();
+    s.model.took(fx.visit("a-1", "in_progress"));
+    s.model.took(fx.visit("a-1", "ready"));
+    expect(s.seen.moves).toBe(3);
+    expect(combed(s.model)).toEqual([]);
+  });
+
+  test("Another location, another day and a list read after a long break are in their place at once", async () => {
+    const s = await open([fx.visit("a-1", "in_progress")]);
+    const ready = fx.day([fx.visit("a-1", "ready")], 1);
+    s.salon.setDay(ready);
+    await s.model.choose(fx.bayamon);
+    expect(groups(s.model)).toEqual(["ready"]);
+
+    s.salon.setDay(fx.day([fx.visit("a-1", "in_progress")], 1));
+    s.clock.now = fx.after(16 * 60);
+    await s.model.load();
+    s.salon.setDay(ready);
+    s.clock.now = fx.after(16 * 60 + 5);
+    await s.model.load();
+    expect(groups(s.model)).toEqual(["ready"]);
+    expect(s.seen.moves).toBe(0);
+    expect(combed(s.model)).toEqual([]);
+  });
+
+  test("The pet that goes home is seen only by a person who had the list open when the last one left", async () => {
+    const gone = fx.day([fx.visit("a-1", "completed"), fx.visit("a-2", "completed")], 0);
+    const s = await open([fx.visit("a-1", "ready"), fx.visit("a-2", "completed")]);
+    s.salon.setDay(gone);
+    s.model.took(fx.visit("a-1", "completed"));
+    // The places are the server's to say, so the words wait for its answer.
+    expect(everyoneHasGone(s.model.shown!)).toBe(false);
+    await vi.waitFor(() => expect(everyoneHasGone(s.model.shown!)).toBe(true));
+    expect(s.model.sawLastLeave).toBe(true);
+
+    const later = await open([fx.visit("a-1", "completed"), fx.visit("a-2", "completed")]);
+    expect(everyoneHasGone(later.model.shown!)).toBe(true);
+    expect(later.model.sawLastLeave).toBe(false);
+  });
+
+  test("Everyone has gone home only when a pet came, none is still to come and no place is taken", () => {
+    const left = fx.visit("a-1", "completed");
+    expect(everyoneHasGone(fx.day([left, fx.visit("a-2", "cancelled"), fx.visit("a-3", "no_show")]))).toBe(true);
+    expect(everyoneHasGone(fx.day([]))).toBe(false);
+    expect(everyoneHasGone(fx.day([fx.visit("a-2", "cancelled")]))).toBe(false);
+    for (const status of ["scheduled", "checked_in", "in_progress", "ready"] as const) {
+      expect(everyoneHasGone(fx.day([left, fx.visit("a-2", status)]))).toBe(false);
+    }
+    // A groomer sees their own pets. Another groomer's pet is still here.
+    expect(everyoneHasGone(fx.day([left], 1))).toBe(false);
+  });
+
+  test("A last visit that is cancelled brings the words and sends no pet home", async () => {
+    const s = await open([fx.visit("a-1", "completed"), fx.visit("a-2")]);
+    s.model.took(fx.visit("a-2", "cancelled"));
+    expect(everyoneHasGone(s.model.shown!)).toBe(true);
+    expect(s.model.sawLastLeave).toBe(false);
+  });
+});
+
 describe("The words of a day", () => {
   const zone = fx.sanJuan.timeZone;
 
@@ -239,6 +404,17 @@ describe("The words of a day", () => {
     expect(window).toContain("9:00");
     expect(window).toContain("9:30");
     expect(plain(words.timeWindow(fx.morning, fx.morning, zone))).toBe("9:00 AM");
+  });
+
+  test("A time stays whole at the end of a line", () => {
+    for (const language of ["en", "es"] as const) {
+      setLanguage(language);
+      expect(words.time(fx.morning, zone)).not.toMatch(/[ \u202f\u2009]/);
+      expect(words.clock(fx.morning, zone)).not.toMatch(/[ \u202f\u2009]/);
+      // Two times have one place to break: between them.
+      expect(words.timeWindow(fx.morning, fx.after(30), zone).split(" ")).toHaveLength(2);
+      expect(words.moment(fx.after(-4 * 24 * 60), fx.morning, zone)).toMatch(/\d\u00a0(AM|a\.\u00a0m\.)$/);
+    }
   });
 
   test("The date line starts with a capital in both languages", () => {
@@ -281,26 +457,26 @@ describe("The words of a day", () => {
 
   test("A row says what the pet comes for until it arrives, then where it stands", () => {
     expect(words.rowLine(fx.visit("a", "scheduled"), zone).text).toBe("Full groom");
-    expect(words.rowLine(fx.visit("a", "ready"), zone)).toEqual({ text: "Ready since 9:12 AM", tone: "good" });
+    expect(words.rowLine(fx.visit("a", "ready"), zone)).toEqual({ text: "Ready since 9:12\u00a0AM", tone: "good" });
     expect(words.rowLine(fx.visit("a", "completed"), zone).tone).toBe("quiet");
-    expect(words.rowLine(fx.visit("a", "checked_in", { isPriceAccepted: false }), zone).text).toBe("Checked in 9:12 AM");
+    expect(words.rowLine(fx.visit("a", "checked_in", { isPriceAccepted: false }), zone).text).toBe("Checked in 9:12\u00a0AM");
     setLanguage("es");
     expect(plain(words.rowLine(fx.visit("a", "in_progress"), zone).text)).toMatch(/desde las 9:12/);
   });
 
-  test("What is owed shows for a pet that is ready, and stands out once the pet has left", () => {
-    expect(words.owedLine(fx.visit("a", "ready", { dueCents: 5500 }))?.tone).toBe("quiet");
-    expect(words.owedLine(fx.visit("a", "completed", { dueCents: 5500 }))?.tone).toBe("bad");
-    expect(words.owedLine(fx.visit("a", "ready"))).toBeUndefined();
-    expect(words.owedLine(fx.visit("a", "in_progress", { dueCents: 5500 }))).toBeUndefined();
+  test("What is owed shows for a pet that is ready and for one that has left", () => {
+    expect(words.owedCents(fx.visit("a", "ready", { dueCents: 5500 }))).toBe(5500);
+    expect(words.owedCents(fx.visit("a", "completed", { dueCents: 5500 }))).toBe(5500);
+    expect(words.owedCents(fx.visit("a", "ready"))).toBeUndefined();
+    expect(words.owedCents(fx.visit("a", "in_progress", { dueCents: 5500 }))).toBeUndefined();
   });
 
   test("A time after a word takes the Spanish article, which is la for one o'clock", () => {
     expect(words.clock(fx.morning, zone).startsWith("9:00")).toBe(true);
     setLanguage("es");
-    expect(words.clock(fx.morning, zone).startsWith("las 9:00")).toBe(true);
-    expect(words.clock(fx.after(4 * 60 + 5), zone).startsWith("la 1:05")).toBe(true);
-    expect(words.clock(fx.after(2 * 60), zone).startsWith("las 11:00")).toBe(true);
+    expect(plain(words.clock(fx.morning, zone)).startsWith("las 9:00")).toBe(true);
+    expect(plain(words.clock(fx.after(4 * 60 + 5), zone)).startsWith("la 1:05")).toBe(true);
+    expect(plain(words.clock(fx.after(2 * 60), zone)).startsWith("las 11:00")).toBe(true);
   });
 
   test("An alert note reads in the browser's language, with the original under a translation", () => {

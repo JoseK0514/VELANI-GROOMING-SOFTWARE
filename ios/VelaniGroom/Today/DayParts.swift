@@ -49,12 +49,32 @@ struct RowCard<Content: View>: View {
     }
 }
 
-/// Darkens a row while a finger is on it.
+/// Darkens a row while a finger is on it. In a card that does not clip its
+/// rows, the first and the last one keep to the card's corners themselves.
 struct RowPressStyle: ButtonStyle {
+    var isFirst = false
+    var isLast = false
+
     func makeBody(configuration: Configuration) -> some View {
+        let top = isFirst ? Metrics.controlRadius : 0
+        let bottom = isLast ? Metrics.controlRadius : 0
         configuration.label
-            .background(configuration.isPressed ? Palette.fill.color : Color.clear)
+            .background(
+                configuration.isPressed ? Palette.fill.color : Color.clear,
+                in: UnevenRoundedRectangle(
+                    topLeadingRadius: top,
+                    bottomLeadingRadius: bottom,
+                    bottomTrailingRadius: bottom,
+                    topTrailingRadius: top,
+                    style: .continuous
+                )
+            )
     }
+}
+
+/// "Owes $55.00", with the amount in bold.
+func owedText(_ cents: Int) -> Text {
+    Text("Owes \(Text(verbatim: DayWords.money(cents)).fontWeight(.semibold))")
 }
 
 /// The arrow at the end of a row that opens something.
@@ -120,15 +140,14 @@ struct DayRow: View {
     @ViewBuilder
     private func side(_ alignment: HorizontalAlignment) -> some View {
         let arriving = visit.status == .scheduled
-        let owed = visit.owedLine
+        let owed = visit.owedCents
         if arriving || owed != nil || showsGroomer {
             VStack(alignment: alignment, spacing: 2) {
                 if let owed {
-                    Text(verbatim: owed.text)
+                    owedText(owed)
                         .font(.subheadline)
-                        .fontWeight(owed.tone == .quiet ? .regular : .medium)
                         .monospacedDigit()
-                        .foregroundStyle(owed.tone == .quiet ? Palette.text.color : owed.tone.color)
+                        .foregroundStyle(Palette.text.color)
                         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 }
                 if arriving {

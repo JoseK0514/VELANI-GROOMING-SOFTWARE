@@ -96,6 +96,63 @@
   transition-delay: 0s;
 }
 
+/*
+  The next step opens under what was saved, once the check has closed. The
+  button stays where it is and the line above it steps up. Then the line folds
+  away, just before confirmationHold is over. None of it holds the page back.
+*/
+.motion-said,
+.motion-next {
+  display: grid;
+}
+.motion-said > div,
+.motion-next > div {
+  min-width: 0;
+  min-height: 0;
+}
+.motion-next > div {
+  display: grid;
+  /* The button keeps its lower edge while the room above it opens. */
+  align-content: end;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .motion-next {
+    animation: motion-opening var(--motion-swap) 0.36s backwards;
+  }
+  .visit-foot .motion-said.done {
+    animation: motion-folding var(--motion-notice-out) 1.44s forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-next {
+    animation: motion-fading var(--motion-fade);
+  }
+}
+@keyframes motion-opening {
+  from {
+    grid-template-rows: 0fr;
+    margin-top: calc(-1 * var(--space-8));
+    clip-path: inset(0);
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    clip-path: inset(-0.5rem);
+  }
+}
+@keyframes motion-folding {
+  from {
+    grid-template-rows: 1fr;
+    clip-path: inset(0);
+  }
+  to {
+    grid-template-rows: 0fr;
+    margin-bottom: calc(-1 * var(--space-8));
+    clip-path: inset(0);
+    opacity: 0;
+  }
+}
+
 /* With less motion a drawing fades in on its last frame. */
 .motion-fades {
   animation: motion-fading var(--motion-fade);
@@ -135,9 +192,27 @@
   border-radius: var(--radius);
   background: var(--card);
 }
+/* What lies over the list stays over the rows on their way. */
+.motion-moving::view-transition-group(*.over) {
+  z-index: 2;
+}
+.motion-moving::view-transition {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Only the list moves. The rest of the page stays itself, so it can be used meanwhile. */
+  .motion-moving {
+    view-transition-name: none;
+  }
+}
 .motion-moving::view-transition-old(root),
 .motion-moving::view-transition-new(root) {
   animation-duration: 0.18s;
+}
+
+/* What arrives with the change waits until the rows are in their place, so nothing is read through it. */
+.motion-moving .motion-arriving {
+  animation-play-state: paused;
 }
 
 /* The stage the scenes stand on */

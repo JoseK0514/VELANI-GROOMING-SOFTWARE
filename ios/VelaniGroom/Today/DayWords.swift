@@ -147,13 +147,8 @@ extension DayVisit {
     }
 
     /// What the client still owes, for a pet that is ready or already gone.
-    var owedLine: (text: String, tone: LineTone)? {
-        guard dueCents > 0 else { return nil }
-        switch status {
-        case .ready: return (String(localized: "Owes \(DayWords.money(dueCents))"), .quiet)
-        case .completed: return (String(localized: "Owes \(DayWords.money(dueCents))"), .bad)
-        default: return nil
-        }
+    var owedCents: Int? {
+        dueCents > 0 && (status == .ready || status == .completed) ? dueCents : nil
     }
 }
 

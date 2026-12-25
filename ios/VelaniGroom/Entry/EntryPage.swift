@@ -156,20 +156,26 @@ struct LinkButton: View {
 /// A label and its value inside a card, outside a list.
 struct EntryRow: View {
     let label: Text
-    let value: String
+    let value: Text
     /// A second, quieter line under the value.
     var note: String?
 
     init(label: LocalizedStringKey, value: String, note: String? = nil) {
         self.label = Text(label)
-        self.value = value
+        self.value = Text(verbatim: value)
         self.note = note
+    }
+
+    /// For a value with a part that stands out.
+    init(label: LocalizedStringKey, value: Text) {
+        self.label = Text(label)
+        self.value = value
     }
 
     /// For a label that is already in the person's language.
     init(verbatim label: String, value: String, note: String? = nil) {
         self.label = Text(verbatim: label)
-        self.value = value
+        self.value = Text(verbatim: value)
         self.note = note
     }
 
@@ -198,7 +204,7 @@ struct EntryRow: View {
 
     private func values(_ alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: Metrics.space4) {
-            Text(verbatim: value)
+            value
                 .foregroundStyle(Palette.text.color)
             if let note {
                 Text(verbatim: note)

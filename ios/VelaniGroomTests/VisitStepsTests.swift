@@ -100,6 +100,26 @@ struct VisitStepsTests {
         #expect(s.salon.received.count == 4)
     }
 
+    @Test("What was saved is said once, after the salon confirms it, and never for a step that failed")
+    func done() async {
+        let s = setup(detail(.scheduled))
+        s.salon.loseAnswers(1)
+        #expect(await s.model.checkIn() == .notSaved)
+        #expect(s.model.done == nil)
+
+        // The same try again. The salon confirms it now, so now it is said.
+        #expect(await s.model.checkIn() == .saved)
+        #expect(s.model.done == .checkingIn)
+        s.model.settle()
+        await s.model.load()
+        #expect(s.model.done == nil)
+
+        // Somebody else was first: the screen says so and confirms nothing.
+        s.salon.set(detail(.inProgress))
+        #expect(await s.model.undoCheckIn(reason: "Wrong pet") == .overtaken)
+        #expect(s.model.done == nil)
+    }
+
     // MARK: When the connection fails
 
     @Test("With no connection nothing changes on screen, and the step can be sent again")

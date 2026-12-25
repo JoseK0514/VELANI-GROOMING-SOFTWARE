@@ -48,7 +48,7 @@ export function Shell({
   const person = session.person;
   return (
     <div className="shell">
-      <nav className="side" aria-label={t("Sections")}>
+      <nav className="side" data-stays="places" aria-label={t("Sections")}>
         <div className="side-head">
           <Wordmark />
           <span className="side-salon">{salon.businessName}</span>

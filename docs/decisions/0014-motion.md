@@ -28,7 +28,8 @@ color, so they turn white in dark mode.
 
 A drawing that stands for one pet uses that pet's species. A cat has its own
 head, ears and tail. The dog stands for the salon as a whole. A pet of another
-species gets the paw and words, and no drawing.
+species gets the paw and words, and no drawing. The day the server sends does not
+name the species of a pet, so the last one to go home on Today is the dog.
 
 The logo is not drawn, moved or imitated here. No moment depends on it.
 
@@ -45,7 +46,39 @@ sheets keep the system's timing, and the (i) opens in one.
 | sheetIn, sheetOut | 0.32, 0.2 | arrive, leave | A panel the app draws |
 | row | 0.36 | glide | A row changes group |
 | fade | 0.18 | glide | All of these with Reduce Motion |
-| confirmationHold | 1.6 | | A confirmation stays before the next step takes its place |
+| confirmationHold | 1.6 | | A confirmation stays before it folds away |
+
+### Where each moment is in the code
+
+**The check** is in the shared button bar of both apps (`ActionBar`), which a sheet
+uses too. The bar gets what is being saved, what to say once it is saved, and
+whether the server has confirmed it. Only `VisitModel.done` says so, and only an
+answer from the server sets it. The line stands where the button was. When there is
+a next step, its button opens under the line in the place of the last one as soon as
+the check has closed, and can be pressed at once. In a sheet the line stays for
+`confirmationHold` and leaves with the sheet, and Close or a swipe leaves earlier.
+Payments, clients, setup and booking keep their own confirmation, and draw this
+check in it.
+
+**The combed line and the row** are on Today. `TodayModel` keeps the day it last
+read (`day`) and the day the list shows (`shown`). The two part while something
+covers the list, so a pet marked ready on its own screen moves its row when the
+person is back and looking. Only a pet that changed group in front of the person
+moves its row. Nothing plays on a first look, for another location or date, after a
+break of more than 90 seconds, or for a pet whose line was combed before. An answer
+that left before a visit moved is dropped, or it would send the row back.
+
+**The pet that lies down** is on Today with no appointments, and `PlayedOnce`
+remembers the person, the salon and the date.
+
+**The pet that goes home** is on Today beside its words. The words show while no
+place is taken, a pet came today and no other is expected. The places are the whole
+salon's, so a groomer is not told so while another groomer's pet waits. The pet
+walks out only for a person who had the list open when the last one left, and
+`PlayedOnce` remembers the location and the date.
+
+While rows move on the web, the browser sends no press to the parts it shows
+moving. `moveRows` passes the press to the row or the button the person sees there.
 
 ### Where nothing moves
 
@@ -96,9 +129,17 @@ the iPhone every drawing jumped to its last frame, the words of a moving row
 crossed each other, and the first brush lost its start while the keyboard left.
 Drawings now count the frames the screen shows, so a stall pauses them. A test now watches a drawing on the screen from its first
 frame to its last. A row that changes group must not be clipped by its card, so
-`RowCard` on Today has to stop clipping before a row there can travel.
+the groups on Today use a card that does not clip, and the first and last rows keep
+to its corners when they are pressed.
+
+`tests/today.test.ts` and `TodayModelTests.swift` hold the same tests for when a row
+moves, when its line is combed and when the last pet goes home, and
+`visitSteps.test.ts` and `VisitStepsTests.swift` for when a save is confirmed. The
+web walks press the next step while the last one is still being confirmed, and a row
+while another one moves. The iPhone build films each moment in its own screen, also
+with Reduce Motion on.
 
 ## Not checked
 
-Only the first brush is on a real screen so far. A simulator cannot show how
-smooth a movement is on an iPhone in the hand, or how the success tap feels.
+A simulator cannot show how smooth a movement is on an iPhone in the hand, or how
+the success tap feels.

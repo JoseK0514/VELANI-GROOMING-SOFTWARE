@@ -9,24 +9,32 @@ import SwiftUI
 struct VisitView: View {
     @State private var model: VisitModel
     @State private var sheet: VisitSheet?
+    /// True until a sheet has left the screen. A step taken from it reports inside it all that time.
+    @State private var isInSheet: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     let zone: TimeZone
     let staff: [StaffMember]
     private let changes: VisitChangesView.Start
+    private let settles: Bool
 
-    /// - Parameter changes: For a debug scene: how the changes to the booking start.
+    /// - Parameters:
+    ///   - changes: For a debug scene: how the changes to the booking start.
+    ///   - settles: False in a debug scene keeps what was saved on the screen.
     init(
         model: VisitModel,
         zone: TimeZone,
         staff: [StaffMember],
         opening sheet: VisitSheet? = nil,
-        changes: VisitChangesView.Start = .init()
+        changes: VisitChangesView.Start = .init(),
+        settles: Bool = true
     ) {
         _model = State(initialValue: model)
         _sheet = State(initialValue: sheet)
+        _isInSheet = State(initialValue: sheet != nil)
         self.zone = zone
         self.staff = staff
         self.changes = changes
+        self.settles = settles
     }
 
     var body: some View {
@@ -96,12 +104,16 @@ struct VisitView: View {
             .presentationDragIndicator(.visible)
         }
         .modifier(MoneySheets(model: model, staff: staff, zone: zone))
-        .sensoryFeedback(.success, trigger: model.saves)
         .sensoryFeedback(trigger: model.trouble) { _, trouble in trouble == nil ? nil : .error }
-        .onChange(of: model.saves) {
-            // A person using VoiceOver hears where the visit stands after their step.
-            if let visit = model.visit {
-                AccessibilityNotification.Announcement(visit.statusLine(in: zone).text).post()
+        // What was saved stays long enough to read. A sheet that says it leaves with it.
+        .task(id: model.saves) {
+            guard settles, model.done != nil else { return }
+            try? await Task.sleep(for: .seconds(Motion.confirmationHold))
+            guard !Task.isCancelled, model.done != nil else { return }
+            if isInSheet {
+                sheet = nil
+            } else {
+                withAnimation(Motion.noticeOut.animation) { model.settle() }
             }
         }
         .refreshable { await model.load() }
@@ -113,15 +125,15 @@ struct VisitView: View {
     @ViewBuilder private var foot: some View {
         let pet = model.visit?.petName ?? ""
         // A step taken from a sheet reports inside that sheet.
-        let working = sheet == nil ? model.working : nil
-        let trouble = sheet == nil ? model.trouble : nil
+        let saving = isInSheet ? nil : model.saving(pet: pet)
+        let trouble = isInSheet ? nil : model.trouble
         let step = model.mainStep
         // A step sent straight from this button failed: the button offers the same step again.
         let isRetry = trouble?.isOvertaken == false && (step == .checkIn || step == .start)
-        if step != nil || working != nil || trouble != nil {
+        if step != nil || saving != nil || trouble != nil {
             ActionBar(
                 title: isRetry ? String(localized: "Try again") : step.map(label),
-                working: working?.line(pet: pet),
+                saving: saving,
                 notice: trouble?.notice(in: zone),
                 noticeIsReview: trouble?.isOvertaken ?? false
             ) {
@@ -146,14 +158,22 @@ struct VisitView: View {
         switch step {
         case .checkIn: Task { await model.checkIn() }
         case .start: Task { await model.start() }
-        case .confirmPrice: sheet = .price
-        case .startAnyway: sheet = .startAnyway
-        case .markReady: sheet = .ready
+        case .confirmPrice: open(.price)
+        case .startAnyway: open(.startAnyway)
+        case .markReady: open(.ready)
         }
+    }
+
+    private func open(_ sheet: VisitSheet) {
+        model.settle()
+        isInSheet = true
+        self.sheet = sheet
     }
 
     /// A sheet closed without saving takes its failure with it. A change someone else made stays on screen.
     private func closed() {
+        isInSheet = false
+        model.settle()
         if model.trouble?.isOvertaken == false { model.dismissTrouble() }
     }
 
@@ -163,10 +183,10 @@ struct VisitView: View {
         if model.canChangePrice || model.canUndoCheckIn {
             VStack(spacing: 0) {
                 if model.canChangePrice {
-                    LinkButton("Change the price") { sheet = .price }
+                    LinkButton("Change the price") { open(.price) }
                 }
                 if model.canUndoCheckIn {
-                    LinkButton("Undo check-in") { sheet = .undoCheckIn }
+                    LinkButton("Undo check-in") { open(.undoCheckIn) }
                 }
             }
             .disabled(model.working != nil)
@@ -265,9 +285,7 @@ struct VisitView: View {
                     EntryDivider()
                     EntryRow(
                         label: "Balance",
-                        value: visit.dueCents > 0
-                            ? String(localized: "Owes \(DayWords.money(visit.dueCents))")
-                            : String(localized: "Nothing due")
+                        value: visit.dueCents > 0 ? owedText(visit.dueCents) : Text("Nothing due")
                     )
                 }
                 if TodayModel.serviceDate(at: visit.dropOffFrom, in: zone) != TodayModel.serviceDate(at: model.now(), in: zone) {

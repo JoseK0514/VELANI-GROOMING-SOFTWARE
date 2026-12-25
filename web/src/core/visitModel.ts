@@ -48,6 +48,7 @@ export interface VisitStart {
   detail?: VisitDetail;
   failure?: Failure;
   working?: Work;
+  done?: Work;
   trouble?: Trouble;
   surcharges?: Surcharge[];
   payments?: PaymentsStart;
@@ -73,6 +74,8 @@ export class VisitModel extends Model {
   failure: Failure | undefined;
   isLoading = false;
   working: Work | undefined;
+  /** What the server just confirmed, for as long as the screen says so. */
+  done: Work | undefined;
   trouble: Trouble | undefined;
   /** The salon's extra charges. Undefined until they are read. */
   surcharges: Surcharge[] | undefined;
@@ -100,6 +103,7 @@ export class VisitModel extends Model {
     this.detail = start.detail;
     this.failure = start.failure;
     this.working = start.working;
+    this.done = start.done;
     this.trouble = start.trouble;
     this.surcharges = start.surcharges;
     this.now = start.now ?? (() => new Date());
@@ -167,6 +171,13 @@ export class VisitModel extends Model {
     this.changed();
   }
 
+  /** The confirmation has been read. */
+  settle(): void {
+    if (this.done === undefined) return;
+    this.done = undefined;
+    this.changed();
+  }
+
   private async send(step: Step, work: Work): Promise<Outcome> {
     // A second press while the first is on its way does nothing.
     if (this.working !== undefined) return "notSaved";
@@ -174,6 +185,7 @@ export class VisitModel extends Model {
     const written = JSON.stringify(step);
     const attempt = this.unsent?.step === written ? this.unsent.attempt : { key: newId(), at: this.now() };
     this.working = work;
+    this.done = undefined;
     this.trouble = undefined;
     this.changed();
     try {
@@ -192,6 +204,7 @@ export class VisitModel extends Model {
         await this.load();
       }
       this.saves += 1;
+      this.done = work;
       return "saved";
     } catch (error) {
       const failure = failureOf(error);

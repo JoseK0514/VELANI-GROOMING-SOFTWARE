@@ -13,8 +13,24 @@ struct TodayView: View {
     let session: Session
     let model: TodayModel
 
-    @State private var path = NavigationPath()
+    /// How soon a debug scene goes back to the list from the visit it opened on.
+    private let returnsAfter: Duration?
+
+    @State private var path: NavigationPath
+    @Namespace private var rows
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// - Parameters:
+    ///   - route: For a debug scene: what is open over the list at the start.
+    ///   - returnsAfter: For a debug scene: when it goes back to the list.
+    init(session: Session, model: TodayModel, opening route: TodayRoute? = nil, returnsAfter: Duration? = nil) {
+        self.session = session
+        self.model = model
+        self.returnsAfter = returnsAfter
+        _path = State(initialValue: route.map { NavigationPath([$0]) } ?? NavigationPath())
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -37,6 +53,20 @@ struct TodayView: View {
                     .background(Palette.screen.color)
             }
             .refreshable { await model.load() }
+            // A row travels in front of the person: only while the list is on the screen,
+            // and not before they have seen where it was.
+            .task(id: reduceMotion) {
+                try? await Task.sleep(for: .seconds(0.35))
+                guard !Task.isCancelled else { return }
+                model.uncover { [reduceMotion] change in Motion.moveRows(reduceMotion: reduceMotion, change) }
+            }
+            .onDisappear { model.cover() }
+            // The row travels, then its line is combed.
+            .task(id: model.justReady) {
+                guard !model.justReady.isEmpty else { return }
+                try? await Task.sleep(for: .seconds(Motion.row.seconds + Motion.Length.combedLine + 1))
+                if !Task.isCancelled { model.endCombing() }
+            }
             .navigationTitle("Today")
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: TodayRoute.self) { route in
@@ -48,6 +78,11 @@ struct TodayView: View {
                 await model.load()
                 try? await Task.sleep(for: TodayModel.refreshEvery)
             }
+        }
+        .task {
+            guard let returnsAfter else { return }
+            try? await Task.sleep(for: returnsAfter)
+            path = NavigationPath()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -76,7 +111,7 @@ struct TodayView: View {
             if model.hasSeveralLocations, let location = model.location {
                 locationMenu(location)
             }
-            if let day = model.day {
+            if let day = model.shown {
                 places(day.occupancy)
                     .padding(.top, Metrics.space4)
             }
@@ -137,15 +172,18 @@ struct TodayView: View {
     // MARK: The day
 
     @ViewBuilder private var content: some View {
-        if let day = model.day {
+        if let day = model.shown {
             if let failure = model.failure {
                 stale(failure)
             }
-            if !model.attention.isEmpty {
-                attention
+            if day.everyoneHasGone {
+                goneHome(day.serviceDate)
+            }
+            if !model.attention(in: day).isEmpty {
+                attention(model.attention(in: day))
             }
             if day.visits.isEmpty {
-                emptyDay
+                emptyDay(day.serviceDate)
             } else {
                 ForEach(model.sections) { section in
                     group(section)
@@ -161,13 +199,16 @@ struct TodayView: View {
     private func group(_ section: TodayModel.Section) -> some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: section.group.title, count: section.visits.count)
-            RowCard {
+            // The card does not clip: a row on its way to another group is outside of it for a moment.
+            EntryCard {
                 ForEach(Array(section.visits.enumerated()), id: \.element.id) { index, visit in
                     if index > 0 { EntryDivider() }
                     NavigationLink(value: TodayRoute.visit(visit.id)) {
                         DayRow(visit: visit, zone: zone, showsGroomer: model.showsGroomers)
                     }
-                    .buttonStyle(RowPressStyle())
+                    .buttonStyle(RowPressStyle(isFirst: index == 0, isLast: index == section.visits.count - 1))
+                    .movesBetweenGroups(visit.id, in: rows)
+                    .combed(when: model.justReady.contains(visit.id))
                 }
             }
         }
@@ -175,7 +216,7 @@ struct TodayView: View {
 
     // MARK: What needs a person
 
-    private var attention: some View {
+    private func attention(_ items: [TodayModel.Attention]) -> some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
                 Image(systemName: "exclamationmark.circle")
@@ -192,7 +233,7 @@ struct TodayView: View {
             .accessibilityAddTraits(.isHeader)
 
             RowCard {
-                ForEach(Array(model.attention.enumerated()), id: \.element.id) { index, item in
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { EntryDivider() }
                     attentionRow(item)
                 }
@@ -231,21 +272,66 @@ struct TodayView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var emptyDay: some View {
-        ContentUnavailableView {
-            Label {
+    /// The pet settles down on the first look at an empty day. After that it is asleep.
+    private func emptyDay(_ date: String) -> some View {
+        VStack(spacing: Metrics.space12) {
+            PlayedOnce(.settledPet, whose: "\(session.person?.id ?? "").\(model.salon.businessId)", when: date, in: session.defaults) { plays in
+                SettledPet(plays: plays)
+            }
+            .padding(.bottom, Metrics.space4)
+            Group {
                 if model.salon.roles.owner || model.salon.roles.frontDesk {
                     Text("No appointments today")
                 } else {
                     Text("No appointments for you today")
                 }
-            } icon: {
-                Image(systemName: "pawprint")
             }
-        } description: {
+            .font(.title2)
+            .fontWeight(.bold)
+            .foregroundStyle(Palette.text.color)
+            .accessibilityAddTraits(.isHeader)
             Text("New ones show here as soon as someone books them.")
+                .font(.body)
+                .foregroundStyle(Palette.secondaryText.color)
         }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Metrics.space16)
         .padding(.top, Metrics.space24)
+    }
+
+    /// Said once the day's last pet has left. The pet walks out only for a person who saw it happen.
+    @ViewBuilder
+    private func goneHome(_ date: String) -> some View {
+        let words = Text("Everyone has gone home.")
+            .font(.body)
+            .foregroundStyle(Palette.secondaryText.color)
+            .padding(.horizontal, Metrics.space4)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Metrics.space8) {
+                    words
+                    lastPet(date)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            } else {
+                HStack(spacing: Metrics.space12) {
+                    words
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    lastPet(date)
+                }
+            }
+        }
+        .transition(.arriving)
+    }
+
+    @ViewBuilder
+    private func lastPet(_ date: String) -> some View {
+        if model.sawLastLeave, let location = model.location {
+            PlayedOnce(.homewardPet, whose: location.id, when: date, in: session.defaults) { plays in
+                HomewardPet(plays: plays)
+            }
+        }
     }
 
     private func stale(_ failure: APIFailure) -> some View {

@@ -1,61 +1,24 @@
 import SwiftUI
 
-/// Said once the server confirmed it: a check draws itself beside what was saved.
+/// Said once the server confirmed it: the paw closes into a check beside what was saved.
 struct DoneNote: View {
     let notice: Notice
 
-    @State private var ring: CGFloat = 0
-    @State private var tick: CGFloat = 0
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 20
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
-            ZStack {
-                Circle()
-                    .trim(from: 0, to: ring)
-                    .stroke(style: line)
-                    .rotationEffect(.degrees(-90))
-                Tick()
-                    .trim(from: 0, to: tick)
-                    .stroke(style: line)
-            }
-            .foregroundStyle(Palette.positive.color)
-            .frame(width: size, height: size)
-            .alignmentGuide(.firstTextBaseline) { [size] mark in mark[.bottom] - size * 0.2 }
-            .accessibilityHidden(true)
+            PawCheck(isDone: true, size: 20, plays: true)
+                .alignmentGuide(.firstTextBaseline) { mark in mark.height * 0.8 }
             text
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .onAppear {
-            guard !reduceMotion else {
-                ring = 1
-                tick = 1
-                return
-            }
-            withAnimation(.easeOut(duration: 0.3)) { ring = 1 }
-            withAnimation(.easeOut(duration: 0.22).delay(0.24)) { tick = 1 }
-        }
     }
-
-    private var line: StrokeStyle { StrokeStyle(lineWidth: size * 0.09, lineCap: .round, lineJoin: .round) }
 
     private var text: Text {
         let head = Text(verbatim: notice.head).fontWeight(.semibold).foregroundStyle(Palette.text.color)
         return Text("\(head) \(Text(verbatim: notice.detail).foregroundStyle(Palette.secondaryText.color))")
-    }
-
-    private struct Tick: Shape {
-        func path(in rect: CGRect) -> Path {
-            Path { path in
-                path.move(to: CGPoint(x: rect.width * 0.29, y: rect.height * 0.52))
-                path.addLine(to: CGPoint(x: rect.width * 0.44, y: rect.height * 0.67))
-                path.addLine(to: CGPoint(x: rect.width * 0.73, y: rect.height * 0.35))
-            }
-        }
     }
 }
 

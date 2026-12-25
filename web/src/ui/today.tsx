@@ -2,18 +2,45 @@
 
 import { type ReactNode, useEffect, useMemo } from "react";
 import * as words from "@/core/dayWords";
+import { lengths, timings } from "@/core/motion";
 import { type AttentionKind, type DayVisit } from "@/core/salon";
 import type { Session } from "@/core/session";
 import type { Notice } from "@/core/stepWords";
-import type { Attention, TodayModel } from "@/core/todayModel";
+import { type Attention, everyoneHasGone, type TodayModel } from "@/core/todayModel";
 import { VisitModel, type VisitStart } from "@/core/visitModel";
 import { t } from "@/core/words";
 import { Arrow, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
-import { GroupTitle, LinkButton, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
+import { Arriving, CombedLine, HomewardPet, moveRows, PlayedOnce, SettledPet } from "./motion";
+import { GroupTitle, LinkButton, Owed, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
 import type { Router } from "./router";
 import { SetupSteps } from "./setup";
 import { Visit, type VisitSheet } from "./visit";
 import { WalkIn } from "./walkIn";
+
+/** Up to this width an open visit takes the list's place. The same width is in globals.css. */
+const oneColumn = "(max-width: 71.99rem)";
+/** The list is back in sight this long before a row in it moves, so the person sees where it was. */
+const settlingMs = 240;
+
+/** Tells the model when the list can be seen, so a row travels in front of the person and not behind a visit. */
+function useListInSight(model: TodayModel, isReplaced: boolean, hasVisitOpen: boolean): void {
+  useEffect(() => {
+    const narrow = window.matchMedia(oneColumn);
+    let timer = 0;
+    const look = () => {
+      window.clearTimeout(timer);
+      if (isReplaced || (hasVisitOpen && narrow.matches)) model.cover();
+      else timer = window.setTimeout(() => model.uncover(moveRows), settlingMs);
+    };
+    look();
+    narrow.addEventListener("change", look);
+    return () => {
+      window.clearTimeout(timer);
+      narrow.removeEventListener("change", look);
+      model.cover();
+    };
+  }, [model, isReplaced, hasVisitOpen]);
+}
 
 /**
  * Today: the day's visits in groups, with the visit that is open beside the
@@ -70,6 +97,7 @@ export function Today({
   const open = (id: string) => router.go({ place: "today", visitId: id });
   const back = () => router.go(route.attention ? { place: "today", attention: route.attention } : { place: "today" });
   const paneOpen = visit !== undefined;
+  useListInSight(model, route.attention !== undefined, paneOpen);
 
   return (
     <div className={`today${paneOpen ? " open" : ""}`}>
@@ -78,6 +106,7 @@ export function Today({
           <AttentionList model={model} kind={route.attention} zone={zone} openId={openId} onOpen={open} onBack={() => router.go({ place: "today" })} />
         ) : (
           <DayList
+            session={session}
             model={model}
             zone={zone}
             openId={openId}
@@ -101,7 +130,41 @@ export function Today({
   );
 }
 
+/** The words of an empty day, with the pet that settles down on the first look at it. */
+function EmptyDay({ session, model, date }: { session: Session; model: TodayModel; date: string }) {
+  return (
+    <div className="center">
+      <div>
+        <PlayedOnce memory={session.memory} moment="settledPet" whose={`${session.person?.id}.${model.salon.businessId}`} when={date}>
+          {(plays) => <SettledPet play={plays} />}
+        </PlayedOnce>
+      </div>
+      <h2>{model.salon.roles.owner || model.salon.roles.frontDesk ? t("No appointments today") : t("No appointments for you today")}</h2>
+      <p>{t("New ones show here as soon as someone books them.")}</p>
+    </div>
+  );
+}
+
+/** Said once the day's last pet has left. The pet walks out only for a person who saw it happen. */
+function GoneHome({ session, model, date }: { session: Session; model: TodayModel; date: string }) {
+  return (
+    <Arriving>
+      <div className="motion-gone">
+        <p className="group-note" role="status">
+          {t("Everyone has gone home.")}
+        </p>
+        {model.sawLastLeave && model.location ? (
+          <PlayedOnce memory={session.memory} moment="homewardPet" whose={model.location.id} when={date}>
+            {(plays) => <HomewardPet play={plays} />}
+          </PlayedOnce>
+        ) : null}
+      </div>
+    </Arriving>
+  );
+}
+
 function DayList({
+  session,
   model,
   zone,
   openId,
@@ -110,6 +173,7 @@ function DayList({
   action,
   children,
 }: {
+  session: Session;
   model: TodayModel;
   zone: string;
   openId?: string;
@@ -120,8 +184,16 @@ function DayList({
   /** What comes before the day. */
   children?: ReactNode;
 }) {
-  const day = model.day;
+  const day = model.shown;
   const places = day ? words.places(day.occupancy) : undefined;
+  const attention = model.attentionIn(day);
+  const { justReady } = model;
+  useEffect(() => {
+    if (justReady.size === 0) return;
+    // The row travels, then its line is combed. The rest is for a screen that shows fewer frames.
+    const timer = window.setTimeout(() => model.endCombing(), (timings.row.seconds + lengths.combedLine + 1) * 1000);
+    return () => window.clearTimeout(timer);
+  }, [model, justReady]);
   return (
     <div className="list">
       <header className="page-head">
@@ -161,17 +233,15 @@ function DayList({
           </div>
         )
       ) : day.visits.length === 0 ? (
-        <div className="center">
-          <h2>{model.salon.roles.owner || model.salon.roles.frontDesk ? t("No appointments today") : t("No appointments for you today")}</h2>
-          <p>{t("New ones show here as soon as someone books them.")}</p>
-        </div>
+        <EmptyDay session={session} model={model} date={day.serviceDate} />
       ) : (
         <>
-          {model.attention.length > 0 ? (
-            <section className="group">
+          {everyoneHasGone(day) ? <GoneHome session={session} model={model} date={day.serviceDate} /> : null}
+          {attention.length > 0 ? (
+            <section className="group" data-makes-room="attention">
               <GroupTitle title={t("Needs attention")} attention />
               <ul className="card">
-                {model.attention.map((item) => (
+                {attention.map((item) => (
                   <li key={item.kind}>
                     <AttentionRow item={item} onOpen={onOpen} onAttention={onAttention} />
                   </li>
@@ -181,10 +251,13 @@ function DayList({
           ) : null}
           {model.sections.map((section) => (
             <section className="group" key={section.group}>
-              <GroupTitle title={words.groupTitle(section.group)} count={section.visits.length} />
-              <ul className="card">
+              <div data-makes-room={section.group}>
+                <GroupTitle title={words.groupTitle(section.group)} count={section.visits.length} />
+              </div>
+              <ul className="card" data-makes-room={section.group}>
                 {section.visits.map((visit) => (
-                  <li key={visit.id}>
+                  <li key={visit.id} className="motion-row" data-moves={visit.id}>
+                    {justReady.has(visit.id) ? <CombedLine /> : null}
                     <DayRow visit={visit} zone={zone} showsGroomer={model.showsGroomers} isOpen={visit.id === openId} onOpen={onOpen} />
                   </li>
                 ))}
@@ -211,7 +284,7 @@ export function DayRow({
   onOpen: (id: string) => void;
 }) {
   const line = words.rowLine(visit, zone);
-  const owed = words.owedLine(visit);
+  const owed = words.owedCents(visit);
   const arriving = visit.status === "scheduled";
   return (
     <button type="button" className="row" aria-current={isOpen ? "true" : undefined} onClick={() => onOpen(visit.id)}>
@@ -222,7 +295,7 @@ export function DayRow({
       </span>
       {arriving || owed || showsGroomer ? (
         <span className="row-side">
-          {owed ? <span className={`owed numbers${owed.tone === "bad" ? " bad" : ""}`}>{owed.text}</span> : null}
+          {owed ? <span className="owed numbers"><Owed cents={owed} /></span> : null}
           {arriving ? <span className="time numbers">{words.timeWindow(visit.dropOffFrom, visit.dropOffTo, zone)}</span> : null}
           {showsGroomer ? <span className="who">{visit.groomer?.name ?? t("No groomer")}</span> : null}
         </span>

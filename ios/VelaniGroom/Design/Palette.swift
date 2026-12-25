@@ -6,10 +6,20 @@ import UIKit
 struct Tone: Equatable, Sendable {
     let light: UInt32
     let dark: UInt32
+    /// In a sheet over a dark screen. Black on black would hide where the sheet
+    /// begins, so a surface there is one step lighter.
+    let raised: UInt32
+
+    init(light: UInt32, dark: UInt32, raised: UInt32? = nil) {
+        self.light = light
+        self.dark = dark
+        self.raised = raised ?? dark
+    }
 
     var color: Color {
         Color(uiColor: UIColor { traits in
-            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+            guard traits.userInterfaceStyle == .dark else { return UIColor(hex: light) }
+            return UIColor(hex: traits.userInterfaceLevel == .elevated ? raised : dark)
         })
     }
 }
@@ -36,11 +46,11 @@ enum Palette {
     static let dangerFill = Tone(light: 0xC4261D, dark: 0xC4261D)
     static let onDangerFill = Tone(light: 0xFFFFFF, dark: 0xFFFFFF)
 
-    static let screen = Tone(light: 0xF2F2F7, dark: 0x000000)
-    static let card = Tone(light: 0xFFFFFF, dark: 0x1C1C1E)
-    static let separator = Tone(light: 0xE3E3E8, dark: 0x38383A)
+    static let screen = Tone(light: 0xF2F2F7, dark: 0x000000, raised: 0x1C1C1E)
+    static let card = Tone(light: 0xFFFFFF, dark: 0x1C1C1E, raised: 0x2C2C2E)
+    static let separator = Tone(light: 0xE3E3E8, dark: 0x38383A, raised: 0x48484A)
     /// The fill of a control that cannot be used right now.
-    static let fill = Tone(light: 0xE4E4EA, dark: 0x2C2C2E)
+    static let fill = Tone(light: 0xE4E4EA, dark: 0x2C2C2E, raised: 0x3A3A3C)
     /// The label on that fill. Quieter than a live button, still easy to read.
     static let onFill = Tone(light: 0x55555A, dark: 0xB4B4B9)
 }

@@ -9,6 +9,7 @@ import type { Notice } from "@/core/stepWords";
 import { type Language, t } from "@/core/words";
 import { Arrow } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
+import { PawCheck } from "./motion";
 import { LinkButton, Paw, PickGroup, StatusNote } from "./parts";
 
 /** How long a confirmation stays before the dialog closes by itself. */
@@ -32,7 +33,7 @@ export function StepButton({ title, enabled, working, done, destructive = false 
         aria-disabled={state ? true : undefined}
       >
         <span key={state} className="step-label">
-          {done ? <DrawnCheck /> : working ? <Paw /> : null}
+          {done ? <PawCheck done play /> : working ? <Paw /> : null}
           <span>{done ?? working ?? title}</span>
         </span>
       </button>

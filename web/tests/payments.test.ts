@@ -373,7 +373,7 @@ describe("Finishing a pickup", () => {
     s.api.fail("handOver", { kind: "moved", conflict: { status: "completed", byName: "Sonia Rosario", at: fx.after(200) } });
     expect(await s.model.finish()).toBe("overtaken");
     expect(moneyNotice(s.model.trouble!, 0, "Max", "America/Puerto_Rico").detail).toBe(
-      "Payment of $55.00 saved. Sonia Rosario changed this visit at 12:20 PM. This screen shows where it stands now.",
+      "Payment of $55.00 saved. Sonia Rosario changed this visit at 12:20\u00a0PM. This screen shows where it stands now.",
     );
     expect(entriesOf(s)).toEqual(["payment 5500"]);
   });

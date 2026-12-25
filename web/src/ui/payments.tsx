@@ -5,7 +5,7 @@ import * as words from "@/core/dayWords";
 import type { Need, PaymentDraft, PayChoice } from "@/core/paymentsDraft";
 import { someoneElse } from "@/core/paymentsDraft";
 import { listed, type MoneyEntry, type PaymentMethod, paymentMethods, undoOf } from "@/core/paymentsMoney";
-import { isPast, type PaymentsModel, type Plan } from "@/core/paymentsModel";
+import { type Confirmation, isPast, type PaymentsModel, type Plan } from "@/core/paymentsModel";
 import {
   aboutDraft,
   amountNote,
@@ -27,7 +27,6 @@ import {
   undoneLine,
 } from "@/core/paymentsWords";
 import type { StaffMember } from "@/core/salon";
-import type { Notice } from "@/core/stepWords";
 import type { VisitModel } from "@/core/visitModel";
 import { t } from "@/core/words";
 import { Arrow, AttentionIcon } from "./icons";
@@ -157,34 +156,24 @@ export function MoneyStep({ model, staff, zone }: Given) {
           <StatusNote kind={isPast(trouble) ? "review" : "failed"} notice={moneyNotice(trouble, visit.dueCents, visit.petName, zone)} />
         </div>
       ) : null}
-      {done ? <Confirmed notice={doneNotice(done, visit.petName)} /> : null}
+      {done ? <Confirmed key={done.entryIds.join()} done={done} pet={visit.petName} /> : null}
       {title ? <PrimaryButton onClick={() => payments.open({ kind: step ?? "takePayment" }, staff)}>{title}</PrimaryButton> : null}
     </div>
   );
 }
 
-/** Said once the server confirmed it: a check draws itself beside what was saved. */
-function Confirmed({ notice }: { notice: Notice }) {
+/** The confirmations that were on the screen already. Each check closes once, in the dialog or in the foot of the visit. */
+const shown = new WeakSet<Confirmation>();
+
+/** Said once the server confirmed it: the paw closes into a check beside what was saved. */
+function Confirmed({ done, pet }: { done: Confirmation; pet: string }) {
+  const [plays] = useState(() => !shown.has(done));
+  useEffect(() => {
+    shown.add(done);
+  }, [done]);
   return (
-    <div className="note done money-note money-done" role="status">
-      <p className="note-text">
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <circle cx="12" cy="12" r="8.500" pathLength="1" />
-          <path d="m8.3 12.3 2.5 2.5 4.9-5.3" pathLength="1" />
-        </svg>
-        <span>
-          <strong>{notice.head}</strong> <span className="detail">{notice.detail}</span>
-        </span>
-      </p>
+    <div className="money-note">
+      <StatusNote kind="done" notice={doneNotice(done, pet)} plays={plays} />
     </div>
   );
 }
@@ -336,7 +325,7 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
           <Owed draft={draft} staff={staff} newIds={payments.done?.entryIds ?? []} />
           {payments.done ? (
             <div className="money-said">
-              <Confirmed notice={doneNotice(payments.done, draft.petName)} />
+              <Confirmed key={payments.done.entryIds.join()} done={payments.done} pet={draft.petName} />
             </div>
           ) : null}
         </div>

@@ -8,6 +8,8 @@ struct PaletteTests {
     enum Appearance: CaseIterable {
         case light
         case dark
+        /// Dark, in a sheet over the page.
+        case raised
     }
 
     static let textOnSurfaces: [(name: String, tone: Tone)] = [
@@ -43,8 +45,18 @@ struct PaletteTests {
         #expect(ratio >= 4.5, "the label of an unavailable button is \(ratio) to 1")
     }
 
+    @Test func aDarkSheetIsLighterThanThePageUnderIt() {
+        #expect(luminance(Palette.screen.raised) > luminance(Palette.screen.dark))
+        #expect(luminance(Palette.card.raised) > luminance(Palette.screen.raised))
+        #expect(luminance(Palette.fill.raised) > luminance(Palette.card.raised))
+    }
+
     private func value(_ tone: Tone, _ appearance: Appearance) -> UInt32 {
-        appearance == .light ? tone.light : tone.dark
+        switch appearance {
+        case .light: tone.light
+        case .dark: tone.dark
+        case .raised: tone.raised
+        }
     }
 
     /// The WCAG contrast ratio of two sRGB colors.

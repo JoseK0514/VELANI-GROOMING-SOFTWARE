@@ -3,7 +3,7 @@ import type { Membership } from "@/core/account";
 import { PriceDraft } from "@/core/priceDraft";
 import type { BookedService, DayVisit, DocumentKind, Surcharge, VisitContact, VisitDetail, VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
-import { isOvertaken, troubleNotice, undoReasons } from "@/core/stepWords";
+import { doneLine, isOvertaken, troubleNotice, undoReasons } from "@/core/stepWords";
 import { VisitModel } from "@/core/visitModel";
 import { setLanguage } from "@/core/words";
 import * as fx from "./fixtures";
@@ -80,6 +80,29 @@ describe("Steps of a visit", () => {
     expect(s.seen.map((visit) => visit.status)).toEqual(["checked_in", "checked_in", "checked_in", "in_progress", "ready"]);
     expect(s.seen.map((visit) => visit.dueCents)).toEqual([0, 0, 7500, 7500, 7500]);
     expect(s.salon.received).toHaveLength(4);
+  });
+
+  test("What was saved is said once, after the salon confirms it, and never for a step that failed", async () => {
+    const s = setup(detail("scheduled"));
+    s.salon.loseAnswers(1);
+    const first = s.model.checkIn();
+    expect(s.model.working).toBe("checkingIn");
+    expect(s.model.done).toBeUndefined();
+    expect(await first).toBe("notSaved");
+    expect(s.model.done).toBeUndefined();
+
+    // The same try again. The salon confirms it now, so now it is said.
+    expect(await s.model.checkIn()).toBe("saved");
+    expect(s.model.done).toBe("checkingIn");
+    expect(doneLine("checkingIn", "Max")).toBe("Max is checked in");
+    s.model.settle();
+    await s.model.load();
+    expect(s.model.done).toBeUndefined();
+
+    // Somebody else was first: the screen says so and confirms nothing.
+    s.salon.setVisit(detail("in_progress"));
+    expect(await s.model.undoCheckIn("Wrong pet")).toBe("overtaken");
+    expect(s.model.done).toBeUndefined();
   });
 
   test("With no connection nothing changes on screen, and the step can be sent again", async () => {
@@ -330,13 +353,13 @@ describe("Steps of a visit", () => {
     };
     expect(isOvertaken(moved)).toBe(true);
     expect(troubleNotice(moved, zone).head).toBe("Already changed.");
-    expect(troubleNotice(moved, zone).detail).toBe("Kiara Vega changed this visit at 9:12 AM. This screen shows where it stands now.");
+    expect(troubleNotice(moved, zone).detail).toBe("Kiara Vega changed this visit at 9:12\u00a0AM. This screen shows where it stands now.");
 
     const unnamed = troubleNotice({ work: "checkingIn", failure: { kind: "moved", conflict: { status: "checked_in" } } }, zone);
     expect(unnamed.detail.startsWith("Someone else changed this visit first.")).toBe(true);
 
     setLanguage("es");
-    expect(troubleNotice(moved, zone).detail).toBe("A las 9:12 a. m., Kiara Vega cambió esta visita. Esta pantalla muestra cómo está ahora.");
+    expect(troubleNotice(moved, zone).detail).toBe("A las\u00a09:12\u00a0a.\u00a0m., Kiara Vega cambió esta visita. Esta pantalla muestra cómo está ahora.");
     expect(troubleNotice({ work: "markingReady", failure: { kind: "noAnswer" } }, zone).detail).toBe(
       "El servidor no respondió. Intentar de nuevo no lo guarda dos veces.",
     );

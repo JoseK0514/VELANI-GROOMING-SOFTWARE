@@ -28,11 +28,23 @@ film() {
   wait "$recorder" || true
 }
 
+# The moments in the screens they live in. film_screens <end of each name>
+film_screens() {
+  film "today-becomes-ready$1" -scene motionTodayReady
+  film "today-return-ready$1" -scene motionTodayReturn
+  film "today-last-leaves$1" -scene motionTodayLastLeaves
+  film "today-empty$1" -scene motionTodayEmpty
+  film "visit-check-in$1" -scene motionVisitCheckIn
+  film "visit-ready-sheet$1" -scene motionVisitReady
+}
+
 film first-sign-in -scene motionFirstSignIn
 film every-moment -scene motionPlaying -playAfter 2.5
+film_screens ""
 
 xcrun simctl spawn "$SIMULATOR" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
 film first-sign-in-reduce-motion -scene motionFirstSignIn
 film every-moment-reduce-motion -scene motionPlaying -playAfter 2.5
+film_screens -reduce-motion
 xcrun simctl spawn "$SIMULATOR" defaults write com.apple.Accessibility ReduceMotionEnabled -bool false
 finish

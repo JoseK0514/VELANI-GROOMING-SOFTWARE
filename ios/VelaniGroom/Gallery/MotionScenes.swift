@@ -20,12 +20,22 @@ enum MotionScenes {
         "motionFirstPagePicker": { AnyView(SessionView(session: newPerson(salons: [DebugScene.sampleSalon, DebugScene.secondSalon]))) },
         // For the videos: sign-in, and two seconds later the first page.
         "motionFirstSignIn": { AnyView(MotionFirstSignIn()) },
+        // For the videos: the moments in the screens they live in.
+        "motionTodayReady": { AnyView(MotionToday(day: SampleDay.busyDay, next: SampleDay.tobyIsReady)) },
+        "motionTodayReturn": { AnyView(MotionTodayReturn()) },
+        "motionTodayLastLeaves": { AnyView(MotionToday(day: SampleDay.lastPet, next: SampleDay.allGone)) },
+        "motionTodayEmpty": { AnyView(MotionToday(day: SampleDay.emptyDay)) },
+        "motionVisitCheckIn": { AnyView(MotionVisit(detail: SampleDay.cocoInFull) { _ = await $0.checkIn() }) },
+        "motionVisitReady": {
+            AnyView(MotionVisit(detail: SampleDay.tobyInFull, opening: .ready) { _ = await $0.markReady(.complete, reason: nil) })
+        },
     ]
 
     /// Somebody whose first sign-in this phone has not seen.
     fileprivate static func newPerson(
         salons: [Membership] = [],
         invitations: [Invitation] = [],
+        salon: any SalonAPI = NoSalon(),
         phase: Session.Phase? = nil
     ) -> Session {
         let suite = "motion-scenes"
@@ -34,6 +44,7 @@ enum MotionScenes {
         let person = DebugScene.person(salons: salons, invitations: invitations)
         return Session(
             account: ScriptedAccount(person: person),
+            salon: salon,
             tokens: MemoryTokenStore(token: "scene-token"),
             defaults: defaults,
             phase: phase ?? .signedIn(person)
@@ -264,6 +275,98 @@ private struct MotionPlaying: View {
         .padding(.vertical, Metrics.space12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .movesBetweenGroups(name, in: rows)
+    }
+}
+
+/// Today, and a moment later what its next read brings. With nothing to bring,
+/// the first read itself waits, so a video shows the day arrive.
+private struct MotionToday: View {
+    let salon: ScriptedSalon
+    let next: SalonDay?
+    @State private var session: Session
+    @State private var model: TodayModel
+
+    init(day: SalonDay, next: SalonDay? = nil) {
+        let salon = SampleDay.salon(day: day)
+        if next == nil { salon.holdDay() }
+        let session = MotionScenes.newPerson(salons: [DebugScene.sampleSalon], salon: salon)
+        self.salon = salon
+        self.next = next
+        _session = State(initialValue: session)
+        _model = State(initialValue: TodayModel(session: session, salon: DebugScene.sampleSalon, defaults: session.defaults))
+    }
+
+    var body: some View {
+        MainTabs(session: session, salon: DebugScene.sampleSalon, today: model)
+            .task {
+                try? await Task.sleep(for: .seconds(3))
+                if let next {
+                    salon.set(next)
+                    await model.load()
+                } else {
+                    salon.releaseDay()
+                }
+            }
+    }
+}
+
+/// Toby is marked ready on his own screen, and then the person goes back to the list.
+private struct MotionTodayReturn: View {
+    private let salon: ScriptedSalon
+    @State private var session: Session
+    @State private var model: TodayModel
+
+    init() {
+        let salon = SampleDay.salon()
+        let session = MotionScenes.newPerson(salons: [DebugScene.sampleSalon], salon: salon)
+        self.salon = salon
+        _session = State(initialValue: session)
+        _model = State(initialValue: TodayModel(
+            session: session,
+            salon: DebugScene.sampleSalon,
+            defaults: session.defaults,
+            location: SampleDay.location
+        ))
+    }
+
+    var body: some View {
+        TodayView(session: session, model: model, opening: .visit(SampleDay.toby.id), returnsAfter: .seconds(4))
+            .task {
+                try? await Task.sleep(for: .seconds(2.5))
+                salon.set(SampleDay.tobyIsReady)
+                model.took(SampleDay.readyToby)
+            }
+    }
+}
+
+/// One visit, and a moment later one of its steps, with a salon that takes its time.
+private struct MotionVisit: View {
+    let opening: VisitSheet?
+    let step: @MainActor (VisitModel) async -> Void
+    @State private var model: VisitModel
+
+    init(detail: VisitDetail, opening: VisitSheet? = nil, step: @escaping @MainActor (VisitModel) async -> Void) {
+        let salon = SampleDay.salon()
+        salon.takes(.seconds(0.8))
+        let session = MotionScenes.newPerson(salons: [DebugScene.sampleSalon], salon: salon)
+        self.opening = opening
+        self.step = step
+        _model = State(initialValue: VisitModel(
+            session: session,
+            salon: DebugScene.sampleSalon,
+            visitId: detail.visit.id,
+            detail: detail
+        ))
+    }
+
+    var body: some View {
+        NavigationStack {
+            VisitView(model: model, zone: SampleDay.location.timeZone, staff: SampleDay.staff, opening: opening)
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(3))
+            await step(model)
+        }
     }
 }
 
