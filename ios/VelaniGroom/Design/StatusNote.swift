@@ -97,18 +97,12 @@ struct StatusNote: View {
     private var text: Text {
         let head = title.fontWeight(kind == .working ? .regular : .semibold).foregroundStyle(titleColor)
         guard let detail else { return head }
-        // What was saved reads as in `SavingLine`: only its check is green.
-        let color = kind == .done ? Palette.secondaryText.color : Palette.text.color
-        return Text("\(head) \(Text(verbatim: detail).foregroundStyle(color))")
+        return Text("\(head) \(Text(verbatim: detail).foregroundStyle(Palette.secondaryText.color))")
     }
 
+    /// Only the mark is in color. The first sentence is in bold and the rest is quieter, as in `SavingLine`.
     private var titleColor: Color {
-        switch kind {
-        case .working: Palette.secondaryText.color
-        case .done: Palette.text.color
-        case .failed: Palette.danger.color
-        case .review: Palette.caution.color
-        }
+        kind == .working ? Palette.secondaryText.color : Palette.text.color
     }
 
     @ViewBuilder private var button: some View {

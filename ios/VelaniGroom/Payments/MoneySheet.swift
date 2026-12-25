@@ -144,13 +144,6 @@ struct MoneySheet: View {
         ) {
             inside(shown)
                 .disabled(shown.working != nil)
-                .toolbar {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Spacer()
-                        Button("Done") { closesKeyboard() }
-                            .tint(Palette.accentText.color)
-                    }
-                }
         }
     }
 
