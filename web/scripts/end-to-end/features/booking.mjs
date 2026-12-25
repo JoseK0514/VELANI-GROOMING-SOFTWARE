@@ -12,7 +12,10 @@ const says = (text) => page.getByText(text, { exact: false }).first().waitFor();
 await page.getByRole("button", { name: "Calendar" }).click();
 await page.getByRole("heading", { name: "This salon cannot take bookings yet" }).waitFor();
 if (await page.getByRole("button", { name: "New appointment" }).count()) throw new Error("a salon with nothing set up offers a booking");
-log("ok   a salon with nothing set up says what is missing");
+await page.getByRole("button", { name: "Services", exact: true }).click();
+await page.getByRole("heading", { level: 1, name: "Services and prices" }).waitFor();
+await page.getByRole("button", { name: "Calendar" }).click();
+log("ok   a salon with nothing set up says what is missing, and each line opens the page where it is added");
 
 await salon.makeBookable();
 // One pet at a time, so that two pets at the same hour is one too many.

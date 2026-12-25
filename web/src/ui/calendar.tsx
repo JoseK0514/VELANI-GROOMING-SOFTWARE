@@ -178,7 +178,7 @@ function Body({ model, zone, openId, isOwner, onSetup, onOpen }: { model: Calend
       ) : null}
       <section className="group day-visits" key={day}>
         <GroupTitle title={dayTitle(day)} />
-        <p className="group-note numbers price-line">{dayLine(model, model.places)}</p>
+        <p className="group-note numbers quote-line">{dayLine(model, model.places)}</p>
         {!model.visits ? (
           model.failure ? null : (
             <div className="card wait-card">

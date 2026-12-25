@@ -186,7 +186,7 @@
 }
 
 /* The line keeps its place while it is read. */
-.price-line {
+.quote-line {
   min-height: 1.3125rem;
 }
 .wait-card {
@@ -355,12 +355,12 @@
 .saved-note .detail {
   color: var(--secondary);
 }
-.confirmed {
+.booked-pets {
   display: flex;
   flex-direction: column;
   gap: var(--space-24);
 }
-.confirmed h3 {
+.booked-pets h3 {
   padding: 0 var(--space-4);
   font: var(--headline);
   overflow-wrap: anywhere;
@@ -369,7 +369,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .enter,
   .saved-note,
-  .confirmed,
+  .booked-pets,
   .day-visits,
   .days-grid:not(.names) {
     animation: come-in 0.22s ease-out;
@@ -378,7 +378,7 @@
 @media (prefers-reduced-motion: reduce) {
   .enter,
   .saved-note,
-  .confirmed,
+  .booked-pets,
   .day-visits {
     animation: fade-in 0.2s ease-out;
   }

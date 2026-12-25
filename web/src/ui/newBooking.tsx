@@ -338,7 +338,7 @@ function WhichTime({ model, entry, zone }: { model: BookingModel; entry: PetBook
   return (
     <section className="group" data-times={pet.id}>
       <GroupTitle title={about(model, t("Drop-off"), t("Drop-off for %@", pet.name))} />
-      <p className="group-note numbers price-line">{open ? estimate(open.price.fromCents, open.price.toCents, open.minutes) : null}</p>
+      <p className="group-note numbers quote-line">{open ? estimate(open.price.fromCents, open.price.toCents, open.minutes) : null}</p>
       {entry.readFailure ? (
         <Unread notice={readTrouble(entry.readFailure)} onRetry={() => void model.readTimes(pet.id)} />
       ) : (
@@ -364,7 +364,7 @@ function WhoIsFree({ model, entry, zone }: { model: BookingModel; entry: PetBook
   return (
     <section className="group" data-times={pet.id}>
       <GroupTitle title={about(model, t("Groomer"), t("Groomer for %@", pet.name))} />
-      <p className="group-note numbers price-line">{open ? estimate(open.price.fromCents, open.price.toCents, open.minutes) : null}</p>
+      <p className="group-note numbers quote-line">{open ? estimate(open.price.fromCents, open.price.toCents, open.minutes) : null}</p>
       {entry.readFailure ? (
         <Unread notice={readTrouble(entry.readFailure)} onRetry={() => void model.readTimes(pet.id)} />
       ) : !open ? (
@@ -423,7 +423,7 @@ function Deposit({ model }: { model: BookingModel }) {
 function Confirmed({ model, zone }: { model: BookingModel; zone: string }) {
   const saved = model.pets.flatMap((entry) => (entry.saved ? [{ ...entry, saved: entry.saved }] : []));
   return (
-    <div className="confirmed" role="status">
+    <div className="booked-pets" role="status">
       {saved.map(({ pet, saved: detail, wasSavedBefore }) => (
         <section className="group" key={pet.id}>
           <h3>{pet.name}</h3>
