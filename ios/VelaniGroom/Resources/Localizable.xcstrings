@@ -125,6 +125,46 @@
         }
       }
     },
+    "About this entry" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre este registro"
+          }
+        }
+      }
+    },
+    "About this payment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre este pago"
+          }
+        }
+      }
+    },
+    "About this pickup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre esta entrega"
+          }
+        }
+      }
+    },
+    "About this refund" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre este reembolso"
+          }
+        }
+      }
+    },
     "Accept %@" : {
       "localizations" : {
         "es" : {
@@ -161,26 +201,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir propina"
-          }
-        }
-      }
-    },
-    "Add another payment" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir otro pago"
-          }
-        }
-      }
-    },
-    "After this, the visit owes %@." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Después de esto, la visita debe %@."
           }
         }
       }
@@ -2335,6 +2355,16 @@
         }
       }
     },
+    "Save %@ and add another payment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar %@ y añadir otro pago"
+          }
+        }
+      }
+    },
     "Saved" : {
       "localizations" : {
         "es" : {
@@ -2891,16 +2921,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La suscripción de este salón está en pausa. Consulte a un dueño."
-          }
-        }
-      }
-    },
-    "This saves %@ now. %@ is left to pay." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esto guarda %1$@ ahora. Quedan %2$@ por pagar."
           }
         }
       }

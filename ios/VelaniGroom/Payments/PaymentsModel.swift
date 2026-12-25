@@ -275,7 +275,11 @@ final class PaymentsModel {
     /// The one button: the money, the tip, and the pet when it is a pickup.
     @discardableResult
     func finish() async -> VisitModel.Outcome {
-        guard let draft, draft.need == nil else { return .notSaved }
+        guard let draft else { return .notSaved }
+        guard draft.need == nil else {
+            self.draft?.asks += 1
+            return .notSaved
+        }
         var parts: [Part] = []
         if let payment = draft.payment { parts.append(.payment(payment)) }
         if let tip = draft.tipEntry { parts.append(.tip(tip)) }
@@ -298,7 +302,11 @@ final class PaymentsModel {
 
     @discardableResult
     func giveRefund() async -> VisitModel.Outcome {
-        guard let refund, refund.problem == nil else { return .notSaved }
+        guard let refund else { return .notSaved }
+        guard refund.problem == nil else {
+            self.refund?.asks += 1
+            return .notSaved
+        }
         return await begin(.refund, [.refund(refund.refund)])
     }
 

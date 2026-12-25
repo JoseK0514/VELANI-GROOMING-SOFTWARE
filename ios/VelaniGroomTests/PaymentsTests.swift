@@ -150,10 +150,10 @@ struct PickupScreenTests {
         #expect(draft.takers.map(\.name) == ["Ana Rivera"])
         #expect(draft.taker == nil)
         #expect(draft.need == .method)
-        #expect(draft.needText == "Choose how they paid.")
+        #expect(draft.needText(.method) == "Choose how they paid.")
     }
 
-    @Test("The button waits for each answer in turn")
+    @Test("Each answer is asked for in turn")
     func needs() {
         var draft = PaymentDraft(Pay.detail(), staff: Pay.staff, handsOver: true)
         draft.choice = .paid(.cash)
@@ -179,6 +179,22 @@ struct PickupScreenTests {
         #expect(draft.need == nil)
         #expect(draft.release == NewRelease(name: "Marta Cruz", authorizedBy: "Ana Rivera"))
         #expect(draft.tipEntry == NewEntry(kind: .tip, cents: 500, method: .cash, tipForId: "m-2"))
+    }
+
+    @Test("What is missing is said only after the button was pressed, and nothing is sent")
+    func missing() async {
+        let s = Pay.setup()
+        s.model.open(.pickUp, staff: Pay.staff)
+        #expect(s.model.draft?.missing == nil)
+        #expect(await s.model.finish() == .notSaved)
+        #expect(s.api.received.isEmpty)
+        #expect(s.model.trouble == nil)
+        #expect(s.model.draft?.missing == .method)
+        s.model.change { $0.choice = .paid(.cash) }
+        #expect(s.model.draft?.missing == .taker)
+        s.model.change { $0.taker = .contact("k-1") }
+        #expect(s.model.draft?.missing == nil)
+        #expect(await s.model.finish() == .saved)
     }
 
     @Test("A pet can leave with money owed, and the button says how much")

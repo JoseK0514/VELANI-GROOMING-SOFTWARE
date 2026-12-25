@@ -9,6 +9,7 @@ enum PaymentsScenes {
         var all: [String: () -> AnyView] = [:]
         all["paymentsReady"] = { scene(bella([deposit])) }
         all["paymentsPickup"] = { pickup([]) { _ in } }
+        all["paymentsPickupMissing"] = { pickup([]) { $0.asks = 1 } }
         all["paymentsPickupFilled"] = { pickup([deposit], cash) }
         all["paymentsPickupEnd"] = { atEnd(pickup([deposit], cash)) }
         all["paymentsPickupOwes"] = { pickup([], thirty) }

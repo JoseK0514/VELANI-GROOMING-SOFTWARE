@@ -216,8 +216,8 @@ extension PaymentDraft {
         return dueCents > 0 ? String(localized: "Take payment") : String(localized: "Add a tip")
     }
 
-    /// The one thing still missing, said above the button that waits for it.
-    var needText: String? {
+    /// What is still missing, said beside the field it is about.
+    func needText(_ need: Need?) -> String? {
         switch need {
         case .method: String(localized: "Choose how they paid.")
         case .taker: String(localized: "Choose who takes \(petName).")
@@ -229,6 +229,21 @@ extension PaymentDraft {
         // The field itself says what is wrong with it.
         case .amount, .reference, nil: nil
         }
+    }
+
+    /// What the (i) of the screen explains.
+    var info: ScreenInfo? {
+        guard dueCents > 0 else { return nil }
+        let card = ScreenInfo.Item(
+            head: PaymentMethod.card.name,
+            text: String(localized: "Charge the card on your terminal. The app only records it.")
+        )
+        guard handsOver else { return ScreenInfo(title: String(localized: "About this payment"), items: [card]) }
+        let later = ScreenInfo.Item(
+            head: Choice.later.name,
+            text: String(localized: "\(petName) can go home. The balance stays on this visit to collect later.")
+        )
+        return ScreenInfo(title: String(localized: "About this pickup"), items: [card, later])
     }
 }
 

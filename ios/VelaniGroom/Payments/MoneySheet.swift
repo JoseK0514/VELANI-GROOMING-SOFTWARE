@@ -11,6 +11,7 @@ struct MoneySheet: View {
     /// What the sheet drew last, so its words stay while it slides away.
     @State private var last: Shown?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     struct Shown: Equatable {
         var sheet: PaymentsModel.Sheet
@@ -59,7 +60,7 @@ struct MoneySheet: View {
 
     private struct Frame {
         var title = ""
-        var text: String?
+        var info: ScreenInfo?
         var action = ""
         var canAct = true
         var closeTitle: String?
@@ -74,14 +75,17 @@ struct MoneySheet: View {
         case .pickUp, .takePayment:
             return Frame(
                 title: shown.draft?.sheetTitle ?? "",
+                info: shown.draft?.info,
                 action: shown.draft?.finishTitle ?? "",
-                canAct: shown.draft.map { $0.need == nil } ?? false,
                 closeTitle: shown.done == nil ? nil : String(localized: "Close")
             )
         case .entry:
             return Frame(
                 title: shown.entry.map { $0.kind.amountTitle($0.cents) } ?? "",
-                text: String(localized: "If this is a mistake, undo it. It stays on the visit, marked as undone."),
+                info: ScreenInfo(
+                    title: String(localized: "About this entry"),
+                    items: [.init(text: String(localized: "If this is a mistake, undo it. It stays on the visit, marked as undone."))]
+                ),
                 action: String(localized: "Undo this entry"),
                 canAct: shown.rule == .yes,
                 isShort: true
@@ -89,9 +93,11 @@ struct MoneySheet: View {
         case .refund:
             return Frame(
                 title: String(localized: "Record a refund"),
-                text: String(localized: "This only records it. Give the money back yourself."),
+                info: ScreenInfo(
+                    title: String(localized: "About this refund"),
+                    items: [.init(text: String(localized: "This only records it. Give the money back yourself."))]
+                ),
                 action: String(localized: "Record \(DayWords.money(shown.refund?.cents ?? 0))"),
-                canAct: shown.refund.map { $0.problem == nil } ?? false,
                 isShort: true
             )
         }
@@ -101,13 +107,26 @@ struct MoneySheet: View {
         let pet = model.visit?.petName ?? ""
         let frame = makeFrame(shown, pet: pet)
         let mayRetry = shown.trouble.map { $0.cause != .paymentsChanged } ?? false
-        return SheetPage(
+        return ScrollViewReader { scroll in
+            sheetPage(shown, frame, pet: pet, mayRetry: mayRetry)
+                .onChange(of: shown.draft?.asks) { _, asks in
+                    // Brings what the press found missing into view.
+                    guard let asks, asks > 0, let need = shown.draft?.missing else { return }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { scroll.scrollTo(need, anchor: .center) }
+                }
+        }
+        .settles(with: Layout(shown))
+        .presentationDetents(frame.isShort && !typeSize.isAccessibilitySize ? [.medium, .large] : [.large])
+    }
+
+    private func sheetPage(_ shown: Shown, _ frame: Frame, pet: String, mayRetry: Bool) -> some View {
+        SheetPage(
             title: frame.title,
-            text: frame.text,
             action: mayRetry ? String(localized: "Try again") : frame.action,
             canAct: frame.canAct,
             working: shown.working?.line(pet: pet),
             notice: shown.trouble?.notice(dueCents: payments.dueCents, pet: pet, in: zone),
+            info: frame.info,
             closeTitle: frame.closeTitle,
             onAct: { act(shown) }
         ) {
@@ -121,8 +140,6 @@ struct MoneySheet: View {
                     }
                 }
         }
-        .settles(with: Layout(shown))
-        .presentationDetents(frame.isShort && !typeSize.isAccessibilitySize ? [.medium, .large] : [.large])
     }
 
     /// What moves things around in the sheet. Typing alone does not.
@@ -136,6 +153,7 @@ struct MoneySheet: View {
         let choice: PaymentDraft.Choice?
         let taker: PaymentDraft.Taker?
         let marks: [Bool]
+        let missing: PaymentDraft.Need?
 
         init(_ shown: Shown) {
             let draft = shown.draft
@@ -152,8 +170,8 @@ struct MoneySheet: View {
                 draft?.hasCardNumber ?? false,
                 (draft?.tipCents ?? 0) > 0,
                 (draft?.leftCents ?? 0) > 0,
-                draft?.needText != nil,
             ]
+            missing = draft?.missing
         }
     }
 
@@ -248,7 +266,7 @@ struct MoneySheet: View {
                         get: { payments.refund?.amount ?? refund.amount },
                         set: { text in payments.changeRefund { $0.amount = String(text.prefix(12)) } }
                     ),
-                    problem: refund.problem?.note(most: refund.mostCents, isRefund: true)
+                    problem: refund.problem.flatMap { $0 == .nothing && refund.asks == 0 ? nil : $0 }?.note(most: refund.mostCents, isRefund: true)
                 )
                 EntryDivider()
                 ChoiceRow(
@@ -259,10 +277,9 @@ struct MoneySheet: View {
                     payments.changeRefund { $0.method = method }
                 }
             }
-            Text("After this, the visit owes \(DayWords.money(owed)).")
-                .font(.footnote)
-                .foregroundStyle(Palette.secondaryText.color)
-                .padding(.horizontal, Metrics.space4)
+            EntryCard {
+                SumRow(label: "Still owed after this", cents: owed, isWarning: owed > 0)
+            }
         }
     }
 }

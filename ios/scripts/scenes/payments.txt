@@ -1,6 +1,7 @@
 # One scene a line. "large" also takes it at the largest text size.
 paymentsReady
 paymentsPickup
+paymentsPickupMissing
 paymentsPickupFilled large
 paymentsPickupEnd large
 paymentsPickupOwes

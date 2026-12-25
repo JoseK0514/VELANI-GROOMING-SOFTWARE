@@ -41,6 +41,10 @@ The app decides these:
   balance. If the pet already left, the screen closes and says so.
 - **How they paid and who takes the pet start empty.** A choice already made
   would be saved by mistake on a busy day.
+- **Money still owed is marked in the total, and the button repeats the
+  amount.** What needs explaining is behind the screen's one (i).
+- **The button can always be pressed.** If an answer is missing, nothing is
+  sent, and the screen moves to that field and says what it needs.
 - **A payment cannot be more than what is owed.** Anything extra is a tip or
   change.
 - **A reference with 13 or more digits in a row is refused,** with spaces,

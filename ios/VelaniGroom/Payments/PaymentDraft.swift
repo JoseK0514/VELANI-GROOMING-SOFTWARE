@@ -22,7 +22,7 @@ struct PaymentDraft: Equatable, Sendable {
         case moreThanOwed
     }
 
-    /// The first thing still missing before the button works.
+    /// The first thing still missing before anything can be saved.
     enum Need: Equatable, Sendable {
         case method, amount, reference, tip, tipFor, tipMethod, taker, takerName, authorizedBy
     }
@@ -42,6 +42,8 @@ struct PaymentDraft: Equatable, Sendable {
     var taker: Taker?
     var takerName = ""
     var authorizedBy = ""
+    /// How many times staff pressed the button with something missing. Nothing is asked for before the first.
+    var asks = 0
 
     let petName: String
     let chargeCents: Int
@@ -140,6 +142,9 @@ struct PaymentDraft: Equatable, Sendable {
         }
     }
 
+    /// What the screen asks for, beside the field it is about.
+    var missing: Need? { asks > 0 ? need : nil }
+
     /// Part of what is owed can be saved first, and the rest paid another way.
     var canAddAnother: Bool { handsOver && paysNow && moneyNeed == nil && leftCents > 0 }
 
@@ -175,6 +180,8 @@ struct RefundDraft: Equatable, Sendable {
     let mostCents: Int
     var amount: String
     var method: PaymentMethod
+    /// How many times the button was pressed with an amount that cannot be returned.
+    var asks = 0
 
     init(_ entry: MoneyEntry, mostCents: Int) {
         self.entry = entry
