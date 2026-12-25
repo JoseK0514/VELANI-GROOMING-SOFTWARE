@@ -24,6 +24,8 @@ enum MotionScenes {
                     PawCheck(isDone: true, size: 52, at: at)
                 }
             }
+            // Five beside each other fit at one size only. The lines below grow with the text.
+            .dynamicTypeSize(.large)
             MotionInstant { SavingLine(working: "Checking in Coco", done: "Coco is checked in", isDone: false) }
             MotionInstant(at: 0.36) {
                 SavingLine(
@@ -137,15 +139,18 @@ private struct MotionInstant<Content: View>: View {
 private struct MotionGone: View {
     let pet: HomewardPet
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Metrics.space12) {
-                words
-                Spacer(minLength: 0)
-                pet
-            }
+        // The pet always leaves past the right edge of the page.
+        if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: Metrics.space8) {
                 words
+                pet.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        } else {
+            HStack(spacing: Metrics.space12) {
+                words.frame(maxWidth: .infinity, alignment: .leading)
                 pet
             }
         }

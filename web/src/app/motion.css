@@ -161,3 +161,6 @@
   justify-content: space-between;
   gap: var(--space-12);
 }
+.motion-gone > :first-child {
+  text-wrap: balance;
+}
