@@ -914,7 +914,7 @@ dialog.ask .link {
 .side-head {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-12);
   padding: 0 var(--space-12);
 }
 .side-salon {
