@@ -159,7 +159,7 @@ final class ScriptedPayments: PaymentsAPI, @unchecked Sendable {
 }
 
 extension Balance {
-    /// The totals by the server's own rules.
+    /// The totals by the server's own rules, for a visit whose price was accepted before any refund: money returned is not owed again.
     init(charge: Int, entries: [MoneyEntry]) {
         let standing = VisitMoney(entries: entries).standing
         func sum(_ kinds: PaymentKind...) -> Int {
@@ -172,7 +172,7 @@ extension Balance {
             paidCents: paid,
             tipCents: sum(.tip),
             refundedCents: refunded,
-            dueCents: max(0, charge - max(0, paid - refunded))
+            dueCents: max(0, charge - paid)
         )
     }
 }

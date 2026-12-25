@@ -96,7 +96,10 @@ struct MoneySheet: View {
                 title: String(localized: "Record a refund"),
                 info: ScreenInfo(
                     title: String(localized: "About this refund"),
-                    items: [.init(text: String(localized: "This only records it. Give the money back yourself."))]
+                    items: [
+                        .init(text: String(localized: "This only records it. Give the money back yourself.")),
+                        .init(text: String(localized: "The client does not owe this money again. If the payment itself was a mistake, undo it instead.")),
+                    ]
                 ),
                 action: String(localized: "Record \(DayWords.money(shown.refund?.cents ?? 0))"),
                 isShort: true
@@ -259,8 +262,7 @@ struct MoneySheet: View {
     // MARK: A refund
 
     private func refundPage(_ refund: RefundDraft, _ balance: Balance) -> some View {
-        let owed = max(0, balance.chargeCents - max(0, balance.paidCents - balance.refundedCents - refund.cents))
-        return VStack(alignment: .leading, spacing: Metrics.space12) {
+        VStack(alignment: .leading, spacing: Metrics.space12) {
             EntryCard {
                 AmountField(
                     label: "Amount",
@@ -279,8 +281,10 @@ struct MoneySheet: View {
                     payments.changeRefund { $0.method = method }
                 }
             }
-            EntryCard {
-                SumRow(label: "Still owed after this", cents: owed, isWarning: owed > 0)
+            if balance.dueCents > 0 {
+                EntryCard {
+                    SumRow(label: "Still owed after this", cents: balance.dueCents, isWarning: false)
+                }
             }
         }
     }

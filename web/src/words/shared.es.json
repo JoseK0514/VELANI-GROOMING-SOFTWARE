@@ -469,6 +469,7 @@
   "The app sends no email yet. Tell them to sign in with this email and accept.": "La app todavía no envía un correo. Dígale que inicie sesión con este correo y acepte.",
   "The app sends no email. Ask %@ to sign in and accept.": "La app no envía un correo. Pídale a %@ que inicie sesión y acepte.",
   "The calendar uses these to plan the day.": "El calendario los usa para planificar el día.",
+  "The client does not owe this money again. If the payment itself was a mistake, undo it instead.": "El cliente no vuelve a deber este dinero. Si el pago fue un error, anúlelo en vez de reembolsarlo.",
   "The connection dropped. Trying again cannot save it twice.": "Se perdió la conexión. Intentar de nuevo no lo guarda dos veces.",
   "The end must come after the start.": "El final debe ser después del comienzo.",
   "The only owner. Make someone else an owner first.": "Es el único dueño. Primero haga dueño a otra persona.",

@@ -12,7 +12,7 @@ export interface ReceivedMoney {
 
 type Call = "record" | "handOver";
 
-/** The totals by the server's own rules. */
+/** The totals by the server's own rules, for a visit whose price was accepted before any refund: money returned is not owed again. */
 export function balanceOf(chargeCents: number, entries: MoneyEntry[]): Balance {
   const sum = (...kinds: MoneyEntry["kind"][]) =>
     standing(entries)
@@ -20,7 +20,7 @@ export function balanceOf(chargeCents: number, entries: MoneyEntry[]): Balance {
       .reduce((total, entry) => total + entry.cents, 0);
   const paidCents = sum("payment", "deposit");
   const refundedCents = sum("refund");
-  return { chargeCents, paidCents, tipCents: sum("tip"), refundedCents, dueCents: Math.max(0, chargeCents - Math.max(0, paidCents - refundedCents)) };
+  return { chargeCents, paidCents, tipCents: sum("tip"), refundedCents, dueCents: Math.max(0, chargeCents - paidCents) };
 }
 
 /** Payments and pickups against a scripted salon, by the server's rules. Tests and the scenes use it. The app never does. */
