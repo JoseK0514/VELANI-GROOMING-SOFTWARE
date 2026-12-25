@@ -1,6 +1,6 @@
 // Money at pickup and handing a pet over, walked in the scenes.
 
-const near = async (page, text) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 4000 });
+const near = async (page, text) => page.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor({ timeout: 4000 });
 const gone = async (page) => page.getByRole("dialog").waitFor({ state: "detached", timeout: 4000 });
 
 async function heightOf(dialog) {
