@@ -40,11 +40,13 @@ struct InvitationView: View {
                 case .none:
                     Button("Join \(invitation.businessName)") { Task { await model.accept(invitation) } }
                         .buttonStyle(.primary)
-                    LinkButton("Decline", isDestructive: true) { Task { await model.decline(invitation) } }
                 }
+                LinkButton("Decline", isDestructive: true) { Task { await model.decline(invitation) } }
+                    .disabled(model.work != nil)
             }
         }
         .announces(notice)
+        .motion(Motion.noticeIn, value: notice)
     }
 
     private var notice: Notice? {

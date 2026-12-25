@@ -117,10 +117,14 @@ export function SignIn({ session, model: given }: { session: Session; model?: Si
             {t("Send code")}
           </PrimaryButton>
         )}
-        {onCode && !model.work ? (
+        {onCode ? (
           <div className="stack start">
-            <LinkButton onClick={() => void model.sendNewCode()}>{t("Send a new code")}</LinkButton>
-            <LinkButton onClick={() => model.useDifferentEmail()}>{t("Use a different email")}</LinkButton>
+            <LinkButton onClick={() => void model.sendNewCode()} disabled={model.work !== undefined}>
+              {t("Send a new code")}
+            </LinkButton>
+            <LinkButton onClick={() => model.useDifferentEmail()} disabled={model.work !== undefined}>
+              {t("Use a different email")}
+            </LinkButton>
           </div>
         ) : null}
       </form>
@@ -176,15 +180,13 @@ export function InvitationPage({ session, invitation, model: given }: { session:
         ) : model.work === "declining" ? (
           <WorkingLine>{t("Declining")}</WorkingLine>
         ) : (
-          <>
-            <PrimaryButton onClick={() => void model.accept(invitation)}>{t("Join %@", invitation.businessName)}</PrimaryButton>
-            <div className="stack start">
-              <LinkButton destructive onClick={() => void model.decline(invitation)}>
-                {t("Decline")}
-              </LinkButton>
-            </div>
-          </>
+          <PrimaryButton onClick={() => void model.accept(invitation)}>{t("Join %@", invitation.businessName)}</PrimaryButton>
         )}
+        <div className="stack start">
+          <LinkButton destructive onClick={() => void model.decline(invitation)} disabled={model.work !== undefined}>
+            {t("Decline")}
+          </LinkButton>
+        </div>
       </div>
     </EntryPage>
   );
@@ -282,18 +284,15 @@ export function CreateSalon({ session, onBack, model: given }: { session: Sessio
           />
         ) : null}
         <Field label={t("Salon name")} value={model.salonName} onChange={(text) => model.set("salonName", text)} autoComplete="organization" focus={!model.needsName} />
-        <div className="field">
-          <div className="card">
-            <AmountStepper
-              title={t("Pets at one time")}
-              value={String(model.places)}
-              canLower={model.places > CreateSalonModel.minPlaces}
-              canRaise={model.places < CreateSalonModel.maxPlaces}
-              onLower={() => model.setPlaces(model.places - 1)}
-              onRaise={() => model.setPlaces(model.places + 1)}
-            />
-          </div>
-          <p className="field-note">{t("How many pets the salon can hold at once. You can change it later.")}</p>
+        <div className="card">
+          <AmountStepper
+            title={t("Pets at one time")}
+            value={String(model.places)}
+            canLower={model.places > CreateSalonModel.minPlaces}
+            canRaise={model.places < CreateSalonModel.maxPlaces}
+            onLower={() => model.setPlaces(model.places - 1)}
+            onRaise={() => model.setPlaces(model.places + 1)}
+          />
         </div>
         {notice && !model.isWorking ? <StatusNote kind="failed" notice={notice} /> : null}
         {model.isWorking ? (
@@ -303,9 +302,11 @@ export function CreateSalon({ session, onBack, model: given }: { session: Sessio
             {t("Create salon")}
           </PrimaryButton>
         )}
-        {onBack && !model.isWorking ? (
+        {onBack ? (
           <div className="stack start">
-            <LinkButton onClick={onBack}>{t("Back")}</LinkButton>
+            <LinkButton onClick={onBack} disabled={model.isWorking}>
+              {t("Back")}
+            </LinkButton>
           </div>
         ) : null}
       </form>

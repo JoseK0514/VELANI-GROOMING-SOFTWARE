@@ -1,8 +1,9 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { Model } from "@/core/model";
 import { money } from "@/core/dayWords";
+import { timings } from "@/core/motion";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
 import { Arrow, AttentionIcon, ChosenIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
@@ -127,6 +128,8 @@ export function StatusNote({
 export interface Saving {
   working: string;
   done: string;
+  /** What else there is to say once it is saved. */
+  detail?: string;
   /** True only once the server has confirmed it. */
   isDone: boolean;
 }
@@ -382,6 +385,86 @@ export function AmountStepper({
 }
 
 /**
+ * Opens a dialog as it appears, and lets it be seen leaving. What leaves is a
+ * picture of the dialog as it stood, so the page is free at once and its next
+ * step can be pressed while the picture fades.
+ */
+export function useDialog(dialog: RefObject<HTMLDialogElement | null>, startsAt?: string) {
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (!element.open) element.showModal();
+    if (startsAt) element.querySelector<HTMLElement>(startsAt)?.focus();
+    return () => {
+      const picture = pictureOf(element);
+      const scrolled = element.querySelector(".sheet-body")?.scrollTop ?? 0;
+      // While it is still on the page, closing gives the keyboard back to what opened it.
+      element.close();
+      queueMicrotask(() => {
+        // React runs effects twice while the app is being built. That dialog has not left.
+        if (element.isConnected) return;
+        document.body.append(picture);
+        picture.showPopover();
+        picture.querySelector(".sheet-body")?.scrollTo(0, scrolled);
+        const gone = () => picture.remove();
+        picture.addEventListener("animationend", (event) => event.target === picture && gone());
+        // The movement may never start, such as in a window nobody sees.
+        window.setTimeout(gone, timings.sheetOut.seconds * 2000);
+      });
+    };
+  }, [dialog, startsAt]);
+}
+
+function pictureOf(element: HTMLDialogElement): HTMLElement {
+  const picture = element.cloneNode(true) as HTMLElement;
+  // A copy of a longer field forgets what was written in it.
+  const written = element.querySelectorAll("textarea");
+  picture.querySelectorAll("textarea").forEach((one, index) => (one.value = written[index]?.value ?? ""));
+  for (const one of picture.querySelectorAll("[id]")) one.removeAttribute("id");
+  for (const one of picture.querySelectorAll("[role], [aria-live]")) {
+    one.removeAttribute("role");
+    one.removeAttribute("aria-live");
+  }
+  for (const one of picture.querySelectorAll(".info-panel")) one.remove();
+  picture.removeAttribute("open");
+  picture.removeAttribute("aria-labelledby");
+  picture.setAttribute("aria-hidden", "true");
+  picture.inert = true;
+  picture.popover = "manual";
+  picture.classList.add("parting");
+  picture.style.height = `${element.offsetHeight}px`;
+  return picture;
+}
+
+/**
+ * Keeps a dialog's height while a save runs, and moves it to a new height when
+ * its inside changes, so neither the button nor the title jumps.
+ */
+function useSteadyHeight(dialog: RefObject<HTMLDialogElement | null>, isBusy: boolean) {
+  const last = useRef<number>(undefined);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    const watcher = new ResizeObserver(() => (last.current = element.offsetHeight));
+    watcher.observe(element);
+    return () => watcher.disconnect();
+  }, [dialog]);
+  useLayoutEffect(() => {
+    if (dialog.current && last.current !== undefined) last.current = steady(dialog.current, last.current, isBusy);
+  });
+}
+
+/** Takes a dialog from the height it had to the one it needs, and answers with where it goes. */
+function steady(element: HTMLElement, from: number, isBusy: boolean): number {
+  element.style.minHeight = isBusy ? `${from}px` : "";
+  const to = element.offsetHeight;
+  if (Math.abs(to - from) < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return from;
+  const { seconds, curve } = timings.noticeIn;
+  element.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: seconds * 1000, easing: `cubic-bezier(${curve.join()})` });
+  return to;
+}
+
+/**
  * A dialog for one short task: a sheet from the bottom on a phone, a panel in
  * the middle on a wider screen. The browser keeps the keyboard inside it and
  * closes it on Escape, unless something is being saved.
@@ -419,13 +502,9 @@ export function Sheet({
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const isBusy = working !== undefined || saving?.isDone === false;
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    // Reading starts at the title, and the first Tab reaches the first choice.
-    element?.querySelector<HTMLElement>(".sheet-title")?.focus();
-    return () => element?.close();
-  }, []);
+  // Reading starts at the title, and the first Tab reaches the first choice.
+  useDialog(dialog, ".sheet-title");
+  useSteadyHeight(dialog, isBusy);
   return (
     <dialog
       ref={dialog}
@@ -485,11 +564,7 @@ export function Ask({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    return () => element?.close();
-  }, []);
+  useDialog(dialog);
   return (
     <dialog ref={dialog} className="ask" aria-labelledby={heading} onCancel={(event) => (event.preventDefault(), onClose())}>
       <h2 id={heading}>{title}</h2>

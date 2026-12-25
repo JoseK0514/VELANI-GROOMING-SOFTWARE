@@ -95,12 +95,19 @@
 .save-place.start {
   justify-items: start;
 }
+/* On a page the line looks as it does in a bar. */
 .save-place.start .working {
-  justify-content: flex-start;
-  padding: 0 var(--space-4);
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: calc((var(--control) - 1lh) / 2) var(--space-4);
+}
+.save-place.start .working .paw {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.1rem;
 }
 .save-place .motion-words {
-  align-items: center;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -463,10 +470,9 @@
   animation: motion-fading var(--motion-swap);
 }
 
-.setup-sheet.leaving,
-.setup-sheet.leaving::backdrop {
-  opacity: 0;
-  transition: opacity var(--motion-sheet-out);
+/* The picture of a sheet that leaves. What came in earlier does not come in again. */
+.setup-sheet.parting :is(.room, .swaps, .arrives, .week-times) {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -481,12 +487,6 @@
   }
   .room.closes.quick {
     animation: room-closes var(--motion-notice-out) forwards;
-  }
-  .setup-sheet.leaving {
-    transform: translateY(1.5rem);
-    transition:
-      opacity var(--motion-sheet-out),
-      transform var(--motion-sheet-out);
   }
 }
 /* A closed room takes no height, nor the space between it and what is above. */

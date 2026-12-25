@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as words from "@/core/dayWords";
 import { lengths, timings } from "@/core/motion";
 import { type AttentionKind, type DayVisit } from "@/core/salon";
@@ -97,6 +97,11 @@ export function Today({
   const open = (id: string) => router.go({ place: "today", visitId: id });
   const back = () => router.go(route.attention ? { place: "today", attention: route.attention } : { place: "today" });
   const paneOpen = visit !== undefined;
+  // Each visit opens at its top, beside the list too.
+  const pane = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    pane.current?.scrollTo(0, 0);
+  }, [openId]);
   useListInSight(model, route.attention !== undefined || route.setup !== undefined, paneOpen);
   if (route.setup) return <Setup session={session} salon={model.salon} router={router} memory={session.memory} />;
 
@@ -113,13 +118,22 @@ export function Today({
             openId={openId}
             onOpen={open}
             onAttention={(kind) => router.go({ place: "today", attention: kind })}
-            action={model.location ? <WalkIn session={session} salon={model.salon} locationId={model.location.id} onSaved={(saved) => model.took(saved)} onOpen={open} /> : null}
+            action={
+              model.location ? (
+                <WalkIn session={session} salon={model.salon} locationId={model.location.id} onSaved={(saved) => model.took(saved)} onOpen={open} />
+              ) : !model.failure && (model.salon.roles.owner || model.salon.roles.frontDesk) ? (
+                // The button waits for the location. Its place is held, so nothing moves when it comes.
+                <span className="link" aria-hidden="true">
+                  {"\u00a0"}
+                </span>
+              ) : null
+            }
           >
             <SetupSteps session={session} salon={model.salon} router={router} />
           </DayList>
         )}
       </div>
-      <div className="pane">
+      <div className="pane" ref={pane}>
         {visit ? (
           <Visit key={visit.visitId} model={visit} zone={zone} staff={model.staff} onBack={back} opening={opening} />
         ) : (

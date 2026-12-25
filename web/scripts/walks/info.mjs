@@ -6,6 +6,14 @@ export default async function add({ walk, open, desktop, phone }) {
       const panel = page.getByRole("dialog", { name: "About this service" });
       await panel.waitFor();
       await page.waitForTimeout(300);
+      const starts = await panel.evaluate((element) =>
+        [...element.querySelectorAll("p, button")].filter((one) => one.textContent.trim()).map((one) => {
+          const words = document.createRange();
+          words.selectNodeContents(one);
+          return Math.round(words.getBoundingClientRect().left);
+        }),
+      );
+      if (new Set(starts).size !== 1) throw new Error(`its words do not start in one line: ${starts.join(", ")}`);
       const box = await panel.boundingBox();
       const view = page.viewportSize();
       if (box.x < 0 || box.y < 0 || box.x + box.width > view.width + 1 || box.y + box.height > view.height + 1) throw new Error(`it leaves the screen: ${JSON.stringify(box)}`);

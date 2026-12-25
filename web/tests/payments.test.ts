@@ -422,6 +422,21 @@ describe("Paying in parts", () => {
     expect(s.visit.visit?.dueCents).toBe(0);
   });
 
+  test("A payment the open sheet confirmed is not confirmed again when the sheet closes", async () => {
+    const s = setup();
+    openPickup(s, (draft) => (draft.amount = "30"));
+    expect(await s.model.addAnother()).toBe("saved");
+    expect(s.model.done?.parts.map((part) => part.kind)).toEqual(["payment"]);
+    await s.model.close();
+    expect(s.model.sheet).toBeUndefined();
+    expect(s.model.done).toBeUndefined();
+    expect(entriesOf(s)).toEqual(["payment 3000"]);
+    // What the last press saves is still said on the visit.
+    openPickup(s, (draft) => (draft.choice = "cash"));
+    expect(await s.model.finish()).toBe("saved");
+    expect(s.model.done?.parts.map((part) => part.kind)).toEqual(["payment", "handOver"]);
+  });
+
   test("A lost answer on the first part is settled before the next one", async () => {
     const s = setup();
     openPickup(s, (draft) => (draft.amount = "30"));

@@ -1,7 +1,8 @@
 "use client";
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { confirmationHold, timings } from "@/core/motion";
+import { flushSync } from "react-dom";
+import { confirmationHold } from "@/core/motion";
 import { copyFirstDay, setSpan, toggleDay, type Week, type WeekDay, weekFaults, weekVaries } from "@/core/setupDrafts";
 import { newId } from "@/core/http";
 import type { SetupChange, SetupLocation } from "@/core/setup";
@@ -11,14 +12,13 @@ import { t } from "@/core/words";
 import { InfoButton, type ScreenInfo } from "./info";
 import { ChosenIcon, NoAnswerIcon, NoConnectionIcon, NotChosenIcon } from "./icons";
 import { SavingLine } from "./motion";
-import { Arrow, LinkButton, PrimaryButton, StatusNote } from "./parts";
+import { Arrow, LinkButton, PrimaryButton, StatusNote, useDialog } from "./parts";
 import { Noted, Rooms, showMissing, useRoom } from "./rooms";
 
 /** The parts the setup screens share. Their look is in setup.css. */
 
 /** How long a confirmation stays before its sheet leaves. */
 const confirmedFor = confirmationHold * 1000;
-const leavesIn = timings.sheetOut.seconds * 1000;
 
 /**
  * One place for a button, for the work it started and for what was saved. The
@@ -33,7 +33,7 @@ export function SavePlace({ model, mine, start = false, children }: { model: Set
   return (
     <div ref={place} className={`save-place${start ? " start" : ""}`}>
       {work && said ? (
-        <SavingLine working={setupWorkLine(work, model.about)} done={`${said.head} ${said.detail}`} isDone={saved !== undefined} />
+        <SavingLine working={setupWorkLine(work, model.about)} done={said.head} detail={said.detail} isDone={saved !== undefined} />
       ) : (
         children
       )}
@@ -134,53 +134,33 @@ export function SetupSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  const [isLeaving, setLeaving] = useState(false);
-  const timers = useRef<number[]>([]);
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    element?.querySelector<HTMLElement>(".sheet-title")?.focus();
-    const waiting = timers.current;
-    return () => {
-      for (const timer of waiting) window.clearTimeout(timer);
-      element?.close();
-    };
-  }, []);
+  useDialog(dialog, ".sheet-title");
+  const holding = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(holding.current), []);
   const save = () => model.save(plan, work, about);
   // After a save that stopped, the rest may turn out to be saved too. Pressing again asks the server.
   const canSave = plan.length > 0 || model.trouble !== undefined;
   const isBusy = model.working !== undefined || model.saved !== undefined;
+  /** The sheet leaves with its words still on it, before the page lets go of them. */
   const leave = () => {
-    setLeaving(true);
-    timers.current.push(window.setTimeout(onClose, leavesIn));
+    flushSync(onClose);
+    model.settle();
   };
   const cancel = () => {
-    if (isBusy || isLeaving) return;
-    model.settle();
-    leave();
+    if (!isBusy) leave();
   };
   const run = (work: () => Promise<SetupOutcome>) => {
-    if (isBusy || isLeaving) return;
+    if (isBusy) return;
     void work().then((outcome) => {
-      if (outcome === "overtaken") leave();
+      if (outcome === "overtaken") onClose();
       if (outcome !== "saved") return;
-      timers.current.push(
-        window.setTimeout(() => {
-          setLeaving(true);
-          timers.current.push(
-            window.setTimeout(() => {
-              model.settle();
-              onClose();
-            }, leavesIn),
-          );
-        }, confirmedFor),
-      );
+      holding.current = window.setTimeout(leave, confirmedFor);
     });
   };
   return (
     <dialog
       ref={dialog}
-      className={`sheet setup-sheet${isLeaving ? " leaving" : ""}`}
+      className="sheet setup-sheet"
       aria-labelledby={heading}
       onCancel={(event) => {
         event.preventDefault();

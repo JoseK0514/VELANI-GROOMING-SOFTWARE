@@ -127,6 +127,12 @@ struct TodayView: View {
                 } onOpen: { id in
                     path = NavigationPath([TodayRoute.visit(id)])
                 }
+            } else if model.failure == nil, model.salon.roles.owner || model.salon.roles.frontDesk {
+                // The same for the button that waits for the location.
+                Text(verbatim: " ")
+                    .font(.body)
+                    .frame(minHeight: Metrics.minimumTarget)
+                    .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -416,7 +422,7 @@ struct AttentionRow: View {
                     .font(.headline)
                     .foregroundStyle(Palette.text.color)
                 if item.visits.isEmpty {
-                    Text("Reviewing these is not built on the phone yet.")
+                    Text("Reviewing these is not built here yet.")
                         .font(.subheadline)
                         .foregroundStyle(Palette.secondaryText.color)
                 } else {

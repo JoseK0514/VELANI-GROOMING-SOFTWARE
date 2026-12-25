@@ -3955,16 +3955,6 @@
         }
       }
     },
-    "How many pets the salon can hold at once. You can change it later." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuántas mascotas caben en el salón a la vez. Puede cambiarlo después."
-          }
-        }
-      }
-    },
     "How messages are sent" : {
       "localizations" : {
         "es" : {
@@ -7195,12 +7185,12 @@
         }
       }
     },
-    "Reviewing these is not built on the phone yet." : {
+    "Reviewing these is not built here yet." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revisarlos desde el teléfono todavía no está listo."
+            "value" : "Revisarlos aquí todavía no está listo."
           }
         }
       }
