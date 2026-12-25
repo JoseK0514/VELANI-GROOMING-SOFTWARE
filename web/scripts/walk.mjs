@@ -1,6 +1,7 @@
 // Walks the scenes the way a person would, with a mouse and with a keyboard,
 // and stops at the first thing that does not behave.
 // Usage: node scripts/walk.mjs <address>
+import { existsSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -128,6 +129,13 @@ await walk("sign in: a full code turns the button on, and a wrong one says so", 
   await page.getByLabel("Code").fill("48271936");
   if (await button.isDisabled()) throw new Error("the button stays off with eight digits");
 });
+
+// Each feature keeps its own walk-throughs in scripts/walks.
+const more = new URL("walks/", import.meta.url);
+for (const name of existsSync(more) ? readdirSync(more).filter((name) => name.endsWith(".mjs")) : []) {
+  const { default: add } = await import(new URL(name, more).href);
+  await add({ walk, open, desktop, phone });
+}
 
 await browser.close();
 console.log(steps.join("\n"));

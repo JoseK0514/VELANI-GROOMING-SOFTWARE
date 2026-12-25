@@ -1,6 +1,6 @@
 // Takes a picture of every scene, in the sizes and looks the app must hold up in.
-// Usage: node scripts/pictures.mjs <address> <folder> [scene ...]
-import { mkdirSync } from "node:fs";
+// Usage: node scripts/pictures.mjs <address> <folder> [group or scene ...]
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 // Playwright comes from the machine that takes the pictures. The app does not depend on it.
@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 
 const [address, folder, ...only] = process.argv.slice(2);
 if (!address || !folder) {
-  console.error("Usage: node scripts/pictures.mjs <address> <folder> [scene ...]");
+  console.error("Usage: node scripts/pictures.mjs <address> <folder> [group or scene ...]");
   process.exit(1);
 }
 
@@ -20,13 +20,12 @@ const looks = [
   { name: "phone-es-dark", width: 390, height: 844, language: "es", scheme: "dark" },
 ];
 
-const scenes = [
-  "starting", "unreachable", "signIn", "signInCode", "signInWrongCode", "signInSending", "invitation", "noSalon", "createSalon",
-  "salonPicker", "today", "todayLocations", "todayOwn", "todayFull", "todayEmpty", "todayLoading", "todayOffline", "todayNoLocation",
-  "todayStale", "attentionList", "visit", "visitArriving", "visitCheckingIn", "visitNotSaved", "visitOvertaken", "visitPrice",
-  "visitPriceNotSaved", "visitStart", "visitOwnerStart", "visitGrooming", "visitReadySheet", "visitUndo", "visitReady", "visitUnread",
-  "calendar", "more",
-].filter((scene) => only.length === 0 || only.includes(scene));
+// One list for each part of the app. Name a list, such as "clients", or single scenes; without either, all.
+const lists = new URL("scenes/", import.meta.url);
+const groups = Object.fromEntries(
+  readdirSync(lists).map((name) => [name.replace(/\.txt$/, ""), readFileSync(new URL(name, lists), "utf8").split("\n").filter(Boolean)]),
+);
+const scenes = only.length === 0 ? Object.values(groups).flat() : only.flatMap((name) => groups[name] ?? [name]);
 
 mkdirSync(folder, { recursive: true });
 const browser = await chromium.launch();

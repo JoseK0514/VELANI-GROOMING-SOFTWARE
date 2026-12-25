@@ -4,13 +4,21 @@ import { type AttentionKind, attentionKinds } from "@/core/salon";
 /** Where a person is inside a salon. Each place has an address, so the browser's back button and a reload both work. */
 export type Route =
   | { place: "today"; visitId?: string; attention?: AttentionKind }
-  | { place: "calendar" }
-  | { place: "clients" }
-  | { place: "more" };
+  /** `rest` is the address after the place. Each feature reads its own, such as /clients/<id>. */
+  | { place: "calendar" | "clients" | "more"; rest?: string[] };
+
+const decoded = (part: string): string => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+};
 
 export function routeFrom(path: string): Route {
-  const [first, second, third] = path.split("/").filter(Boolean);
-  if (first === "calendar" || first === "clients" || first === "more") return { place: first };
+  const parts = path.split("/").filter(Boolean).map(decoded);
+  const [first, second, third] = parts;
+  if (first === "calendar" || first === "clients" || first === "more") return parts.length > 1 ? { place: first, rest: parts.slice(1) } : { place: first };
   if (first === "today" && second === "visits" && third) return { place: "today", visitId: third };
   if (first === "today" && second === "attention" && (attentionKinds as readonly string[]).includes(third ?? "")) {
     return { place: "today", attention: third as AttentionKind };
@@ -19,7 +27,7 @@ export function routeFrom(path: string): Route {
 }
 
 export function pathOf(route: Route): string {
-  if (route.place !== "today") return `/${route.place}`;
+  if (route.place !== "today") return `/${[route.place, ...(route.rest ?? []).map(encodeURIComponent)].join("/")}`;
   if (route.visitId) return `/today/visits/${encodeURIComponent(route.visitId)}`;
   if (route.attention) return `/today/attention/${route.attention}`;
   return "/today";

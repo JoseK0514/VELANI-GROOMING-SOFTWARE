@@ -1,0 +1,36 @@
+# One scene a line. "large" also takes it at the largest text size.
+signInEmail
+signInCode large
+signInWrongCode large
+signInChecking
+signInOffline
+invitation large
+noSalon
+createSalon large
+salonPicker
+starting
+unreachable
+today large
+todayGroomer
+todayStale large
+todayLate large
+todayEmpty
+todayReading
+todayUnread
+attentionList
+visit large
+visitUnread
+visitReady
+calendar
+more
+visitArriving
+visitCheckingIn
+visitNotSaved large
+visitOvertaken
+visitPrice large
+visitPriceNotSaved
+visitStart
+visitUndo
+visitOwnerStart
+visitGrooming
+visitReadySheet large

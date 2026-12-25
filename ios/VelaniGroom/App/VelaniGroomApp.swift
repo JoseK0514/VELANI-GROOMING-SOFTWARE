@@ -19,6 +19,8 @@ struct RootView: View {
         #if DEBUG
         if let scene = DebugScene.requested {
             scene.view
+        } else if let scene = FeatureScenes.requested {
+            scene
         } else if UserDefaults.standard.object(forKey: "galleryPage") != nil {
             DesignGallery()
         } else {
@@ -38,6 +40,7 @@ extension Session {
         return Session(
             account: LiveAccount(client: client),
             salon: LiveSalon(client: client),
+            desk: .live(client),
             tokens: tokens
         )
     }

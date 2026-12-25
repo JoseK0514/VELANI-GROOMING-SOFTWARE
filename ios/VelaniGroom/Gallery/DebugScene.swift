@@ -173,13 +173,14 @@ enum DebugScene: String, CaseIterable {
 
     /// The four tabs over a scripted salon.
     @MainActor
-    private static func tabs(
+    static func tabs(
         as membership: Membership = sampleSalon,
         salon: any SalonAPI,
+        desk: Desk = Desk(),
         start: MainTabs.Place = .today,
         loaded: SalonDay? = nil
     ) -> some View {
-        let session = Self.session(Self.person(salons: [membership, secondSalon]), salon: salon)
+        let session = Self.session(Self.person(salons: [membership, secondSalon]), salon: salon, desk: desk)
         // A list that was read a few minutes ago, for the scene where the reload fails.
         let model = loaded.map {
             TodayModel(
@@ -195,16 +196,17 @@ enum DebugScene: String, CaseIterable {
 
     /// One visit, opened the way a tap on its row opens it.
     @MainActor
-    private static func visitScreen(
+    static func visitScreen(
         _ visit: DayVisit = SampleDay.max,
         as membership: Membership = sampleSalon,
         salon: any SalonAPI,
+        desk: Desk = Desk(),
         detail: VisitDetail? = nil,
         working: VisitModel.Work? = nil,
         trouble: VisitModel.Trouble? = nil,
         opening sheet: VisitSheet? = nil
     ) -> some View {
-        let session = Self.session(Self.person(salons: [membership]), salon: salon)
+        let session = Self.session(Self.person(salons: [membership]), salon: salon, desk: desk)
         return NavigationStack {
             VisitView(
                 model: VisitModel(
@@ -223,28 +225,28 @@ enum DebugScene: String, CaseIterable {
         }
     }
 
-    private static let ownerSalon = Membership(
+    static let ownerSalon = Membership(
         businessId: "scene-salon",
         businessName: "Salón Patitas",
         memberId: "scene-sonia",
         roles: Roles(owner: true, groomer: true)
     )
 
-    private static let groomerOnly = Membership(
+    static let groomerOnly = Membership(
         businessId: "scene-salon",
         businessName: "Salón Patitas",
         memberId: "scene-kiara",
         roles: Roles(groomer: true)
     )
 
-    private static let sampleSalon = Membership(
+    static let sampleSalon = Membership(
         businessId: "scene-salon",
         businessName: "Salón Patitas",
         memberId: "scene-member",
         roles: Roles(frontDesk: true, groomer: true)
     )
 
-    private static let secondSalon = Membership(
+    static let secondSalon = Membership(
         businessId: "scene-salon-2",
         businessName: "Peluquería Canina Luna",
         memberId: "scene-member-2",
@@ -260,7 +262,7 @@ enum DebugScene: String, CaseIterable {
         invitedAt: .now
     )
 
-    private static func person(
+    static func person(
         name: String = "Kiara Vega",
         salons: [Membership] = [],
         invitations: [Invitation] = []
@@ -278,10 +280,11 @@ enum DebugScene: String, CaseIterable {
 
     /// A session that never touches the server or the Keychain.
     @MainActor
-    private static func session(_ person: Person? = nil, salon: any SalonAPI = NoSalon()) -> Session {
+    static func session(_ person: Person? = nil, salon: any SalonAPI = NoSalon(), desk: Desk = Desk()) -> Session {
         Session(
             account: ScriptedAccount(person: person ?? Self.person()),
             salon: salon,
+            desk: desk,
             tokens: MemoryTokenStore(token: person == nil ? nil : "scene-token"),
             defaults: UserDefaults(suiteName: "scenes") ?? .standard,
             phase: person.map { .signedIn($0) } ?? .signedOut

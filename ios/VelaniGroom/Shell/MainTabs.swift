@@ -27,10 +27,10 @@ struct MainTabs: View {
                 TodayView(session: session, model: today)
             }
             Tab("Calendar", systemImage: "calendar", value: Place.calendar) {
-                NotBuiltView(title: "Calendar", symbol: "calendar")
+                CalendarView(session: session, salon: salon)
             }
             Tab("Clients", systemImage: "dog", value: Place.clients) {
-                NotBuiltView(title: "Clients", symbol: "dog")
+                ClientsView(session: session, salon: salon)
             }
             Tab("More", systemImage: "ellipsis", value: Place.more) {
                 MoreView(session: session, salon: salon)

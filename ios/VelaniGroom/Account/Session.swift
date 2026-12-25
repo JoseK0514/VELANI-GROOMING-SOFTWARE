@@ -32,6 +32,8 @@ final class Session {
     @ObservationIgnored let account: any AccountAPI
     /// The salon's day. Sign-in does not need it, so a test may leave it out.
     @ObservationIgnored let salon: any SalonAPI
+    /// Payments, clients, booking and setup.
+    @ObservationIgnored let desk: Desk
     @ObservationIgnored private let tokens: any TokenStore
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -40,12 +42,14 @@ final class Session {
     init(
         account: any AccountAPI,
         salon: any SalonAPI = NoSalon(),
+        desk: Desk = Desk(),
         tokens: any TokenStore,
         defaults: UserDefaults = .standard,
         phase: Phase = .starting
     ) {
         self.account = account
         self.salon = salon
+        self.desk = desk
         self.tokens = tokens
         self.defaults = defaults
         self.phase = phase

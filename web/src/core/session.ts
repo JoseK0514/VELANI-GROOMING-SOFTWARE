@@ -1,4 +1,5 @@
 import type { AccountAPI, Invitation, Membership, Person } from "./account";
+import { type Desk, liveDesk } from "./desk";
 import { type Failure, failureOf } from "./failure";
 import type { Memory } from "./memory";
 import { Model } from "./model";
@@ -40,6 +41,8 @@ export class Session extends Model {
     readonly salon: SalonAPI,
     private readonly memory: Memory,
     phase: Phase = { kind: "starting" },
+    /** Payments, clients, booking and setup. */
+    readonly desk: Desk = liveDesk,
   ) {
     super();
     this.phase = phase;

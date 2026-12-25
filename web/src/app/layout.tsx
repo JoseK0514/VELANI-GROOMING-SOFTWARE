@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./booking.css";
+import "./clients.css";
+import "./payments.css";
+import "./setup.css";
 
 export const metadata: Metadata = {
   title: "VELANI Groom",

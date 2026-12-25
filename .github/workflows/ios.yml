@@ -22,9 +22,11 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Build, test and take pictures
+    name: Build and test
     runs-on: macos-26
-    timeout-minutes: 55
+    timeout-minutes: 40
+    outputs:
+      groups: ${{ steps.choose.outputs.groups }}
     defaults:
       run:
         working-directory: ios
@@ -63,17 +65,28 @@ jobs:
       - name: Show the package versions
         run: cat VelaniGroom.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved || true
 
-      - name: Take pictures of the gallery and of every screen in every state
-        timeout-minutes: 30
-        run: scripts/screenshots.sh "$SIMULATOR" build/Build/Products/Debug-iphonesimulator/VelaniGroom.app screenshots
+      - name: Pack the app for the pictures
+        run: tar -czf app.tgz -C build/Build/Products/Debug-iphonesimulator VelaniGroom.app
 
-      - name: Keep the pictures
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: gallery-screenshots
-          path: ios/screenshots
-          if-no-files-found: warn
+          name: app
+          path: ios/app.tgz
+          retention-days: 3
+
+      # A feature's branch photographs its own screens. Any other branch
+      # photographs everything, one simulator for each part of the app.
+      - name: Choose what to photograph
+        id: choose
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          group="${BRANCH#claude/feature-}"
+          if [ "$group" != "$BRANCH" ] && [ -f "scripts/scenes/$group.txt" ]; then
+            echo "groups=[\"$group\"]" >> "$GITHUB_OUTPUT"
+          else
+            echo "groups=$(cd scripts/scenes && grep -lv '^#' *.txt | sed 's/\.txt$//' | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Check that every string in the code has Spanish
         run: |
@@ -86,4 +99,37 @@ jobs:
         with:
           name: build-log
           path: ios/build.log
+          if-no-files-found: warn
+
+  pictures:
+    name: Pictures (${{ matrix.group }})
+    needs: build-and-test
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.build-and-test.outputs.groups) }}
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: ios
+
+      - name: Take a picture of every screen in every state
+        run: |
+          tar -xzf app.tgz
+          SCENE_GROUPS="${{ matrix.group }}" scripts/screenshots.sh "$(python3 scripts/pick_simulator.py)" VelaniGroom.app screenshots
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.group }}
+          path: ios/screenshots
           if-no-files-found: warn

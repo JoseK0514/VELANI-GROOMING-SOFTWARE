@@ -1,93 +1,25 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
-import type { Membership, Person } from "@/core/account";
 import { CreateSalonModel } from "@/core/createSalonModel";
-import type { Failure } from "@/core/failure";
 import { InvitationModel } from "@/core/invitationModel";
-import { PlainMemory } from "@/core/memory";
-import type { SalonDay, VisitDetail } from "@/core/salon";
-import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
-import { type Phase, Session } from "@/core/session";
 import { SignInModel } from "@/core/signInModel";
-import { TodayModel } from "@/core/todayModel";
-import type { VisitStart } from "@/core/visitModel";
 import { type Language, setLanguage } from "@/core/words";
 import { CreateSalon, InvitationPage, NoSalon, SalonPicker, SignIn, Starting, Unreachable } from "@/ui/entry";
-import { Router } from "@/ui/router";
-import { Shell } from "@/ui/shell";
-import { Today } from "@/ui/today";
-import type { VisitSheet } from "@/ui/visit";
+import { bookingScenes } from "./booking";
+import { clientsScenes } from "./clients";
+import { paymentsScenes } from "./payments";
 import * as sample from "./sample";
+import { setupScenes } from "./setup";
+import { place, today, visitPath, world } from "./stage";
 
 /** One screen in one state, built from made-up data, so every state can be looked at without a server. */
-
-interface World {
-  session: Session;
-  salon: ScriptedSalon;
-  account: ScriptedAccount;
-  memory: PlainMemory;
-}
-
-function world(person: Person, phase?: Phase, day: SalonDay = sample.busyDay, visits: VisitDetail[] = sample.everyVisit): World {
-  const account = new ScriptedAccount(person);
-  const salon = new ScriptedSalon({ locations: [sample.location], staff: sample.staff, day, visits, surcharges: sample.surcharges });
-  const memory = new PlainMemory();
-  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }), salon, account, memory };
-}
-
-interface TodayScene {
-  as?: Membership;
-  day?: SalonDay;
-  path?: string;
-  /** Replaces a visit in the made-up salon. */
-  visit?: VisitDetail;
-  visitStart?: VisitStart;
-  opening?: VisitSheet;
-  /** Nothing has been read yet and the first read fails, or never answers. */
-  first?: Failure | "waiting";
-  /** The list is on screen and reading it again fails. */
-  stale?: Failure;
-  visitFails?: Failure;
-  twoLocations?: boolean;
-}
-
-function today(scene: TodayScene = {}): ReactNode {
-  const salon = scene.as ?? sample.owner;
-  const day = scene.day ?? sample.busyDay;
-  const visits = scene.visit ? sample.everyVisit.map((one) => (one.visit.id === scene.visit?.visit.id ? scene.visit : one)) : sample.everyVisit;
-  const made = world(sample.person({ name: salon.memberId === sample.sonia.id ? "Sonia Rosario" : "Kiara Vega", email: salon.memberId === sample.sonia.id ? "sonia@patitas.example" : "kiara@patitas.example", salons: [salon] }), undefined, day, visits);
-  if (scene.twoLocations) {
-    Object.assign(made, { salon: new ScriptedSalon({ locations: [sample.location, sample.secondLocation], staff: sample.staff, day, visits, surcharges: sample.surcharges }) });
-  }
-  const api = made.salon;
-  const session = scene.twoLocations ? new Session(made.account, api, made.memory, { kind: "signedIn", person: made.account.person }) : made.session;
-  if (scene.first === "waiting") api.hold();
-  else if (scene.first) api.fail(scene.first.kind === "notFound" ? "locations" : "day", scene.first);
-  if (scene.stale) api.fail("day", scene.stale);
-  if (scene.visitFails) api.fail("visit", scene.visitFails);
-  const model = new TodayModel(
-    session,
-    salon,
-    made.memory,
-    scene.first ? { now: sample.now } : { now: sample.now, location: sample.location, day, staff: sample.staff, loadedAt: sample.at(10, 48) },
-  );
-  const router = new Router(scene.path ?? "/today");
-  return (
-    <Shell session={session} salon={salon} router={router} memory={made.memory} today={model}>
-      <Today session={session} model={model} router={router} visitStart={scene.visitStart ? { now: sample.now, ...scene.visitStart } : { now: sample.now }} opening={scene.opening} />
-    </Shell>
-  );
-}
-
-const visitPath = (detail: VisitDetail) => `/today/visits/${detail.visit.id}`;
-
-function place(path: string, as: Membership = sample.owner, salons: Membership[] = [as]): ReactNode {
-  const made = world(sample.person({ salons }));
-  return <Shell session={made.session} salon={as} router={new Router(path)} memory={made.memory} />;
-}
-
 const scenes: Record<string, () => ReactNode> = {
+  ...bookingScenes,
+  ...clientsScenes,
+  ...paymentsScenes,
+  ...setupScenes,
+
   starting: () => <Starting />,
   unreachable: () => {
     const made = world(sample.person(), { kind: "unreachable", failure: { kind: "offline" } });
@@ -170,8 +102,6 @@ const scenes: Record<string, () => ReactNode> = {
   calendar: () => place("/calendar"),
   more: () => place("/more", sample.groomer, sample.twoSalons),
 };
-
-export const sceneNames = Object.keys(scenes);
 
 export default function Scene({ name, language }: { name: string; language: Language }) {
   // Built once: a scene is one address, and going to another loads the page again.

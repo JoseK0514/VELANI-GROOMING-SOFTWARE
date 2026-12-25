@@ -5,7 +5,8 @@
 # It needs PostgreSQL on localhost with a superuser (MIGRATION_DATABASE_URL,
 # by default postgres:postgres), both apps built (`npm run build` in backend
 # and in web) and Playwright with Chromium. It makes a database named
-# velani_e2e, and drops the one from the last run first.
+# velani_e2e, and drops the one from the last run first. E2E_DATABASE, API_PORT
+# and WEB_PORT let two runs go on at the same time.
 #
 # Every password and secret below is made up for this run and opens nothing
 # outside this machine. No email leaves it: the stand-in keeps the sign-in
@@ -17,12 +18,13 @@ web="$(cd "$here/../.." && pwd)"
 backend="$(cd "$web/../backend" && pwd)"
 work="$(mktemp -d)"
 owner="${MIGRATION_DATABASE_URL:-postgres://postgres:postgres@localhost:5432/postgres}"
-database="${owner%/*}/velani_e2e"
+name="${E2E_DATABASE:-velani_e2e}"
+database="${owner%/*}/$name"
 api_port="${API_PORT:-3200}"
 web_port="${WEB_PORT:-3101}"
 shared="made-up-for-this-run-only-0123456789"
 
-psql "$owner" -q -c "drop database if exists velani_e2e" -c "create database velani_e2e"
+psql "$owner" -q -c "drop database if exists $name" -c "create database $name"
 # The same preparation the server's own tests use: the tables, then the two sign-in roles.
 (cd "$backend" && MIGRATION_DATABASE_URL="$database" npx tsx -e "import('./tests/global-setup.ts').then((m) => m.default())")
 
@@ -33,8 +35,8 @@ stop() {
 trap stop EXIT
 
 (cd "$backend" && exec env \
-  DATABASE_URL="postgres://velani_app:velani_app@localhost:5432/velani_e2e" \
-  AUTH_DATABASE_URL="postgres://velani_auth:velani_auth@localhost:5432/velani_e2e" \
+  DATABASE_URL="postgres://velani_app:velani_app@localhost:5432/$name" \
+  AUTH_DATABASE_URL="postgres://velani_auth:velani_auth@localhost:5432/$name" \
   AUTH_SECRET="$shared" WEB_PROXY_SECRET="$shared" \
   RESEND_API_KEY="none" SIGN_IN_EMAIL_FROM="VELANI <local@example.test>" \
   CAPTURE_FILE="$work/mail.json" NODE_OPTIONS="--require $here/emailStandIn.cjs" \
@@ -52,6 +54,12 @@ if [ -z "${ready:-}" ]; then
   echo "The two servers did not start. Their logs:"; tail -20 "$work/api.log" "$work/web.log"; exit 1
 fi
 
-CAPTURE_FILE="$work/mail.json" node "$here/walk.mjs" "http://localhost:$web_port" "${1:-}" || {
-  echo "The server's log:"; tail -20 "$work/api.log"; exit 1
-}
+# The visit first, then each feature's own walk. WALKS picks some, such as "clients".
+for walk in ${WALKS:-walk $(cd "$here/features" 2>/dev/null && ls *.mjs 2>/dev/null | sed 's/\.mjs$//')}; do
+  file="$here/walk.mjs"
+  [ "$walk" = walk ] || file="$here/features/$walk.mjs"
+  echo "== $walk"
+  CAPTURE_FILE="$work/mail.json" node "$file" "http://localhost:$web_port" "${1:-}" || {
+    echo "The server's log:"; tail -20 "$work/api.log"; exit 1
+  }
+done

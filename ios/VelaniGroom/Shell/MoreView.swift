@@ -20,6 +20,8 @@ struct MoreView: View {
                 }
                 .headerProminence(.increased)
 
+                SetupSections(session: session, salon: salon)
+
                 if (session.person?.salons.count ?? 0) > 1 {
                     Section {
                         Button("Switch salon") { session.leaveSalon() }

@@ -16,7 +16,7 @@ Decision record: `docs/decisions/0009-web-app.md`.
   calls `/api/v1/...` on the web's own address; the proxy adds the session from
   a cookie the page's scripts cannot read and passes the call to the API.
 - `src/words` holds the Spanish. `shared.es.json` comes from the iPhone app's
-  catalog; `web.es.json` holds the few phrases only the web uses.
+  catalog; the files in `web/` hold the few phrases only the web uses.
 - `src/scenes` shows one screen in one state from made-up data, for pictures
   and reviews. Only a server started with `SCENES=1` serves them.
 
@@ -54,7 +54,7 @@ npm run contract
 
 After the iPhone catalog changes, or a phrase is added on the web, write the
 Spanish again. A phrase that exists only on the web goes in
-`src/words/web.es.json` by hand first.
+the matching file in `src/words/web` by hand first.
 
 ```bash
 npm run words

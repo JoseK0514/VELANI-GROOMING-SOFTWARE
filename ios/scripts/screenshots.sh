@@ -11,10 +11,22 @@ APP="$2"
 OUT="$3"
 BUNDLE="com.velanigroom.app"
 
-SCENES="signInEmail signInCode signInWrongCode signInChecking signInOffline invitation noSalon createSalon salonPicker starting unreachable"
-SCENES="$SCENES today todayGroomer todayStale todayLate todayEmpty todayReading todayUnread attentionList visit visitUnread visitReady calendar more"
-SCENES="$SCENES visitArriving visitCheckingIn visitNotSaved visitOvertaken visitPrice visitPriceNotSaved visitStart visitUndo visitOwnerStart visitGrooming visitReadySheet"
-LARGE_SCENES="signInCode signInWrongCode invitation createSalon today todayStale todayLate visit visitNotSaved visitPrice visitReadySheet"
+# The scenes come from scripts/scenes, one file for each part of the app.
+# SCENE_GROUPS picks some of them, such as "clients"; without it, all.
+LISTS="$(cd "$(dirname "$0")" && pwd)/scenes"
+GROUP_NAMES="${SCENE_GROUPS:-$(ls "$LISTS" | sed 's/\.txt$//')}"
+SCENES=""
+LARGE_SCENES=""
+GALLERY=""
+for group in $GROUP_NAMES; do
+  if [ "$group" = base ]; then GALLERY="0 1 2"; fi
+  while read -r scene size; do
+    case "$scene" in ""|\#*) continue ;; esac
+    SCENES="$SCENES $scene"
+    if [ "$size" = large ]; then LARGE_SCENES="$LARGE_SCENES $scene"; fi
+  done < "$LISTS/$group.txt"
+done
+if [ -z "$SCENES" ]; then echo "No scenes in: $GROUP_NAMES"; exit 0; fi
 
 mkdir -p "$OUT"
 xcrun simctl bootstatus "$SIMULATOR" -b
@@ -50,14 +62,14 @@ look() {
 
 look light large
 for scene in $SCENES; do shot "$scene-en-light" en en_US -scene "$scene"; done
-for page in 0 1 2; do shot "gallery$page-en-light" en en_US -galleryPage "$page"; done
+for page in $GALLERY; do shot "gallery$page-en-light" en en_US -galleryPage "$page"; done
 
 look dark large
-for page in 0 1 2; do shot "gallery$page-es-dark" es es_PR -galleryPage "$page"; done
+for page in $GALLERY; do shot "gallery$page-es-dark" es es_PR -galleryPage "$page"; done
 for scene in $SCENES; do shot "$scene-es-dark" es es_PR -scene "$scene"; done
 
 look light accessibility-extra-extra-extra-large
-shot "gallery0-es-largest" es es_PR -galleryPage 0
+if [ -n "$GALLERY" ]; then shot "gallery0-es-largest" es es_PR -galleryPage 0; fi
 for scene in $LARGE_SCENES; do shot "$scene-es-largest" es es_PR -scene "$scene"; done
 
 look light large

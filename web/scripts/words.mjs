@@ -2,7 +2,7 @@
 //
 // The iPhone's string catalog is the one place a shared phrase is translated.
 // This copies its Spanish into src/words/shared.es.json, so a button reads the
-// same on both. Words only the web uses live in src/words/web.es.json.
+// same on both. Words only the web uses live in src/words/web, one file for each part.
 //
 //   node scripts/words.mjs          writes the file
 //   node scripts/words.mjs --check  fails when the file is stale, or when the
@@ -46,9 +46,15 @@ for (const [name, text] of files) {
   if (readFileSync(join(root, name), "utf8") !== text) problems.push(`${name} is stale. Run: npm run words`);
 }
 
-const web = JSON.parse(readFileSync(join(root, "src/words/web.es.json"), "utf8"));
+const web = {};
+for (const name of readdirSync(join(root, "src/words/web"))) {
+  for (const [key, value] of Object.entries(JSON.parse(readFileSync(join(root, "src/words/web", name), "utf8")))) {
+    if (key in web) problems.push(`"${key}" is in two files of src/words/web.`);
+    web[key] = value;
+  }
+}
 for (const key of Object.keys(web)) {
-  if (key in shared) problems.push(`"${key}" is in both files. The iPhone's catalog decides it; remove it from web.es.json.`);
+  if (key in shared) problems.push(`"${key}" is in both files. The iPhone's catalog decides it; remove it from src/words/web.`);
 }
 
 // Every phrase passed to t("…") needs Spanish in one of the two files.
@@ -68,7 +74,7 @@ for (const key of [...used].sort()) {
   if (!(key in shared) && !(key in web)) problems.push(`No Spanish for: ${key}`);
 }
 const unused = Object.keys(web).filter((key) => !used.has(key));
-for (const key of unused) problems.push(`web.es.json has a phrase the code no longer shows: ${key}`);
+for (const key of unused) problems.push(`src/words/web has a phrase the code no longer shows: ${key}`);
 
 if (problems.length) {
   console.error(problems.join("\n"));

@@ -7,10 +7,14 @@ import type { Memory } from "@/core/memory";
 import type { Session } from "@/core/session";
 import { TodayModel } from "@/core/todayModel";
 import { t } from "@/core/words";
+import { Calendar } from "./calendar";
+import { Clients } from "./clients";
 import { SignOut } from "./entry";
 import { CalendarIcon, ListIcon, MoreIcon, PawIcon } from "./icons";
 import { Card, Fact, GroupTitle, LinkButton, useModel, Wordmark } from "./parts";
+import type { PlaceProps } from "./place";
 import type { Route, Router } from "./router";
+import { SetupSections } from "./setup";
 import { Today } from "./today";
 
 const places: { place: Route["place"]; icon: ReactNode; title: () => string }[] = [
@@ -76,30 +80,18 @@ export function Shell({
           (place === "today" ? (
             <Today session={session} model={today} router={router} />
           ) : place === "more" ? (
-            <More session={session} salon={salon} />
+            <More session={session} salon={salon} router={router} memory={memory} />
+          ) : place === "calendar" ? (
+            <Calendar session={session} salon={salon} router={router} memory={memory} />
           ) : (
-            <NotBuilt title={place === "calendar" ? t("Calendar") : t("Clients")} icon={place === "calendar" ? <CalendarIcon /> : <PawIcon />} />
+            <Clients session={session} salon={salon} router={router} memory={memory} />
           ))}
       </main>
     </div>
   );
 }
 
-function NotBuilt({ title, icon }: { title: string; icon: ReactNode }) {
-  return (
-    <div className="list">
-      <header className="page-head">
-        <h1>{title}</h1>
-      </header>
-      <div className="center">
-        {icon}
-        <p>{t("This screen is not built yet.")}</p>
-      </div>
-    </div>
-  );
-}
-
-export function More({ session, salon }: { session: Session; salon: Membership }) {
+export function More({ session, salon, router, memory }: PlaceProps) {
   const person = session.person;
   if (!person) return null;
   return (
@@ -116,6 +108,7 @@ export function More({ session, salon }: { session: Session; salon: Membership }
           <Fact label={t("Your role")} value={rolesText(salon.roles)} />
         </Card>
       </section>
+      <SetupSections session={session} salon={salon} router={router} memory={memory} />
       <div className="more-steps">
         {person.salons.length > 1 ? <LinkButton onClick={() => session.leaveSalon()}>{t("Switch salon")}</LinkButton> : null}
         <SignOut session={session} />
