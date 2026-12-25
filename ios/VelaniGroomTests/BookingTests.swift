@@ -78,7 +78,9 @@ struct BookingTests {
         while b.model.search != "na" { await Task.yield() }
         await b.model.find("nala")
         await first.value
-        #expect(b.booking.searches.last == "nala")
+        // The two may reach the server in either order. What was typed last is what shows.
+        #expect(b.booking.searches.contains("nala"))
+        #expect(b.model.search == "nala")
         #expect(b.model.households?.map(\.name) == ["Ortiz"])
     }
 
