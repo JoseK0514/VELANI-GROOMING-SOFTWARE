@@ -142,9 +142,12 @@ struct DayRow: View {
         return layout {
             start()
                 .multilineTextAlignment(.leading)
+                // A long name goes on in the next line. It is never cut.
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             end()
                 .multilineTextAlignment(isLarge ? .leading : .trailing)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -182,6 +185,7 @@ struct DayRow: View {
             .fontWeight(line.tone == .quiet ? .regular : .medium)
             .foregroundStyle(line.tone.color)
             .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

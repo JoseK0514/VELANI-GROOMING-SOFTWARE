@@ -111,10 +111,13 @@ struct TodayView: View {
             if typeSize.isAccessibilitySize {
                 title
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    // The title keeps its width and the button gets all the rest, so its words stay on one line.
                     title
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize()
+                    Spacer(minLength: Metrics.space16)
                     walkIn
+                        .layoutPriority(1)
                         .multilineTextAlignment(.trailing)
                 }
             }
