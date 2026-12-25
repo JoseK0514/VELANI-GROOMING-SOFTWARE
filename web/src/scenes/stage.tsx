@@ -5,6 +5,7 @@ import type { Membership, Person } from "@/core/account";
 import { type Desk, liveDesk } from "@/core/desk";
 import type { Failure } from "@/core/failure";
 import { PlainMemory } from "@/core/memory";
+import { ScriptedPayments } from "@/core/paymentsScript";
 import type { SalonDay, VisitDetail } from "@/core/salon";
 import { noSetup } from "@/core/setup";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
@@ -30,7 +31,9 @@ export function world(person: Person, phase?: Phase, day: SalonDay = sample.busy
   const account = new ScriptedAccount(person);
   const salon = new ScriptedSalon({ locations: [sample.location], staff: sample.staff, day, visits, surcharges: sample.surcharges });
   const memory = new PlainMemory();
-  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, setup: noSetup, ...desk }), salon, account, memory };
+  const me = person.salons[0];
+  const payments = new ScriptedPayments(salon, me?.memberId ?? "", me?.roles.owner ?? false);
+  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, setup: noSetup, ...desk }), salon, account, memory };
 }
 
 export interface TodayScene {

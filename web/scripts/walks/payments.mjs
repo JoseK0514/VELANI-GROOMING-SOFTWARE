@@ -1,0 +1,171 @@
+// Money at pickup and handing a pet over, walked in the scenes.
+
+const near = async (page, text) => page.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor({ timeout: 4000 });
+const gone = async (page) => page.getByRole("dialog").waitFor({ state: "detached", timeout: 4000 });
+
+async function heightOf(dialog) {
+  return dialog.evaluate((element) => element.getBoundingClientRect().height);
+}
+
+export default async function payments({ walk, open, desktop, phone }) {
+  for (const [size, viewport] of [
+    ["desktop", desktop],
+    ["phone", phone],
+  ]) {
+    await walk(`${size}: a payment, a tip and the handover are saved with one press`, viewport, async (page) => {
+      await open(page, "paymentsReady");
+      await page.getByRole("button", { name: "Hand over Bella" }).click();
+      const dialog = page.getByRole("dialog");
+      const finish = dialog.getByRole("button", { name: /^Hand over/ });
+      if (await dialog.getByText("Choose how they paid.").count()) throw new Error("it asks for an answer before the button is pressed");
+      await finish.click();
+      await near(dialog, "Choose how they paid.");
+      await dialog.getByRole("radio", { name: "Cash" }).click();
+      await dialog.getByLabel("Tip (optional)").fill("8");
+      await dialog.getByRole("radio", { name: "Pedro Morales" }).click();
+      await near(dialog, "$43.00");
+      await finish.click();
+      await gone(page);
+      await near(page, "Bella handed over.");
+      await near(page, "Payment of $35.00 saved.");
+      await near(page, "Tip of $8.00 saved.");
+      await near(page, "Nothing is owed.");
+      await near(page, "Picked up");
+      await near(page, "Taken by");
+    });
+  }
+
+  await walk("payments: Today shows a pickup right after it is saved", desktop, async (page) => {
+    await open(page, "paymentsPickupFilled");
+    await page.getByRole("dialog").getByRole("button", { name: "Hand over Bella" }).click();
+    await gone(page);
+    await page.getByRole("button", { name: /^Bella[\s\S]*Picked up/ }).waitFor({ timeout: 4000 });
+  });
+
+  await walk("payments: a second payment is added before the pet leaves", desktop, async (page) => {
+    await open(page, "paymentsReady");
+    await page.getByRole("button", { name: "Hand over Bella" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Cash" }).click();
+    await dialog.getByLabel("Amount").fill("20");
+    await dialog.getByRole("button", { name: "Save $20.00 and add another payment" }).click();
+    await near(dialog, "Payment, cash");
+    await near(dialog, "$15.00");
+    if (await dialog.getByRole("radio", { name: "Cash" }).isChecked()) throw new Error("the second payment starts with the first one's method");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await gone(page);
+    await near(page, "$15.00");
+  });
+
+  await walk("payments: a pet leaves with money owed only after the amount is said", desktop, async (page) => {
+    await open(page, "paymentsPickup");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Not paying now" }).click();
+    await dialog.getByRole("radio", { name: "Pedro Morales" }).click();
+    await near(dialog, "Still owed after this");
+    await dialog.getByRole("button", { name: "Hand over with $55.00 owed" }).click();
+    await gone(page);
+    await near(page, "$55.00 still owed.");
+    await page.getByRole("button", { name: "Take payment" }).waitFor();
+  });
+
+  await walk("payments: someone who is not listed needs a name and who authorized it", desktop, async (page) => {
+    await open(page, "paymentsPickupSomeoneElse");
+    const dialog = page.getByRole("dialog");
+    const finish = dialog.getByRole("button", { name: "Hand over Bella" });
+    await finish.click();
+    await near(dialog, "Write who authorized it.");
+    await dialog.getByLabel("Authorized by").fill("Pedro Morales");
+    await finish.click();
+    await gone(page);
+    await near(page, "Carla Nieves");
+  });
+
+  await walk("payments: a card number is refused and its last four digits are not", desktop, async (page) => {
+    await open(page, "paymentsPickupCardNumber");
+    const dialog = page.getByRole("dialog");
+    await near(dialog, "This looks like a card number.");
+    await dialog.getByRole("radio", { name: "Pedro Morales" }).click();
+    const finish = dialog.getByRole("button", { name: "Hand over Bella" });
+    await finish.click();
+    await page.waitForTimeout(500);
+    await near(dialog, "This looks like a card number.");
+    await dialog.getByLabel("Reference (optional)").fill("1111");
+    await finish.click();
+    await gone(page);
+    await near(page, "Bella handed over.");
+  });
+
+  await walk("payments: the dialog keeps its height while a save tries again", phone, async (page) => {
+    await open(page, "paymentsPickupPartSaved");
+    const dialog = page.getByRole("dialog");
+    const before = await heightOf(dialog);
+    await dialog.getByRole("button", { name: "Try again" }).click();
+    const during = await heightOf(dialog);
+    if (Math.abs(during - before) > 2) throw new Error(`the dialog went from ${before} to ${during}`);
+    await gone(page);
+    await near(page, "Bella handed over.");
+  });
+
+  await walk("payments: an entry is undone and stays on the visit as undone", desktop, async (page) => {
+    await open(page, "paymentsEntry");
+    await page.getByRole("dialog").getByRole("button", { name: "Undo this entry" }).click();
+    await gone(page);
+    await near(page, "Entry of $55.00 undone.");
+    await near(page, "Undone by");
+  });
+
+  await walk("payments: a refund is recorded and the visit owes again", desktop, async (page) => {
+    await open(page, "paymentsRefund");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Amount").fill("80");
+    await dialog.getByRole("button", { name: "Record $80.00" }).click();
+    await near(dialog, "No more than $55.00 can be returned.");
+    await dialog.getByLabel("Amount").fill("15");
+    await dialog.getByRole("button", { name: "Record $15.00" }).click();
+    await gone(page);
+    await near(page, "Refund of $15.00 saved.");
+    await near(page, "Owes $15.00");
+  });
+
+  await walk("payments: what the pickup explains is behind its (i)", phone, async (page) => {
+    await open(page, "paymentsPickupFilled");
+    if (await page.getByText("Charge the card on your terminal.").isVisible()) throw new Error("the explanation is on the page");
+    await page.getByRole("button", { name: "About this pickup" }).click();
+    const panel = page.getByRole("dialog", { name: "About this pickup" });
+    await near(panel, "Charge the card on your terminal.");
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    await page.getByRole("heading", { name: "Hand over Bella" }).waitFor();
+  });
+
+  await walk("payments: Escape closes the pickup and nothing is saved", desktop, async (page) => {
+    await open(page, "paymentsPickupFilled");
+    await page.keyboard.press("Escape");
+    await gone(page);
+    await near(page, "Ready since");
+    await page.getByRole("button", { name: "Hand over Bella" }).waitFor();
+  });
+
+  await walk("payments: nothing is cut or wider than the screen, from 320 px up", { width: 320, height: 700 }, async (page) => {
+    for (const scene of [
+      "paymentsLongNames",
+      "paymentsLongNamesPickup",
+      "paymentsPickupPartSaved",
+      "paymentsUndone",
+      "paymentsRefund",
+      "paymentsPickupDone",
+    ]) {
+      await open(page, scene);
+      const wide = await page.evaluate(() =>
+        [document.documentElement, ...document.querySelectorAll("dialog, .sheet-body, .card")]
+          .filter(
+            (element) =>
+              element.scrollWidth > element.clientWidth + 1 || (element.matches(".card") && element.scrollHeight > element.clientHeight + 1),
+          )
+          .map((element) => `${element.tagName}.${element.className}`),
+      );
+      if (wide.length > 0) throw new Error(`${scene}: ${wide.join(", ")}`);
+    }
+  });
+}

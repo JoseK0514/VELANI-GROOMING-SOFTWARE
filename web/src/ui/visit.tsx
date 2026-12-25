@@ -19,6 +19,7 @@ import { isOvertaken, methodName, type Notice, outcomeName, troubleNotice, undoR
 import type { MainStep, VisitModel, Work } from "@/core/visitModel";
 import { currentLanguage, t } from "@/core/words";
 import { Arrow, CareIcon } from "./icons";
+import { MoneySheets, MoneyStep, VisitMoney } from "./payments";
 import { ActionBar, AmountStepper, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, PickGroup, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 
 export type VisitSheet = "price" | "ready" | "undoCheckIn" | "startAnyway";
@@ -106,7 +107,7 @@ export function Visit({
     if (model.trouble && !isOvertaken(model.trouble)) model.dismissTrouble();
   };
   const status = words.statusLine(visit, zone);
-  const after = visit.status === "scheduled" ? t("Cancelling, moving and no-shows are not built here yet.") : visit.status === "ready" ? t("Pickup and payment are not built here yet.") : undefined;
+  const after = visit.status === "scheduled" ? t("Cancelling, moving and no-shows are not built here yet.") : undefined;
 
   return (
     <article className="visit">
@@ -191,6 +192,8 @@ export function Visit({
           </Card>
         </section>
 
+        <VisitMoney model={model} staff={staff} zone={zone} />
+
         {visit.status !== "ready" && model.detail ? <Contacts detail={model.detail} /> : null}
 
         {model.detail && model.detail.events.length > 0 ? (
@@ -241,8 +244,10 @@ export function Visit({
           noticeIsReview={direct ? isOvertaken(direct) : false}
           onAct={act}
         />
+        <MoneyStep model={model} staff={staff} zone={zone} />
       </div>
 
+      <MoneySheets model={model} staff={staff} zone={zone} />
       {sheet === "price" && model.detail ? <PriceSheet model={model} detail={model.detail} zone={zone} onClose={close} /> : null}
       {sheet === "ready" ? <ReadySheet model={model} visit={visit} zone={zone} onClose={close} /> : null}
       {sheet === "undoCheckIn" ? <UndoSheet model={model} visit={visit} zone={zone} onClose={close} /> : null}

@@ -67,6 +67,19 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
         lock.withLock { details[detail.visit.id] = detail }
     }
 
+    /// Changes a visit the way a step does, so the day shows it too.
+    func change(_ visitId: String, _ work: (VisitDetail) -> Result<VisitDetail, APIFailure>) -> Result<VisitDetail, APIFailure> {
+        lock.withLock {
+            guard let detail = details[visitId] else { return .failure(.notFound) }
+            let result = work(detail)
+            if case .success(let changed) = result {
+                details[visitId] = changed
+                moved.insert(visitId)
+            }
+            return result
+        }
+    }
+
     /// Makes every later call of this kind fail, until `succeed` undoes it.
     func fail(_ call: Call, with failure: APIFailure) {
         lock.withLock { failures[call] = failure }

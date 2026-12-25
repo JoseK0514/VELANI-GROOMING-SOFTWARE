@@ -352,7 +352,8 @@ extension VisitDetail {
                     fromCents: $0.quotedFromCents,
                     toCents: $0.quotedToCents
                 )
-            }
+            },
+            money: VisitMoney(more.payments, balance: more.balance, release: more.release)
         )
     }
 }
