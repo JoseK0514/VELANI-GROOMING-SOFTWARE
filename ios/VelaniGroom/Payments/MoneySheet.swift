@@ -117,7 +117,9 @@ struct MoneySheet: View {
                 .onChange(of: shown.draft?.asks) { _, asks in
                     // Brings what the press found missing into view.
                     guard let asks, asks > 0, let need = shown.draft?.missing else { return }
-                    withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(need, anchor: .center) }
+                    // It is said under a list, so the end of a long one is what has to be seen.
+                    let anchor: UnitPoint = need == .method || need == .taker ? .bottom : .center
+                    withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(need, anchor: anchor) }
                 }
                 .onChange(of: shown.done) { _, done in
                     // Brings what was just saved into view, when the sheet stays open for one more payment.
@@ -142,13 +144,6 @@ struct MoneySheet: View {
         ) {
             inside(shown)
                 .disabled(shown.working != nil)
-                .toolbar {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Spacer()
-                        Button("Done") { closesKeyboard() }
-                            .tint(Palette.accentText.color)
-                    }
-                }
         }
     }
 

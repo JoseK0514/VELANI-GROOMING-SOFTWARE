@@ -226,7 +226,9 @@ function useShowMissing(place: RefObject<HTMLElement | null>, asks: number) {
     const field = asks > 0 ? place.current?.querySelector("[data-missing]") : undefined;
     if (!field) return;
     const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    field.scrollIntoView({ block: "center", behavior: isCalm ? "auto" : "smooth" });
+    // What is missing is said under a list, so the end of a long one is what has to be seen.
+    const isLong = field.clientHeight > (field.closest(".sheet-body")?.clientHeight ?? innerHeight);
+    field.scrollIntoView({ block: isLong ? "end" : "center", behavior: isCalm ? "auto" : "smooth" });
     field.querySelector<HTMLElement>("input, select, [role=radio][tabindex='0']")?.focus({ preventScroll: true });
   }, [place, asks]);
 }

@@ -16,7 +16,8 @@ struct CreateSalonView: View {
         EntryPage(
             title: Text("Create a new salon"),
             text: Text("You become its owner. If your salon already uses VELANI, ask its owner to invite you, so you do not end up with two salons."),
-            showsWordmark: false
+            showsWordmark: false,
+            notice: notice
         ) {
             if model.needsName {
                 EntryField(label: "Your name", prompt: "First and last name", text: $model.yourName)
@@ -44,6 +45,7 @@ struct CreateSalonView: View {
 
             if let notice {
                 StatusNote(.failed, notice: notice)
+                    .id(EntryPart.notice)
             }
             if model.isWorking {
                 WorkingLine("Creating the salon")

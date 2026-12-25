@@ -348,13 +348,13 @@ struct SheetPage<Content: View>: View {
                 }
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)
-                .padding(.bottom, Metrics.space16)
+                .padding(.bottom, action == nil ? Metrics.space16 : 0)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
             .brings(showing)
             .background(Palette.screen.color)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            .barAtFoot(isShown: action != nil) {
                 if action != nil {
                     ActionBar(
                         title: saving == nil ? action : nil,
@@ -381,6 +381,15 @@ struct SheetPage<Content: View>: View {
             }
         }
         .interactiveDismissDisabled(isBusy)
+    }
+}
+
+extension View {
+    /// Keeps the bar with the button at the foot of a page that scrolls, and over the keyboard while it is open.
+    /// It also gives the page its last space. While someone types, that space keeps the
+    /// whole field above the bar and not only its words.
+    func barAtFoot<Bar: View>(isShown: Bool = true, @ViewBuilder _ bar: () -> Bar) -> some View {
+        safeAreaInset(edge: .bottom, spacing: isShown ? Metrics.space16 : 0, content: bar)
     }
 }
 
