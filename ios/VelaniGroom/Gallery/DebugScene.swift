@@ -19,6 +19,7 @@ enum DebugScene: String, CaseIterable {
     case today
     case todayGroomer
     case todayStale
+    case todayLate
     case todayEmpty
     case todayReading
     case todayUnread
@@ -82,6 +83,8 @@ enum DebugScene: String, CaseIterable {
             Self.tabs(as: Self.groomerOnly, salon: SampleDay.salon(day: SampleDay.ownDay))
         case .todayStale:
             Self.tabs(salon: SampleDay.salon(day: SampleDay.fullDay, failing: .day), loaded: SampleDay.fullDay)
+        case .todayLate:
+            Self.tabs(salon: SampleDay.salon(day: SampleDay.lateDay))
         case .todayEmpty:
             Self.tabs(salon: SampleDay.salon(day: SampleDay.emptyDay))
         case .todayReading:

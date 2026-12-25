@@ -114,6 +114,20 @@ enum SampleDay {
         attention: [AttentionItem(kind: .stillHereAfterClosing, visitId: bella.id)]
     )
 
+    /// Closing time: one pet waits for its owner, the rest have left, one of them unpaid.
+    static let lateDay = SalonDay(
+        serviceDate: "",
+        visits: [
+            bella, simba,
+            visit(
+                "Nube", "Laura Pagán", .completed, from: at(9), groomer: sonia,
+                priceAccepted: true, dueCents: 2500, since: at(13, 5)
+            ),
+        ],
+        occupancy: Occupancy(holdingPlaces: 8, occupiedPlaces: 1),
+        attention: []
+    )
+
     static let emptyDay = SalonDay(
         serviceDate: "",
         visits: [],
