@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import "./booking.css";
 import "./clients.css";
+import "./motion.css";
 import "./payments.css";
 import "./setup.css";
 

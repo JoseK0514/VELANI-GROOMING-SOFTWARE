@@ -1,0 +1,163 @@
+/*
+  How the app moves. The timings are the ones in src/core/motion.ts, and a test
+  fails when the two differ. A transition in any other file takes its timing
+  from here: transition: transform var(--motion-row).
+*/
+
+:root {
+  --motion-press: 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-swap: 0.18s cubic-bezier(0.45, 0.05, 0.25, 1);
+  --motion-notice-in: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-notice-out: 0.16s cubic-bezier(0.4, 0, 1, 1);
+  --motion-sheet-in: 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-sheet-out: 0.2s cubic-bezier(0.4, 0, 1, 1);
+  --motion-row: 0.36s cubic-bezier(0.45, 0.05, 0.25, 1);
+  --motion-fade: 0.18s cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+
+/* The drawings */
+
+.motion-drawing {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  /* The page behind the drawing, which shows in the lines between its parts. */
+  --paper: var(--screen);
+  color: var(--text);
+}
+/* On a card the page behind is the card. */
+.card .motion-drawing {
+  --paper: var(--card);
+}
+.motion-ink {
+  fill: currentColor;
+}
+.motion-paper {
+  fill: var(--paper);
+}
+.motion-accent {
+  fill: var(--brand);
+}
+.motion-apart {
+  fill: var(--paper);
+  stroke: var(--paper);
+  stroke-linejoin: round;
+}
+.motion-line {
+  fill: none;
+  stroke: var(--paper);
+  stroke-linecap: round;
+}
+.motion-check {
+  color: var(--positive);
+}
+/* The pet leaves behind an edge that is not there, so it does not look cut off. */
+.motion-homeward {
+  mask-image: linear-gradient(to left, transparent, #000 1.75rem);
+}
+
+.motion-row {
+  position: relative;
+}
+.motion-combed {
+  position: absolute;
+  inset: auto 0 -1px;
+  display: block;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.motion-combed path {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* What is being saved, and then what was saved */
+
+.motion-words {
+  display: grid;
+}
+.motion-words > span {
+  grid-area: 1 / 1;
+  /* The old words are nearly gone before the new ones show, so the two are never read as one. */
+  transition: opacity 0.12s cubic-bezier(0.45, 0.05, 0.25, 1) 0.06s;
+}
+.motion-words > :last-child {
+  color: var(--positive);
+  font-weight: 500;
+}
+.motion-saving:not(.done) .motion-words > :last-child,
+.motion-saving.done .motion-words > :first-child {
+  opacity: 0;
+  transition-duration: 0.08s;
+  transition-delay: 0s;
+}
+
+/* With less motion a drawing fades in on its last frame. */
+.motion-fades {
+  animation: motion-fading var(--motion-fade);
+}
+
+/* Things that arrive */
+
+.motion-arriving {
+  animation: motion-arriving var(--motion-notice-in);
+}
+@keyframes motion-arriving {
+  from {
+    transform: translateY(0.5rem);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-arriving {
+    animation: motion-fading var(--motion-fade);
+  }
+}
+@keyframes motion-fading {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Rows that move between groups, while moveRows shows the change. */
+
+.motion-moving::view-transition-group(*) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+.motion-moving::view-transition-group(*.travels) {
+  z-index: 1;
+  /* A row on the move is lifted out of its card, so it brings the card's color along. */
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.motion-moving::view-transition-old(root),
+.motion-moving::view-transition-new(root) {
+  animation-duration: 0.18s;
+}
+
+/* The stage the scenes stand on */
+
+.motion-stage {
+  gap: var(--space-16);
+}
+.motion-big {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-16);
+}
+.motion-big .paw {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.motion-gone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
