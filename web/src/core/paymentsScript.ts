@@ -101,6 +101,12 @@ export class ScriptedPayments implements PaymentsAPI {
   }
 
   private check(entry: NewEntry, detail: VisitDetail): void {
+    if (entry.kind === "payment" || entry.kind === "deposit") {
+      // Before a price is accepted nobody knows what the visit will owe.
+      const isAbove = detail.acceptedTotalCents !== undefined && entry.cents > detail.visit.dueCents;
+      if (isAbove) throw fail({ kind: "invalid", fields: ["amountCents"] });
+      return;
+    }
     if (entry.kind !== "refund" && entry.kind !== "reversal") return;
     const money = detail.money ?? noMoney;
     const answers = money.entries.find((one) => one.id === entry.answersId);

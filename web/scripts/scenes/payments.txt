@@ -3,6 +3,7 @@ paymentsPickup
 paymentsPickupMissing
 paymentsPickupFilled
 paymentsPickupOwes
+paymentsPickupTooMuch
 paymentsPickupLater
 paymentsPickupSomeoneElse
 paymentsPickupCardNumber

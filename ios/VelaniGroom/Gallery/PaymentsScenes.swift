@@ -14,6 +14,12 @@ enum PaymentsScenes {
         all["paymentsPickupEnd"] = { atEnd(pickup([deposit], cash)) }
         all["paymentsPickupOwes"] = { pickup([], thirty) }
         all["paymentsPickupOwesEnd"] = { atEnd(pickup([], thirty)) }
+        all["paymentsPickupTooMuch"] = {
+            pickup([]) {
+                cash(&$0)
+                $0.amount = "60.00"
+            }
+        }
         all["paymentsPickupLater"] = {
             pickup([]) {
                 $0.choice = .later

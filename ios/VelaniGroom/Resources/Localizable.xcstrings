@@ -405,6 +405,16 @@
         }
       }
     },
+    "%@'s visit owes %@. Add anything extra as a tip." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La visita de %@ debe %@. Ponga lo demás como propina."
+          }
+        }
+      }
+    },
     "%@, about %lld minutes" : {
       "localizations" : {
         "es" : {
@@ -6211,16 +6221,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uno de estos servicios no tiene precio para una mascota de este tamaño. Elija otro servicio o pida a un dueño que añada el precio."
-          }
-        }
-      }
-    },
-    "Only %@ is owed. Put anything extra in Tip." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo debe %@. Ponga lo demás en Propina."
           }
         }
       }

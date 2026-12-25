@@ -6,6 +6,7 @@ paymentsPickupFilled large small keyboard=2
 paymentsPickupEnd large
 paymentsPickupOwes
 paymentsPickupOwesEnd
+paymentsPickupTooMuch large small keyboard
 paymentsPickupLater
 paymentsPickupSomeoneElse small keyboard=3
 paymentsPickupSomeoneElseEnd

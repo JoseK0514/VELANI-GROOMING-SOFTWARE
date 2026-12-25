@@ -166,6 +166,11 @@ export default async function payments({ walk, open, desktop, phone }) {
     const room = await dialog.locator(".sheet-body").boundingBox();
     if (said.y + said.height > room.y + room.height + 1) throw new Error(`it ends at ${Math.round(said.y + said.height)}px, under the foot at ${Math.round(room.y + room.height)}px`);
     if (!(await dialog.getByLabel("Amount").first().evaluate((field) => field === document.activeElement))) throw new Error("the field lost the keyboard");
+    await near(dialog, "Bella's visit owes $55.00. Add anything extra as a tip.");
+    const save = dialog.getByRole("button", { name: /^Hand over/ });
+    if (await save.isEnabled()) throw new Error("more than is owed can be saved");
+    await dialog.getByLabel("Amount").first().fill("55");
+    if (!(await save.isEnabled())) throw new Error("the save stays off once the amount is right");
   });
 
   await walk("payments: what the pickup explains is behind its (i)", phone, async (page) => {

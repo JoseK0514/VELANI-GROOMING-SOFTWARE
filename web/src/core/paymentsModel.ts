@@ -287,9 +287,7 @@ export class PaymentsModel extends Model {
         return this.stopped(plan, pending.at(-1)!, { kind: "moved", conflict: { status: this.visit.visit?.status ?? "completed" } }, false);
       }
       if (isNew && this.mark !== seen) {
-        this.trouble = { part: first.part.kind, cause: { kind: "paymentsChanged" }, isUnconfirmed: false, saved: [] };
-        if (this.detail && this.draft) this.draft = this.draft.over(this.detail);
-        if (this.entry && this.refund) this.refund = new RefundDraft(this.entry, this.refundableCents(this.entry));
+        this.startOver(first.part.kind);
         return "notSaved";
       }
       for (const one of pending) {
@@ -308,6 +306,13 @@ export class PaymentsModel extends Model {
       this.working = undefined;
       this.changed();
     }
+  }
+
+  /** Someone else's money is on the visit, so the amounts start again from what it owes now. */
+  private startOver(part: PartKind): void {
+    this.trouble = { part, cause: { kind: "paymentsChanged" }, isUnconfirmed: false, saved: [] };
+    if (this.detail && this.draft) this.draft = this.draft.over(this.detail);
+    if (this.entry && this.refund) this.refund = new RefundDraft(this.entry, this.refundableCents(this.entry));
   }
 
   private confirm(plan: Plan): void {
@@ -348,8 +353,10 @@ export class PaymentsModel extends Model {
       this.sheet = undefined;
       return "overtaken";
     }
+    const seen = this.mark;
     if (wasSent && failure.kind === "invalid") await this.read();
     this.stuck = plan.parts.some((part) => part.state !== "waiting") ? plan : undefined;
+    if (!this.stuck && this.mark !== seen) this.startOver(one.part.kind);
     return "notSaved";
   }
 

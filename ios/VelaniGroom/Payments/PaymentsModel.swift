@@ -371,9 +371,7 @@ final class PaymentsModel {
             return await stopped(plan, at: last.id, .moved(conflict), wasSent: false)
         }
         if isNew, mark != seen {
-            trouble = Trouble(part: first.part.kind, cause: .paymentsChanged)
-            if let detail, let draft { self.draft = draft.over(detail) }
-            if let entry, refund != nil { refund = RefundDraft(entry, mostCents: refundableCents(entry)) }
+            startOver(first.part.kind)
             return .notSaved
         }
         for one in pending {
@@ -384,6 +382,13 @@ final class PaymentsModel {
         }
         confirm(plan)
         return .saved
+    }
+
+    /// Someone else's money is on the visit, so the amounts start again from what it owes now.
+    private func startOver(_ part: PartKind) {
+        trouble = Trouble(part: part, cause: .paymentsChanged)
+        if let detail, let draft { self.draft = draft.over(detail) }
+        if let entry, refund != nil { refund = RefundDraft(entry, mostCents: refundableCents(entry)) }
     }
 
     private func confirm(_ plan: Plan) {
@@ -439,8 +444,10 @@ final class PaymentsModel {
             sheet = nil
             return .overtaken
         }
+        let seen = mark
         if wasSent, case .invalid = failure { _ = await read() }
         stuck = plan.parts.contains { $0.state != .waiting } ? plan : nil
+        if stuck == nil, mark != seen { startOver(one.part.kind) }
         return .notSaved
     }
 

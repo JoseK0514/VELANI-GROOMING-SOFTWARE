@@ -139,7 +139,7 @@ function notSavedHead(trouble: MoneyTrouble): string {
   }
 }
 
-function reasonText(trouble: MoneyTrouble, zone: string): string {
+function reasonText(trouble: MoneyTrouble, dueCents: number, pet: string, zone: string): string {
   const cause = trouble.cause;
   switch (cause.kind) {
     case "moved":
@@ -156,6 +156,7 @@ function reasonText(trouble: MoneyTrouble, zone: string): string {
     case "wait":
       return t("The server is busy. Try again in a moment.");
     case "invalid":
+      if (trouble.part === "payment" && cause.fields.includes("amountCents")) return aboveOwed(pet, dueCents);
       return t("The server did not accept it. Reload the page, then try.");
     case "refused":
       return refusalText(cause.reason);
@@ -171,7 +172,7 @@ export function moneyNotice(trouble: MoneyTrouble, dueCents: number, pet: string
       detail: t("The payments on this visit changed while this was open. It now owes %@.", money(dueCents)),
     };
   }
-  const reason = reasonText(trouble, zone);
+  const reason = reasonText(trouble, dueCents, pet, zone);
   if (trouble.cause.kind === "notFound") return { head: t("Not found."), detail: reason };
   if (trouble.cause.kind === "moved" || trouble.cause.kind === "conflict") {
     return { head: t("Already changed."), detail: [...trouble.saved.map((part) => savedSentence(part, pet)), reason].join(" ") };
@@ -229,15 +230,17 @@ export function stuckTitle(job: Job, pet: string): string {
   }
 }
 
+const aboveOwed = (pet: string, dueCents: number): string => t("%@'s visit owes %@. Add anything extra as a tip.", pet, money(dueCents));
+
 /** Says what is wrong with a typed amount. An empty one is asked for only after the button was pressed. */
-export function amountNote(problem: AmountProblem | undefined, mostCents: number, isRefund = false): string | undefined {
+export function amountNote(problem: AmountProblem | undefined, mostCents = 0, pet?: string): string | undefined {
   switch (problem) {
     case "notAnAmount":
       return t("Write an amount, such as 25.50.");
     case "nothing":
       return t("Write how much.");
     case "moreThanOwed":
-      return isRefund ? t("No more than %@ can be returned.", money(mostCents)) : t("Only %@ is owed. Put anything extra in Tip.", money(mostCents));
+      return pet ? aboveOwed(pet, mostCents) : t("No more than %@ can be returned.", money(mostCents));
     default:
       return undefined;
   }

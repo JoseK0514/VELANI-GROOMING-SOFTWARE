@@ -7,7 +7,7 @@ import { PaymentDraft, someoneElse } from "@/core/paymentsDraft";
 import { amountText, centsFrom, looksLikeCard, type MoneyEntry, noMoney, refundable, undoOf, undoRule, type VisitMoney } from "@/core/paymentsMoney";
 import { isPast } from "@/core/paymentsModel";
 import { balanceOf, ScriptedPayments } from "@/core/paymentsScript";
-import { doneNotice, finishTitle, moneyNotice, needText } from "@/core/paymentsWords";
+import { amountNote, doneNotice, finishTitle, moneyNotice, needText } from "@/core/paymentsWords";
 import { type DayVisit, liveSalon, type VisitContact, type VisitDetail, type VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
 import { Session } from "@/core/session";
@@ -120,6 +120,7 @@ describe("The pickup screen", () => {
     draft.choice = "cash";
     draft.amount = "60";
     expect(draft.amountProblem).toBe("moreThanOwed");
+    expect(amountNote(draft.amountProblem, draft.dueCents, draft.petName)).toBe("Max's visit owes $55.00. Add anything extra as a tip.");
     draft.amount = "0";
     expect(draft.amountProblem).toBe("nothing");
     draft.amount = "55";
@@ -366,6 +367,52 @@ describe("Finishing a pickup", () => {
     expect(s.model.draft?.choice).toBeUndefined();
     expect(s.model.draft?.tip).toBe("8");
     expect(s.model.draft?.taker).toBe("k-1");
+  });
+
+  test("A payment above what is owed is refused, and the visit's money is read again", async () => {
+    const s = setup();
+    openPickup(s, (draft) => (draft.tip = "8"));
+    const release = s.api.hold();
+    const pending = s.model.finish();
+    await vi.waitFor(() => expect(s.api.received).toHaveLength(1));
+    s.api.addFromElsewhere("a-1", line("p-9", "payment", 2000));
+    release();
+    expect(await pending).toBe("notSaved");
+    expect(kindsOf(s)).toEqual(["payment"]);
+    expect(entriesOf(s)).toEqual(["payment 2000"]);
+    expect(s.model.stuck).toBeUndefined();
+    expect(moneyNotice(s.model.trouble!, s.model.dueCents, "Max", "UTC")).toEqual({
+      head: "Nothing was saved.",
+      detail: "The payments on this visit changed while this was open. It now owes $35.00.",
+    });
+    expect(s.model.draft?.amount).toBe("35.00");
+    expect(s.model.draft?.tip).toBe("8");
+    s.model.draft!.choice = "cash";
+    expect(await s.model.finish()).toBe("saved");
+    expect(entriesOf(s)).toEqual(["payment 2000", "payment 3500", "tip 800"]);
+  });
+
+  test("A refused amount is explained when the visit still owes the same, and the answers stay", async () => {
+    const s = setup();
+    const draft = openPickup(s);
+    s.api.fail("record", { kind: "invalid", fields: ["amountCents"] });
+    expect(await s.model.finish()).toBe("notSaved");
+    expect(s.model.draft).toBe(draft);
+    expect(s.model.stuck).toBeUndefined();
+    expect(moneyNotice(s.model.trouble!, s.model.dueCents, "Max", "UTC")).toEqual({
+      head: "Payment not saved.",
+      detail: "Max's visit owes $55.00. Add anything extra as a tip.",
+    });
+  });
+
+  test("Before a price is accepted the server takes any deposit, and after it no more than is owed", async () => {
+    const attempt = { key: "try-1", at: fx.after(200) };
+    const unpriced = setup(detail("scheduled", [], { acceptedTotalCents: undefined }));
+    await unpriced.api.record({ kind: "deposit", cents: 9000, method: "cash" }, "a-1", "b-1", attempt);
+    expect(unpriced.api.received).toHaveLength(1);
+    const priced = setup();
+    const above = priced.api.record({ kind: "deposit", cents: 5501, method: "cash" }, "a-1", "b-1", attempt);
+    await expect(above).rejects.toMatchObject({ failure: { kind: "invalid", fields: ["amountCents"] } });
   });
 
   test("A pet that someone else already handed over is not paid for twice", async () => {

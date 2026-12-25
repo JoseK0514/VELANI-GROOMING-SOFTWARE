@@ -115,7 +115,7 @@ final class ScriptedPayments: PaymentsAPI, @unchecked Sendable {
                 at: attempt.at
             )
             let changed = try salon.change(visitId) { detail in
-                if let refusal = refusal(of: entry, on: detail.money ?? VisitMoney()) { return .failure(refusal) }
+                if let refusal = refusal(of: entry, on: detail) { return .failure(refusal) }
                 return .success(detail.adding(saved))
             }.get()
             answer = RecordedEntry(entry: saved, balance: changed.money?.balance ?? Balance())
@@ -125,8 +125,14 @@ final class ScriptedPayments: PaymentsAPI, @unchecked Sendable {
         return answer
     }
 
-    private func refusal(of entry: NewEntry, on money: VisitMoney) -> APIFailure? {
+    private func refusal(of entry: NewEntry, on detail: VisitDetail) -> APIFailure? {
+        if entry.kind == .payment || entry.kind == .deposit {
+            // Before a price is accepted nobody knows what the visit will owe.
+            let isAbove = detail.acceptedTotalCents != nil && entry.cents > detail.visit.dueCents
+            return isAbove ? .invalid(fields: ["amountCents"]) : nil
+        }
         guard entry.kind == .refund || entry.kind == .reversal else { return nil }
+        let money = detail.money ?? VisitMoney()
         if entry.kind == .refund, !isOwner { return .refused(.notAllowed) }
         guard let answers = money.entries.first(where: { $0.id == entry.answersId }) else { return .invalid(fields: ["answersId"]) }
         if entry.kind == .refund { return entry.cents > money.refundable(answers) ? .invalid(fields: ["amountCents"]) : nil }

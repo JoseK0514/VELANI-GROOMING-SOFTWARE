@@ -78,7 +78,7 @@ struct PaymentForm: View {
                     AmountField(
                         label: "Amount",
                         text: text(\.amount),
-                        problem: draft.amountProblem.flatMap { $0 == .nothing && draft.asks == 0 ? nil : $0 }?.note(most: draft.dueCents)
+                        problem: draft.amountProblem.flatMap { $0 == .nothing && draft.asks == 0 ? nil : $0 }?.note(most: draft.dueCents, pet: draft.petName)
                     )
                 }
                 .id(PaymentDraft.Need.amount)
@@ -120,7 +120,7 @@ struct PaymentForm: View {
                     label: draft.handsOver || draft.dueCents > 0 ? "Tip (optional)" : "Tip",
                     text: text(\.tip),
                     prompt: "0.00",
-                    problem: draft.isTipWrong ? PaymentDraft.AmountProblem.notAnAmount.note(most: 0)
+                    problem: draft.isTipWrong ? PaymentDraft.AmountProblem.notAnAmount.note()
                         : draft.missing == .tip ? draft.needText(.tip) : nil
                 )
             }

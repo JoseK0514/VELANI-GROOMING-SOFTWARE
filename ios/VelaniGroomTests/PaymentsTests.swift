@@ -160,6 +160,10 @@ struct PickupScreenTests {
         draft.choice = .paid(.cash)
         draft.amount = "60"
         #expect(draft.amountProblem == .moreThanOwed)
+        #expect(
+            draft.amountProblem?.note(most: draft.dueCents, pet: draft.petName)
+                == "Max's visit owes $55.00. Add anything extra as a tip."
+        )
         draft.amount = "0"
         #expect(draft.amountProblem == .nothing)
         draft.amount = "55"
@@ -417,6 +421,58 @@ struct FinishingPickupTests {
         #expect(s.model.draft?.choice == nil)
         #expect(s.model.draft?.tip == "8")
         #expect(s.model.draft?.taker == .contact("k-1"))
+    }
+
+    @Test("A payment above what is owed is refused, and the visit's money is read again")
+    func aboveOwed() async {
+        let s = Pay.setup()
+        s.openPickup { $0.tip = "8" }
+        s.api.hold()
+        let pending = Task { await s.model.finish() }
+        while s.api.received.isEmpty { await Task.yield() }
+        s.api.addFromElsewhere(Pay.line("p-9", .payment, 2000), to: "a-1")
+        s.api.letGo()
+        #expect(await pending.value == .notSaved)
+        #expect(s.kinds == ["payment"])
+        #expect(s.entries == ["payment 2000"])
+        #expect(s.model.stuck == nil)
+        #expect(s.notice() == Notice(
+            head: "Nothing was saved.",
+            detail: "The payments on this visit changed while this was open. It now owes $35.00."
+        ))
+        #expect(s.model.draft?.amount == "35.00")
+        #expect(s.model.draft?.tip == "8")
+        s.model.change { $0.choice = .paid(.cash) }
+        #expect(await s.model.finish() == .saved)
+        #expect(s.entries == ["payment 2000", "payment 3500", "tip 800"])
+    }
+
+    @Test("A refused amount is explained when the visit still owes the same, and the answers stay")
+    func refusedAmount() async {
+        let s = Pay.setup()
+        s.openPickup { $0.tip = "8" }
+        s.api.fail(.record, with: .invalid(fields: ["amountCents"]))
+        #expect(await s.model.finish() == .notSaved)
+        #expect(s.model.draft?.choice == .paid(.cash))
+        #expect(s.model.draft?.tip == "8")
+        #expect(s.model.stuck == nil)
+        #expect(s.notice() == Notice(
+            head: "Payment not saved.",
+            detail: "Max's visit owes $55.00. Add anything extra as a tip."
+        ))
+    }
+
+    @Test("Before a price is accepted the server takes any deposit, and after it no more than is owed")
+    func deposits() async throws {
+        var unpriced = Pay.detail(.scheduled)
+        unpriced.acceptedTotalCents = nil
+        let attempt = Attempt(key: "try-1", at: Pay.after(200))
+        let large = NewEntry(kind: .deposit, cents: 9000, method: .cash)
+        _ = try await Pay.setup(unpriced).api.record(large, on: "a-1", of: "b-1", attempt: attempt)
+        let priced = Pay.setup().api
+        await #expect(throws: APIFailure.invalid(fields: ["amountCents"])) {
+            _ = try await priced.record(large, on: "a-1", of: "b-1", attempt: attempt)
+        }
     }
 
     @Test("A pet that someone else already handed over is not paid for twice")

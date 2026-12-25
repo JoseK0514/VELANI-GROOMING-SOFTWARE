@@ -115,6 +115,10 @@ export const paymentsScenes: Record<string, () => ReactNode> = {
     draft.amount = "30.00";
     draft.tip = "";
   }),
+  paymentsPickupTooMuch: pickup([], (draft) => {
+    cash(draft);
+    draft.amount = "60.00";
+  }),
   paymentsPickupLater: pickup([], (draft) => {
     draft.choice = "later";
     draft.taker = "scene-contact-3";
