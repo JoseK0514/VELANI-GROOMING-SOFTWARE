@@ -71,7 +71,8 @@ struct EntryPage<Content: View>: View {
         }
         .tellsRoom()
         .scrollDismissesKeyboard(.interactively)
-        .background(Surfaces.brand.screen.color)
+        // Behind the keyboard too, whose rounded corners let the page show.
+        .background { Surfaces.brand.screen.color.ignoresSafeArea() }
         // With the keyboard up the page scrolls. This keeps its text from
         // passing behind the clock and the battery.
         .safeAreaInset(edge: .top, spacing: 0) {
