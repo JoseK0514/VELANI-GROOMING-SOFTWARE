@@ -103,7 +103,7 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     /// These visits with what each still owes, after the money recorded here since.
     func stillUnpaid(_ visits: [UnpaidVisit]?) -> [UnpaidVisit]? {
         lock.withLock {
-            visits?.compactMap { visit in
+            visits?.compactMap { visit -> UnpaidVisit? in
                 var visit = visit
                 visit.dueCents = details[visit.id]?.visit.dueCents ?? visit.dueCents
                 return visit.dueCents > 0 ? visit : nil

@@ -57,7 +57,14 @@ extension MoneyEntry {
     }
 
     /// The amount as the list shows it. Returned money carries a minus.
-    var amountText: String { kind == .refund ? "−" + DayWords.money(cents) : DayWords.money(cents) }
+    var amountText: String { DayWords.signedMoney(kind == .refund ? -cents : cents) }
+}
+
+extension DayWords {
+    /// An amount that can be below zero, with the real minus sign.
+    static func signedMoney(_ cents: Int) -> String {
+        cents < 0 ? "−" + money(-cents) : money(cents)
+    }
 }
 
 extension PaymentKind {

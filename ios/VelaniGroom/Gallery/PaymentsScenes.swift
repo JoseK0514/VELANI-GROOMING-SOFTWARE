@@ -106,6 +106,14 @@ enum PaymentsScenes {
         all["paymentsLongNamesEnd"] = { atEnd(scene(longVisit)) }
         all["paymentsLongNamesPickup"] = { longPickup() }
         all["paymentsLongNamesPickupEnd"] = { atEnd(longPickup()) }
+        all["moneyDay"] = { dayMoney() }
+        all["moneyDayRefunds"] = { dayMoney(daysAgo: 1) }
+        all["moneyDayEmpty"] = { dayMoney([]) }
+        all["moneyDayEmptyBefore"] = { dayMoney(daysAgo: 3) }
+        all["moneyDayWaiting"] = { dayMoney(isWaiting: true) }
+        all["moneyDayOffline"] = { dayMoney(fails: .offline) }
+        all["moneyDayStale"] = { dayMoney(isStale: true) }
+        all["moneyDayLong"] = { dayMoney([withMoney(SampleDay.bellaInFull, longMoney)], hasTwoLocations: true) }
         return all
     }()
 
@@ -157,6 +165,79 @@ enum PaymentsScenes {
 
     private static func sent(_ entry: MoneyEntry) -> NewEntry {
         NewEntry(kind: entry.kind, cents: entry.cents, method: entry.method, tipForId: entry.tipForId)
+    }
+
+    // MARK: The money of a day, spread over two visits
+
+    private static func withMoney(_ detail: VisitDetail, _ entries: [MoneyEntry]) -> VisitDetail {
+        var detail = detail
+        detail.money = VisitMoney(entries: entries, balance: Balance(charge: 5500, entries: entries))
+        return detail
+    }
+
+    private static let busyMoney = [
+        withMoney(SampleDay.bellaInFull, [
+            entry("drawer-1", .payment, 5500),
+            entry("drawer-2", .tip, 800),
+            entry("drawer-3", .refund, 1500, answersId: "scene-money-drawer-1"),
+            deposit,
+        ]),
+        withMoney(SampleDay.tobyInFull, [
+            entry("ath", .payment, 6500, .athMovil),
+            entry("ath-deposit", .deposit, 2000, .athMovil),
+            entry("card", .payment, 4000, .card),
+            entry("card-tip", .tip, 600, .card),
+            entry("wrong-way", .payment, 4000, .check),
+            entry("wrong-way-undone", .reversal, 4000, .check, answersId: "scene-money-wrong-way"),
+            entry("yesterday", .refund, 3500, at: SampleDay.at(11, 5, daysAgo: 1)),
+            entry("yesterday-tip", .tip, 500, at: SampleDay.at(11, 5, daysAgo: 1)),
+        ]),
+    ]
+
+    private static let longMoney: [MoneyEntry] = PaymentMethod.allCases.enumerated().flatMap { index, method in
+        [
+            entry("long-\(index)-paid", .payment, 1_234_567 + index, method),
+            entry("long-\(index)-tip", .tip, 123_456, method),
+            entry("long-\(index)-refund", .refund, 23_456, method),
+        ]
+    }
+
+    /// The day's money page, read from the visits of the made-up salon.
+    /// - Parameter isStale: The totals are on screen and reading them again fails.
+    private static func dayMoney(
+        _ visits: [VisitDetail] = busyMoney,
+        daysAgo: Int = 0,
+        isWaiting: Bool = false,
+        fails failure: APIFailure? = nil,
+        isStale: Bool = false,
+        hasTwoLocations: Bool = false
+    ) -> AnyView {
+        let salon = SampleDay.salon()
+        visits.forEach { salon.set($0) }
+        if hasTwoLocations {
+            let other = SalonLocation(id: "scene-location-2", name: "Salón Patitas de Mayagüez", timeZoneId: "America/Puerto_Rico")
+            salon.set(locations: [SampleDay.location, other], staff: SampleDay.staff)
+        }
+        if let failure { salon.fail(.locations, with: failure) }
+        let membership = DebugScene.ownerSalon
+        let payments = ScriptedPayments(salon, me: membership.memberId)
+        if isWaiting { payments.hold() }
+        let session = DebugScene.session(DebugScene.person(salons: [membership]), salon: salon, desk: Desk(payments: payments))
+        let model = DayMoneyModel(
+            session: session,
+            salon: membership,
+            defaults: UserDefaults(suiteName: "scenes") ?? .standard,
+            day: daysAgo > 0 ? TodayModel.serviceDate(at: SampleDay.at(12, daysAgo: daysAgo), in: SampleDay.location.timeZone) : nil
+        )
+        return AnyView(
+            NavigationStack { DayMoneyView(model: model) }
+                .task {
+                    guard isStale else { return }
+                    await model.load()
+                    payments.fail(.dayMoney, with: .noAnswer)
+                    await model.load()
+                }
+        )
     }
 
     // MARK: The answers

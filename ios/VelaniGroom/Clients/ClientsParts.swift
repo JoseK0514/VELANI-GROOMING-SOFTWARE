@@ -660,21 +660,8 @@ struct OwesPart: View {
     }
 
     private func lines(_ visit: UnpaidVisit) -> some View {
-        let name = Text(verbatim: visit.petName).font(.headline)
-        let due = Text(verbatim: DayWords.money(visit.dueCents)).font(.body).monospacedDigit()
-        return VStack(alignment: .leading, spacing: 2) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
-                    name
-                    Spacer(minLength: 0)
-                    due
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    name
-                    due
-                }
-            }
-            .foregroundStyle(Palette.text.color)
+        VStack(alignment: .leading, spacing: 2) {
+            AmountLine(title: visit.petName, amount: DayWords.money(visit.dueCents))
             Text(verbatim: ClientWords.day(visit.serviceDate))
                 .font(.subheadline)
                 .foregroundStyle(Palette.secondaryText.color)

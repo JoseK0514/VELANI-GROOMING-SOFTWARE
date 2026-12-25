@@ -39,3 +39,11 @@ paymentsLongNames small
 paymentsLongNamesEnd large
 paymentsLongNamesPickup large small
 paymentsLongNamesPickupEnd
+moneyDay large small
+moneyDayRefunds
+moneyDayEmpty
+moneyDayEmptyBefore
+moneyDayWaiting
+moneyDayOffline
+moneyDayStale
+moneyDayLong large small

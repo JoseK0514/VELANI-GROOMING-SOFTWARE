@@ -5,7 +5,7 @@ import Foundation
 /// Tests and the debug scenes use it; a release build does not contain it.
 final class ScriptedPayments: PaymentsAPI, @unchecked Sendable {
     enum Call: Hashable, Sendable {
-        case record, handOver
+        case record, handOver, dayMoney
     }
 
     /// One request that reached the salon, with the try it came in.
@@ -23,9 +23,12 @@ final class ScriptedPayments: PaymentsAPI, @unchecked Sendable {
     /// Who is signed in.
     private let me: String
     private let isOwner: Bool
+    /// Owners and front desk see the day's money.
+    private let isOffice: Bool
 
     private let lock = NSLock()
     private var got: [Received] = []
+    private var asked: [String] = []
     private var failures: [Call: APIFailure] = [:]
     private var tipFailure: APIFailure?
     private var lost: [Call: Int] = [:]
@@ -33,14 +36,18 @@ final class ScriptedPayments: PaymentsAPI, @unchecked Sendable {
     private var released: Set<String> = []
     private var isHeld = false
 
-    init(_ salon: ScriptedSalon, me: String, isOwner: Bool = true) {
+    init(_ salon: ScriptedSalon, me: String, isOwner: Bool = true, isOffice: Bool = true) {
         self.salon = salon
         self.me = me
         self.isOwner = isOwner
+        self.isOffice = isOffice
     }
 
     /// Every request that arrived, in order, whether or not it was a repeat.
     var received: [Received] { lock.withLock { got } }
+
+    /// The "location/date" of each day whose money was asked for, in order.
+    var askedDays: [String] { lock.withLock { asked } }
 
     /// Makes every later call of this kind fail before it is saved, until `succeed` undoes it.
     func fail(_ call: Call, with failure: APIFailure) {
@@ -161,6 +168,36 @@ final class ScriptedPayments: PaymentsAPI, @unchecked Sendable {
         lock.withLock { _ = released.insert(attempt.key) }
         try maybeLose(.handOver)
         return changed
+    }
+
+    func dayMoney(on serviceDate: String, at locationId: String, of businessId: String) async throws(APIFailure) -> DayMoney {
+        lock.withLock { asked.append("\(locationId)/\(serviceDate)") }
+        while lock.withLock({ isHeld }) {
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { throw .noAnswer }
+        }
+        if let failure = lock.withLock({ failures[.dayMoney] }) { throw failure }
+        guard isOffice else { throw .refused(.notAllowed) }
+        guard let zone = salon.zone(of: locationId) else { throw .notFound }
+        // An entry can be undone on a later day, so what stands is settled first.
+        let standing = salon.everyVisit.flatMap { $0.money?.standing ?? [] }
+        return DayMoney(standing.filter { TodayModel.serviceDate(at: $0.at, in: zone) == serviceDate })
+    }
+}
+
+extension DayMoney {
+    /// A day's totals by the server's own rules: deposits are payments, and what was undone is not among the entries.
+    init(_ entries: [MoneyEntry]) {
+        let methods = Dictionary(grouping: entries, by: \.method).map { method, used -> DayMethod in
+            let sums = Balance(charge: 0, entries: used)
+            return DayMethod(
+                method: method,
+                paymentCents: sums.paidCents,
+                tipCents: sums.tipCents,
+                refundCents: sums.refundedCents,
+                netCents: sums.paidCents + sums.tipCents - sums.refundedCents
+            )
+        }
+        self.init(methods: methods, netCents: methods.reduce(0) { $0 + $1.netCents })
     }
 }
 

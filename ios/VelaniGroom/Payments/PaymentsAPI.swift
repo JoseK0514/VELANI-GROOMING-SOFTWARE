@@ -29,6 +29,8 @@ struct RecordedEntry: Equatable, Sendable {
 protocol PaymentsAPI: Sendable {
     func record(_ entry: NewEntry, on visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> RecordedEntry
     func handOver(_ release: NewRelease, visit visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail
+    /// What a location received on a day. The server answers owners and front desk only.
+    func dayMoney(on serviceDate: String, at locationId: String, of businessId: String) async throws(APIFailure) -> DayMoney
 }
 
 /// Stands in where none of it is needed.
@@ -38,6 +40,10 @@ struct NoPayments: PaymentsAPI {
     }
 
     func handOver(_ release: NewRelease, visit visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail {
+        throw .noAnswer
+    }
+
+    func dayMoney(on serviceDate: String, at locationId: String, of businessId: String) async throws(APIFailure) -> DayMoney {
         throw .noAnswer
     }
 }

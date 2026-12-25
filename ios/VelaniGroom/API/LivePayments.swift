@@ -62,6 +62,39 @@ struct LivePayments: PaymentsAPI {
         case .undocumented(let status, _): throw .unexpected(status: status)
         }
     }
+
+    func dayMoney(on serviceDate: String, at locationId: String, of businessId: String) async throws(APIFailure) -> DayMoney {
+        let output = try await APIFailure.guarding {
+            try await client.getDayMoney(path: .init(businessId: businessId, locationId: locationId, serviceDate: serviceDate))
+        }
+        switch output {
+        case .ok(let answer):
+            guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
+            return DayMoney(body)
+        case .unauthorized: throw .signedOut
+        case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
+        case .notFound: throw .notFound
+        case .unprocessableContent(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 422)
+        case .undocumented(let status, _): throw .unexpected(status: status)
+        }
+    }
+}
+
+extension DayMoney {
+    init(_ day: Components.Schemas.DayMoney) {
+        self.init(
+            methods: day.methods.map {
+                DayMethod(
+                    method: PaymentMethod($0.method),
+                    paymentCents: $0.paymentCents,
+                    tipCents: $0.tipCents,
+                    refundCents: $0.refundCents,
+                    netCents: $0.netCents
+                )
+            },
+            netCents: day.netCents
+        )
+    }
 }
 
 extension VisitMoney {

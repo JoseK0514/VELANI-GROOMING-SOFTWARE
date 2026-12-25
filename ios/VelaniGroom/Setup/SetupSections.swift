@@ -12,8 +12,14 @@ struct SetupSections: View {
         SetupGroup(title: isOffice ? String(localized: "Your salon") : String(localized: "Your work")) {
             RowCard {
                 if isOffice {
+                    NavigationLink {
+                        DayMoneyView(session: session, salon: salon)
+                    } label: {
+                        SetupRow(title: String(localized: "Day's money"))
+                    }
+                    .buttonStyle(RowPressStyle())
                     ForEach(SetupPlace.allCases, id: \.self) { place in
-                        if place != SetupPlace.allCases.first { EntryDivider() }
+                        EntryDivider()
                         NavigationLink {
                             SetupPlaceView(model: model, place: place)
                         } label: {

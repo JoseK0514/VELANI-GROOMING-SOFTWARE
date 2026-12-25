@@ -73,10 +73,18 @@ private struct KeepsItsPlace: ViewModifier {
     }
 }
 
+/// A location as a menu shows it.
+protocol NamedLocation: Identifiable, Sendable where ID == String {
+    var name: String { get }
+}
+
+extension BookingLocation: NamedLocation {}
+extension SalonLocation: NamedLocation {}
+
 /// Which of the salon's locations the screen is about.
-struct LocationMenu: View {
-    let locations: [BookingLocation]
-    let current: BookingLocation
+struct LocationMenu<Location: NamedLocation>: View {
+    let locations: [Location]
+    let current: Location
     let onChoose: (String) -> Void
 
     var body: some View {
@@ -107,6 +115,28 @@ struct LocationMenu: View {
 }
 
 // MARK: Days
+
+/// An arrow that goes to the days before, or to those after.
+struct TurnButton: View {
+    let symbol: String
+    let label: LocalizedStringKey
+    var isOn = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(isOn ? Palette.accentText.color : Palette.onFill.color.opacity(0.5))
+                .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isOn)
+        .accessibilityLabel(label)
+    }
+}
 
 /// A week or a month of days, one of them chosen.
 struct DaysGrid: View {
@@ -160,24 +190,13 @@ struct DaysGrid: View {
                 .foregroundStyle(Palette.text.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            turn("chevron.backward", isMonth ? "Previous month" : "Previous week", by: -1, isOn: !isBlocked(before: days.first ?? day))
-            turn("chevron.forward", isMonth ? "Next month" : "Next week", by: 1, isOn: true)
+            TurnButton(
+                symbol: "chevron.backward", label: isMonth ? "Previous month" : "Previous week",
+                isOn: !isBlocked(before: days.first ?? day)
+            ) { onMove(-1) }
+            TurnButton(symbol: "chevron.forward", label: isMonth ? "Next month" : "Next week") { onMove(1) }
         }
         .padding(.leading, Metrics.space12)
-    }
-
-    private func turn(_ symbol: String, _ label: LocalizedStringKey, by step: Int, isOn: Bool) -> some View {
-        Button { onMove(step) } label: {
-            Image(systemName: symbol)
-                .font(.body.weight(.semibold))
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .foregroundStyle(isOn ? Palette.accentText.color : Palette.onFill.color.opacity(0.5))
-                .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!isOn)
-        .accessibilityLabel(label)
     }
 
     /// The seven names do not fit side by side at the largest text sizes. Each day says its own name to VoiceOver.
@@ -418,6 +437,41 @@ struct UnreadPart: View {
         .padding(.horizontal, Metrics.space16)
         .padding(.vertical, Metrics.space8)
         .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+    }
+}
+
+/// A page that could not be read even once.
+struct NothingRead: View {
+    let failure: APIFailure
+    /// What the page needs a connection for.
+    let offline: LocalizedStringKey
+    let onRetry: () -> Void
+
+    var body: some View {
+        if case .refused = failure {
+            UnreadPart(notice: BookingWords.unread(failure), onRetry: onRetry)
+        } else {
+            ContentUnavailableView {
+                switch failure {
+                case .offline: Label("No connection", systemImage: "wifi.slash")
+                case .notFound: Label("No location in use", systemImage: "mappin.slash")
+                default: Label("The server did not answer", systemImage: "exclamationmark.icloud")
+                }
+            } description: {
+                switch failure {
+                case .offline: Text(offline)
+                case .notFound: Text("This salon has no location in use. Ask its owner to add one.")
+                default: Text("Try again in a moment.")
+                }
+            } actions: {
+                if failure != .notFound {
+                    Button("Try again", action: onRetry)
+                        .font(.body.weight(.semibold))
+                        .frame(minHeight: Metrics.minimumTarget)
+                }
+            }
+            .padding(.top, Metrics.space24)
+        }
     }
 }
 

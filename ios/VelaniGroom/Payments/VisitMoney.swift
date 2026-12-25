@@ -92,6 +92,28 @@ struct VisitMoney: Equatable, Sendable {
     }
 }
 
+/// Money received in one way on one day. The net is payments and tips less refunds, so it can be below zero.
+struct DayMethod: Equatable, Identifiable, Sendable {
+    var method: PaymentMethod
+    var paymentCents: Int
+    var tipCents: Int
+    var refundCents: Int
+    var netCents: Int
+    var id: PaymentMethod { method }
+}
+
+/// What a location received on one day, by the way it was paid.
+struct DayMoney: Equatable, Sendable {
+    /// Only the ways of paying that were used.
+    var methods: [DayMethod]
+    var netCents: Int
+
+    /// Cash first, because the drawer is what a person counts.
+    var inCountingOrder: [DayMethod] {
+        PaymentMethod.allCases.compactMap { method in methods.first { $0.method == method } }
+    }
+}
+
 enum MoneyText {
     /// The cents a person typed. Nothing typed is nothing, and text that is not
     /// an amount is nil. A comma is read the way people write it: "1,250" is
