@@ -1,8 +1,15 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
+import type { Person } from "@/core/account";
+import { browserMemory, type Memory, PlainMemory } from "@/core/memory";
 import type { Species } from "@/core/motion";
-import { CombedLine, FirstBrush, HomewardPet, moveRows, PawCheck, PetHead, SavingLine, SettledPet } from "@/ui/motion";
+import { ScriptedAccount } from "@/core/scripted";
+import { Session } from "@/core/session";
+import { InvitationPage, NoSalon, SalonPicker } from "@/ui/entry";
+import { CombedLine, FirstBrush, HomewardPet, moveRows, PawCheck, PetHead, PlayedOnce, SavingLine, SettledPet } from "@/ui/motion";
+import * as sample from "./sample";
+import { world } from "./stage";
 
 /** Every moment at its start, on its way and at its end. List each name in scripts/scenes/motion.txt too. */
 
@@ -113,7 +120,26 @@ function Moving() {
   );
 }
 
+/** Somebody whose first sign-in this device has not seen, unless `memory` has. */
+const newPerson = (some: Partial<Person>, memory: Memory = new PlainMemory()) => {
+  const person = sample.person(some);
+  return new Session(new ScriptedAccount(person), world(person).salon, memory, { kind: "signedIn", person });
+};
+const invited = (memory?: Memory) => <InvitationPage session={newPerson({ invitations: [sample.invitation] }, memory)} invitation={sample.invitation} />;
+
 export const motionScenes: Record<string, () => ReactNode> = {
+  motionFirstPage: () => invited(),
+  motionFirstPageNoSalon: () => <NoSalon session={newPerson({})} />,
+  motionFirstPagePicker: () => <SalonPicker session={newPerson({ salons: sample.twoSalons })} />,
+  /** Remembers between visits, so the walk can come back to it. Not photographed. */
+  motionOnce: () => (
+    <>
+      {invited(browserMemory)}
+      <PlayedOnce memory={browserMemory} moment="settledPet" whose="scene-person.scene-salon" when="2026-12-25">
+        {(plays) => <SettledPet play={plays} />}
+      </PlayedOnce>
+    </>
+  ),
   motionPawCheck: () => (
     <Stage title="The server confirmed it">
       <div className="motion-big">

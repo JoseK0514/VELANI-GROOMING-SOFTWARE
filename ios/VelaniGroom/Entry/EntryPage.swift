@@ -6,12 +6,15 @@ struct EntryPage<Content: View>: View {
     let title: Text
     let text: Text
     let showsWordmark: Bool
+    /// Set on the first page after signing in, which greets a new person.
+    let welcomes: Session?
     let content: Content
 
-    init(title: Text, text: Text, showsWordmark: Bool = true, @ViewBuilder content: () -> Content) {
+    init(title: Text, text: Text, showsWordmark: Bool = true, welcomes: Session? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.text = text
         self.showsWordmark = showsWordmark
+        self.welcomes = welcomes
         self.content = content()
     }
 
@@ -22,6 +25,7 @@ struct EntryPage<Content: View>: View {
                     Wordmark()
                         .padding(.bottom, Metrics.space8)
                 }
+                if let welcomes { Welcome(session: welcomes) }
                 VStack(alignment: .leading, spacing: Metrics.space8) {
                     title
                         .font(.largeTitle)
@@ -49,6 +53,19 @@ struct EntryPage<Content: View>: View {
             Color.clear
                 .frame(height: 0)
                 .background(Palette.screen.color)
+        }
+    }
+}
+
+/// Greets a new person on the first page after signing in, and never again.
+private struct Welcome: View {
+    let session: Session
+
+    var body: some View {
+        if let person = session.person {
+            PlayedOnce(.firstBrush, whose: person.id, in: session.defaults) { plays in
+                if plays { FirstBrush(width: 88) }
+            }
         }
     }
 }

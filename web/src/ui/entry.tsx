@@ -11,14 +11,16 @@ import { SignInModel } from "@/core/signInModel";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
 import { Arrow, NoAnswerIcon, NoConnectionIcon } from "./icons";
+import { FirstBrush, PlayedOnce } from "./motion";
 import { AmountStepper, Ask, Card, Fact, Field, LinkButton, Paw, PrimaryButton, StatusNote, useModel, Wordmark, WorkingLine } from "./parts";
 
 /** The page a person sees before they are in a salon: the name, a title, one short text, then the task. */
-export function EntryPage({ title, text, children, wordmark = true }: { title: string; text?: ReactNode; children: ReactNode; wordmark?: boolean }) {
+export function EntryPage({ title, text, children, wordmark = true, drawing }: { title: string; text?: ReactNode; children: ReactNode; wordmark?: boolean; drawing?: ReactNode }) {
   return (
     <main className="entry">
       <div className="entry-column">
         {wordmark ? <Wordmark /> : null}
+        {drawing}
         <div className="entry-head">
           <h1>{title}</h1>
           {text ? <p>{text}</p> : null}
@@ -26,6 +28,16 @@ export function EntryPage({ title, text, children, wordmark = true }: { title: s
         {children}
       </div>
     </main>
+  );
+}
+
+/** Greets a new person on the first page after signing in, and never again. */
+function Welcome({ session }: { session: Session }) {
+  if (!session.person) return null;
+  return (
+    <PlayedOnce memory={session.memory} moment="firstBrush" whose={session.person.id}>
+      {(plays) => (plays ? <FirstBrush width={88} /> : null)}
+    </PlayedOnce>
   );
 }
 
@@ -151,7 +163,7 @@ export function InvitationPage({ session, invitation, model: given }: { session:
           ? { head, detail: t("That invitation is no longer open.") }
           : undefined;
   return (
-    <EntryPage title={t("Join %@?", invitation.businessName)} text={t("%@ invited you. Accept only if you work there.", invitation.inviterName)}>
+    <EntryPage drawing={<Welcome session={session} />} title={t("Join %@?", invitation.businessName)} text={t("%@ invited you. Accept only if you work there.", invitation.inviterName)}>
       <Card list>
         <Fact label={t("Salon")} value={invitation.businessName} />
         <Fact label={t("Your role")} value={rolesText(invitation.roles)} />
@@ -212,7 +224,7 @@ export function NoSalon({ session, creating: startCreating = false }: { session:
           detail: found.kind === "offline" ? t("Checking needs a connection.") : t("The server did not answer. Try again."),
         };
   return (
-    <EntryPage title={t("No salon yet")} text={text}>
+    <EntryPage drawing={<Welcome session={session} />} title={t("No salon yet")} text={text}>
       <div className="card">
         <button type="button" className="row" onClick={() => setCreating(true)}>
           <span className="row-main">
@@ -305,7 +317,7 @@ export function SalonPicker({ session }: { session: Session }) {
   const person = session.person;
   if (!person) return null;
   return (
-    <EntryPage title={t("Choose a salon")}>
+    <EntryPage drawing={<Welcome session={session} />} title={t("Choose a salon")}>
       <ul className="card">
         {person.salons.map((salon) => (
           <li key={salon.businessId}>

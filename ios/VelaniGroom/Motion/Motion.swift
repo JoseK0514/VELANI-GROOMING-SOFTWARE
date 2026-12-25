@@ -80,27 +80,51 @@ enum Motion {
         static let firstBrush = 2.3
     }
 
-    /// A moment that plays rarely.
+    /// A moment that plays rarely. `whose` and `when` say how rarely.
     enum Rare: String, Sendable {
-        /// Once for each person.
+        /// Once for each person. `whose` is the person.
         case firstBrush
-        /// Once a day for each location.
+        /// Once a day for each person in each salon. `whose` is the person and
+        /// the salon, `when` the salon's date.
+        case settledPet
+        /// Once a day for each location. `whose` is the location, `when` the
+        /// salon's date.
         case homewardPet
+
+        fileprivate func key(_ whose: String) -> String { "motion.\(rawValue).\(whose)" }
     }
 
-    /// Whether a rare moment may play now, and marks it as played. The first
-    /// brush plays once for each person: `whose` is the person. The last pet
-    /// goes home once a day: `whose` is the location and `when` the salon's date.
+    /// Whether the moment has not played yet. Looking changes nothing, so a
+    /// view may ask as often as it is made.
+    static func isFirstTime(
+        _ moment: Rare,
+        whose: String,
+        when: String = "once",
+        in defaults: UserDefaults = .standard
+    ) -> Bool {
+        defaults.string(forKey: moment.key(whose)) != when
+    }
+
+    /// Call it when the moment is on the screen.
+    static func markPlayed(
+        _ moment: Rare,
+        whose: String,
+        when: String = "once",
+        in defaults: UserDefaults = .standard
+    ) {
+        defaults.set(when, forKey: moment.key(whose))
+    }
+
+    /// Asks and marks in one step, for a moment that starts from something that happened.
     static func firstTime(
         _ moment: Rare,
         whose: String,
         when: String = "once",
         in defaults: UserDefaults = .standard
     ) -> Bool {
-        let name = "motion.\(moment.rawValue).\(whose)"
-        if defaults.string(forKey: name) == when { return false }
-        defaults.set(when, forKey: name)
-        return true
+        let isFirst = isFirstTime(moment, whose: whose, when: when, in: defaults)
+        if isFirst { markPlayed(moment, whose: whose, when: when, in: defaults) }
+        return isFirst
     }
 }
 

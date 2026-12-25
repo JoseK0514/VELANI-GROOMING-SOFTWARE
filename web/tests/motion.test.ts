@@ -160,4 +160,22 @@ describe("motion", () => {
     expect(motion.firstTime(memory, "homewardPet", "norte", "2026-12-25")).toBe(false);
     expect(motion.firstTime(memory, "homewardPet", "norte", "2026-12-26")).toBe(true);
   });
+
+  it("lies down on the first look at an empty day, for each person, salon and date", () => {
+    const memory = new PlainMemory();
+    expect(motion.firstTime(memory, "settledPet", "kiara.patitas", "2026-12-25")).toBe(true);
+    expect(motion.firstTime(memory, "settledPet", "kiara.patitas", "2026-12-25")).toBe(false);
+    expect(motion.firstTime(memory, "settledPet", "sonia.patitas", "2026-12-25")).toBe(true);
+    expect(motion.firstTime(memory, "settledPet", "kiara.luna", "2026-12-25")).toBe(true);
+    expect(motion.firstTime(memory, "settledPet", "kiara.patitas", "2026-12-26")).toBe(true);
+    expect(motion.firstTime(memory, "settledPet", "kiara.patitas", "2026-12-26")).toBe(false);
+  });
+
+  it("does not use a moment up by looking whether it has played", () => {
+    const memory = new PlainMemory();
+    expect(motion.isFirstTime(memory, "firstBrush", "kiara")).toBe(true);
+    expect(motion.isFirstTime(memory, "firstBrush", "kiara")).toBe(true);
+    motion.markPlayed(memory, "firstBrush", "kiara");
+    expect(motion.isFirstTime(memory, "firstBrush", "kiara")).toBe(false);
+  });
 });

@@ -35,7 +35,7 @@ final class Session {
     /// Payments, clients, booking and setup.
     @ObservationIgnored let desk: Desk
     @ObservationIgnored private let tokens: any TokenStore
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
 
     private static let chosenSalonKey = "chosenSalonId"
 

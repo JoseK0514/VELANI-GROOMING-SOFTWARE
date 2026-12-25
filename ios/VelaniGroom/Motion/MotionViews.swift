@@ -97,6 +97,48 @@ extension MotionOutline {
     }
 }
 
+/// Draws a rare moment and remembers that it was shown. The content gets true
+/// the first time, and false whenever the moment has played already. The answer
+/// is there from the first draw and holds while the page stays open, so nothing
+/// moves.
+struct PlayedOnce<Content: View>: View {
+    let moment: Motion.Rare
+    let whose: String
+    let when: String
+    let defaults: UserDefaults
+    let content: (Bool) -> Content
+
+    init(
+        _ moment: Motion.Rare,
+        whose: String,
+        when: String = "once",
+        in defaults: UserDefaults,
+        @ViewBuilder content: @escaping (Bool) -> Content
+    ) {
+        self.moment = moment
+        self.whose = whose
+        self.when = when
+        self.defaults = defaults
+        self.content = content
+    }
+
+    var body: some View {
+        PlayedOnceFor(once: self, plays: Motion.isFirstTime(moment, whose: whose, when: when, in: defaults))
+            .id("\(whose) \(when)")
+    }
+}
+
+private struct PlayedOnceFor<Content: View>: View {
+    let once: PlayedOnce<Content>
+    /// Kept from the first draw, whatever is remembered later.
+    @State var plays: Bool
+
+    var body: some View {
+        once.content(plays)
+            .onAppear { Motion.markPlayed(once.moment, whose: once.whose, when: once.when, in: once.defaults) }
+    }
+}
+
 /// One pet's head, still. For the place of a pet that has no photo.
 struct PetHead: View {
     var species: MotionSpecies = .dog

@@ -39,7 +39,7 @@ export class Session extends Model {
   constructor(
     readonly account: AccountAPI,
     readonly salon: SalonAPI,
-    private readonly memory: Memory,
+    readonly memory: Memory,
     phase: Phase = { kind: "starting" },
     /** Payments, clients, booking and setup. */
     readonly desk: Desk = liveDesk,

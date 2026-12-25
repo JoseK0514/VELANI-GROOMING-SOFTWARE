@@ -253,7 +253,7 @@ enum DebugScene: String, CaseIterable {
         roles: Roles(groomer: true)
     )
 
-    private static let sampleInvitation = Invitation(
+    static let sampleInvitation = Invitation(
         businessId: "scene-invitation",
         businessName: "Salón Patitas",
         roles: Roles(groomer: true),
@@ -281,12 +281,15 @@ enum DebugScene: String, CaseIterable {
     /// A session that never touches the server or the Keychain.
     @MainActor
     static func session(_ person: Person? = nil, salon: any SalonAPI = NoSalon(), desk: Desk = Desk()) -> Session {
-        Session(
+        let defaults = UserDefaults(suiteName: "scenes") ?? .standard
+        // The motion scenes show the first sign-in. Everywhere else the person has been here before.
+        if let person { Motion.markPlayed(.firstBrush, whose: person.id, in: defaults) }
+        return Session(
             account: ScriptedAccount(person: person ?? Self.person()),
             salon: salon,
             desk: desk,
             tokens: MemoryTokenStore(token: person == nil ? nil : "scene-token"),
-            defaults: UserDefaults(suiteName: "scenes") ?? .standard,
+            defaults: defaults,
             phase: person.map { .signedIn($0) } ?? .signedOut
         )
     }

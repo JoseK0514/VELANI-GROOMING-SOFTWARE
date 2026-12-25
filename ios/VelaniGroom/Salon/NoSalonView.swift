@@ -15,7 +15,7 @@ struct NoSalonView: View {
 
     var body: some View {
         NavigationStack {
-            EntryPage(title: Text("No salon yet"), text: text) {
+            EntryPage(title: Text("No salon yet"), text: text, welcomes: session) {
                 if let notice {
                     StatusNote(.failed, notice: notice)
                 }

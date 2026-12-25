@@ -3,7 +3,8 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import * as motion from "@/core/motion";
-import type { Piece, Species } from "@/core/motion";
+import type { Memory } from "@/core/memory";
+import type { Piece, Rare, Species } from "@/core/motion";
 import { Paw } from "./parts";
 
 /**
@@ -132,6 +133,29 @@ function Drawing({
       })}
     </svg>
   );
+}
+
+interface Once {
+  memory: Memory;
+  moment: Rare;
+  whose: string;
+  when?: string;
+  /** Gets true the first time, and false whenever the moment has played already. */
+  children: (plays: boolean) => ReactNode;
+}
+
+/**
+ * Draws a rare moment and remembers that it was shown. The answer is there
+ * from the first draw and holds while the page stays open, so nothing moves.
+ */
+export function PlayedOnce(once: Once) {
+  return <PlayedOnceFor key={`${once.whose} ${once.when}`} {...once} />;
+}
+
+function PlayedOnceFor({ memory, moment, whose, when, children }: Once) {
+  const [plays] = useState(() => motion.isFirstTime(memory, moment, whose, when));
+  useEffect(() => motion.markPlayed(memory, moment, whose, when), [memory, moment, whose, when]);
+  return children(plays);
 }
 
 /** One pet's head, still. For the place of a pet that has no photo. */

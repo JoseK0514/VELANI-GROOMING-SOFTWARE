@@ -5,6 +5,7 @@ import type { Membership, Person } from "@/core/account";
 import { type Desk, liveDesk } from "@/core/desk";
 import type { Failure } from "@/core/failure";
 import { PlainMemory } from "@/core/memory";
+import { markPlayed } from "@/core/motion";
 import type { SalonDay, VisitDetail } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
 import { type Phase, Session } from "@/core/session";
@@ -29,6 +30,8 @@ export function world(person: Person, phase?: Phase, day: SalonDay = sample.busy
   const account = new ScriptedAccount(person);
   const salon = new ScriptedSalon({ locations: [sample.location], staff: sample.staff, day, visits, surcharges: sample.surcharges });
   const memory = new PlainMemory();
+  // The motion scenes show the first sign-in. Everywhere else the person has been here before.
+  markPlayed(memory, "firstBrush", person.id);
   return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, ...desk }), salon, account, memory };
 }
 

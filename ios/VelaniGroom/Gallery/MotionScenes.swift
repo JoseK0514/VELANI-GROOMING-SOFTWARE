@@ -15,7 +15,30 @@ enum MotionScenes {
         "motionFirstBrush": { AnyView(firstBrush) },
         "motionPetHeads": { AnyView(petHeads) },
         "motionPlaying": { AnyView(MotionPlaying()) },
+        "motionFirstPage": { AnyView(SessionView(session: newPerson(invitations: [DebugScene.sampleInvitation]))) },
+        "motionFirstPageNoSalon": { AnyView(SessionView(session: newPerson())) },
+        "motionFirstPagePicker": { AnyView(SessionView(session: newPerson(salons: [DebugScene.sampleSalon, DebugScene.secondSalon]))) },
+        // For the videos: sign-in, and two seconds later the first page.
+        "motionFirstSignIn": { AnyView(MotionFirstSignIn()) },
     ]
+
+    /// Somebody whose first sign-in this phone has not seen.
+    fileprivate static func newPerson(
+        salons: [Membership] = [],
+        invitations: [Invitation] = [],
+        phase: Session.Phase? = nil
+    ) -> Session {
+        let suite = "motion-scenes"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        let person = DebugScene.person(salons: salons, invitations: invitations)
+        return Session(
+            account: ScriptedAccount(person: person),
+            tokens: MemoryTokenStore(token: "scene-token"),
+            defaults: defaults,
+            phase: phase ?? .signedIn(person)
+        )
+    }
 
     private static var pawCheck: some View {
         MotionStage(title: "The server confirmed it") {
@@ -189,20 +212,29 @@ private struct MotionReadyCard: View {
 /// that each one stopped on its last frame.
 private struct MotionPlaying: View {
     @State private var isDone = false
+    /// A video waits here until the launch is over, with `-playAfter <seconds>`.
+    @State private var hasOpened = UserDefaults.standard.double(forKey: "playAfter") == 0
     @Namespace private var rows
 
     var body: some View {
         MotionStage(title: "Every moment, playing") {
-            MotionInstant { SavingLine(working: "Checking in Coco", done: "Coco is checked in", isDone: isDone) }
-            groups
-            MotionInstant { MotionGone(pet: HomewardPet()) }
-            MotionInstant { SettledPet() }
-            MotionInstant { FirstBrush() }
+            if hasOpened { moments }
         }
         .task {
+            try? await Task.sleep(for: .seconds(UserDefaults.standard.double(forKey: "playAfter")))
+            hasOpened = true
             try? await Task.sleep(for: .seconds(0.6))
             withAnimation(Motion.row.animation) { isDone = true }
         }
+    }
+
+    @ViewBuilder
+    private var moments: some View {
+        MotionInstant { SavingLine(working: "Checking in Coco", done: "Coco is checked in", isDone: isDone) }
+        groups
+        MotionInstant { MotionGone(pet: HomewardPet()) }
+        MotionInstant { SettledPet() }
+        MotionInstant { FirstBrush() }
     }
 
     /// A row travels to its new group, then its line is combed.
@@ -231,6 +263,21 @@ private struct MotionPlaying: View {
         .padding(.vertical, Metrics.space12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .movesBetweenGroups(name, in: rows)
+    }
+}
+
+/// Signs a new person in the way the app does, with the keyboard up, so a video
+/// shows how the first page really arrives.
+private struct MotionFirstSignIn: View {
+    @State private var session = MotionScenes.newPerson(invitations: [DebugScene.sampleInvitation], phase: .signedOut)
+
+    var body: some View {
+        SessionView(session: session)
+            .task {
+                try? await Task.sleep(for: .seconds(2.5))
+                let person = DebugScene.person(invitations: [DebugScene.sampleInvitation])
+                session.signedIn(SignedIn(token: "scene-token", person: person))
+            }
     }
 }
 #endif

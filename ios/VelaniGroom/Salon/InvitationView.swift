@@ -18,7 +18,8 @@ struct InvitationView: View {
     var body: some View {
         EntryPage(
             title: Text("Join \(invitation.businessName)?"),
-            text: Text("\(invitation.inviterName) invited you. Accept only if you work there.")
+            text: Text("\(invitation.inviterName) invited you. Accept only if you work there."),
+            welcomes: model.session
         ) {
             EntryCard {
                 EntryRow(label: "Salon", value: invitation.businessName)

@@ -7,3 +7,6 @@ motionHomewardCat
 motionFirstBrush
 motionPetHeads
 motionPlaying
+motionFirstPage
+motionFirstPageNoSalon
+motionFirstPagePicker

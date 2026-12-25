@@ -402,13 +402,30 @@ export function combedLine(time: number, width: number): { hairs: Outline[]; opa
 // MARK: Rare means rare
 
 /**
- * Whether a moment that plays rarely may play now, and marks it as played.
- * The first brush plays once for each person: `whose` is the person. The last
- * pet goes home once a day: `whose` is the location and `when` the salon's date.
+ * A moment that plays rarely. `whose` and `when` say how rarely:
+ * - firstBrush: once for each person. `whose` is the person.
+ * - settledPet: once a day for each person in each salon. `whose` is the person
+ *   and the salon, `when` the salon's date.
+ * - homewardPet: once a day for each location. `whose` is the location, `when`
+ *   the salon's date.
  */
-export function firstTime(memory: Memory, moment: "firstBrush" | "homewardPet", whose: string, when = "once"): boolean {
-  const name = `motion.${moment}.${whose}`;
-  if (memory.read(name) === when) return false;
-  memory.write(name, when);
-  return true;
+export type Rare = "firstBrush" | "settledPet" | "homewardPet";
+
+const rareKey = (moment: Rare, whose: string) => `motion.${moment}.${whose}`;
+
+/** Whether the moment has not played yet. Looking changes nothing, so a page may ask as often as it draws. */
+export function isFirstTime(memory: Memory, moment: Rare, whose: string, when = "once"): boolean {
+  return memory.read(rareKey(moment, whose)) !== when;
+}
+
+/** Call it when the moment is on the screen. */
+export function markPlayed(memory: Memory, moment: Rare, whose: string, when = "once"): void {
+  memory.write(rareKey(moment, whose), when);
+}
+
+/** Asks and marks in one step, for a moment that starts from something that happened. */
+export function firstTime(memory: Memory, moment: Rare, whose: string, when = "once"): boolean {
+  const isFirst = isFirstTime(memory, moment, whose, when);
+  if (isFirst) markPlayed(memory, moment, whose, when);
+  return isFirst;
 }

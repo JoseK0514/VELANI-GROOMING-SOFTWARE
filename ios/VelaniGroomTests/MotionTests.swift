@@ -167,4 +167,28 @@ struct MotionTests {
         #expect(Motion.firstTime(.homewardPet, whose: "norte", when: "2026-12-26", in: defaults))
         defaults.removePersistentDomain(forName: suite)
     }
+
+    @Test func liesDownOnTheFirstLookAtAnEmptyDayForEachPersonSalonAndDate() throws {
+        let suite = "motion-tests-day"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        #expect(Motion.firstTime(.settledPet, whose: "kiara.patitas", when: "2026-12-25", in: defaults))
+        #expect(!Motion.firstTime(.settledPet, whose: "kiara.patitas", when: "2026-12-25", in: defaults))
+        #expect(Motion.firstTime(.settledPet, whose: "sonia.patitas", when: "2026-12-25", in: defaults))
+        #expect(Motion.firstTime(.settledPet, whose: "kiara.luna", when: "2026-12-25", in: defaults))
+        #expect(Motion.firstTime(.settledPet, whose: "kiara.patitas", when: "2026-12-26", in: defaults))
+        #expect(!Motion.firstTime(.settledPet, whose: "kiara.patitas", when: "2026-12-26", in: defaults))
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    @Test func doesNotUseAMomentUpByLookingWhetherItHasPlayed() throws {
+        let suite = "motion-tests-look"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        #expect(Motion.isFirstTime(.firstBrush, whose: "kiara", in: defaults))
+        #expect(Motion.isFirstTime(.firstBrush, whose: "kiara", in: defaults))
+        Motion.markPlayed(.firstBrush, whose: "kiara", in: defaults)
+        #expect(!Motion.isFirstTime(.firstBrush, whose: "kiara", in: defaults))
+        defaults.removePersistentDomain(forName: suite)
+    }
 }

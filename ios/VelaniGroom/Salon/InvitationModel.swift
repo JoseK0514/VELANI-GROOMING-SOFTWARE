@@ -22,7 +22,7 @@ final class InvitationModel {
     /// What the person was doing when the problem happened.
     private(set) var failed: Work?
 
-    @ObservationIgnored private let session: Session
+    @ObservationIgnored let session: Session
 
     init(session: Session, work: Work? = nil, problem: Problem? = nil, failed: Work? = nil) {
         self.session = session

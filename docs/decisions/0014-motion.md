@@ -10,9 +10,14 @@ less than a second, and the three with a pet in them are rare.
 | --- | --- | --- | --- | --- |
 | The paw closes into a check | Where the button was, when the server confirms | Every save | 0.36 | The check fades in |
 | The line is combed flat | The bottom of a pet's row, once it has moved to Ready for pickup | Once for each pet | 0.66 | Nothing is drawn |
-| The pet lies down | An empty day on Today | Each time an empty day is opened | 1.7 | It is asleep |
+| The pet lies down | An empty day on Today | The first look at that day, for each person in each salon | 1.7 | It is asleep |
 | The last one goes home | Beside "Everyone has gone home." on Today | Once a day for each location | 2.4 | No pet, the words stay |
 | A first brush | The first page after a person's first sign-in | Once for each person | 2.3 | The groomed dog |
+
+After its first look at an empty day, the pet is already asleep when the page
+opens. The first brush is on the invitation, "No salon yet" or "Choose a salon",
+whichever a new person meets first. A person who goes straight to Today does not
+get it. Its place is there from the first draw, so the page never moves.
 
 A pet with no photo gets the head of its species, which does not move.
 
@@ -81,7 +86,12 @@ timings in `motion.css`. Both check that a moment stands still when it is over,
 that nothing jumps between two frames, and that the check starts on the loader's
 paw. The `motion` scenes show each moment at its start, on its way and at its end.
 
+The web walk opens the first page and checks that nothing moves, that nothing
+takes the focus and that joining works while the brush plays, then opens it again
+and finds no brush and a sleeping pet. The iPhone build films the first sign-in
+and every moment (`ios/scripts/videos.sh`), also with Reduce Motion on.
+
 ## Not checked
 
-The parts are not on any real screen yet. A picture cannot show how smooth a
-movement is on an iPhone in the hand, or how the success tap feels.
+Only the first brush is on a real screen so far. A simulator cannot show how
+smooth a movement is on an iPhone in the hand, or how the success tap feels.
