@@ -231,6 +231,8 @@ struct TodayModelTests {
         #expect(Occupancy(holdingPlaces: 8, occupiedPlaces: 7).level == .room)
         #expect(Occupancy(holdingPlaces: 8, occupiedPlaces: 8).level == .full)
         #expect(Occupancy(holdingPlaces: 8, occupiedPlaces: 9).level == .over)
+        // The two numbers stay on one line, in either language.
+        #expect(DayWords.places(Occupancy(holdingPlaces: 8, occupiedPlaces: 7)).contains(#/7\u{00A0}\p{L}+\u{00A0}8/#))
     }
 }
 

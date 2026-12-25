@@ -96,16 +96,19 @@ export function phone(number: string): string {
   return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
 }
 
+/** "4 of 8" stays on one line, so the last number never stands alone. */
+const together = (text: string) => text.replace(/(\d) (\p{L}+) (\d)/u, "$1\u00a0$2\u00a0$3");
+
 export function places(occupancy: Occupancy): Line {
   const taken = occupancy.occupiedPlaces;
   const all = occupancy.holdingPlaces;
   switch (occupancyLevel(occupancy)) {
     case "room":
-      return { text: t("Places taken: %lld of %lld", taken, all), tone: "quiet" };
+      return { text: together(t("Places taken: %lld of %lld", taken, all)), tone: "quiet" };
     case "full":
-      return { text: t("Places taken: %lld of %lld. Full.", taken, all), tone: "warning" };
+      return { text: together(t("Places taken: %lld of %lld. Full.", taken, all)), tone: "warning" };
     case "over":
-      return { text: t("Places taken: %lld of %lld. Over the limit.", taken, all), tone: "bad" };
+      return { text: together(t("Places taken: %lld of %lld. Over the limit.", taken, all)), tone: "bad" };
   }
 }
 
