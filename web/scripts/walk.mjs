@@ -1,0 +1,134 @@
+// Walks the scenes the way a person would, with a mouse and with a keyboard,
+// and stops at the first thing that does not behave.
+// Usage: node scripts/walk.mjs <address>
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const address = process.argv[2];
+if (!address) {
+  console.error("Usage: node scripts/walk.mjs <address>");
+  process.exit(1);
+}
+
+const browser = await chromium.launch();
+const steps = [];
+async function walk(name, viewport, work) {
+  const context = await browser.newContext({ viewport, timezoneId: "America/Puerto_Rico", locale: "en-US" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await work(page);
+    if (errors.length > 0) throw new Error(`the browser reported: ${errors.join(" | ")}`);
+    steps.push(`ok    ${name}`);
+  } catch (error) {
+    steps.push(`FAIL  ${name}: ${error.message.split("\n")[0]}`);
+  }
+  await context.close();
+}
+const open = (page, scene) => page.goto(`${address}/scenes/${scene}?lang=en`, { waitUntil: "networkidle" });
+const expectText = async (page, text) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 4000 });
+const desktop = { width: 1440, height: 900 };
+const phone = { width: 390, height: 844 };
+
+await walk("desktop: a row opens its visit beside the list, and the list stays", desktop, async (page) => {
+  await open(page, "today");
+  await page.getByRole("button", { name: /^Coco/ }).first().click();
+  await page.getByRole("heading", { level: 1, name: "Coco" }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  if (!(await page.getByRole("button", { name: /^Coco/ }).first().getAttribute("aria-current"))) throw new Error("the open row is not marked");
+});
+
+await walk("desktop: check in moves the visit and offers the price next", desktop, async (page) => {
+  await open(page, "visitArriving");
+  await page.getByRole("button", { name: "Check in" }).click();
+  await page.getByRole("button", { name: "Confirm price" }).waitFor();
+  await expectText(page, "Checked in");
+});
+
+await walk("desktop: the price dialog raises the price, adds a charge and saves", desktop, async (page) => {
+  await open(page, "visit");
+  await page.getByRole("button", { name: "Confirm price" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("heading", { name: "Price for Max" }).waitFor();
+  await dialog.getByRole("button", { name: /Raise/ }).click();
+  await dialog.getByRole("checkbox", { name: /Matting/ }).click();
+  await dialog.getByRole("button", { name: "Accept $65.00" }).click();
+  await dialog.waitFor({ state: "detached" });
+  await expectText(page, "Price accepted");
+  await expectText(page, "$65.00");
+});
+
+await walk("desktop: Escape closes a dialog and focus returns to the page", desktop, async (page) => {
+  await open(page, "visitGrooming");
+  await page.getByRole("button", { name: "Mark ready" }).click();
+  await page.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Mark ready" }).waitFor();
+});
+
+await walk("desktop: a partial outcome needs a reason before it can be saved", desktop, async (page) => {
+  await open(page, "visitReadySheet");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "Partly completed" }).click();
+  const save = dialog.getByRole("button", { name: "Mark ready" });
+  if (!(await save.isDisabled())) throw new Error("the button is on with no reason");
+  await dialog.getByLabel("Reason").fill("Would not let us dry her");
+  await save.click();
+  await dialog.waitFor({ state: "detached" });
+  await expectText(page, "Ready since");
+});
+
+await walk("desktop: the keyboard alone reaches a visit and its step", desktop, async (page) => {
+  await open(page, "todayOwn");
+  for (let presses = 0; presses < 40; presses += 1) {
+    await page.keyboard.press("Tab");
+    const label = await page.evaluate(() => document.activeElement?.textContent ?? "");
+    if (label.includes("Coco")) break;
+  }
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { level: 1, name: "Coco" }).waitFor();
+  const focused = await page.evaluate(() => document.activeElement?.tagName);
+  if (focused !== "H1") throw new Error(`focus went to ${focused}, not the visit's name`);
+});
+
+await walk("desktop: the sidebar moves between places and Switch person asks first", desktop, async (page) => {
+  await open(page, "calendar");
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("heading", { level: 1, name: "More" }).waitFor();
+  await page.getByRole("button", { name: "Switch person" }).click();
+  await page.getByRole("heading", { name: "Sign out?" }).waitFor();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("heading", { name: "Sign out?" }).waitFor({ state: "detached" });
+});
+
+await walk("phone: the visit takes the list's place and Today goes back", phone, async (page) => {
+  await open(page, "today");
+  await page.getByRole("button", { name: /^Coco/ }).first().click();
+  await page.getByRole("heading", { level: 1, name: "Coco" }).waitFor();
+  if (await page.getByRole("heading", { level: 1, name: "Today" }).isVisible()) throw new Error("the list still shows behind the visit");
+  await page.getByRole("button", { name: "Today" }).first().click();
+  await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+});
+
+await walk("phone: nothing is wider than the screen", phone, async (page) => {
+  for (const scene of ["today", "visit", "visitPrice", "signIn", "createSalon", "more"]) {
+    await open(page, scene);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (wide > 0) throw new Error(`${scene} is ${wide}px wider than the screen`);
+  }
+});
+
+await walk("sign in: a full code turns the button on, and a wrong one says so", desktop, async (page) => {
+  await open(page, "signInCode");
+  const button = page.getByRole("button", { name: "Sign in" });
+  if (!(await button.isDisabled())) throw new Error("the button is on with four digits");
+  await page.getByLabel("Code").fill("48271936");
+  if (await button.isDisabled()) throw new Error("the button stays off with eight digits");
+});
+
+await browser.close();
+console.log(steps.join("\n"));
+if (steps.some((step) => step.startsWith("FAIL"))) process.exit(1);

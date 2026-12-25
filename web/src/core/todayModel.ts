@@ -1,0 +1,228 @@
+import type { Membership } from "./account";
+import { serviceDate } from "./dayWords";
+import { type Failure, failureOf } from "./failure";
+import type { Memory } from "./memory";
+import { Model } from "./model";
+import {
+  type AttentionKind,
+  attentionKinds,
+  type DayGroup,
+  dayGroups,
+  type DayVisit,
+  groupOf,
+  type SalonDay,
+  type SalonLocation,
+  type StaffMember,
+} from "./salon";
+import type { Session } from "./session";
+
+/** One group of the day with the visits in it, in drop-off order. */
+export interface Section {
+  group: DayGroup;
+  visits: DayVisit[];
+}
+
+/** Everything of one kind that needs a person. */
+export interface Attention {
+  kind: AttentionKind;
+  /** How many items the server listed, including those about no visit on this day. */
+  count: number;
+  /** The visits they are about, each once, in drop-off order. */
+  visits: DayVisit[];
+}
+
+export interface TodayStart {
+  now?: () => Date;
+  location?: SalonLocation;
+  day?: SalonDay;
+  loadedAt?: Date;
+  failure?: Failure;
+  staff?: StaffMember[];
+}
+
+/**
+ * What Today shows and when it asks the server again.
+ *
+ * The list on screen stays where it is while a reload runs. When a reload
+ * fails, the last list stays too, with the time it was read, because an old
+ * list a person can see is worth more than an empty screen.
+ */
+export class TodayModel extends Model {
+  /** How long a list may sit on screen before Today reads it again. */
+  static readonly refreshEveryMs = 30_000;
+
+  day: SalonDay | undefined;
+  /** Why the latest load failed. Undefined after a load that worked. */
+  failure: Failure | undefined;
+  /** When the list on screen was read. */
+  loadedAt: Date | undefined;
+  isLoading = false;
+  locations: SalonLocation[] = [];
+  location: SalonLocation | undefined;
+  staff: StaffMember[] = [];
+
+  private readonly now: () => Date;
+  private knowsStaff = false;
+  private running: Promise<void> | undefined;
+
+  constructor(
+    private readonly session: Session,
+    readonly salon: Membership,
+    private readonly memory: Memory,
+    start: TodayStart = {},
+  ) {
+    super();
+    this.now = start.now ?? (() => new Date());
+    this.location = start.location;
+    this.locations = start.location ? [start.location] : [];
+    this.day = start.day;
+    this.loadedAt = start.loadedAt;
+    this.failure = start.failure;
+    if (start.staff) {
+      this.staff = start.staff;
+      this.knowsStaff = true;
+    }
+  }
+
+  /** Reads the day again. The first call also reads the locations and the staff. */
+  load(): Promise<void> {
+    if (this.running) return this.running;
+    this.running = this.read().finally(() => {
+      this.running = undefined;
+    });
+    return this.running;
+  }
+
+  private async read(): Promise<void> {
+    this.isLoading = true;
+    this.changed();
+    try {
+      if (this.locations.length === 0) {
+        const found = await this.session.salon.locations(this.salon.businessId);
+        const [first] = found;
+        if (!first) {
+          this.failure = { kind: "notFound" };
+          return;
+        }
+        this.locations = found;
+        const remembered = this.memory.read(this.locationKey);
+        this.location = found.find((location) => location.id === remembered) ?? first;
+      }
+      const location = this.location;
+      if (!location) return;
+      if (!this.knowsStaff) {
+        this.staff = await this.session.salon.staff(this.salon.businessId);
+        this.knowsStaff = true;
+      }
+      const fresh = await this.session.salon.day(serviceDate(this.now(), location.timeZone), location.id, this.salon.businessId);
+      // The person may have switched location while the answer travelled.
+      if (location.id !== this.location?.id) return;
+      this.day = fresh;
+      this.loadedAt = this.now();
+      this.failure = undefined;
+    } catch (error) {
+      const failure = failureOf(error);
+      if (failure.kind === "signedOut") this.session.expire();
+      else this.failure = failure;
+    } finally {
+      this.isLoading = false;
+      this.changed();
+    }
+  }
+
+  /**
+   * Puts a visit that just moved into the list at once, then reads the day
+   * again: the places taken and what needs attention are the server's to say.
+   */
+  took(visit: DayVisit): void {
+    if (!this.day) return;
+    const index = this.day.visits.findIndex((item) => item.id === visit.id);
+    if (index < 0) return;
+    const visits = [...this.day.visits];
+    visits[index] = visit;
+    this.day = { ...this.day, visits };
+    this.changed();
+    void this.readAfterChange();
+  }
+
+  /** A read already on its way may have left before the change, so this one starts after it. */
+  private async readAfterChange(): Promise<void> {
+    if (this.running) await this.running;
+    await this.load();
+  }
+
+  /** Shows another location's day. The browser remembers the choice for this salon. */
+  async choose(other: SalonLocation): Promise<void> {
+    if (other.id === this.location?.id) return;
+    this.location = other;
+    this.memory.write(this.locationKey, other.id);
+    this.day = undefined;
+    this.loadedAt = undefined;
+    this.failure = undefined;
+    this.changed();
+    // A load for the old location may be on its way. Wait for it, then read the new one.
+    if (this.running) await this.running;
+    await this.load();
+  }
+
+  get sections(): Section[] {
+    const day = this.day;
+    if (!day) return [];
+    return dayGroups
+      .map((group) => ({ group, visits: day.visits.filter((visit) => groupOf(visit.status) === group) }))
+      .filter((section) => section.visits.length > 0);
+  }
+
+  get attention(): Attention[] {
+    const day = this.day;
+    if (!day) return [];
+    return attentionKinds.flatMap((kind) => {
+      const items = day.attention.filter((item) => item.kind === kind);
+      if (items.length === 0) return [];
+      const ids = new Set(items.map((item) => item.visitId));
+      return [{ kind, count: items.length, visits: day.visits.filter((visit) => ids.has(visit.id)) }];
+    });
+  }
+
+  /**
+   * Owners and front desk see every groomer's pets, so each row says whose it
+   * is, once the salon has more than one groomer. A groomer sees only their own.
+   */
+  get showsGroomers(): boolean {
+    return (this.salon.roles.owner || this.salon.roles.frontDesk) && this.staff.filter((member) => member.isGroomer).length > 1;
+  }
+
+  get hasSeveralLocations(): boolean {
+    return this.locations.length > 1;
+  }
+
+  /** The name of a person at the salon, for the history of a visit. */
+  nameOf(memberId: string): string | undefined {
+    return this.staff.find((member) => member.id === memberId)?.name;
+  }
+
+  /** The day on screen, as a moment inside it, for the line above the title. */
+  get shownDate(): Date {
+    if (!this.location || !this.day) return this.now();
+    return noon(this.day.serviceDate, this.location.timeZone) ?? this.now();
+  }
+
+  private get locationKey(): string {
+    return `chosenLocationId.${this.salon.businessId}`;
+  }
+}
+
+/** Noon of a date the server named, in the salon's time zone. */
+export function noon(date: string, zone: string): Date | undefined {
+  const parts = date.split("-").map(Number);
+  const [year, month, day] = parts;
+  if (parts.length !== 3 || !year || !month || !day || parts.some(Number.isNaN)) return undefined;
+  // Noon somewhere on Earth on that date is within a day of noon UTC. Step to the hour that reads 12 in the zone.
+  const guess = Date.UTC(year, month - 1, day, 12);
+  for (let hours = -14; hours <= 14; hours += 1) {
+    const moment = new Date(guess + hours * 3_600_000);
+    const hour = new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: zone }).format(moment);
+    if (serviceDate(moment, zone) === date && Number(hour) === 12) return moment;
+  }
+  return undefined;
+}

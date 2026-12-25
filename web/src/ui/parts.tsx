@@ -1,0 +1,445 @@
+"use client";
+
+import { type ReactNode, useEffect, useId, useRef, useSyncExternalStore } from "react";
+import type { Model } from "@/core/model";
+import type { Notice } from "@/core/stepWords";
+import { t } from "@/core/words";
+import { Arrow, AttentionIcon, ChosenIcon, DoneIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
+
+/** Draws the screen again each time the model says it changed. */
+export function useModel<M extends Model>(model: M): M {
+  useSyncExternalStore(model.subscribe, model.snapshot, model.snapshot);
+  return model;
+}
+
+/**
+ * The app's "working on it" mark: a paw whose toes light up one after
+ * another, then the pad. It stands still when the person asked for less
+ * motion. The words beside it say what is happening.
+ */
+export function Paw({ moving = true, large = false }: { moving?: boolean; large?: boolean }) {
+  return (
+    <svg className={`paw${moving ? " moving" : ""}${large ? " large" : ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <ellipse cx="5.4" cy="11" rx="1.9" ry="2.3" />
+      <ellipse cx="9.5" cy="6.2" rx="2" ry="2.5" />
+      <ellipse cx="14.5" cy="6.2" rx="2" ry="2.5" />
+      <ellipse cx="18.6" cy="11" rx="1.9" ry="2.3" />
+      <path d="M12 11.6c-3 0-5.7 2.9-5.7 5.4 0 1.8 1.4 2.8 3 2.8 1.2 0 1.8-.5 2.7-.5s1.5.5 2.7.5c1.6 0 3-1 3-2.8 0-2.5-2.7-5.4-5.7-5.4Z" />
+    </svg>
+  );
+}
+
+/** The name with the paw beside it. */
+export function Wordmark() {
+  return (
+    <span className="wordmark">
+      <Paw moving={false} />
+      VELANI
+    </span>
+  );
+}
+
+/** What the app is doing, in the place of the button that started it. */
+export function WorkingLine({ children }: { children: ReactNode }) {
+  return (
+    <p className="working" role="status">
+      <Paw />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+export function PrimaryButton({
+  children,
+  onClick,
+  disabled = false,
+  destructive = false,
+  submit = false,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  destructive?: boolean;
+  submit?: boolean;
+}) {
+  return (
+    <button type={submit ? "submit" : "button"} className={`primary${destructive ? " destructive" : ""}`} disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+export function LinkButton({
+  children,
+  onClick,
+  destructive = false,
+  disabled = false,
+  className = "",
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  destructive?: boolean;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button type="button" className={`link${destructive ? " destructive" : ""} ${className}`.trim()} disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+/**
+ * A short head with one sentence: something failed, needs a look, or is done.
+ * It is read aloud when it appears.
+ */
+export function StatusNote({
+  kind,
+  notice,
+  actionTitle,
+  onAction,
+}: {
+  kind: "failed" | "review" | "done";
+  notice: Notice;
+  actionTitle?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className={`note ${kind}`} role={kind === "failed" ? "alert" : "status"}>
+      <p className="note-text">
+        {kind === "done" ? <DoneIcon /> : <AttentionIcon />}
+        <span>
+          <strong>{notice.head}</strong> <span className="detail">{notice.detail}</span>
+        </span>
+      </p>
+      {actionTitle && onAction ? <LinkButton onClick={onAction}>{actionTitle}</LinkButton> : null}
+    </div>
+  );
+}
+
+/** One primary button, with what went wrong above it and what is being saved in its place. */
+export function ActionBar({
+  title,
+  enabled = true,
+  working,
+  notice,
+  noticeIsReview = false,
+  onAct,
+  submit = false,
+}: {
+  title?: string;
+  enabled?: boolean;
+  working?: string;
+  notice?: Notice;
+  noticeIsReview?: boolean;
+  onAct?: () => void;
+  submit?: boolean;
+}) {
+  if (!title && !working && !notice) return null;
+  return (
+    <div className="action-bar">
+      {notice && !working ? <StatusNote kind={noticeIsReview ? "review" : "failed"} notice={notice} /> : null}
+      {working ? (
+        <WorkingLine>{working}</WorkingLine>
+      ) : title ? (
+        <PrimaryButton onClick={onAct} disabled={!enabled} submit={submit}>
+          {title}
+        </PrimaryButton>
+      ) : null}
+    </div>
+  );
+}
+
+export function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+  note,
+  type = "text",
+  inputMode,
+  autoComplete,
+  spaced = false,
+  focus = false,
+  maxLength,
+}: {
+  label: string;
+  value: string;
+  onChange: (text: string) => void;
+  placeholder?: string;
+  note?: string;
+  type?: "text" | "email";
+  inputMode?: "numeric" | "email" | "text";
+  autoComplete?: string;
+  spaced?: boolean;
+  focus?: boolean;
+  maxLength?: number;
+}) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focus) input.current?.focus();
+  }, [focus]);
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        ref={input}
+        id={id}
+        className={spaced && value ? "spaced" : undefined}
+        type={type}
+        inputMode={inputMode}
+        autoComplete={autoComplete ?? "off"}
+        autoCapitalize={type === "email" ? "none" : undefined}
+        spellCheck={false}
+        value={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        aria-describedby={note ? `${id}-note` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {note ? (
+        <p className="field-note" id={`${id}-note`}>
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function Card({ children, list = false }: { children: ReactNode; list?: boolean }) {
+  return list ? <dl className="card">{children}</dl> : <div className="card">{children}</div>;
+}
+
+/** A label and its value, inside a `Card list`. */
+export function Fact({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: string }) {
+  return (
+    <div className="fact">
+      <dt>{label}</dt>
+      <dd className={tone}>
+        {value}
+        {note ? <small>{note}</small> : null}
+      </dd>
+    </div>
+  );
+}
+
+export function GroupTitle({ title, count, attention = false }: { title: string; count?: number; attention?: boolean }) {
+  return (
+    <h2 className="group-title">
+      {attention ? <AttentionIcon /> : null}
+      <span>{title}</span>
+      {count !== undefined ? <span className="count numbers">{count}</span> : null}
+    </h2>
+  );
+}
+
+/** A set of choices where one is chosen. Arrow keys move between them, as in any radio group. */
+export function PickGroup<T extends string>({
+  label,
+  options,
+  chosen,
+  onChoose,
+}: {
+  label: string;
+  options: { id: T; title: string; value?: string }[];
+  chosen: T | undefined;
+  onChoose: (id: T) => void;
+}) {
+  const move = (event: React.KeyboardEvent, index: number) => {
+    const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const next = options[(index + step + options.length) % options.length];
+    if (!next) return;
+    onChoose(next.id);
+    const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button");
+    buttons?.[(index + step + options.length) % options.length]?.focus();
+  };
+  const tabStop = options.some((option) => option.id === chosen) ? chosen : options[0]?.id;
+  return (
+    <div className="group">
+      <h3 className="field-label group-note">{label}</h3>
+      <div className="card" role="radiogroup" aria-label={label}>
+        {options.map((option, index) => (
+          <button
+            key={option.id}
+            type="button"
+            role="radio"
+            className="pick"
+            aria-checked={option.id === chosen}
+            tabIndex={option.id === tabStop ? 0 : -1}
+            onClick={() => onChoose(option.id)}
+            onKeyDown={(event) => move(event, index)}
+          >
+            {option.id === chosen ? <ChosenIcon /> : <NotChosenIcon />}
+            <span className="pick-text">{option.title}</span>
+            {option.value ? <span className="pick-value">{option.value}</span> : null}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** An extra that applies or not. */
+export function CheckRow({ title, value, checked, onToggle }: { title: string; value?: string; checked: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" role="checkbox" className="pick" aria-checked={checked} onClick={onToggle}>
+      {checked ? <ChosenIcon /> : <NotChosenIcon />}
+      <span className="pick-text">{title}</span>
+      {value ? <span className="pick-value">{value}</span> : null}
+    </button>
+  );
+}
+
+/** An amount that moves in steps between two ends. */
+export function AmountStepper({
+  title,
+  note,
+  value,
+  canLower,
+  canRaise,
+  onLower,
+  onRaise,
+}: {
+  title: string;
+  note?: string;
+  value: string;
+  canLower: boolean;
+  canRaise: boolean;
+  onLower: () => void;
+  onRaise: () => void;
+}) {
+  return (
+    <div className="stepper" role="group" aria-label={title}>
+      <span className="stepper-text">
+        <span>{title}</span>
+        {note ? <small>{note}</small> : null}
+      </span>
+      <output className="stepper-value" aria-live="polite">
+        {value}
+      </output>
+      <span className="stepper-buttons">
+        <button type="button" disabled={!canLower} onClick={onLower} aria-label={t("Lower %@", title)}>
+          <MinusIcon />
+        </button>
+        <button type="button" disabled={!canRaise} onClick={onRaise} aria-label={t("Raise %@", title)}>
+          <PlusIcon />
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * A dialog for one short task: a sheet from the bottom on a phone, a panel in
+ * the middle on a wider screen. The browser keeps the keyboard inside it and
+ * closes it on Escape, unless something is being saved.
+ */
+export function Sheet({
+  title,
+  text,
+  action,
+  canAct = true,
+  working,
+  notice,
+  onAct,
+  onClose,
+  children,
+}: {
+  title: string;
+  text?: string;
+  action: string;
+  canAct?: boolean;
+  working?: string;
+  notice?: Notice;
+  onAct: () => void;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    // Reading starts at the title, and the first Tab reaches the first choice.
+    element?.querySelector<HTMLElement>(".sheet-title")?.focus();
+    return () => element?.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="sheet"
+      aria-labelledby={heading}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!working) onClose();
+      }}
+    >
+      <form
+        className="sheet-form"
+        method="dialog"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canAct && !working) onAct();
+        }}
+      >
+        <div className="sheet-head">
+          <LinkButton onClick={onClose} disabled={working !== undefined}>
+            {t("Cancel")}
+          </LinkButton>
+        </div>
+        <div className="sheet-body">
+          <div className="sheet-intro">
+            <h2 className="sheet-title" id={heading} tabIndex={-1}>
+              {title}
+            </h2>
+            {text ? <p>{text}</p> : null}
+          </div>
+          {children}
+        </div>
+        <ActionBar title={action} enabled={canAct} working={working} notice={notice} submit />
+      </form>
+    </dialog>
+  );
+}
+
+/** A yes-or-no question before something that cannot be taken back with one press. */
+export function Ask({
+  title,
+  text,
+  action,
+  onAct,
+  onClose,
+}: {
+  title: string;
+  text: string;
+  action: string;
+  onAct: () => void;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    return () => element?.close();
+  }, []);
+  return (
+    <dialog ref={dialog} className="ask" aria-labelledby={heading} onCancel={(event) => (event.preventDefault(), onClose())}>
+      <h2 id={heading}>{title}</h2>
+      <p>{text}</p>
+      <div className="stack">
+        <PrimaryButton destructive onClick={onAct}>
+          {action}
+        </PrimaryButton>
+        <LinkButton onClick={onClose}>{t("Cancel")}</LinkButton>
+      </div>
+    </dialog>
+  );
+}
+
+export { Arrow };

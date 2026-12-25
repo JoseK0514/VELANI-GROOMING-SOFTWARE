@@ -1,0 +1,131 @@
+import { clock } from "./dayWords";
+import type { Failure, Refusal } from "./failure";
+import type { AcceptanceMethod, ServiceOutcome } from "./salon";
+import type { Trouble, Work } from "./visitModel";
+import { t } from "./words";
+
+/** A short head and the sentence under it, for a step that did not go through. */
+export interface Notice {
+  head: string;
+  detail: string;
+}
+
+/** Shown where the button was until the server answers. */
+export function workLine(work: Work, pet: string): string {
+  switch (work) {
+    case "checkingIn":
+      return t("Checking in %@", pet);
+    case "undoingCheckIn":
+      return t("Undoing the check-in");
+    case "savingPrice":
+      return t("Saving the price");
+    case "starting":
+      return t("Starting grooming");
+    case "markingReady":
+      return t("Marking %@ ready", pet);
+  }
+}
+
+/** What did not happen, in front of the reason. */
+export function notDone(work: Work): string {
+  switch (work) {
+    case "checkingIn":
+      return t("Not checked in.");
+    case "undoingCheckIn":
+      return t("Check-in not undone.");
+    case "savingPrice":
+      return t("Price not saved.");
+    case "starting":
+      return t("Not started.");
+    case "markingReady":
+      return t("Not marked ready.");
+  }
+}
+
+/**
+ * True when someone else changed the visit first. Nothing failed in this
+ * browser, so the screen asks the person to look and offers no second try.
+ */
+export function isOvertaken(trouble: Trouble): boolean {
+  return trouble.failure.kind === "moved" || trouble.failure.kind === "conflict" || trouble.failure.kind === "notFound";
+}
+
+export function troubleNotice(trouble: Trouble, zone: string): Notice {
+  const failure: Failure = trouble.failure;
+  const changedFirst: Notice = {
+    head: t("Already changed."),
+    detail: t("Someone else changed this visit first. This screen shows where it stands now."),
+  };
+  switch (failure.kind) {
+    case "moved":
+      if (failure.conflict.byName && failure.conflict.at) {
+        return {
+          head: t("Already changed."),
+          detail: t(
+            "%@ changed this visit at %@. This screen shows where it stands now.",
+            failure.conflict.byName,
+            clock(failure.conflict.at, zone),
+          ),
+        };
+      }
+      return changedFirst;
+    case "conflict":
+      return changedFirst;
+    case "notFound":
+      return { head: t("Not found."), detail: t("This visit is no longer in your list.") };
+    case "offline":
+      return { head: notDone(trouble.work), detail: t("This device has no connection.") };
+    case "wait":
+      return { head: notDone(trouble.work), detail: t("The server is busy. Try again in a moment.") };
+    case "invalid":
+      return { head: notDone(trouble.work), detail: t("The server did not accept it. Reload the page, then try.") };
+    case "refused":
+      return { head: notDone(trouble.work), detail: refusalText(failure.reason) };
+    default:
+      return { head: notDone(trouble.work), detail: t("The server did not answer. Trying again cannot save it twice.") };
+  }
+}
+
+export function refusalText(reason: Refusal): string {
+  switch (reason) {
+    case "priceNotAccepted":
+      return t("Confirm the price first.");
+    case "agreementMissing":
+      return t("A required agreement is not signed.");
+    case "documentMissing":
+      return t("A required document is missing.");
+    case "ownerNeeded":
+      return t("This needs an owner.");
+    case "notAllowed":
+      return t("Your role at this salon does not include this step.");
+    case "salonSuspended":
+      return t("This salon's subscription is paused. Ask an owner.");
+  }
+}
+
+export function outcomeName(outcome: ServiceOutcome): string {
+  switch (outcome) {
+    case "complete":
+      return t("Completed");
+    case "partial":
+      return t("Partly completed");
+    case "not_performed":
+      return t("Not performed");
+  }
+}
+
+export function methodName(method: AcceptanceMethod): string {
+  switch (method) {
+    case "in_person":
+      return t("In person");
+    case "phone":
+      return t("By phone");
+    case "message":
+      return t("By message");
+  }
+}
+
+/** The reasons a check-in gets undone. The chosen one stays in the visit's history as written here. */
+export function undoReasons(): string[] {
+  return [t("Wrong pet"), t("Client left before drop-off"), t("Checked in by mistake")];
+}

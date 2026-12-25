@@ -10,6 +10,7 @@ web app, both on one backend.
 | `contract/` | `openapi.yaml`, the only definition of the API. Generated; never edited by hand. |
 | `backend/` | Next.js app: `/api/v1` routes, business rules, database migrations, tests. |
 | `ios/` | The iPhone app (SwiftUI). The Xcode project is added from a Mac. |
+| `web/` | The same app in a browser (Next.js). It calls the same API and holds no rules of its own. See `web/README.md`. |
 | `docs/` | Decisions, one short file each, and how the environments are set up. |
 
 ## Run the backend

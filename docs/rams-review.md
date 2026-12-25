@@ -76,6 +76,26 @@ SwiftUI: pickup and payment, Calendar and Clients. Today and the steps from
 arrival to ready are built, so review the Swift files for them. Read
 `design/prototype/README.md` first.
 
+## 6. The web app
+
+The same screens in a browser. Send these, in this order:
+
+- `web/src/app/globals.css`: every color, size and layout rule.
+- `web/src/ui/parts.tsx`: buttons, fields, notices, dialogs.
+- `web/src/ui/entry.tsx`: sign-in, the invitation, no salon, create a salon.
+- `web/src/ui/shell.tsx`: the sidebar, the rail, the tab bar and More.
+- `web/src/ui/today.tsx`: Today.
+- `web/src/ui/visit.tsx`: the visit and its four dialogs.
+- `web/src/ui/icons.tsx` and `web/src/app/layout.tsx`.
+
+Do not send `web/src/core`, `web/src/server`, `web/src/api` or
+`web/src/proxy.ts`: they hold decisions, the session and the calls to the
+server, not interface code.
+
+To see the screens, start a build with scenes on and open
+`/scenes/<name>`, with `?lang=es` for Spanish. The names are in
+`web/src/scenes/scenes.tsx`. `web/README.md` has the commands.
+
 ## Not interface code
 
 Do not send these. They hold each screen's decisions and the calls to the

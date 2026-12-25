@@ -1,0 +1,59 @@
+/** A visit status as the server names it. */
+export type VisitStatus = "scheduled" | "checked_in" | "in_progress" | "ready" | "completed" | "cancelled" | "no_show";
+
+/** Where a visit stands when someone else changed it first. */
+export interface StatusConflict {
+  status: VisitStatus;
+  /** Who changed it last, when the server said. */
+  byName?: string;
+  at?: Date;
+}
+
+/** A reason the server refused a step that the app can name. */
+export type Refusal =
+  | "priceNotAccepted"
+  | "agreementMissing"
+  | "documentMissing"
+  /** Only an owner may do it. */
+  | "ownerNeeded"
+  /** This person's role does not include it. */
+  | "notAllowed"
+  | "salonSuspended";
+
+/** Why a request did not do what the person asked. */
+export type Failure =
+  /** The browser has no connection. */
+  | { kind: "offline" }
+  /** The request left the browser and no usable answer came back. */
+  | { kind: "noAnswer" }
+  /** The session is missing or no longer valid. */
+  | { kind: "signedOut" }
+  | { kind: "wrongCode" }
+  /** Three wrong tries. The code no longer works. */
+  | { kind: "tooManyTries" }
+  /** Too many requests. The server may say how long to wait. */
+  | { kind: "wait"; seconds?: number }
+  /** The server refused one or more fields. */
+  | { kind: "invalid"; fields: string[] }
+  /** The record changed on the server since the app read it. */
+  | { kind: "conflict" }
+  | { kind: "notFound" }
+  /** Someone else moved the visit first, so the step no longer applies. */
+  | { kind: "moved"; conflict: StatusConflict }
+  | { kind: "refused"; reason: Refusal }
+  /** An answer the contract does not describe. */
+  | { kind: "unexpected"; status: number };
+
+export class APIError extends Error {
+  constructor(readonly failure: Failure) {
+    super(failure.kind);
+    this.name = "APIError";
+  }
+}
+
+/** What went wrong, for anything a call can throw. */
+export function failureOf(error: unknown): Failure {
+  return error instanceof APIError ? error.failure : { kind: "noAnswer" };
+}
+
+export const fail = (failure: Failure): APIError => new APIError(failure);

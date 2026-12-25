@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Runs the web app against the real server on this machine and walks a visit
+# from sign-in to ready in a browser.
+#
+# It needs PostgreSQL on localhost with a superuser (MIGRATION_DATABASE_URL,
+# by default postgres:postgres), both apps built (`npm run build` in backend
+# and in web) and Playwright with Chromium. It makes a database named
+# velani_e2e, and drops the one from the last run first.
+#
+# Every password and secret below is made up for this run and opens nothing
+# outside this machine. No email leaves it: the stand-in keeps the sign-in
+# code in a file.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+web="$(cd "$here/../.." && pwd)"
+backend="$(cd "$web/../backend" && pwd)"
+work="$(mktemp -d)"
+owner="${MIGRATION_DATABASE_URL:-postgres://postgres:postgres@localhost:5432/postgres}"
+database="${owner%/*}/velani_e2e"
+api_port="${API_PORT:-3200}"
+web_port="${WEB_PORT:-3101}"
+shared="made-up-for-this-run-only-0123456789"
+
+psql "$owner" -q -c "drop database if exists velani_e2e" -c "create database velani_e2e"
+# The same preparation the server's own tests use: the tables, then the two sign-in roles.
+(cd "$backend" && MIGRATION_DATABASE_URL="$database" npx tsx -e "import('./tests/global-setup.ts').then((m) => m.default())")
+
+set -m
+stop() {
+  kill -- -"${api_pid:-0}" -"${web_pid:-0}" 2>/dev/null || true
+}
+trap stop EXIT
+
+(cd "$backend" && exec env \
+  DATABASE_URL="postgres://velani_app:velani_app@localhost:5432/velani_e2e" \
+  AUTH_DATABASE_URL="postgres://velani_auth:velani_auth@localhost:5432/velani_e2e" \
+  AUTH_SECRET="$shared" WEB_PROXY_SECRET="$shared" \
+  RESEND_API_KEY="none" SIGN_IN_EMAIL_FROM="VELANI <local@example.test>" \
+  CAPTURE_FILE="$work/mail.json" NODE_OPTIONS="--require $here/emailStandIn.cjs" \
+  npx next start -p "$api_port") > "$work/api.log" 2>&1 &
+api_pid=$!
+(cd "$web" && exec env API_ORIGIN="http://localhost:$api_port" WEB_PROXY_SECRET="$shared" \
+  npx next start -p "$web_port") > "$work/web.log" 2>&1 &
+web_pid=$!
+
+for _ in $(seq 1 60); do
+  if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$web_port/api/v1/me")" = "401" ]; then ready=1; break; fi
+  sleep 1
+done
+if [ -z "${ready:-}" ]; then
+  echo "The two servers did not start. Their logs:"; tail -20 "$work/api.log" "$work/web.log"; exit 1
+fi
+
+CAPTURE_FILE="$work/mail.json" node "$here/walk.mjs" "http://localhost:$web_port" "${1:-}" || {
+  echo "The server's log:"; tail -20 "$work/api.log"; exit 1
+}

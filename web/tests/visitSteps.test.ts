@@ -1,0 +1,344 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import type { Membership } from "@/core/account";
+import { PriceDraft } from "@/core/priceDraft";
+import type { BookedService, DayVisit, DocumentKind, Surcharge, VisitContact, VisitDetail, VisitStatus } from "@/core/salon";
+import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
+import { isOvertaken, troubleNotice, undoReasons } from "@/core/stepWords";
+import { VisitModel } from "@/core/visitModel";
+import { setLanguage } from "@/core/words";
+import * as fx from "./fixtures";
+
+/** A visit moved step by step, against a salon that follows the server's rules. */
+
+const ana: VisitContact = { id: "k-1", name: "Ana Rivera", phone: "+17875550123", isPrimary: true, mayPickUp: true };
+const luis: VisitContact = { id: "k-2", name: "Luis Rivera", isPrimary: false, mayPickUp: true };
+const groom: BookedService = { id: "s-1", name: { en: "Full groom", es: "Grooming completo" }, fromCents: 4500, toCents: 6000 };
+const nails: BookedService = { id: "s-2", name: { en: "Nail trim", es: "Corte de uñas" }, fromCents: 1000, toCents: 1000 };
+const matting: Surcharge = { id: "x-1", name: { en: "Matting", es: "Nudos" }, amountCents: 1500 };
+const shedding: Surcharge = { id: "x-2", name: { en: "De-shedding", es: "Deslanado" }, amountCents: 1000 };
+
+function detail(
+  status: VisitStatus,
+  some: { accepted?: boolean; missing?: DocumentKind[]; contacts?: VisitContact[] } = {},
+): VisitDetail {
+  const accepted = some.accepted ?? false;
+  return {
+    visit: fx.visit("a-1", status, { isPriceAccepted: accepted, steps: stepsFrom(status) }),
+    contacts: some.contacts ?? [ana, luis],
+    events: [],
+    acceptedTotalCents: accepted ? 5500 : undefined,
+    missingAgreements: [],
+    missingDocuments: some.missing ?? [],
+    services: [groom, nails],
+  };
+}
+
+function setup(start: VisitDetail, membership: Membership = fx.salon) {
+  const salon = new ScriptedSalon({ locations: [fx.sanJuan], visits: [start], surcharges: [matting, shedding] });
+  const { session } = fx.session(new ScriptedAccount(fx.person({ salons: [membership] })), salon);
+  const clock = new fx.TestClock(fx.morning);
+  const seen: DayVisit[] = [];
+  const model = new VisitModel(session, membership, "a-1", {
+    detail: start,
+    now: clock.read,
+    onChange: (visit) => seen.push(visit),
+  });
+  return { model, salon, clock, seen, session };
+}
+
+beforeEach(() => setLanguage("en"));
+
+describe("Steps of a visit", () => {
+  test("A visit goes from arriving to ready, and each step shows only after the salon confirms it", async () => {
+    const s = setup(detail("scheduled"));
+    expect(s.model.mainStep).toBe("checkIn");
+    expect(await s.model.checkIn()).toBe("saved");
+    expect(s.model.visit?.status).toBe("checked_in");
+    expect(s.model.visit?.statusSince).toEqual(fx.morning);
+    expect(s.model.mainStep).toBe("confirmPrice");
+
+    const draft = new PriceDraft(s.model.detail!);
+    draft.surcharges = [matting, shedding];
+    draft.raise("s-1");
+    draft.toggle(matting);
+    expect(await s.model.accept(draft.accepted("es"))).toBe("saved");
+    expect(s.model.visit?.isPriceAccepted).toBe(true);
+    expect(s.model.detail?.acceptedTotalCents).toBe(7500);
+    expect(s.model.mainStep).toBe("start");
+
+    expect(await s.model.start()).toBe("saved");
+    expect(s.model.visit?.status).toBe("in_progress");
+    expect(s.model.mainStep).toBe("markReady");
+
+    expect(await s.model.markReady("complete")).toBe("saved");
+    expect(s.model.visit?.status).toBe("ready");
+    expect(s.model.mainStep).toBeUndefined();
+    expect(s.model.trouble).toBeUndefined();
+    expect(s.model.saves).toBe(4);
+
+    // Today heard about every move, in order. The price reaches it twice: when it is saved, then with the balance.
+    expect(s.seen.map((visit) => visit.status)).toEqual(["checked_in", "checked_in", "checked_in", "in_progress", "ready"]);
+    expect(s.seen.map((visit) => visit.dueCents)).toEqual([0, 0, 7500, 7500, 7500]);
+    expect(s.salon.received).toHaveLength(4);
+  });
+
+  test("With no connection nothing changes on screen, and the step can be sent again", async () => {
+    const s = setup(detail("scheduled"));
+    s.salon.fail("apply", { kind: "offline" });
+    expect(await s.model.checkIn()).toBe("notSaved");
+    expect(s.model.visit?.status).toBe("scheduled");
+    expect(s.model.trouble).toEqual({ work: "checkingIn", failure: { kind: "offline" } });
+    expect(isOvertaken(s.model.trouble!)).toBe(false);
+    expect(s.model.mainStep).toBe("checkIn");
+    expect(s.seen).toEqual([]);
+    expect(s.salon.received).toEqual([]);
+
+    s.salon.succeed("apply");
+    expect(await s.model.checkIn()).toBe("saved");
+    expect(s.model.visit?.status).toBe("checked_in");
+    expect(s.model.trouble).toBeUndefined();
+  });
+
+  test("A step whose answer is lost is sent again as the same try, so the salon applies it once", async () => {
+    const s = setup(detail("scheduled"));
+    s.salon.loseAnswers(1);
+    expect(await s.model.checkIn()).toBe("notSaved");
+    // The salon has it. The browser does not know, so the screen still shows the visit as arriving.
+    expect(s.model.visit?.status).toBe("scheduled");
+    expect(s.model.trouble?.failure).toEqual({ kind: "noAnswer" });
+
+    s.clock.now = fx.after(1.5);
+    expect(await s.model.checkIn()).toBe("saved");
+    expect(s.model.visit?.status).toBe("checked_in");
+    expect(s.salon.received).toHaveLength(2);
+    expect(s.salon.received[0]?.attempt).toEqual(s.salon.received[1]?.attempt);
+    // The check-in keeps the time of the first press, not of the second.
+    expect(s.model.visit?.statusSince).toEqual(fx.morning);
+    expect(s.model.detail?.events).toHaveLength(1);
+  });
+
+  test("A step that was saved without an answer stops being called unsaved once the visit is read again", async () => {
+    const s = setup(detail("scheduled"));
+    s.salon.loseAnswers(1);
+    expect(await s.model.checkIn()).toBe("notSaved");
+    expect(s.model.trouble).toBeDefined();
+    await s.model.load();
+    expect(s.model.visit?.status).toBe("checked_in");
+    expect(s.model.trouble).toBeUndefined();
+  });
+
+  test("A different step after a failure is a new try", async () => {
+    const s = setup(detail("in_progress", { accepted: true }));
+    s.salon.fail("apply", { kind: "offline" });
+    expect(await s.model.markReady("complete")).toBe("notSaved");
+    s.salon.succeed("apply");
+    s.salon.loseAnswers(1);
+    expect(await s.model.markReady("partial", "Se puso nerviosa")).toBe("notSaved");
+    expect(await s.model.markReady("partial", "Se puso nerviosa")).toBe("saved");
+    expect(s.salon.received).toHaveLength(2);
+    expect(s.salon.received[0]?.attempt).toEqual(s.salon.received[1]?.attempt);
+    expect(s.salon.received[0]?.what).toEqual({ change: { kind: "markReady", outcome: "partial", reason: "Se puso nerviosa" } });
+  });
+
+  test("A second press while the first is on its way sends nothing", async () => {
+    const s = setup(detail("scheduled"));
+    const outcomes = await Promise.all([s.model.checkIn(), s.model.checkIn()]);
+    expect(outcomes).toContain("saved");
+    expect(s.salon.received).toHaveLength(1);
+    expect(s.model.visit?.status).toBe("checked_in");
+  });
+
+  test("A step someone else already took is not sent twice: the screen shows where the visit stands", async () => {
+    const s = setup(detail("scheduled"));
+    // Another device checked the pet in and started.
+    s.salon.setVisit(detail("in_progress", { accepted: true }));
+    expect(await s.model.checkIn()).toBe("overtaken");
+    expect(s.model.visit?.status).toBe("in_progress");
+    expect(isOvertaken(s.model.trouble!)).toBe(true);
+    expect(s.model.mainStep).toBe("markReady");
+  });
+
+  test("A visit that is gone says so", async () => {
+    const s = setup(detail("scheduled"));
+    s.salon.fail("apply", { kind: "notFound" });
+    expect(await s.model.checkIn()).toBe("overtaken");
+    expect(s.model.trouble?.failure).toEqual({ kind: "notFound" });
+  });
+
+  test("A session that ended signs the person out instead of reporting a failed step", async () => {
+    const s = setup(detail("scheduled"));
+    s.salon.fail("apply", { kind: "signedOut" });
+    expect(await s.model.checkIn()).toBe("notSaved");
+    expect(s.model.trouble).toBeUndefined();
+    expect(s.session.phase).toEqual({ kind: "signedOut" });
+  });
+
+  test("Grooming cannot start while something required is missing, except by an owner who says why", async () => {
+    const blocked = detail("checked_in", { accepted: true, missing: ["vaccination_record"] });
+    expect(setup(blocked, fx.frontDesk).model.mainStep).toBeUndefined();
+    expect(setup(blocked, fx.groomer).model.mainStep).toBeUndefined();
+
+    const s = setup(blocked);
+    expect(s.model.mainStep).toBe("startAnyway");
+    expect(await s.model.start("La dueña trae el certificado mañana")).toBe("saved");
+    expect(s.salon.received.at(-1)?.what).toEqual({
+      change: { kind: "start", exceptionReason: "La dueña trae el certificado mañana" },
+    });
+  });
+
+  test("The app offers only the steps the server lists", () => {
+    const arriving = detail("scheduled");
+    arriving.visit.steps = [];
+    expect(setup(arriving).model.mainStep).toBeUndefined();
+
+    const grooming = detail("in_progress", { accepted: true });
+    grooming.visit.steps = ["mark_ready"];
+    const model = setup(grooming).model;
+    expect(model.mainStep).toBe("markReady");
+    expect(model.canChangePrice).toBe(false);
+  });
+
+  test("Owners and front desk can undo a check-in, a groomer cannot", async () => {
+    const checkedIn = detail("checked_in");
+    expect(setup(checkedIn).model.canUndoCheckIn).toBe(true);
+    expect(setup(checkedIn, fx.frontDesk).model.canUndoCheckIn).toBe(true);
+    expect(setup(checkedIn, fx.groomer).model.canUndoCheckIn).toBe(false);
+    expect(setup(detail("in_progress", { accepted: true })).model.canUndoCheckIn).toBe(false);
+
+    const s = setup(checkedIn);
+    const reason = undoReasons()[0]!;
+    expect(await s.model.undoCheckIn(reason)).toBe("saved");
+    expect(s.model.visit?.status).toBe("scheduled");
+    expect(s.model.detail?.events.at(-1)?.correctionReason).toBe("Wrong pet");
+    expect(s.model.mainStep).toBe("checkIn");
+  });
+
+  test("The price can be agreed again while the pet is in the salon", async () => {
+    const s = setup(detail("in_progress", { accepted: true }));
+    expect(s.model.canChangePrice).toBe(true);
+    const draft = new PriceDraft(s.model.detail!);
+    draft.surcharges = [matting];
+    draft.toggle(matting);
+    expect(await s.model.accept(draft.accepted("en"))).toBe("saved");
+    expect(s.model.detail?.acceptedTotalCents).toBe(7000);
+    expect(s.model.visit?.status).toBe("in_progress");
+  });
+
+  test("A price that was not saved leaves the visit without an accepted price", async () => {
+    const s = setup(detail("checked_in"));
+    s.salon.fail("accept", { kind: "offline" });
+    expect(await s.model.accept(new PriceDraft(s.model.detail!).accepted("es"))).toBe("notSaved");
+    expect(s.model.visit?.isPriceAccepted).toBe(false);
+    expect(s.model.detail?.acceptedTotalCents).toBeUndefined();
+    expect(s.model.trouble?.work).toBe("savingPrice");
+    expect(s.model.mainStep).toBe("confirmPrice");
+  });
+
+  test("The extra charges are read once, and a failure leaves the price usable without them", async () => {
+    const s = setup(detail("checked_in"));
+    s.salon.fail("surcharges", { kind: "offline" });
+    await s.model.loadSurcharges();
+    expect(s.model.surcharges).toBeUndefined();
+    expect(s.model.surchargesFailure).toEqual({ kind: "offline" });
+
+    s.salon.succeed("surcharges");
+    await s.model.loadSurcharges();
+    expect(s.model.surcharges).toEqual([matting, shedding]);
+    expect(s.model.surchargesFailure).toBeUndefined();
+
+    await s.model.loadSurcharges();
+    expect(s.salon.calls.filter((call) => call === "surcharges")).toHaveLength(2);
+  });
+
+  test("The price starts at what was booked and moves only inside the quoted range", () => {
+    const draft = new PriceDraft(detail("checked_in"));
+    expect(draft.totalCents).toBe(5500);
+    expect(draft.services.map(PriceDraft.isRange)).toEqual([true, false]);
+    expect(draft.canLower("s-1")).toBe(false);
+    expect(draft.canRaise("s-2")).toBe(false);
+
+    draft.lower("s-1");
+    expect(draft.totalCents).toBe(5500);
+    for (let press = 0; press < 5; press += 1) draft.raise("s-1");
+    expect(draft.services[0]?.cents).toBe(6000);
+    expect(draft.canRaise("s-1")).toBe(false);
+    draft.raise("s-2");
+    expect(draft.services[1]?.cents).toBe(1000);
+    draft.lower("s-1");
+    expect(draft.totalCents).toBe(6500);
+  });
+
+  test("A range that does not divide by five dollars still reaches both of its ends", () => {
+    const odd = detail("checked_in");
+    odd.services = [{ id: "s-9", name: { en: "Bath", es: "Baño" }, fromCents: 4200, toCents: 5800 }];
+    const draft = new PriceDraft(odd);
+    const seen = [draft.totalCents];
+    while (draft.canRaise("s-9")) {
+      draft.raise("s-9");
+      seen.push(draft.totalCents);
+    }
+    expect(seen).toEqual([4200, 4700, 5200, 5700, 5800]);
+    while (draft.canLower("s-9")) draft.lower("s-9");
+    expect(draft.totalCents).toBe(4200);
+  });
+
+  test("Extras cost what the price list says and go to the server after the services", () => {
+    const draft = new PriceDraft(detail("checked_in"));
+    draft.surcharges = [matting, shedding];
+    draft.toggle(shedding);
+    draft.toggle(matting);
+    expect(draft.totalCents).toBe(8000);
+    draft.toggle(shedding);
+    expect(draft.includes(shedding)).toBe(false);
+    expect(draft.totalCents).toBe(7000);
+
+    draft.acceptedBy = draft.people[1]!;
+    draft.method = "phone";
+    expect(draft.accepted("es")).toEqual({
+      lines: [
+        { kind: "service", id: "s-1", cents: 4500 },
+        { kind: "service", id: "s-2", cents: 1000 },
+        { kind: "surcharge", id: "x-1", cents: 1500, reason: "Nudos" },
+      ],
+      contactId: "k-2",
+      acceptedBy: "Luis Rivera",
+      method: "phone",
+    });
+  });
+
+  test("The main contact is the one who accepts unless staff pick someone else, and a household with no contact uses the client's name", () => {
+    expect(new PriceDraft(detail("checked_in", { contacts: [luis, ana] })).acceptedBy.name).toBe("Ana Rivera");
+    expect(new PriceDraft(detail("checked_in", { contacts: [luis] })).acceptedBy.contactId).toBe("k-2");
+    const alone = new PriceDraft(detail("checked_in", { contacts: [] }));
+    expect(alone.people).toEqual([{ name: "Ana Rivera" }]);
+    expect(alone.accepted("en").contactId).toBeUndefined();
+  });
+
+  test("A failed step says what did not happen and why", () => {
+    const zone = fx.sanJuan.timeZone;
+    const offline = troubleNotice({ work: "checkingIn", failure: { kind: "offline" } }, zone);
+    expect(offline.head).toBe("Not checked in.");
+    expect(offline.detail).toBe("This device has no connection.");
+
+    const refused = troubleNotice({ work: "starting", failure: { kind: "refused", reason: "documentMissing" } }, zone);
+    expect(refused.head).toBe("Not started.");
+    expect(refused.detail).toBe("A required document is missing.");
+
+    const moved = {
+      work: "checkingIn" as const,
+      failure: { kind: "moved" as const, conflict: { status: "checked_in" as const, byName: "Kiara Vega", at: fx.after(12) } },
+    };
+    expect(isOvertaken(moved)).toBe(true);
+    expect(troubleNotice(moved, zone).head).toBe("Already changed.");
+    expect(troubleNotice(moved, zone).detail).toBe("Kiara Vega changed this visit at 9:12 AM. This screen shows where it stands now.");
+
+    const unnamed = troubleNotice({ work: "checkingIn", failure: { kind: "moved", conflict: { status: "checked_in" } } }, zone);
+    expect(unnamed.detail.startsWith("Someone else changed this visit first.")).toBe(true);
+
+    setLanguage("es");
+    expect(troubleNotice(moved, zone).detail).toBe("A las 9:12 a. m., Kiara Vega cambió esta visita. Esta pantalla muestra cómo está ahora.");
+    expect(troubleNotice({ work: "markingReady", failure: { kind: "noAnswer" } }, zone).detail).toBe(
+      "El servidor no respondió. Intentar de nuevo no lo guarda dos veces.",
+    );
+  });
+});

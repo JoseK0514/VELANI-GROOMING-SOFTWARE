@@ -1,0 +1,219 @@
+import type { Invitation, Membership, Person, Roles } from "@/core/account";
+import type {
+  BookedService,
+  DayVisit,
+  PetAlert,
+  SalonDay,
+  SalonLocation,
+  StaffMember,
+  Surcharge,
+  TwoNames,
+  VisitDetail,
+  VisitStatus,
+} from "@/core/salon";
+import { stepsFrom } from "@/core/scripted";
+
+/** A made-up day at a made-up salon, for the scenes. Nobody here is real. It is the iPhone app's sample day. */
+
+const zoneOffsetHours = 4; // Puerto Rico is four hours behind UTC all year.
+
+/** A time today on the salon's clock. */
+export function at(hour: number, minute = 0, daysAgo = 0): Date {
+  const here = new Date(Date.now() - zoneOffsetHours * 3_600_000);
+  return new Date(Date.UTC(here.getUTCFullYear(), here.getUTCMonth(), here.getUTCDate() - daysAgo, hour + zoneOffsetHours, minute));
+}
+
+/** The time the scenes pretend it is. */
+export const now = (): Date => at(10, 50);
+
+export const location: SalonLocation = { id: "scene-location", name: "Salón Patitas", timeZone: "America/Puerto_Rico" };
+export const secondLocation: SalonLocation = { id: "scene-location-2", name: "Patitas Bayamón", timeZone: "America/Puerto_Rico" };
+
+export const kiara: StaffMember = { id: "scene-kiara", name: "Kiara Vega", isGroomer: true };
+export const sonia: StaffMember = { id: "scene-sonia", name: "Sonia Rosario", isGroomer: true };
+export const andres: StaffMember = { id: "scene-andres", name: "Andrés Colón", isGroomer: false };
+export const staff = [kiara, sonia, andres];
+
+const roles = (some: Partial<Roles>): Roles => ({ owner: false, frontDesk: false, groomer: false, ...some });
+export const owner: Membership = { businessId: "scene-salon", businessName: "Salón Patitas", memberId: sonia.id, roles: roles({ owner: true, groomer: true }) };
+export const groomer: Membership = { ...owner, memberId: kiara.id, roles: roles({ groomer: true }) };
+const otherSalon: Membership = { businessId: "scene-salon-2", businessName: "Peluquería Canina Luna", memberId: "scene-other", roles: roles({ groomer: true }) };
+
+export const invitation: Invitation = {
+  businessId: "scene-salon",
+  businessName: "Salón Patitas",
+  roles: roles({ groomer: true }),
+  inviterName: "Sonia Rosario",
+  inviterEmail: "sonia@patitas.example",
+  invitedAt: at(9, 0, 1),
+};
+
+export function person(some: Partial<Person> = {}): Person {
+  return { id: "scene-person", email: "kiara@patitas.example", name: "Kiara Vega", language: "es", version: 1, salons: [], invitations: [], ...some };
+}
+export const twoSalons = [groomer, otherSalon];
+
+const fullGroom: TwoNames = { en: "Full groom", es: "Corte completo" };
+const bath: TwoNames = { en: "Bath and brush", es: "Baño y cepillado" };
+const nails: TwoNames = { en: "Nail trim", es: "Corte de uñas" };
+
+interface Some {
+  window?: number;
+  groomer?: StaffMember | null;
+  services?: TwoNames[];
+  confirmed?: boolean;
+  priceAccepted?: boolean;
+  dueCents?: number;
+  since?: Date;
+  alerts?: PetAlert[];
+}
+
+function visit(pet: string, client: string, status: VisitStatus, from: Date, some: Some = {}): DayVisit {
+  const minutes = (count: number) => new Date(from.getTime() + count * 60_000);
+  const who = some.groomer === null ? undefined : (some.groomer ?? kiara);
+  return {
+    id: `scene-${pet.toLowerCase()}`,
+    status,
+    statusSince: some.since ?? minutes(12),
+    dropOffFrom: from,
+    dropOffTo: minutes(some.window ?? 30),
+    expectedPickupAt: minutes(240),
+    petName: pet,
+    alerts: some.alerts ?? [],
+    customerName: client,
+    groomer: who ? { id: who.id, name: who.name } : undefined,
+    services: some.services ?? [fullGroom],
+    quotedFromCents: 4500,
+    quotedToCents: 6000,
+    isConfirmed: some.confirmed ?? true,
+    isPriceAccepted: some.priceAccepted ?? (status !== "scheduled" && status !== "checked_in"),
+    dueCents: some.dueCents ?? 0,
+    steps: stepsFrom(status),
+  };
+}
+
+export const max = visit("Max", "María Santiago", "checked_in", at(9), {
+  since: at(9, 12),
+  alerts: [{ code: "bites", detail: "Muerde al cortar las uñas", detailLanguage: "es", translation: "Bites during nail trims" }, { code: "senior" }],
+});
+export const coco = visit("Coco", "Ana Rivera", "scheduled", at(10), { confirmed: false });
+const nala = visit("Nala", "Luis Ortiz", "scheduled", at(10, 30), { window: 0, groomer: sonia, services: [bath, nails] });
+const rocky = visit("Rocky", "Carmen Díaz", "scheduled", at(11), { confirmed: false });
+export const luna = visit("Luna", "Javier Rivera", "checked_in", at(8, 30), { groomer: sonia, priceAccepted: true, dueCents: 4800 });
+export const toby = visit("Toby", "Elena Cruz", "in_progress", at(8), { dueCents: 5500, since: at(8, 35) });
+export const bella = visit("Bella", "Pedro Morales", "ready", at(8), { groomer: sonia, dueCents: 5500, since: at(10, 42) });
+const simba = visit("Simba", "Rosa Vélez", "completed", at(8), { services: [bath], since: at(10, 5) });
+const kira = visit("Kira", "Ángel Torres", "no_show", at(8, 30), { groomer: sonia });
+
+/** What owners and front desk see on a normal morning. */
+export const busyDay: SalonDay = {
+  serviceDate: "",
+  visits: [toby, bella, simba, luna, kira, max, coco, nala, rocky],
+  occupancy: { holdingPlaces: 8, occupiedPlaces: 4 },
+  attention: [
+    { kind: "notConfirmed", visitId: coco.id },
+    { kind: "notConfirmed", visitId: rocky.id },
+    { kind: "messageNotSent", visitId: bella.id },
+  ],
+};
+
+/** What a groomer sees: their own pets. */
+export const ownDay: SalonDay = { serviceDate: "", visits: [toby, simba, max, coco, rocky], occupancy: { holdingPlaces: 8, occupiedPlaces: 4 }, attention: [] };
+
+/** Every place taken, one pet with no groomer, one cancelled. */
+export const fullDay: SalonDay = {
+  serviceDate: "",
+  visits: [
+    toby,
+    bella,
+    luna,
+    max,
+    visit("Milo", "Sara Nieves", "scheduled", at(11, 30), { groomer: null, services: [bath] }),
+    visit("Chispa", "Iván Meléndez", "cancelled", at(12), { groomer: sonia }),
+  ],
+  occupancy: { holdingPlaces: 4, occupiedPlaces: 4 },
+  attention: [{ kind: "stillHereAfterClosing", visitId: bella.id }],
+};
+
+export const emptyDay: SalonDay = { serviceDate: "", visits: [], occupancy: { holdingPlaces: 8, occupiedPlaces: 0 }, attention: [] };
+
+const groomService: BookedService = { id: "scene-service-1", name: fullGroom, fromCents: 4500, toCents: 6000 };
+
+export const surcharges: Surcharge[] = [
+  { id: "scene-extra-1", name: { en: "Matting", es: "Nudos" }, amountCents: 1500 },
+  { id: "scene-extra-2", name: { en: "De-shedding", es: "Deslanado" }, amountCents: 1000 },
+];
+
+export const maxInFull: VisitDetail = {
+  visit: max,
+  contacts: [
+    { id: "scene-contact-1", name: "María Santiago", phone: "(787) 555-0142", isPrimary: true, mayPickUp: true },
+    { id: "scene-contact-2", name: "Carlos Santiago", phone: "(787) 555-0177", isPrimary: false, mayPickUp: true },
+  ],
+  events: [
+    { id: "scene-event-1", status: "scheduled", at: at(14, 15, 4), actorId: andres.id },
+    { id: "scene-event-2", status: "checked_in", from: "scheduled", at: at(9, 12), actorId: kiara.id },
+  ],
+  missingAgreements: [],
+  missingDocuments: ["vaccination_record"],
+  services: [groomService],
+};
+
+/** Max with the price accepted and the vaccination record still missing: only an owner can start. */
+export const maxAccepted: VisitDetail = { ...maxInFull, visit: { ...max, isPriceAccepted: true, dueCents: 6000 }, acceptedTotalCents: 6000 };
+
+export const cocoInFull: VisitDetail = {
+  visit: coco,
+  contacts: [{ id: "scene-contact-4", name: "Ana Rivera", phone: "(787) 555-0163", isPrimary: true, mayPickUp: true }],
+  events: [{ id: "scene-event-7", status: "scheduled", at: at(11, 20, 3), actorId: andres.id }],
+  missingAgreements: [],
+  missingDocuments: [],
+  services: [groomService],
+};
+
+export const lunaInFull: VisitDetail = {
+  visit: luna,
+  contacts: [
+    { id: "scene-contact-5", name: "Javier Rivera", phone: "(787) 555-0129", isPrimary: true, mayPickUp: true },
+    { id: "scene-contact-6", name: "Marta Rivera", phone: "(787) 555-0151", isPrimary: false, mayPickUp: true },
+  ],
+  events: [
+    { id: "scene-event-8", status: "scheduled", at: at(9, 5, 8), actorId: andres.id },
+    { id: "scene-event-9", status: "checked_in", from: "scheduled", at: at(8, 42), actorId: andres.id },
+  ],
+  acceptedTotalCents: 4800,
+  missingAgreements: [],
+  missingDocuments: [],
+  services: [groomService],
+};
+
+export const tobyInFull: VisitDetail = {
+  visit: toby,
+  contacts: [{ id: "scene-contact-7", name: "Elena Cruz", phone: "(787) 555-0184", isPrimary: true, mayPickUp: true }],
+  events: [
+    { id: "scene-event-10", status: "scheduled", at: at(15, 30, 5), actorId: andres.id },
+    { id: "scene-event-11", status: "checked_in", from: "scheduled", at: at(8, 6), actorId: andres.id },
+    { id: "scene-event-12", status: "in_progress", from: "checked_in", at: at(8, 35), actorId: kiara.id },
+  ],
+  acceptedTotalCents: 5500,
+  missingAgreements: [],
+  missingDocuments: [],
+  services: [groomService],
+};
+
+export const bellaInFull: VisitDetail = {
+  visit: bella,
+  contacts: [{ id: "scene-contact-3", name: "Pedro Morales", phone: "(787) 555-0118", isPrimary: true, mayPickUp: true }],
+  events: [
+    { id: "scene-event-3", status: "scheduled", at: at(16, 40, 6), actorId: andres.id },
+    { id: "scene-event-4", status: "checked_in", from: "scheduled", at: at(8, 4), actorId: andres.id },
+    { id: "scene-event-5", status: "in_progress", from: "checked_in", at: at(8, 20), actorId: sonia.id },
+    { id: "scene-event-6", status: "ready", from: "in_progress", at: at(10, 42), actorId: sonia.id },
+  ],
+  acceptedTotalCents: 5500,
+  missingAgreements: [],
+  missingDocuments: [],
+  services: [groomService],
+};
+
+export const everyVisit = [maxInFull, cocoInFull, lunaInFull, tobyInFull, bellaInFull];

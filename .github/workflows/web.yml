@@ -1,0 +1,85 @@
+name: Web app
+
+on:
+  push:
+    paths:
+      - "web/**"
+      - "backend/**"
+      - "contract/**"
+      - "ios/VelaniGroom/Resources/Localizable.xcstrings"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "backend/**"
+      - "contract/**"
+      - "ios/VelaniGroom/Resources/Localizable.xcstrings"
+      - ".github/workflows/web.yml"
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # The types the web uses for the server must match the contract.
+      - run: npm run contract:check
+      # Every phrase on the web has Spanish, taken from the iPhone app's catalog.
+      - run: npm run words:check
+      - run: npm test
+      - run: npm run build
+
+  end-to-end:
+    # The web app against the real server and a real database, in a browser:
+    # sign in, create a salon, book a pet, take the visit to ready, sign out.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway credentials for the database that exists only inside this job.
+      MIGRATION_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      DATABASE_URL: postgres://velani_app:velani_app@localhost:5432/velani_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            web/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: backend
+      - run: npm ci && npm run build
+        working-directory: web
+      - name: Install the browser
+        working-directory: web
+        run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: npm run end-to-end
+        working-directory: web

@@ -1,0 +1,6 @@
+{
+  "Try again in %lld minutes.": {
+    "one": "Try again in %lld minute.",
+    "other": "Try again in %lld minutes."
+  }
+}

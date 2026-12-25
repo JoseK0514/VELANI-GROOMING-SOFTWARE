@@ -1,0 +1,36 @@
+{
+  "name": "velani-grooming-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "contract": "npx --yes -p typescript@5.9.3 -p openapi-typescript@7.13.0 openapi-typescript ../contract/openapi.yaml -o src/api/schema.d.ts",
+    "contract:check": "npx --yes -p typescript@5.9.3 -p openapi-typescript@7.13.0 openapi-typescript ../contract/openapi.yaml -o .contract-check.d.ts && cmp .contract-check.d.ts src/api/schema.d.ts && rm .contract-check.d.ts",
+    "words": "node scripts/words.mjs",
+    "words:check": "node scripts/words.mjs --check",
+    "end-to-end": "bash scripts/end-to-end/run.sh"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
