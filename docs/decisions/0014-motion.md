@@ -62,8 +62,8 @@ in the color of the text, any more in the quieter color, all of it starting wher
 words of the page start. An error or a warning that has a mark reads the same way: only
 its mark is red or amber. A short note under a field has no mark, so its words keep the
 color.
-Payments, clients, setup and booking keep their own confirmation, and draw this
-check in it.
+Payments, clients, setup and booking choose where it stands and what it says, and all
+draw it with this shared line.
 
 **The combed line and the row** are on Today. `TodayModel` keeps the day it last
 read (`day`) and the day the list shows (`shown`). The two part while something

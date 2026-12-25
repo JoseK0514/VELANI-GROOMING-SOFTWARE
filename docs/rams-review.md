@@ -1,8 +1,8 @@
 # What to review with Rams
 
-This lists every piece of interface built so far, in the order worth
-reviewing. No Rams review has run on any of it: the account connected to the
-session that wrote it had no credits left.
+This lists every file of interface code, in the order worth reviewing. No Rams
+review has run on any of it: the account connected to the session that wrote it
+had no credits left.
 
 ## Rules
 
@@ -12,137 +12,125 @@ They come from the owner and from `CLAUDE.md`.
   `contract/`, credentials, configuration or customer information.
 - Use `quick_review`, with `via` set to `rules` where the tool accepts it.
   A scored `review_files` run or a whole-repository review needs the owner's
-  approval first.
+  approval first. Do not buy credits or start a trial or subscription.
+- Review one group at a time, in this order. If the credits run out, stop and
+  write down which groups were not reviewed.
 - Read each finding before acting on it. Do not apply a generated patch
   without reading it, and do not weaken accessibility to make a finding go
   away.
-- After a fix, run `verify_fixes` and look at the screen itself. A Rams result
-  is one input.
-- If a check does not run, say so.
+- If a check does not run, say so. Never write that Rams passed when it did
+  not run.
 
-## 1. The design system
+## 1. Shared parts
 
-Eight files. Every screen is built from these, so a problem here repeats on
-every screen.
+Every screen is built from these, so a problem here repeats on every screen.
 
-- `ios/VelaniGroom/Design/Palette.swift`: colors, each with a light and a dark value
-- `ios/VelaniGroom/Design/Metrics.swift`: spacing and sizes
-- `ios/VelaniGroom/Design/PrimaryButtonStyle.swift`: the orange button and its unavailable state
-- `ios/VelaniGroom/Design/StatusNote.swift`: the line that reports an error, a warning or a success
-- `ios/VelaniGroom/Design/PawProgress.swift`: the paw shown while the app waits for the server
-- `ios/VelaniGroom/Design/Wordmark.swift`: the VELANI mark
-- `ios/VelaniGroom/Design/FactRow.swift`: a label with its value
-- `ios/VelaniGroom/Design/FormParts.swift`: a choice in a list, an amount with minus and plus, the foot of a screen with its one button, and the layout of a sheet
+iPhone, in `ios/VelaniGroom/Design`: `Palette.swift`, `Metrics.swift`,
+`PrimaryButtonStyle.swift`, `StatusNote.swift`, `PawProgress.swift`,
+`Wordmark.swift`, `FactRow.swift`, `FormParts.swift`, `InfoButton.swift`.
+In `ios/VelaniGroom/Motion`: `Motion.swift`, `MotionViews.swift`.
 
-## 2. Sign-in and the way into a salon
+Web: `web/src/app/globals.css`, `web/src/app/info.css`,
+`web/src/app/motion.css`, `web/src/ui/parts.tsx`, `web/src/ui/info.tsx`,
+`web/src/ui/motion.tsx`, `web/src/ui/icons.tsx`.
 
-Seven files. These are the first real screens.
+## 2. Pickup and payment
 
-- `ios/VelaniGroom/Entry/EntryPage.swift`: the layout, field, link and card these screens share
-- `ios/VelaniGroom/SignIn/SignInView.swift`: email, then the eight-digit code
-- `ios/VelaniGroom/Salon/InvitationView.swift`: accept or decline an invitation
-- `ios/VelaniGroom/Salon/NoSalonView.swift`: a person no salon has invited
-- `ios/VelaniGroom/Salon/CreateSalonView.swift`: create a salon
-- `ios/VelaniGroom/Salon/SalonPickerView.swift`: choose between several salons
-- `ios/VelaniGroom/Shell/SessionView.swift`: launch, and no connection at launch
+iPhone, in `ios/VelaniGroom/Payments`: `MoneySheet.swift`, `PaymentForm.swift`,
+`PaymentParts.swift`, `VisitMoneyView.swift`.
 
-## 3. Today and the tabs
+Web: `web/src/ui/payments.tsx`, `web/src/app/payments.css`.
 
-Seven files. Today is the first screen of the salon itself.
+## 3. Today and the visit
 
-- `ios/VelaniGroom/Shell/MainTabs.swift`: the four tabs
-- `ios/VelaniGroom/Shell/MoreView.swift`: the account, switching salon and signing out
-- `ios/VelaniGroom/Today/TodayView.swift`: the day, what needs attention, and the states with no list
-- `ios/VelaniGroom/Today/DayParts.swift`: the row for one pet, group titles and the card of rows
-- `ios/VelaniGroom/Today/VisitView.swift`: one visit and its next step
-- `ios/VelaniGroom/Today/VisitSheets.swift`: the sheets for the price, the outcome, an undone check-in and an owner's start with something missing
-- `ios/VelaniGroom/Today/DayWords.swift`: the wording of statuses, times and money (no layout)
+iPhone: `Shell/MainTabs.swift`, `Today/TodayView.swift`, `Today/DayParts.swift`,
+`Today/VisitView.swift`, `Today/VisitSheets.swift`, all in `ios/VelaniGroom`.
 
-## 4. Debug only
+Web, in `web/src/ui`: `app.tsx`, `shell.tsx`, `rooms.tsx`, `today.tsx`,
+`visit.tsx`.
 
-Four files that never reach a customer. Review them last, or skip them.
+## 4. Sign-in and the way into a salon
 
-- `ios/VelaniGroom/Gallery/DesignGallery.swift`
-- `ios/VelaniGroom/Gallery/DebugScene.swift`
-- `ios/VelaniGroom/Gallery/SampleDay.swift`
-- `ios/VelaniGroom/App/VelaniGroomApp.swift`
+iPhone, in `ios/VelaniGroom`: `Entry/EntryPage.swift`,
+`SignIn/SignInView.swift`, `Salon/InvitationView.swift`,
+`Salon/NoSalonView.swift`, `Salon/CreateSalonView.swift`,
+`Salon/SalonPickerView.swift`, `Shell/SessionView.swift`.
 
-## 5. The prototype
+Web, in `web/src/ui`: `entry.tsx`, `loader.tsx`, `loadFailed.tsx`.
 
-- `design/prototype/index.html`
+## 5. Calendar and booking
 
-One HTML file with its styles inside. It holds the screens not yet built in
-SwiftUI: pickup and payment, Calendar and Clients. Today and the steps from
-arrival to ready are built, so review the Swift files for them. Read
-`design/prototype/README.md` first.
+iPhone, in `ios/VelaniGroom/Booking`: `CalendarView.swift`,
+`NewBookingView.swift`, `BookingParts.swift`, `VisitChangesView.swift`,
+`ActionRows.swift`, `WalkInButton.swift`.
 
-## 6. The web app
+Web: `calendar.tsx`, `newBooking.tsx`, `bookingParts.tsx`, `visitChanges.tsx`,
+`actionRows.tsx`, `walkIn.tsx` in `web/src/ui`, and `web/src/app/booking.css`.
 
-The same screens in a browser. Send these, in this order:
+## 6. Clients and pets
 
-- `web/src/app/globals.css`: every color, size and layout rule.
-- `web/src/ui/parts.tsx`: buttons, fields, notices, dialogs.
-- `web/src/ui/entry.tsx`: sign-in, the invitation, no salon, create a salon.
-- `web/src/ui/shell.tsx`: the sidebar, the rail, the tab bar and More.
-- `web/src/ui/today.tsx`: Today.
-- `web/src/ui/visit.tsx`: the visit and its four dialogs.
-- `web/src/ui/icons.tsx` and `web/src/app/layout.tsx`.
+iPhone, in `ios/VelaniGroom/Clients`: `ClientsView.swift`, `ClientPage.swift`,
+`PetPage.swift`, `ClientFormViews.swift`, `ClientSheets.swift`,
+`PetSheets.swift`, `SignSheet.swift`, `ClientsFiles.swift`,
+`ClientsParts.swift`.
 
-Do not send `web/src/core`, `web/src/server`, `web/src/api` or
-`web/src/proxy.ts`: they hold decisions, the session and the calls to the
-server, not interface code.
+Web: `clients.tsx`, `clientsPage.tsx`, `clientsPet.tsx`, `clientsForms.tsx`,
+`clientsFiles.tsx`, `clientsSign.tsx`, `clientsParts.tsx` in `web/src/ui`, and
+`web/src/app/clients.css`.
 
-To see the screens, start a build with scenes on and open
-`/scenes/<name>`, with `?lang=es` for Spanish. The names are in
-`web/src/scenes/scenes.tsx`. `web/README.md` has the commands.
+## 7. Salon setup and More
 
-## Not interface code
+iPhone: `Shell/MoreView.swift`, and in `ios/VelaniGroom/Setup`:
+`SetupSections.swift`, `SetupPages.swift`, `SetupSheets.swift`,
+`SetupServiceSheets.swift`, `SetupTeamPages.swift`, `SetupTeamSheets.swift`,
+`SetupParts.swift`, `SetupSaving.swift`.
 
-Do not send these. They hold each screen's decisions and the calls to the
-server: every file in `ios/VelaniGroom/API` and `ios/VelaniGroom/Account`,
-and every `*Model.swift`, `SalonDay.swift`, `SalonAPI.swift` and
-`ScriptedSalon.swift`, `PriceDraft.swift` and `StepWords.swift`.
+Web: `setup.tsx`, `setupSheets.tsx`, `setupParts.tsx` in `web/src/ui`, and
+`web/src/app/setup.css`.
+
+## Do not send
+
+Any file not listed above. They hold decisions, words, sample people or the
+calls to the server: on the iPhone `API`, `Account`, `Gallery`, `Resources` and
+every `*Model`, `*API`, `*Words`, `*Draft`, `Scripted*` and `Sample*` file; on
+the web `src/core`, `src/server`, `src/api`, `src/scenes`, `src/proxy.ts`.
 
 ## Seeing the screens
 
-Each build of the iPhone app on GitHub saves a picture of every state of
-every screen, in English and light, Spanish and dark, and the largest text
-size. They are attached to the latest `iPhone app` run on `main` as
-`gallery-screenshots`.
+A finding is confirmed on the screen, not only in the code.
 
-```bash
-gh run list --workflow "iPhone app" --branch main --limit 1
-```
+Web: start a build with scenes on and open `/scenes/<name>`, with `?lang=es`
+for Spanish. The names are in `web/src/scenes`. `web/README.md` has the
+commands.
 
-```bash
-gh run download <run id> -n gallery-screenshots
-```
-
-On a Mac, a debug build opens one state with a launch argument such as
-`-scene signInWrongCode`. The names are in `Gallery/DebugScene.swift`.
+iPhone: on a Mac, a debug build opens one state with a launch argument such as
+`-scene signInWrongCode`. The names are in `ios/scripts/scenes`. Each iPhone
+build on GitHub also saves pictures in English and light, Spanish and dark, the
+largest text, the smallest iPhone and with the keyboard open. They are attached
+to the run as `pictures-<group>`.
 
 ## Decisions a finding must not undo
 
-The owner made these. If Rams argues against one, record the finding and
-leave the code.
+The owner made these. If Rams argues against one, record the finding and leave
+the code.
 
-- The brand orange is `#EC6A24`, and a label on it is black.
+- The brand orange is `#EC6A24`, and a label on it is black. It is used
+  sparingly.
 - No tinted pill buttons, and no summary lines joined by dots.
 - An unavailable button stays easy to read.
-- Brand color is used sparingly. Every screen adapts to light and dark.
+- Every screen adapts to light and dark, and has no switch for it.
 - Spanish addresses the reader as "usted".
-- Loading, error and empty states are written for this app. No generic spinners or alerts.
+- Loading, error and empty states are written for this app. No generic spinners
+  or alerts.
+- Longer explanations sit behind one (i) for each screen.
+- In a line that says what was saved or what went wrong, only the mark has
+  color. The first sentence is bold and the rest is quieter.
+- Few drawn moments, and none when the person asked for less movement.
 - Text uses the system text styles, so it grows with the person's text size.
-
-## Already known
-
-- At the largest text size in Spanish, a long email address breaks across
-  lines with a hyphen.
-- Calendar and Clients are placeholders that say they are not built.
-- A row on Today shows no time for "checked in" or "ready", because the
-  server does not send one with the day.
 
 ## Where findings go
 
-Write them to `docs/rams-findings.md`: the file and line, what Rams said,
-whether you confirmed it on the screen, and what you changed.
+Write them to `docs/rams-findings.md`, grouped by screen. For each one: the
+file and line, what Rams said, whether you saw it on the screen, and whether it
+is confirmed, already decided by the owner, or wrong. List the files that were
+reviewed and the ones that were not.
