@@ -9,7 +9,7 @@ set -euo pipefail
 SIMULATOR="$1"
 APP="$2"
 OUT="$3"
-BUNDLE="com.velanigroom.app"
+. "$(dirname "$0")/simulator.sh"
 
 # The scenes come from scripts/scenes, one file for each part of the app.
 # SCENE_GROUPS picks some of them, such as "clients"; without it, all.
@@ -29,24 +29,14 @@ done
 if [ -z "$SCENES" ]; then echo "No scenes in: $GROUP_NAMES"; exit 0; fi
 
 mkdir -p "$OUT"
-xcrun simctl bootstatus "$SIMULATOR" -b
-xcrun simctl install "$SIMULATOR" "$APP"
-xcrun simctl status_bar "$SIMULATOR" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+start_simulator
 
 # shot <name> <language> <locale> <launch argument> <its value>
 shot() {
-  xcrun simctl terminate "$SIMULATOR" "$BUNDLE" >/dev/null 2>&1 || true
-  xcrun simctl launch "$SIMULATOR" "$BUNDLE" -AppleLanguages "($2)" -AppleLocale "$3" "$4" "$5" >/dev/null
-  sleep 4
-  xcrun simctl io "$SIMULATOR" screenshot "$OUT/$1.png"
-  # A busy machine can take longer to draw the first screen, and the picture
-  # comes out as an empty page. An empty page is a small file, so wait and
-  # take it again.
-  if [ "$(wc -c < "$OUT/$1.png")" -lt 100000 ]; then
-    sleep 6
-    xcrun simctl io "$SIMULATOR" screenshot "$OUT/$1.png"
-    echo "$1: taken twice, $(wc -c < "$OUT/$1.png") bytes"
-  fi
+  launch "$1" -AppleLanguages "($2)" -AppleLocale "$3" "$4" "$5"
+  # The keyboard, a sheet or a drawing may still be arriving.
+  sleep 3
+  xcrun simctl io "$SIMULATOR" screenshot "$OUT/$1.png" 2>/dev/null
 }
 
 # look <light|dark> <text size>
@@ -55,9 +45,8 @@ shot() {
 look() {
   xcrun simctl ui "$SIMULATOR" appearance "$1"
   xcrun simctl ui "$SIMULATOR" content_size "$2"
-  xcrun simctl terminate "$SIMULATOR" "$BUNDLE" >/dev/null 2>&1 || true
-  xcrun simctl launch "$SIMULATOR" "$BUNDLE" -scene starting >/dev/null
-  sleep 6
+  launch "look $1 $2" -scene starting
+  sleep 3
 }
 
 look light large
@@ -73,3 +62,4 @@ if [ -n "$GALLERY" ]; then shot "gallery0-es-largest" es es_PR -galleryPage 0; f
 for scene in $LARGE_SCENES; do shot "$scene-es-largest" es es_PR -scene "$scene"; done
 
 look light large
+finish

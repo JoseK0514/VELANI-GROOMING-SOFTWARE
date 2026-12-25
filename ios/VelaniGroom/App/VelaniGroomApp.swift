@@ -6,6 +6,9 @@ struct VelaniGroomApp: App {
         WindowGroup {
             RootView()
                 .tint(Palette.accentText.color)
+                #if DEBUG
+                .modifier(DrawnMark())
+                #endif
         }
     }
 }
