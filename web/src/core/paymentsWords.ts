@@ -229,6 +229,7 @@ export function stuckTitle(job: Job, pet: string): string {
   }
 }
 
+/** Says what is wrong with a typed amount. An empty one is asked for only after the button was pressed. */
 export function amountNote(problem: AmountProblem | undefined, mostCents: number, isRefund = false): string | undefined {
   switch (problem) {
     case "notAnAmount":
@@ -242,7 +243,7 @@ export function amountNote(problem: AmountProblem | undefined, mostCents: number
   }
 }
 
-/** The one thing still missing, said above the button that waits for it. */
+/** What is still missing, said beside the field it is about. */
 export function needText(need: Need, draft: PaymentDraft): string | undefined {
   switch (need) {
     case "method":
@@ -263,6 +264,15 @@ export function needText(need: Need, draft: PaymentDraft): string | undefined {
       // The field itself says what is wrong with it.
       return undefined;
   }
+}
+
+/** What the (i) of the pickup or payment screen explains. */
+export function aboutDraft(draft: PaymentDraft): { title: string; items: { head?: string; text: string }[] } | undefined {
+  if (draft.dueCents === 0) return undefined;
+  const card = { head: payMethodName("card"), text: t("Charge the card on your terminal. The app only records it.") };
+  if (!draft.handsOver) return { title: t("About this payment"), items: [card] };
+  const later = { head: payMethodName("later"), text: t("%@ can go home. The balance stays on this visit to collect later.", draft.petName) };
+  return { title: t("About this pickup"), items: [card, later] };
 }
 
 export const methodOptions = (methods: readonly PaymentMethod[]): { id: PaymentMethod; title: string }[] =>

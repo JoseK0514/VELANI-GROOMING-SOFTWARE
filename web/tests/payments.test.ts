@@ -115,7 +115,7 @@ describe("The pickup screen", () => {
     expect(needText("method", draft)).toBe("Choose how they paid.");
   });
 
-  test("The button waits for each answer in turn", () => {
+  test("Each answer is asked for in turn", () => {
     const draft = new PaymentDraft(detail(), staff, true);
     draft.choice = "cash";
     draft.amount = "60";
@@ -140,6 +140,24 @@ describe("The pickup screen", () => {
     expect(draft.need).toBeUndefined();
     expect(draft.release).toEqual({ name: "Marta Cruz", authorizedBy: "Ana Rivera" });
     expect(draft.tipEntry).toEqual({ kind: "tip", cents: 500, method: "cash", tipForId: "m-2" });
+  });
+
+  test("What is missing is said only after the button was pressed, and nothing is sent", async () => {
+    const s = setup();
+    s.model.open({ kind: "pickUp" }, staff);
+    const draft = s.model.draft!;
+    expect(draft.missing).toBeUndefined();
+    expect(await s.model.finish()).toBe("notSaved");
+    expect(s.api.received).toEqual([]);
+    expect(s.model.trouble).toBeUndefined();
+    expect(draft.missing).toBe("method");
+    draft.choice = "cash";
+    s.model.edited();
+    expect(draft.missing).toBe("taker");
+    draft.taker = "k-1";
+    s.model.edited();
+    expect(draft.missing).toBeUndefined();
+    expect(await s.model.finish()).toBe("saved");
   });
 
   test("A pet can leave with money owed, and the button says how much", () => {

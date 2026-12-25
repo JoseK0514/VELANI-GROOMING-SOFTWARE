@@ -108,6 +108,7 @@ const longPaid = entry("long", "payment", 123_456, { method: "bank_transfer", re
 export const paymentsScenes: Record<string, () => ReactNode> = {
   paymentsReady: scene(bella([deposit])),
   paymentsPickup: pickup([], () => {}),
+  paymentsPickupMissing: pickup([], (draft) => (draft.asks = 1)),
   paymentsPickupFilled: pickup([deposit], cash),
   paymentsPickupOwes: pickup([], (draft) => {
     cash(draft);

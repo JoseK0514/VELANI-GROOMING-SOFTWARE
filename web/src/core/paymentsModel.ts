@@ -203,7 +203,12 @@ export class PaymentsModel extends Model {
   /** The one button: the money, the tip, and the pet when it is a pickup. */
   finish(): Promise<Outcome> {
     const draft = this.draft;
-    if (!draft || draft.need) return Promise.resolve("notSaved");
+    if (!draft) return Promise.resolve("notSaved");
+    if (draft.need) {
+      draft.asks += 1;
+      this.changed();
+      return Promise.resolve("notSaved");
+    }
     const parts: Part[] = [];
     if (draft.payment) parts.push({ kind: "payment", entry: draft.payment });
     if (draft.tipEntry) parts.push({ kind: "tip", entry: draft.tipEntry });
@@ -225,7 +230,12 @@ export class PaymentsModel extends Model {
 
   giveRefund(): Promise<Outcome> {
     const draft = this.refund;
-    if (!draft || draft.problem) return Promise.resolve("notSaved");
+    if (!draft) return Promise.resolve("notSaved");
+    if (draft.problem) {
+      draft.asks += 1;
+      this.changed();
+      return Promise.resolve("notSaved");
+    }
     return this.begin("refund", [{ kind: "refund", entry: draft.refund }]);
   }
 

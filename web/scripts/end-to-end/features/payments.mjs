@@ -50,7 +50,7 @@ async function payments() {
   await page.getByRole("button", { name: "Hand over Coco" }).click();
   await dialog.getByRole("radio", { name: "Cash" }).click();
   await dialog.getByLabel("Amount").fill("30");
-  await dialog.getByRole("button", { name: "Add another payment" }).click();
+  await dialog.getByRole("button", { name: "Save $30.00 and add another payment" }).click();
   await dialog.getByText("Payment, cash").waitFor({ timeout: 8000 });
   await dialog.getByRole("radio", { name: "ATH Móvil" }).click();
   await dialog.getByLabel("Reference (optional)").fill("ATH 48210");

@@ -2,11 +2,12 @@
 
 import { memo, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import * as words from "@/core/dayWords";
-import type { PaymentDraft, PayChoice } from "@/core/paymentsDraft";
+import type { Need, PaymentDraft, PayChoice } from "@/core/paymentsDraft";
 import { someoneElse } from "@/core/paymentsDraft";
 import { listed, type MoneyEntry, type PaymentMethod, paymentMethods, undoOf } from "@/core/paymentsMoney";
 import { isPast, type PaymentsModel, type Plan } from "@/core/paymentsModel";
 import {
+  aboutDraft,
   amountNote,
   amountTitle,
   doneNotice,
@@ -29,7 +30,8 @@ import type { StaffMember } from "@/core/salon";
 import type { Notice } from "@/core/stepWords";
 import type { VisitModel } from "@/core/visitModel";
 import { t } from "@/core/words";
-import { Arrow } from "./icons";
+import { Arrow, AttentionIcon } from "./icons";
+import type { ScreenInfo } from "./info";
 import { Card, Fact, Field, GroupTitle, LinkButton, Paw, PickGroup, PrimaryButton, Sheet, StatusNote, useModel } from "./parts";
 
 interface Given {
@@ -193,7 +195,7 @@ const leavingMs = 200;
 /** What one of the dialogs shows. They share a frame, so a press that stops changes the inside and nothing slides again. */
 interface View {
   title: string;
-  text?: string;
+  info?: ScreenInfo;
   action: string;
   canAct?: boolean;
   closeTitle?: string;
@@ -227,6 +229,7 @@ const MoneyDialog = memo(
     const { sheet, stuck } = payments;
     const place = useRef<HTMLDivElement>(null);
     useSteadyHeight(place, payments.working !== undefined, `${sheet?.kind}`);
+    useShowMissing(place, (sheet?.kind === "refund" ? payments.refund : payments.draft)?.asks ?? 0);
     const visit = model.visit;
     if (!sheet || !visit || !model.detail) return null;
     const given = { payments, staff, isBusy: payments.working !== undefined };
@@ -288,6 +291,17 @@ function useSteadyHeight(place: RefObject<HTMLElement | null>, isBusy: boolean, 
   });
 }
 
+/** Brings what a press found missing into view, ready to be filled in. */
+function useShowMissing(place: RefObject<HTMLElement | null>, asks: number) {
+  useEffect(() => {
+    const field = asks > 0 ? place.current?.querySelector("[data-missing]") : undefined;
+    if (!field) return;
+    const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    field.scrollIntoView({ block: "center", behavior: isCalm ? "auto" : "smooth" });
+    field.querySelector<HTMLElement>("input, select, [role=radio][tabindex='0']")?.focus({ preventScroll: true });
+  }, [place, asks]);
+}
+
 interface ViewGiven {
   payments: PaymentsModel;
   staff: StaffMember[];
@@ -302,17 +316,18 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
     work(draft);
     payments.edited();
   };
-  const { need, dueCents } = draft;
+  const { missing, dueCents } = draft;
+  const ask = (...needs: Need[]) => (missing && needs.includes(missing) ? needText(missing, draft) : undefined);
   const choices: { id: PayChoice; title: string }[] = [
     ...methodOptions(paymentMethods),
     ...(draft.handsOver ? [{ id: "later" as const, title: payMethodName("later") }] : []),
   ];
-  const wrongAmount = amountNote(draft.amountProblem, dueCents);
+  const amountProblem = draft.amountProblem === "nothing" && !missing ? undefined : draft.amountProblem;
   const isLeaving = draft.handsOver && draft.choice !== undefined && draft.leftCents > 0;
   return {
     title: sheetTitle(draft),
+    info: aboutDraft(draft),
     action: finishTitle(draft),
-    canAct: need === undefined,
     closeTitle: payments.done ? t("Close") : undefined,
     onAct: () => void payments.finish(),
     content: (
@@ -328,33 +343,37 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
 
         {dueCents > 0 ? (
           <div className="money-part">
-            <PickGroup<PayChoice>
-              label={t("How they paid")}
-              options={choices}
-              chosen={draft.choice}
-              onChoose={(choice) => change((it) => (it.choice = choice))}
-            />
+            <Asked problem={ask("method")}>
+              <PickGroup<PayChoice>
+                label={t("How they paid")}
+                options={choices}
+                chosen={draft.choice}
+                onChoose={(choice) => change((it) => (it.choice = choice))}
+              />
+            </Asked>
             <Reveal open={draft.paysNow}>
               <div className="card">
-                <AmountRow label={t("Amount")} value={draft.amount} onChange={(text) => change((it) => (it.amount = text))} problem={wrongAmount} />
+                <AmountRow
+                  label={t("Amount")}
+                  value={draft.amount}
+                  onChange={(text) => change((it) => (it.amount = text))}
+                  problem={amountNote(amountProblem, dueCents)}
+                />
               </div>
               <Reveal open={draft.asksReference}>
-                <Field
-                  label={t("Reference (optional)")}
-                  value={draft.reference}
-                  onChange={(text) => change((it) => (it.reference = text))}
-                  maxLength={500}
-                  note={draft.choice === "card" ? t("Charge the card on your terminal. The app only records it.") : undefined}
-                />
-                <Problem text={draft.hasCardNumber ? t("This looks like a card number. Write only the last four digits.") : undefined} />
+                <Asked problem={draft.hasCardNumber ? t("This looks like a card number. Write only the last four digits.") : undefined}>
+                  <Field
+                    label={t("Reference (optional)")}
+                    value={draft.reference}
+                    onChange={(text) => change((it) => (it.reference = text))}
+                    maxLength={500}
+                  />
+                </Asked>
               </Reveal>
               <Reveal open={draft.canAddAnother}>
-                <div className="money-another">
-                  <LinkButton onClick={() => void payments.addAnother()}>{t("Add another payment")}</LinkButton>
-                  <p className="group-note">
-                    {t("This saves %@ now. %@ is left to pay.", words.money(draft.amountCents), words.money(draft.leftCents))}
-                  </p>
-                </div>
+                <LinkButton className="money-link" onClick={() => void payments.addAnother()}>
+                  {t("Save %@ and add another payment", words.money(draft.amountCents))}
+                </LinkButton>
               </Reveal>
             </Reveal>
           </div>
@@ -367,50 +386,58 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
               value={draft.tip}
               placeholder="0.00"
               onChange={(text) => change((it) => (it.tip = text))}
-              problem={draft.isTipWrong ? amountNote("notAnAmount", 0) : undefined}
+              problem={draft.isTipWrong ? amountNote("notAnAmount", 0) : ask("tip")}
             />
           </div>
           <Reveal open={draft.tipCents > 0}>
-            <div className="card">
-              <ChoiceRow
-                label={t("Tip for")}
-                options={staff.map((member) => ({ id: member.id, title: member.name }))}
-                chosen={draft.tipFor}
-                onChoose={(id) => change((it) => (it.tipFor = id))}
-              />
-              <ChoiceRow<PaymentMethod>
-                label={t("Tip paid with")}
-                options={methodOptions(paymentMethods)}
-                chosen={draft.tipPaidWith}
-                onChoose={(method) => change((it) => (it.tipMethod = method))}
-              />
-            </div>
+            <Asked problem={ask("tipFor", "tipMethod")}>
+              <div className="card">
+                <ChoiceRow
+                  label={t("Tip for")}
+                  options={staff.map((member) => ({ id: member.id, title: member.name }))}
+                  chosen={draft.tipFor}
+                  onChoose={(id) => change((it) => (it.tipFor = id))}
+                />
+                <ChoiceRow<PaymentMethod>
+                  label={t("Tip paid with")}
+                  options={methodOptions(paymentMethods)}
+                  chosen={draft.tipPaidWith}
+                  onChoose={(method) => change((it) => (it.tipMethod = method))}
+                />
+              </div>
+            </Asked>
           </Reveal>
         </div>
 
         {draft.handsOver ? (
           <div className="money-part">
-            <PickGroup
-              label={t("Who takes %@", draft.petName)}
-              options={[...draft.takers.map((one) => ({ id: one.id, title: one.name })), { id: someoneElse, title: t("Someone else") }]}
-              chosen={draft.taker}
-              onChoose={(id) => change((it) => (it.taker = id))}
-            />
+            <Asked problem={ask("taker")}>
+              <PickGroup
+                label={t("Who takes %@", draft.petName)}
+                options={[...draft.takers.map((one) => ({ id: one.id, title: one.name })), { id: someoneElse, title: t("Someone else") }]}
+                chosen={draft.taker}
+                onChoose={(id) => change((it) => (it.taker = id))}
+              />
+            </Asked>
             <Reveal open={draft.taker === someoneElse}>
-              <Field
-                label={t("Name")}
-                placeholder={t("First and last name")}
-                value={draft.takerName}
-                onChange={(text) => change((it) => (it.takerName = text))}
-                maxLength={120}
-              />
-              <Field
-                label={t("Authorized by")}
-                placeholder={t("Who gave permission")}
-                value={draft.authorizedBy}
-                onChange={(text) => change((it) => (it.authorizedBy = text))}
-                maxLength={120}
-              />
+              <Asked problem={ask("takerName")}>
+                <Field
+                  label={t("Name")}
+                  placeholder={t("First and last name")}
+                  value={draft.takerName}
+                  onChange={(text) => change((it) => (it.takerName = text))}
+                  maxLength={120}
+                />
+              </Asked>
+              <Asked problem={ask("authorizedBy")}>
+                <Field
+                  label={t("Authorized by")}
+                  placeholder={t("Who gave permission")}
+                  value={draft.authorizedBy}
+                  onChange={(text) => change((it) => (it.authorizedBy = text))}
+                  maxLength={120}
+                />
+              </Asked>
             </Reveal>
           </div>
         ) : null}
@@ -421,29 +448,25 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
               <span>{t("Collect now")}</span>
               <span>{words.money(draft.collectCents)}</span>
             </div>
-            {dueCents > 0 ? (
-              <div className="total money-left">
-                <span>{t("Still owed after this")}</span>
-                <span>{words.money(draft.leftCents)}</span>
-              </div>
-            ) : null}
+            {dueCents > 0 ? <StillOwed cents={draft.leftCents} isWarning={isLeaving} /> : null}
           </div>
-          <Reveal open={isLeaving}>
-            <StatusNote
-              kind="review"
-              notice={{
-                head: t("%@ still owed.", words.money(draft.leftCents)),
-                detail: t("%@ can go home. The balance stays on this visit to collect later.", draft.petName),
-              }}
-            />
-          </Reveal>
-          <p className="group-note money-need" aria-live="polite">
-            {need ? needText(need, draft) : null}
-          </p>
         </div>
       </>
     ),
   };
+}
+
+/** What the visit owes once this is saved. It stands out when a pet is about to leave with money owed. */
+function StillOwed({ cents, isWarning }: { cents: number; isWarning: boolean }) {
+  return (
+    <div className={`total money-left${isWarning ? " warning" : ""}`}>
+      <span className="money-left-label">
+        {isWarning ? <AttentionIcon /> : null}
+        {t("Still owed after this")}
+      </span>
+      <span>{words.money(cents)}</span>
+    </div>
+  );
 }
 
 /** The price, what was already paid, and what is owed now. */
@@ -515,7 +538,7 @@ function entryView({
   const refundable = payments.refundableCents(entry);
   return {
     title: amountTitle(entry.kind, entry.cents),
-    text: t("If this is a mistake, undo it. It stays on the visit, marked as undone."),
+    info: { title: t("About this entry"), items: [{ text: t("If this is a mistake, undo it. It stays on the visit, marked as undone.") }] },
     action: t("Undo this entry"),
     canAct: rule === "yes",
     onAct: () => void payments.undo(entry),
@@ -556,9 +579,8 @@ function refundView({ payments }: ViewGiven): View | undefined {
   const owedAfter = Math.max(0, chargeCents - Math.max(0, paidCents - refundedCents - draft.cents));
   return {
     title: t("Record a refund"),
-    text: t("This only records it. Give the money back yourself."),
+    info: { title: t("About this refund"), items: [{ text: t("This only records it. Give the money back yourself.") }] },
     action: t("Record %@", words.money(draft.cents)),
-    canAct: draft.problem === undefined,
     onAct: () => void payments.giveRefund(),
     content: (
       <>
@@ -567,7 +589,7 @@ function refundView({ payments }: ViewGiven): View | undefined {
             label={t("Amount")}
             value={draft.amount}
             onChange={(text) => change(() => (draft.amount = text))}
-            problem={amountNote(draft.problem, draft.mostCents, true)}
+            problem={amountNote(draft.problem === "nothing" && draft.asks === 0 ? undefined : draft.problem, draft.mostCents, true)}
           />
           <ChoiceRow<PaymentMethod>
             label={t("Returned with")}
@@ -576,9 +598,9 @@ function refundView({ payments }: ViewGiven): View | undefined {
             onChoose={(method) => change(() => (draft.method = method))}
           />
         </div>
-        <p className="group-note" aria-live="polite">
-          {t("After this, the visit owes %@.", words.money(owedAfter))}
-        </p>
+        <div className="card" aria-live="polite">
+          <StillOwed cents={owedAfter} isWarning={owedAfter > 0} />
+        </div>
       </>
     ),
   };
@@ -589,6 +611,16 @@ function Reveal({ open, children }: { open: boolean; children: ReactNode }) {
   return (
     <div className={`reveal${open ? " open" : ""}`} inert={!open} aria-hidden={!open}>
       <div className="reveal-inside">{children}</div>
+    </div>
+  );
+}
+
+/** A field with what is wrong or missing in it, said under it. */
+function Asked({ problem, children }: { problem?: string; children: ReactNode }) {
+  return (
+    <div className="money-asked" data-missing={problem ? "" : undefined}>
+      {children}
+      <Problem text={problem} />
     </div>
   );
 }
@@ -619,7 +651,7 @@ function AmountRow({
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="amount" onClick={() => input.current?.focus()}>
+    <div className="amount" data-missing={problem ? "" : undefined} onClick={() => input.current?.focus()}>
       <label htmlFor={id}>{label}</label>
       <span className="amount-value">
         <span aria-hidden="true">$</span>

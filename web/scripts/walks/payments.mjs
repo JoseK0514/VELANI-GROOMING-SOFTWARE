@@ -17,7 +17,9 @@ export default async function payments({ walk, open, desktop, phone }) {
       await page.getByRole("button", { name: "Hand over Bella" }).click();
       const dialog = page.getByRole("dialog");
       const finish = dialog.getByRole("button", { name: /^Hand over/ });
-      if (!(await finish.isDisabled())) throw new Error("the button is on before anything is chosen");
+      if (await dialog.getByText("Choose how they paid.").count()) throw new Error("it asks for an answer before the button is pressed");
+      await finish.click();
+      await near(dialog, "Choose how they paid.");
       await dialog.getByRole("radio", { name: "Cash" }).click();
       await dialog.getByLabel("Tip (optional)").fill("8");
       await dialog.getByRole("radio", { name: "Pedro Morales" }).click();
@@ -46,8 +48,7 @@ export default async function payments({ walk, open, desktop, phone }) {
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("radio", { name: "Cash" }).click();
     await dialog.getByLabel("Amount").fill("20");
-    await near(dialog, "This saves $20.00 now. $15.00 is left to pay.");
-    await dialog.getByRole("button", { name: "Add another payment" }).click();
+    await dialog.getByRole("button", { name: "Save $20.00 and add another payment" }).click();
     await near(dialog, "Payment, cash");
     await near(dialog, "$15.00");
     if (await dialog.getByRole("radio", { name: "Cash" }).isChecked()) throw new Error("the second payment starts with the first one's method");
@@ -61,7 +62,7 @@ export default async function payments({ walk, open, desktop, phone }) {
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("radio", { name: "Not paying now" }).click();
     await dialog.getByRole("radio", { name: "Pedro Morales" }).click();
-    await near(dialog, "$55.00 still owed.");
+    await near(dialog, "Still owed after this");
     await dialog.getByRole("button", { name: "Hand over with $55.00 owed" }).click();
     await gone(page);
     await near(page, "$55.00 still owed.");
@@ -72,7 +73,8 @@ export default async function payments({ walk, open, desktop, phone }) {
     await open(page, "paymentsPickupSomeoneElse");
     const dialog = page.getByRole("dialog");
     const finish = dialog.getByRole("button", { name: "Hand over Bella" });
-    if (!(await finish.isDisabled())) throw new Error("the button is on with nobody who authorized it");
+    await finish.click();
+    await near(dialog, "Write who authorized it.");
     await dialog.getByLabel("Authorized by").fill("Pedro Morales");
     await finish.click();
     await gone(page);
@@ -85,9 +87,13 @@ export default async function payments({ walk, open, desktop, phone }) {
     await near(dialog, "This looks like a card number.");
     await dialog.getByRole("radio", { name: "Pedro Morales" }).click();
     const finish = dialog.getByRole("button", { name: "Hand over Bella" });
-    if (!(await finish.isDisabled())) throw new Error("a card number can be saved");
+    await finish.click();
+    await page.waitForTimeout(500);
+    await near(dialog, "This looks like a card number.");
     await dialog.getByLabel("Reference (optional)").fill("1111");
-    if (await finish.isDisabled()) throw new Error("four digits are refused");
+    await finish.click();
+    await gone(page);
+    await near(page, "Bella handed over.");
   });
 
   await walk("payments: the dialog keeps its height while a save tries again", phone, async (page) => {
@@ -113,12 +119,24 @@ export default async function payments({ walk, open, desktop, phone }) {
     await open(page, "paymentsRefund");
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Amount").fill("80");
-    if (!(await dialog.getByRole("button", { name: /^Record/ }).isDisabled())) throw new Error("more than was paid can be returned");
+    await dialog.getByRole("button", { name: "Record $80.00" }).click();
+    await near(dialog, "No more than $55.00 can be returned.");
     await dialog.getByLabel("Amount").fill("15");
     await dialog.getByRole("button", { name: "Record $15.00" }).click();
     await gone(page);
     await near(page, "Refund of $15.00 saved.");
     await near(page, "Owes $15.00");
+  });
+
+  await walk("payments: what the pickup explains is behind its (i)", phone, async (page) => {
+    await open(page, "paymentsPickupFilled");
+    if (await page.getByText("Charge the card on your terminal.").isVisible()) throw new Error("the explanation is on the page");
+    await page.getByRole("button", { name: "About this pickup" }).click();
+    const panel = page.getByRole("dialog", { name: "About this pickup" });
+    await near(panel, "Charge the card on your terminal.");
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    await page.getByRole("heading", { name: "Hand over Bella" }).waitFor();
   });
 
   await walk("payments: Escape closes the pickup and nothing is saved", desktop, async (page) => {

@@ -10,7 +10,7 @@ export const someoneElse = "someone-else";
 
 export type AmountProblem = "notAnAmount" | "nothing" | "moreThanOwed";
 
-/** The first thing still missing before the button works. */
+/** The first thing still missing before anything can be saved. */
 export type Need = "method" | "amount" | "reference" | "tip" | "tipFor" | "tipMethod" | "taker" | "takerName" | "authorizedBy";
 
 /**
@@ -30,6 +30,8 @@ export class PaymentDraft {
   taker: string | undefined;
   takerName = "";
   authorizedBy = "";
+  /** How many times staff pressed the button with something missing. Nothing is asked for before the first. */
+  asks = 0;
 
   readonly petName: string;
   readonly chargeCents: number;
@@ -140,6 +142,11 @@ export class PaymentDraft {
     return undefined;
   }
 
+  /** What the screen asks for, beside the field it is about. */
+  get missing(): Need | undefined {
+    return this.asks > 0 ? this.need : undefined;
+  }
+
   /** Part of what is owed can be saved first, and the rest paid another way. */
   get canAddAnother(): boolean {
     return this.handsOver && this.paysNow && this.moneyNeed === undefined && this.leftCents > 0;
@@ -169,6 +176,8 @@ export class PaymentDraft {
 export class RefundDraft {
   amount: string;
   method: PaymentMethod;
+  /** How many times the button was pressed with an amount that cannot be returned. */
+  asks = 0;
 
   constructor(
     readonly entry: MoneyEntry,
