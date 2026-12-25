@@ -273,6 +273,8 @@ struct VisitEvent: Equatable, Identifiable, Sendable {
     var actorId: String
     /// Set when this entry corrects an earlier one.
     var correctionReason: String?
+    /// When the server heard of it.
+    var recordedAt: Date?
 }
 
 enum DocumentKind: String, Equatable, Sendable, CaseIterable {

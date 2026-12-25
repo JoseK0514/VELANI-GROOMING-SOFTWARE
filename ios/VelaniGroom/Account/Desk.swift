@@ -9,6 +9,7 @@ struct Desk: Sendable {
     var clients: any ClientsAPI = NoClients()
     var booking: any BookingAPI = NoBooking()
     var setup: any SetupAPI = NoSetup()
+    var review: any ReviewAPI = NoReview()
 }
 
 extension Desk {
@@ -17,7 +18,8 @@ extension Desk {
             payments: LivePayments(client: client),
             clients: LiveClients(client: client),
             booking: LiveBooking(client: client),
-            setup: LiveSetup(client: client)
+            setup: LiveSetup(client: client),
+            review: LiveReview(client: client)
         )
     }
 }

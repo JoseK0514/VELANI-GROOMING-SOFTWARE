@@ -48,7 +48,7 @@ extension VisitModel.Trouble {
     /// phone, so the screen asks the person to look and offers no second try.
     var isOvertaken: Bool {
         switch failure {
-        case .moved, .conflict, .notFound: true
+        case .moved, .conflict, .notFound, .refused(.notToday): true
         default: false
         }
     }
@@ -81,6 +81,10 @@ extension VisitModel.Trouble {
                 detail: String(localized: "The server did not accept it. Pull down to read the visit again, then try.")
             )
         case .refused(let reason):
+            if reason == .notToday, let day {
+                let name = DayWords.dayInSentence(day, in: zone)
+                return Notice(head: work.notDone, detail: String(localized: "This appointment is for \(name). Move it to today first."))
+            }
             return Notice(head: work.notDone, detail: reason.text)
         case .booking(let reason):
             return Notice(head: work.notDone, detail: reason.text(pet: ""))
@@ -109,6 +113,7 @@ extension APIFailure.Refusal {
         case .ownerNeeded: String(localized: "This needs an owner.")
         case .notAllowed: String(localized: "Your role at this salon does not include this step.")
         case .salonSuspended: String(localized: "This salon's subscription is paused. Ask an owner.")
+        case .notToday: String(localized: "This appointment is for another day. Move it to today first.")
         }
     }
 }

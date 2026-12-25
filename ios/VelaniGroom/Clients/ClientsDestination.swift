@@ -31,6 +31,18 @@ struct ClientsDestination: View {
     }
 }
 
+/// The same pages where the stack has no list of routes: each page opens the next one itself.
+struct ClientsTrail: View {
+    let shelf: ClientsShelf
+    let route: ClientsRoute
+    @State private var next: ClientsRoute?
+
+    var body: some View {
+        ClientsDestination(shelf: shelf, route: route) { next = $0 }
+            .navigationDestination(item: $next) { AnyView(ClientsTrail(shelf: shelf, route: $0)) }
+    }
+}
+
 /// A visit opened from a client's or a pet's page.
 private struct ClientVisit: View {
     let client: ClientModel

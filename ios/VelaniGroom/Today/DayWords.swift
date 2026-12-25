@@ -42,6 +42,12 @@ enum DayWords {
         return line.prefix(1).uppercased(with: locale) + line.dropFirst()
     }
 
+    /// The same day inside a sentence, where Spanish keeps its lower case.
+    static func dayInSentence(_ date: Date, in zone: TimeZone, language: AppLanguage = .current, locale: Locale = .autoupdatingCurrent) -> String {
+        let line = dateLine(date, in: zone, locale: locale)
+        return language == .es ? line.prefix(1).lowercased(with: locale) + line.dropFirst() : line
+    }
+
     /// The time alone for something that happened on the day of the visit, the date too for any other day.
     static func moment(_ date: Date, visitDay: Date, in zone: TimeZone, locale: Locale = .autoupdatingCurrent) -> String {
         var calendar = Calendar(identifier: .gregorian)
@@ -155,6 +161,9 @@ extension DayVisit {
     var isSaidByItsTitle: Bool {
         status == .noShow || status == .cancelled || (status == .completed && owedCents == nil)
     }
+
+    /// The warning everyone has to see before they touch the pet, so its row carries it.
+    var bites: Bool { alerts.contains { $0.code == .bites } }
 
     /// What the client still owes, for a pet that is ready or already gone.
     var owedCents: Int? {

@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
+import { languageAsked } from "@/core/publicPages";
 import "./globals.css";
 import "./info.css";
 import "./booking.css";
 import "./clients.css";
 import "./motion.css";
 import "./payments.css";
+import "./public.css";
 import "./setup.css";
 
 export const metadata: Metadata = {
@@ -29,8 +31,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // The page opens in the browser's language. The app sets it again once it runs.
-  const accepted = (await headers()).get("accept-language") ?? "";
-  const language = accepted.trim().toLowerCase().startsWith("es") ? "es" : "en";
+  const language = languageAsked(undefined, (await headers()).get("accept-language"));
   return (
     <html lang={language}>
       <body>{children}</body>

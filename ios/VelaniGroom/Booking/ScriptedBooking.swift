@@ -297,6 +297,7 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
             entry.detail.visit.dropOffTo = dropOff.end
             entry.detail.visit.expectedPickupAt = dropOff.start.addingTimeInterval(visit.expectedPickupAt.timeIntervalSince(visit.dropOffFrom))
             entry.detail.visit.isConfirmed = false
+            entry.detail.visit.steps = ScriptedSalon.steps(.scheduled, isToday: serviceDate == day(of: attempt))
         }
         return entry
     }
@@ -333,6 +334,10 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
         let id = entry.detail.visit.id
         if saved.updateValue(entry, forKey: id) == nil { order.append(id) }
         script.salon?.set(entry.detail)
+    }
+
+    private func day(of attempt: Attempt) -> String {
+        TodayModel.serviceDate(at: attempt.at, in: script.rules.locations.first?.timeZone ?? .gmt)
     }
 
     private func groomer(_ id: String) -> PersonRef? {
@@ -372,7 +377,7 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
                 isConfirmed: false,
                 isPriceAccepted: false,
                 dueCents: 0,
-                steps: ScriptedSalon.steps(.scheduled)
+                steps: ScriptedSalon.steps(.scheduled, isToday: visit.serviceDate == day(of: attempt))
             ),
             contacts: [],
             events: [VisitEvent(id: "event-1", status: .scheduled, from: nil, at: attempt.at, actorId: "")],

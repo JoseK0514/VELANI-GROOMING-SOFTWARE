@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { addDays, weekOf } from "@/core/bookingDates";
 import { cancelReasons, changeLine, changeSaved, changeTrouble, isOvertakenChange, readTrouble, timeOf, unread, whenAndWho } from "@/core/bookingWords";
 import { ChangesModel, type ChangesStart, type ChangeWork } from "@/core/changesModel";
-import { price } from "@/core/dayWords";
+import { price, serviceDate } from "@/core/dayWords";
 import { PriceDraft } from "@/core/priceDraft";
 import { type DayVisit, nameIn, type VisitDetail } from "@/core/salon";
 import type { VisitModel } from "@/core/visitModel";
@@ -54,10 +54,11 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
     if ((await work) !== "notSaved") setSheet(undefined);
   };
   const here = sheet === undefined;
+  const isToday = serviceDate(shown.dropOffFrom, zone) === serviceDate(visit.now(), zone);
   const parts = { model, pet, zone, visit: shown, onClose: close, onSave: settle };
   const rows: ActionRow[] = [
     ...(model.canConfirm ? [{ id: "confirm", title: t("Mark as confirmed"), working: model.working === "confirm" ? changeLine("confirm", pet) : undefined, onAct: () => void model.confirm() }] : []),
-    ...(model.canMove ? [{ id: "move", title: t("Move"), onAct: () => open("move") }] : []),
+    ...(model.canMove ? [{ id: "move", title: t("Move"), note: isToday ? undefined : t("Only an appointment for today can be checked in."), onAct: () => open("move") }] : []),
     ...(model.canChangeServices && visit.detail ? [{ id: "services", title: t("Change the services"), onAct: () => open("services") }] : []),
     ...(model.canReassign ? [{ id: "reassign", title: t("Change the groomer"), onAct: () => open("reassign") }] : []),
     ...(model.canCancel ? [{ id: "cancel", title: t("Cancel the appointment"), destructive: true, onAct: () => open("cancel") }] : []),

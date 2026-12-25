@@ -303,7 +303,7 @@ struct TodayView: View {
                 AttentionRow(item: item, opens: true)
             }
             .buttonStyle(RowPressStyle())
-        } else if item.visits.count > 1 {
+        } else if item.visits.count > 1 || item.kind == .changeToReview {
             NavigationLink(value: TodayRoute.attention(item.kind)) {
                 AttentionRow(item: item, opens: true)
             }
@@ -440,6 +440,8 @@ struct TodayView: View {
                 staff: model.staff,
                 onOpen: { path.append($0) }
             )
+        case .attention(.changeToReview) where model.salon.isOffice:
+            ReviewView(model: ReviewModel(session: session, salon: model.salon)) { [model] visit in model.took(visit) }
         case .attention(let kind):
             AttentionListView(model: model, kind: kind)
         case .money:
@@ -460,7 +462,7 @@ struct AttentionRow: View {
                     .font(.headline)
                     .foregroundStyle(Palette.text.color)
                 if item.visits.isEmpty {
-                    Text("A step was not saved because the visit had already changed.")
+                    Text("Not saved, because the visit had already changed.")
                         .font(.subheadline)
                         .foregroundStyle(Palette.secondaryText.color)
                 } else {

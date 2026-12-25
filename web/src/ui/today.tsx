@@ -3,17 +3,18 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as words from "@/core/dayWords";
 import { lengths, timings } from "@/core/motion";
-import { type AttentionKind, type DayVisit } from "@/core/salon";
+import { type AttentionKind, bites, type DayVisit } from "@/core/salon";
 import type { Session } from "@/core/session";
 import type { Notice } from "@/core/stepWords";
 import { type Attention, everyoneHasGone, showsCount, type TodayModel } from "@/core/todayModel";
 import { VisitModel, type VisitStart } from "@/core/visitModel";
 import { t } from "@/core/words";
-import { Arrow, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
 import { DayMoney } from "./dayMoney";
+import { Arrow, CareIcon, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
 import { VeloArrives, VeloLeaves } from "./brand";
 import { CombedLine, moveRows, PlayedOnce } from "./motion";
 import { GroupTitle, LinkButton, Owed, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
+import { Review } from "./review";
 import type { Router } from "./router";
 import { Setup, SetupSteps } from "./setup";
 import { Visit, type VisitSheet } from "./visit";
@@ -112,6 +113,22 @@ export function Today({
     pane.current?.scrollTo(0, 0);
   }, [openId]);
   useListInSight(model, route.attention !== undefined || route.money === true || isSettingUp, paneOpen);
+  if (route.attention === "changeToReview" && isOffice) {
+    const list = { place: "today", attention: route.attention } as const;
+    return (
+      <Review
+        session={session}
+        salon={model.salon}
+        visitId={openId}
+        visitStart={visitStart}
+        from={t("Today")}
+        onBack={() => router.go({ place: "today" })}
+        onVisit={(id) => router.go(id ? { ...list, visitId: id } : list)}
+        onPerson={(rest) => router.go({ place: "clients", rest })}
+        onChange={(moved) => model.took(moved)}
+      />
+    );
+  }
   if (route.setup) return <Setup session={session} salon={model.salon} router={router} memory={session.memory} />;
 
   if (route.money) return <DayMoney session={session} salon={model.salon} router={router} memory={session.memory} />;
@@ -281,8 +298,6 @@ function DayList({
             <p>{t("Getting today's appointments")}</p>
           </div>
         )
-      ) : day.visits.length === 0 ? (
-        <EmptyDay session={session} model={model} date={day.serviceDate} />
       ) : (
         <>
           {attention.length > 0 ? (
@@ -297,6 +312,7 @@ function DayList({
               </ul>
             </section>
           ) : null}
+          {day.visits.length === 0 ? <EmptyDay session={session} model={model} date={day.serviceDate} /> : null}
           {model.sections.map((section) => (
             <section className="group" key={section.group}>
               <div data-makes-room={section.group}>
@@ -346,7 +362,18 @@ export function DayRow({
     <button type="button" className="row" aria-current={isOpen ? "true" : undefined} onClick={() => onOpen(visit.id)}>
       <span className="row-main">
         <span className="row-line">
-          <strong>{visit.petName}</strong>
+          <span className="row-pet">
+            <strong>{visit.petName}</strong>
+            {bites(visit) ? (
+              <>
+                {" "}
+                <span className="bites">
+                  <CareIcon />
+                  {words.alertName("bites")}
+                </span>
+              </>
+            ) : null}
+          </span>
           {owed ? (
             <span className="time numbers">
               <Owed cents={owed} />
@@ -379,14 +406,14 @@ function AttentionRow({ item, onOpen, onAttention }: { item: Attention; onOpen: 
       <span className="row-main">
         <strong>{words.attentionTitle(item.kind)}</strong>
         <span className="quiet">
-          {item.visits.length === 0 ? t("A step was not saved because the visit had already changed.") : item.visits.map((visit) => visit.petName).join(", ")}
+          {item.visits.length === 0 ? t("Not saved, because the visit had already changed.") : item.visits.map((visit) => visit.petName).join(", ")}
         </span>
       </span>
       {showsCount(item) ? <span className="quiet numbers">{item.count}</span> : null}
     </>
   );
   const only = item.visits.length === 1 ? item.visits[0] : undefined;
-  if (item.visits.length === 0) return <div className="row">{inside}</div>;
+  if (item.visits.length === 0 && item.kind !== "changeToReview") return <div className="row">{inside}</div>;
   return (
     <button type="button" className="row" onClick={() => (only ? onOpen(only.id) : onAttention(item.kind))}>
       {inside}

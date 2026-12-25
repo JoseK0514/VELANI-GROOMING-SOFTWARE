@@ -294,6 +294,7 @@ export function PickGroup<T extends string>({
   chosen,
   onChoose,
   hidesLabel = false,
+  line,
 }: {
   label: string;
   options: { id: T; title: string; value?: string }[];
@@ -301,6 +302,8 @@ export function PickGroup<T extends string>({
   onChoose: (id: T) => void;
   /** For a group right under a heading that already names it. */
   hidesLabel?: boolean;
+  /** Why these are the choices, as the first line of the card. */
+  line?: string;
 }) {
   const move = (event: React.KeyboardEvent, index: number) => {
     const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
@@ -317,6 +320,7 @@ export function PickGroup<T extends string>({
     <div className="group">
       {hidesLabel ? null : <h3 className="field-label group-note">{label}</h3>}
       <div className="card" role="radiogroup" aria-label={label}>
+        {line ? <p className="card-line">{line}</p> : null}
         {options.map((option, index) => (
           <button
             key={option.id}

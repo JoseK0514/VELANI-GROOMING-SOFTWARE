@@ -1,0 +1,23 @@
+# One scene a line. "large" also takes it at the largest text size.
+deskNobodyFree large small
+deskLaterChosen
+deskLaterBooked
+deskDayFull large
+deskClosedToday
+deskAnotherDay small
+deskBites large small
+deskBitesCalendar large
+deskOtherDay large small
+deskNotToday small
+deskReview large small
+deskReviewChange small
+deskReviewPickup large small
+deskReviewDone
+deskReviewFails large small
+deskReviewVisit
+deskReviewMany
+deskReviewEmpty large
+deskReviewWaiting
+deskReviewOffline
+deskReviewOnToday small
+deskMore small

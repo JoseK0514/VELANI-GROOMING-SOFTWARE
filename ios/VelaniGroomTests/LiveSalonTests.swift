@@ -317,6 +317,7 @@ struct LiveSalonTests {
         (403, "owner_approval_required", APIFailure.refused(.ownerNeeded)),
         (403, "forbidden", APIFailure.refused(.notAllowed)),
         (403, "subscription_suspended", APIFailure.refused(.salonSuspended)),
+        (409, "not_today", APIFailure.refused(.notToday)),
         (409, "idempotency_key_reused", APIFailure.conflict),
         (401, "unauthorized", APIFailure.signedOut),
         (404, "not_found", APIFailure.notFound),

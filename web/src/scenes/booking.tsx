@@ -50,7 +50,7 @@ function setting({ script, as = sample.owner, before }: Setting): World & { book
 /** For a scene of the whole app, so that its calendar never asks a real server. */
 export const madeUpBooking = (): ScriptedBooking => setting({}).booking;
 
-function calendar({ path = "/calendar", start, ...rest }: Setting & { path?: string; start?: CalendarProps["start"] } = {}): ReactNode {
+export function calendar({ path = "/calendar", start, ...rest }: Setting & { path?: string; start?: CalendarProps["start"] } = {}): ReactNode {
   const made = setting(rest);
   const router = new Router(path);
   const salon = rest.as ?? sample.owner;
@@ -62,7 +62,7 @@ function calendar({ path = "/calendar", start, ...rest }: Setting & { path?: str
 }
 
 /** A booking, taken as far as `steps` goes. */
-interface BookingScene extends Setting {
+export interface BookingScene extends Setting {
   start?: BookingStart;
   steps?: (model: BookingModel, booking: ScriptedBooking, made: World) => Promise<void>;
 }
@@ -82,10 +82,10 @@ function Booking({ start, steps, ...rest }: BookingScene) {
     </Shell>
   );
 }
-const booking = (scene: BookingScene): ReactNode => <Booking {...scene} />;
+export const booking = (scene: BookingScene): ReactNode => <Booking {...scene} />;
 
 const deskOnly: Membership = { ...sample.owner, memberId: sample.andres.id, roles: { owner: false, frontDesk: true, groomer: false } };
-const forRivera: BookingStart = { customerId: book.rivera.id };
+export const forRivera: BookingStart = { customerId: book.rivera.id };
 const [coco, canela] = book.rivera.pets;
 
 /** Both of the household's pets, each with a service and a time. */
@@ -99,15 +99,15 @@ async function bothPets(model: BookingModel): Promise<void> {
   model.chooseTime(canela.id, { groomer: { id: sample.kiara.id, name: sample.kiara.name }, dropOff: book.window(book.friday) });
 }
 
-const forMax: BookingStart = { customerId: book.santiagoOnly.id, petId: "scene-pet-max" };
+export const forMax: BookingStart = { customerId: book.santiagoOnly.id, petId: "scene-pet-max" };
 const owing: Partial<BookingScript> = { households: [book.santiagoOwes] };
-async function maxOnly(model: BookingModel): Promise<void> {
+export async function maxOnly(model: BookingModel): Promise<void> {
   await model.toggleService("scene-pet-max", "scene-groom");
   if (model.purpose === "appointment") model.chooseTime("scene-pet-max", { groomer: { id: sample.kiara.id, name: sample.kiara.name }, dropOff: book.exact(book.friday, 9, 30) });
 }
 
 /** Coco's visit open from the calendar, with one of its changes under way. */
-const change = (changes: VisitChangesStart, some: Partial<BookedVisit["detail"]["visit"]> = {}, entry: BookedVisit = book.booked({ ...book.coco, ...some })): ReactNode =>
+export const change = (changes: VisitChangesStart, some: Partial<BookedVisit["detail"]["visit"]> = {}, entry: BookedVisit = book.booked({ ...book.coco, ...some })): ReactNode =>
   calendar({ path: `/calendar/visits/${entry.detail.visit.id}`, script: { details: [entry] }, start: { changes } });
 const ended = (status: VisitStatus) => ({ status, steps: stepsFrom(status), statusSince: book.now() });
 const later = { groomer: { id: sample.sonia.id, name: sample.sonia.name }, dropOff: book.exact(book.today, 14, 30) };

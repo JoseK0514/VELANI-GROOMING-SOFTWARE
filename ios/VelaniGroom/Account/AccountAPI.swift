@@ -36,6 +36,8 @@ enum APIFailure: Error, Equatable, Sendable {
         /// This person's role does not include it.
         case notAllowed
         case salonSuspended
+        /// The appointment is for another day.
+        case notToday
     }
 }
 

@@ -20,7 +20,7 @@ export function WalkIn({
   salon: Membership;
   locationId: string | undefined;
   onSaved: (visit: DayVisit) => void;
-  /** Opens the visit once the pet is in, for the price and the next step. */
+  /** Opens the visit of a pet that is here, for the price and the next step. */
   onOpen: (visitId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -40,7 +40,8 @@ export function WalkIn({
           onClose={(visits) => {
             setOpen(false);
             const [only, another] = visits;
-            if (only && !another) onOpen(only.id);
+            // One that comes back later needs nothing more now.
+            if (only && !another && (only.status !== "scheduled" || only.dropOffFrom <= new Date())) onOpen(only.id);
           }}
         />
       ) : null}

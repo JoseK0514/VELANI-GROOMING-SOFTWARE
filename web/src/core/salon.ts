@@ -56,6 +56,9 @@ export function alertNote(alert: PetAlert, language: Language): { main: string; 
   return { main: alert.translation, original: alert.detail };
 }
 
+/** The warning everyone has to see before they touch the pet, so its row carries it. */
+export const bites = (visit: { alerts: PetAlert[] }): boolean => visit.alerts.some((alert) => alert.code === "bites");
+
 /** A step of a visit, as the server names the ones a person may take. */
 export type VisitStep = components["schemas"]["NextAction"];
 export type PetSize = components["schemas"]["PetSize"];
@@ -139,6 +142,8 @@ export interface VisitEvent {
   from?: VisitStatus;
   /** When it happened, which can be earlier than when it was recorded. */
   at: Date;
+  /** When the server heard of it. */
+  recordedAt?: Date;
   actorId: string;
   /** Set when this entry corrects an earlier one. */
   correctionReason?: string;
@@ -315,6 +320,7 @@ export function detailFrom(appointment: Schemas["Appointment"]): VisitDetail {
       status: event.toStatus,
       from: event.fromStatus ?? undefined,
       at: new Date(event.occurredAt),
+      recordedAt: new Date(event.recordedAt),
       actorId: event.actorId,
       correctionReason: event.correctionReason ?? undefined,
     })),

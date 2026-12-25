@@ -1,5 +1,6 @@
 import type { AccountAPI, Person, SalonDraft } from "./account";
 import type { UnpaidVisit } from "./clients";
+import { serviceDate } from "./dayWords";
 import { type Failure, fail } from "./failure";
 import { balanceOf } from "./paymentsScript";
 import type {
@@ -284,6 +285,8 @@ export class ScriptedSalon implements SalonAPI {
       if (!detail) return undefined;
       // A try the salon has seen before changes nothing: it gets the visit as it stands.
       if (!this.applied.has(attempt.key)) {
+        const { status, dropOffFrom } = detail.visit;
+        if (change.kind === "checkIn" && status === "scheduled" && !this.isSameDay(attempt.at, dropOffFrom)) throw fail({ kind: "refused", reason: "notToday" });
         this.applied.add(attempt.key);
         const moved = movedBy(detail, change, attempt.at);
         if (!moved) throw fail({ kind: "moved", conflict: { status: detail.visit.status, at: detail.visit.statusSince } });
@@ -334,6 +337,11 @@ export class ScriptedSalon implements SalonAPI {
     });
   }
 
+  private isSameDay(one: Date, other: Date): boolean {
+    const zone = this.allLocations[0]?.timeZone ?? "America/Puerto_Rico";
+    return serviceDate(one, zone) === serviceDate(other, zone);
+  }
+
   private maybeLose(): void {
     if (this.lostAnswers > 0) {
       this.lostAnswers -= 1;
@@ -342,11 +350,11 @@ export class ScriptedSalon implements SalonAPI {
   }
 }
 
-/** The steps the server offers from each status to a person who may take them all. */
-export function stepsFrom(status: VisitStatus): VisitStep[] {
+/** The steps the server offers from each status to a person who may take them all. A pet is checked in only on its day. */
+export function stepsFrom(status: VisitStatus, isToday = true): VisitStep[] {
   switch (status) {
     case "scheduled":
-      return ["check_in", "cancel", "mark_no_show", "reschedule", "change_services"];
+      return isToday ? ["check_in", "cancel", "mark_no_show", "reschedule", "change_services"] : ["cancel", "reschedule", "change_services"];
     case "checked_in":
       return ["accept_price", "start", "mark_ready"];
     case "in_progress":

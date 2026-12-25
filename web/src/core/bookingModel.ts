@@ -19,7 +19,7 @@ import {
   endOf,
 } from "./booking";
 import type { BookingRefusal } from "./bookingRefusals";
-import { weekdayOf } from "./bookingDates";
+import { addDays, weekdayOf } from "./bookingDates";
 import { isOffice } from "./clientsList";
 import { serviceDate } from "./dayWords";
 import { type Failure, failureOf } from "./failure";
@@ -35,6 +35,8 @@ export type BookingPurpose = "appointment" | "walkIn";
 export interface TimeChoice {
   groomer: PersonRef;
   dropOff: DropOff;
+  /** Chosen for a pet at the counter that comes back later today, when nobody could take it at once. */
+  isLater?: boolean;
 }
 
 /** One pet of the booking: its own services, price, time and visit. */
@@ -49,6 +51,8 @@ export interface PetBooking {
   /** Why its times could not be read. */
   readFailure?: Failure;
   choice?: TimeChoice;
+  /** It was sent for a pet that is here, so it is checked in once it is booked. */
+  isHere?: boolean;
   /** The visit as the server saved it. */
   saved?: VisitDetail;
   /** The first try had been saved although its answer was lost, so what was chosen after it does not count. */
@@ -77,6 +81,8 @@ export interface BookingStart {
 
 /** How soon a walk-in has to be able to start. */
 const soonMs = 30 * 60_000;
+/** How many later times to offer when nobody is free. */
+const laterTimes = 5;
 
 /** The groomer the pet usually sees, then those with a time, then those who are full. The server's order otherwise. */
 export function usualFirst(groomers: GroomerTimes[], usualId: string | undefined): GroomerTimes[] {
@@ -99,7 +105,7 @@ const timeRefusals: readonly BookingRefusal[] = ["full", "petBusy", "outsideShif
  * pet it refused stays on screen with the reason, and gets another time.
  */
 export class BookingModel extends Model {
-  readonly purpose: BookingPurpose;
+  purpose: BookingPurpose;
   rules: BookingRules | undefined;
   location: BookingLocation | undefined;
   /** Why the salon's rules, or the household the booking starts with, could not be read. */
@@ -324,6 +330,15 @@ export class BookingModel extends Model {
     await this.readTimes(petId);
   }
 
+  /** Books for another day instead. The client, the pets and their services stay as chosen. */
+  async chooseAnotherDay(): Promise<void> {
+    if (this.working) return;
+    this.purpose = "appointment";
+    let day = addDays(this.today, 1);
+    for (let tries = 0; tries < 6 && this.isClosed(day); tries += 1) day = addDays(day, 1);
+    await this.chooseDay(day);
+  }
+
   /** The day for every pet that is not booked yet. */
   async chooseDay(day: string): Promise<void> {
     if (day === this.day || day < this.today || this.working) return;
@@ -373,7 +388,7 @@ export class BookingModel extends Model {
       this.edit(petId, {
         open: sorted,
         isReading: false,
-        choice: this.purpose === "walkIn" ? (this.nowWith(sorted, chosen?.groomer.id) ?? this.nowWith(sorted)) : chosen && isOpen(open, chosen) ? chosen : undefined,
+        choice: this.nowWith(sorted, chosen?.groomer.id) ?? this.nowWith(sorted) ?? (chosen && isOpen(open, chosen) ? chosen : undefined),
       });
     } catch (error) {
       if (this.questions.get(petId) !== mine) return;
@@ -391,20 +406,48 @@ export class BookingModel extends Model {
     });
   }
 
+  /** The next times that are open today, the nearest first, for a pet nobody can take now. */
+  laterToday(open: OpenTimes): TimeChoice[] {
+    const now = this.now();
+    const ahead = open.groomers.flatMap(({ groomer, times }) =>
+      times.filter((time) => startOf(time.dropOff) > now).map(({ dropOff }): TimeChoice => ({ groomer, dropOff, isLater: true })),
+    );
+    const exact = ahead.filter((choice) => choice.dropOff.kind === "exact");
+    return (exact.length > 0 ? exact : ahead).sort((one, other) => startOf(one.dropOff).getTime() - startOf(other.dropOff).getTime()).slice(0, laterTimes);
+  }
+
+  /** Nobody can take any of the pets now, so what is left is an appointment. */
+  get isForLater(): boolean {
+    const waiting = this.pets.filter((entry) => !entry.saved);
+    return waiting.length > 0 && waiting.length === this.pets.length && waiting.every(({ open, choice }) => choice?.isLater || (open !== undefined && this.hereNow(open).length === 0));
+  }
+
+  /** A pet at the counter can neither stay nor come back today, so only another day is left. */
+  get needsAnotherDay(): boolean {
+    if (this.purpose !== "walkIn") return false;
+    return this.pets.some(({ saved, services, open }) => {
+      if (saved || services.length === 0) return false;
+      if (this.isClosed(this.today)) return true;
+      return open !== undefined && this.hereNow(open).length === 0 && this.laterToday(open).length === 0;
+    });
+  }
+
   private nowWith(open: OpenTimes, groomerId?: string): TimeChoice | undefined {
+    if (this.purpose !== "walkIn") return undefined;
     return this.hereNow(open).find((choice) => groomerId === undefined || choice.groomer.id === groomerId);
   }
 
   /**
    * This minute, when the salon takes exact times and the groomer is in and
    * has a place in the next half hour. Otherwise the drop-off window that is
-   * open, or the next one today.
+   * open or opens that soon.
    */
   private nowFor(entry: GroomerTimes): DropOff | undefined {
     const now = new Date(Math.floor(this.now().getTime() / 60_000) * 60_000);
-    const soon = entry.times.find((time) => time.dropOff.kind === "exact" && startOf(time.dropOff).getTime() - now.getTime() <= soonMs);
+    const isSoon = (dropOff: DropOff) => startOf(dropOff).getTime() - now.getTime() <= soonMs;
+    const soon = entry.times.find((time) => time.dropOff.kind === "exact" && isSoon(time.dropOff));
     if (soon) return this.isIn(entry.groomer.id, now) ? { kind: "exact", at: now } : soon.dropOff;
-    return entry.times.find((time) => time.dropOff.kind === "window" && endOf(time.dropOff) >= now)?.dropOff;
+    return entry.times.find((time) => time.dropOff.kind === "window" && endOf(time.dropOff) >= now && isSoon(time.dropOff))?.dropOff;
   }
 
   /** True while the salon is open and the groomer works. */
@@ -433,7 +476,7 @@ export class BookingModel extends Model {
   }
 
   awaitsCheckIn(entry: PetBooking): boolean {
-    return this.purpose === "walkIn" && entry.saved?.visit.status === "scheduled";
+    return entry.isHere === true && entry.saved?.visit.status === "scheduled";
   }
 
   /** Books each pet that is not booked yet, and checks in one that is already here. */
@@ -453,7 +496,7 @@ export class BookingModel extends Model {
     const entry = this.entry(petId);
     if (!entry?.choice || !this.location || !this.day) return true;
     this.working = { kind: "booking", pet: entry.pet.name };
-    this.edit(petId, { trouble: undefined });
+    this.edit(petId, { trouble: undefined, isHere: this.purpose === "walkIn" && !entry.choice.isLater });
     const { visit, attempt } = this.unsent.get(petId) ?? { visit: this.visitFor(entry, entry.choice, this.location.id, this.day), attempt: { key: newId(), at: this.now() } };
     try {
       this.saved(petId, await this.session.desk.booking.book(visit, this.salon.businessId, attempt));
@@ -483,7 +526,7 @@ export class BookingModel extends Model {
   }
 
   private visitFor(entry: PetBooking, choice: TimeChoice, locationId: string, day: string): NewVisit {
-    const here = this.purpose === "walkIn" && entry.open ? this.nowWith(entry.open, choice.groomer.id) : undefined;
+    const here = !choice.isLater && entry.open ? this.nowWith(entry.open, choice.groomer.id) : undefined;
     return {
       id: entry.visitId,
       locationId,
@@ -557,8 +600,12 @@ export class BookingModel extends Model {
     return this.pets.find((entry) => entry.pet.id === petId);
   }
 
+  get zone(): string {
+    return this.location?.timeZone ?? "UTC";
+  }
+
   get today(): string {
-    return serviceDate(this.now(), this.location?.timeZone ?? "UTC");
+    return serviceDate(this.now(), this.zone);
   }
 
   get gaps(): Gap[] {

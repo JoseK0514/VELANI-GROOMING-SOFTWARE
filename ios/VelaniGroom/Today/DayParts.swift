@@ -138,9 +138,7 @@ struct DayRow: View {
         HStack(alignment: .center, spacing: Metrics.space12) {
             VStack(alignment: .leading, spacing: 2) {
                 line {
-                    Text(verbatim: visit.petName)
-                        .font(.headline)
-                        .foregroundStyle(Palette.text.color)
+                    pet
                 } end: {
                     when
                         .font(.subheadline)
@@ -164,6 +162,21 @@ struct DayRow: View {
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    /// The mark follows the name in one text, so it goes on in the next line when a long name leaves it no room.
+    private var pet: Text {
+        let name = Text(verbatim: visit.petName)
+            .font(.headline)
+            .foregroundStyle(Palette.text.color)
+        guard visit.bites else { return name }
+        let word = PetAlert.Code.bites.name
+        let mark = (Text(Image(systemName: "exclamationmark.triangle")) + Text(verbatim: "\u{00A0}" + word))
+            .font(.subheadline)
+            .fontWeight(.medium)
+            .foregroundStyle(Palette.caution.color)
+        return (name + Text(verbatim: "  ") + mark)
+            .accessibilityLabel(Text(verbatim: "\(visit.petName), \(word)"))
     }
 
     /// Two parts on one baseline. At the largest text the second goes under the first.

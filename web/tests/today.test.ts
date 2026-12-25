@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Membership, Roles } from "@/core/account";
 import * as words from "@/core/dayWords";
 import { PlainMemory } from "@/core/memory";
-import { alertNote, type AttentionItem, type DayVisit, occupancyLevel, type PetAlert, type StaffMember } from "@/core/salon";
+import { alertNote, type AttentionItem, bites, type DayVisit, occupancyLevel, type PetAlert, type StaffMember } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
 import { everyoneHasGone, noon, showsCount, TodayModel } from "@/core/todayModel";
 import { VisitModel } from "@/core/visitModel";
@@ -437,6 +437,7 @@ describe("The words of a day", () => {
     expect(words.dateLine(fx.morning, zone)).toBe("Thursday, December 24");
     setLanguage("es");
     expect(words.dateLine(fx.morning, zone)).toBe("Jueves, 24 de diciembre");
+    expect(words.dayInSentence(fx.morning, zone)).toBe("jueves, 24 de diciembre");
   });
 
   test("History shows the time for the day of the visit and the date for other days", () => {
@@ -505,6 +506,12 @@ describe("The words of a day", () => {
     expect(plain(words.clock(fx.morning, zone)).startsWith("las 9:00")).toBe(true);
     expect(plain(words.clock(fx.after(4 * 60 + 5), zone)).startsWith("la 1:05")).toBe(true);
     expect(plain(words.clock(fx.after(2 * 60), zone)).startsWith("las 11:00")).toBe(true);
+  });
+
+  test("The bite warning is the alert a row carries", () => {
+    expect(bites({ alerts: [{ code: "senior" }, { code: "bites" }] })).toBe(true);
+    expect(bites({ alerts: [{ code: "aggressive_with_dogs" }] })).toBe(false);
+    expect(bites({ alerts: [] })).toBe(false);
   });
 
   test("An alert note reads in the browser's language, with the original under a translation", () => {

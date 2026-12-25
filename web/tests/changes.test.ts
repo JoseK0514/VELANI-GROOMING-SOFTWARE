@@ -48,6 +48,13 @@ describe("Changing a booked visit", () => {
     expect(visit.visit?.isConfirmed).toBe(false);
     expect(model.saved).toBe("move");
     expect(seen).toHaveLength(1);
+    // It can be checked in only on its day.
+    expect(visit.mainStep).toBeUndefined();
+    await model.startOver();
+    await model.chooseDay(thursday);
+    model.chooseTime({ groomer: sonia, dropOff: exact(thursday, 13) });
+    expect(await model.move()).toBe("saved");
+    expect(visit.mainStep).toBe("checkIn");
   });
 
   it("does not move a visit to where it already is", async () => {

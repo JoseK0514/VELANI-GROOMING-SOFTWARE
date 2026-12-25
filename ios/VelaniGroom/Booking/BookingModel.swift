@@ -5,6 +5,8 @@ import Observation
 struct TimeChoice: Equatable, Sendable {
     var groomer: PersonRef
     var dropOff: DropOff
+    /// Chosen for a pet at the counter that comes back later today, when nobody could take it at once.
+    var isLater = false
 }
 
 /// One pet of the booking: its own services, price, time and visit.
@@ -19,6 +21,8 @@ struct PetBooking: Equatable, Identifiable, Sendable {
     /// Why its times could not be read.
     var readFailure: APIFailure?
     var choice: TimeChoice?
+    /// It was sent for a pet that is here, so it is checked in once it is booked.
+    var isHere = false
     /// The visit as the server saved it.
     var saved: VisitDetail?
     /// The first try had been saved although its answer was lost, so what was chosen after it does not count.
@@ -78,7 +82,7 @@ final class BookingModel {
         var day: String?
     }
 
-    let purpose: Purpose
+    private(set) var purpose: Purpose
     let salon: Membership
     private(set) var rules: BookingRules?
     private(set) var location: BookingLocation?
@@ -124,6 +128,8 @@ final class BookingModel {
 
     /// How soon a walk-in has to be able to start.
     private static let soon: TimeInterval = 30 * 60
+    /// How many later times to offer when nobody is free.
+    private static let laterTimes = 5
 
     init(
         session: Session,
@@ -334,6 +340,14 @@ final class BookingModel {
         await readTimes(petId)
     }
 
+    /// Books for another day instead. The client, the pets and their services stay as chosen.
+    func chooseAnotherDay() async {
+        guard working == nil else { return }
+        purpose = .appointment
+        let days = (1...7).map { BookingDates.adding(days: $0, to: today) }
+        await chooseDay(days.first { !isClosed($0) } ?? days[6])
+    }
+
     /// The day for every pet that is not booked yet.
     func chooseDay(_ other: String) async {
         guard other != day, other >= today, working == nil else { return }
@@ -395,9 +409,9 @@ final class BookingModel {
             let open = try await session.desk.booking.openTimes(question, of: salon.businessId).usualFirst(file.usualGroomerId)
             guard questions[petId] == mine else { return }
             let chosen = self.entry(petId)?.choice
-            let kept: TimeChoice? = purpose == .walkIn
-                ? now(with: chosen?.groomer.id, in: open) ?? hereNow(open).first
-                : chosen.flatMap { open.contains($0) ? $0 : nil }
+            let isStillOpen = chosen.map { open.contains($0) } ?? false
+            let atOnce = purpose == .walkIn ? now(with: chosen?.groomer.id, in: open) ?? hereNow(open).first : nil
+            let kept = atOnce ?? (isStillOpen ? chosen : nil)
             edit(petId) {
                 $0.open = open
                 $0.isReading = false
@@ -424,18 +438,51 @@ final class BookingModel {
         }
     }
 
+    /// The next times that are open today, the nearest first, for a pet nobody can take now.
+    func laterToday(_ open: OpenTimes) -> [TimeChoice] {
+        let now = now()
+        let ahead = open.groomers.flatMap { entry in
+            entry.times.filter { $0.dropOff.start > now }
+                .map { TimeChoice(groomer: entry.groomer, dropOff: $0.dropOff, isLater: true) }
+        }
+        let exact = ahead.filter { !$0.dropOff.isWindow }
+        // Of two at the same time, the usual groomer stays first.
+        return (exact.isEmpty ? ahead : exact).enumerated()
+            .sorted { ($0.element.dropOff.start, $0.offset) < ($1.element.dropOff.start, $1.offset) }
+            .prefix(Self.laterTimes)
+            .map(\.element)
+    }
+
+    /// Nobody can take any of the pets now, so what is left is an appointment.
+    var isForLater: Bool {
+        !pets.isEmpty && pets.allSatisfy { entry in
+            guard entry.saved == nil else { return false }
+            return entry.choice?.isLater == true || entry.open.map { hereNow($0).isEmpty } == true
+        }
+    }
+
+    /// A pet at the counter can neither stay nor come back today, so only another day is left.
+    var needsAnotherDay: Bool {
+        purpose == .walkIn && pets.contains { entry in
+            guard entry.saved == nil, !entry.services.isEmpty else { return false }
+            if isClosed(today) { return true }
+            return entry.open.map { hereNow($0).isEmpty && laterToday($0).isEmpty } ?? false
+        }
+    }
+
     private func now(with groomerId: String?, in open: OpenTimes) -> TimeChoice? {
         hereNow(open).first { $0.groomer.id == groomerId }
     }
 
     /// This minute, when the salon takes exact times and the groomer is in and
     /// has a place in the next half hour. Otherwise the drop-off window that is
-    /// open, or the next one today.
+    /// open or opens that soon.
     private func dropOffNow(_ entry: GroomerTimes) -> DropOff? {
         let minute = Date(timeIntervalSince1970: (now().timeIntervalSince1970 / 60).rounded(.down) * 60)
-        let soon = entry.times.first { !$0.dropOff.isWindow && $0.dropOff.start.timeIntervalSince(minute) <= Self.soon }
+        let startsSoon = { (dropOff: DropOff) in dropOff.start.timeIntervalSince(minute) <= Self.soon }
+        let soon = entry.times.first { !$0.dropOff.isWindow && startsSoon($0.dropOff) }
         if let soon { return isIn(entry.groomer.id, at: minute) ? .exact(minute) : soon.dropOff }
-        return entry.times.first { $0.dropOff.isWindow && $0.dropOff.end >= minute }?.dropOff
+        return entry.times.first { $0.dropOff.isWindow && $0.dropOff.end >= minute && startsSoon($0.dropOff) }?.dropOff
     }
 
     /// True while the salon is open and the groomer works.
@@ -465,7 +512,7 @@ final class BookingModel {
     }
 
     func awaitsCheckIn(_ entry: PetBooking) -> Bool {
-        purpose == .walkIn && entry.saved?.visit.status == .scheduled
+        entry.isHere && entry.saved?.visit.status == .scheduled
     }
 
     /// Books each pet that is not booked yet, and checks in one that is already here.
@@ -486,7 +533,10 @@ final class BookingModel {
     private func book(_ petId: String) async -> Bool {
         guard let entry = entry(petId), let choice = entry.choice, let location, let day else { return true }
         working = .booking(pet: entry.pet.name)
-        edit(petId) { $0.trouble = nil }
+        edit(petId) {
+            $0.trouble = nil
+            $0.isHere = purpose == .walkIn && !choice.isLater
+        }
         let (visit, attempt) = unsent[petId] ?? (newVisit(entry, choice, at: location.id, on: day), Attempt(at: now()))
         do {
             saved(petId, try await session.desk.booking.book(visit, of: salon.businessId, attempt: attempt))
@@ -529,7 +579,7 @@ final class BookingModel {
     }
 
     private func newVisit(_ entry: PetBooking, _ choice: TimeChoice, at locationId: String, on day: String) -> NewVisit {
-        let here = purpose == .walkIn ? entry.open.flatMap { now(with: choice.groomer.id, in: $0) } : nil
+        let here = purpose == .walkIn && !choice.isLater ? entry.open.flatMap { now(with: choice.groomer.id, in: $0) } : nil
         return NewVisit(
             id: entry.visitId,
             locationId: locationId,

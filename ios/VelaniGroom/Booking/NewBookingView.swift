@@ -54,7 +54,7 @@ struct NewBookingView: View {
         SheetPage(
             title: title,
             action: action,
-            canAct: model.isDone || model.canSend,
+            canAct: model.isDone || model.needsAnotherDay || model.canSend,
             working: model.sendingLine,
             notice: model.isDone ? nil : notice,
             closeTitle: booked.isEmpty ? String(localized: "Cancel") : String(localized: "Close"),
@@ -76,6 +76,8 @@ struct NewBookingView: View {
         .motion(Motion.noticeIn, value: model.needsDeposit)
         .onChange(of: model.household?.id) { _, id in showing = id == nil ? nil : SheetPart.title }
         .onChange(of: missingPart) { _, part in showing = part }
+        // The days take the place of the groomers, so reading goes on there.
+        .onChange(of: isWalkIn) { _, _ in showing = "day" }
         .onChange(of: model.isDone) { _, isDone in
             if isDone { showing = SheetPart.title }
         }
@@ -120,15 +122,16 @@ struct NewBookingView: View {
 
     private var title: String {
         if model.isDone {
-            if isWalkIn { return String(localized: "Booked and checked in") }
+            if booked.allSatisfy({ $0.saved?.visit.status != .scheduled }) { return String(localized: "Booked and checked in") }
             return booked.count > 1 ? String(localized: "Appointments booked") : String(localized: "Appointment booked")
         }
-        return isWalkIn ? String(localized: "Book and check in") : String(localized: "New appointment")
+        return isWalkIn && !model.isForLater ? String(localized: "Book and check in") : String(localized: "New appointment")
     }
 
     private var action: String? {
         if model.isDone { return String(localized: "Close") }
         guard model.household != nil, model.failure == nil, model.gaps.isEmpty else { return nil }
+        if model.needsAnotherDay { return String(localized: "Choose another day") }
         // The same booking can go again after a failure. After a refusal it is a new one.
         let isRefused = model.pets.contains { if case .booking = $0.trouble { true } else { false } }
         return notice != nil && !isRefused ? String(localized: "Try again") : model.sendTitle
@@ -137,6 +140,8 @@ struct NewBookingView: View {
     private func act() {
         if model.isDone {
             dismiss()
+        } else if model.needsAnotherDay {
+            Task { await model.chooseAnotherDay() }
         } else {
             Task { await model.send() }
         }
@@ -190,6 +195,7 @@ struct NewBookingView: View {
             }
             if !waiting.isEmpty, !isWalkIn {
                 DayPart(model: model)
+                    .id("day")
                     .transition(.opacity)
             }
             ForEach(waiting.filter { !$0.services.isEmpty }) { entry in
@@ -446,9 +452,58 @@ private struct ServicesPart: View {
                             Task { await model.toggleService(offer.id, for: entry.id) }
                         }
                     }
+                    if !entry.services.isEmpty, entry.readFailure == nil {
+                        EntryDivider()
+                        TotalRow(open: entry.open, isReading: entry.isReading)
+                    }
                 }
             }
         }
+    }
+}
+
+/// What the chosen services come to, and how long they take. It keeps its place while the server works it out.
+private struct TotalRow: View {
+    let open: OpenTimes?
+    let isReading: Bool
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                name
+                Spacer(minLength: 0)
+                amount(.trailing)
+            }
+            VStack(alignment: .leading, spacing: Metrics.space4) {
+                name
+                amount(.leading)
+            }
+        }
+        .padding(.horizontal, Metrics.space16)
+        .padding(.vertical, Metrics.space12)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+        .opacity(isReading ? 0.45 : 1)
+        .motion(Motion.swap, value: isReading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        Text("Total")
+            .font(.headline)
+            .foregroundStyle(Palette.text.color)
+    }
+
+    private func amount(_ side: HorizontalAlignment) -> some View {
+        VStack(alignment: side, spacing: 2) {
+            Text(verbatim: open.map { DayWords.price(from: $0.price.fromCents, to: $0.price.toCents) } ?? " ")
+                .font(.headline)
+                .foregroundStyle(Palette.text.color)
+            Text(verbatim: open.map { BookingWords.duration($0.minutes) } ?? " ")
+                .font(.subheadline)
+                .foregroundStyle(Palette.secondaryText.color)
+        }
+        .monospacedDigit()
+        .multilineTextAlignment(side == .leading ? .leading : .trailing)
     }
 }
 
@@ -481,8 +536,6 @@ private struct TimesPart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: model.pets.count > 1 ? String(localized: "Drop-off for \(entry.pet.name)") : String(localized: "Drop-off"))
-            PartNote(entry.open.map(BookingWords.estimate) ?? " ")
-                .padding(.bottom, Metrics.space8)
             if let failure = entry.readFailure {
                 UnreadPart(notice: BookingWords.readTrouble(failure)) { Task { await model.readTimes(entry.id) } }
             } else {
@@ -503,7 +556,7 @@ private struct TimesPart: View {
     }
 }
 
-/// For a pet that is already here: only who can take it now.
+/// For a pet that is already here: who can take it now or, when nobody can, the next times today.
 private struct FreeNowPart: View {
     let model: BookingModel
     let entry: PetBooking
@@ -511,37 +564,48 @@ private struct FreeNowPart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: model.pets.count > 1 ? String(localized: "Groomer for \(entry.pet.name)") : String(localized: "Groomer"))
-            PartNote(entry.open.map(BookingWords.estimate) ?? " ")
-                .padding(.bottom, Metrics.space8)
             if let failure = entry.readFailure {
                 UnreadPart(notice: BookingWords.readTrouble(failure)) { Task { await model.readTimes(entry.id) } }
             } else if let open = entry.open {
-                let free = model.hereNow(open)
-                if free.isEmpty {
-                    PartNote(
-                        model.isClosedDay
-                            ? String(localized: "The salon is closed today.")
-                            : String(localized: "No groomer has a place right now. Book a later time in the calendar.")
-                    )
-                } else {
-                    RowCard {
-                        ForEach(Array(free.enumerated()), id: \.element.groomer.id) { index, choice in
-                            if index > 0 { EntryDivider() }
-                            PickRow(
-                                title: choice.groomer.name,
-                                value: choice.dropOff.isWindow ? BookingWords.time(choice.dropOff, in: model.zone) : nil,
-                                isChosen: entry.choice?.groomer.id == choice.groomer.id
-                            ) {
-                                model.chooseTime(choice, for: entry.id)
-                            }
-                        }
-                    }
+                choices(open)
                     .opacity(entry.isReading ? 0.45 : 1)
                     .disabled(entry.isReading)
                     .motion(Motion.swap, value: entry.isReading)
-                }
             } else {
                 WaitingCard(title: "Looking for a groomer with a place")
+            }
+        }
+    }
+
+    private func choices(_ open: OpenTimes) -> some View {
+        let isClosed = model.isClosed(model.today)
+        let free = isClosed ? [] : model.hereNow(open)
+        let later = isClosed || !free.isEmpty ? [] : model.laterToday(open)
+        return RowCard {
+            if isClosed {
+                CardLine(String(localized: "The salon is closed today."))
+            } else if free.isEmpty {
+                CardLine(later.isEmpty ? String(localized: "No one has an open time left today.") : String(localized: "No one is free right now"))
+            }
+            ForEach(Array(free.enumerated()), id: \.element.groomer.id) { index, choice in
+                if index > 0 { EntryDivider() }
+                PickRow(
+                    title: choice.groomer.name,
+                    value: choice.dropOff.isWindow ? BookingWords.time(choice.dropOff, in: model.zone) : nil,
+                    isChosen: entry.choice?.groomer.id == choice.groomer.id
+                ) {
+                    model.chooseTime(choice, for: entry.id)
+                }
+            }
+            ForEach(Array(later.enumerated()), id: \.offset) { _, choice in
+                EntryDivider()
+                PickRow(
+                    title: BookingWords.time(choice.dropOff, in: model.zone),
+                    value: choice.groomer.name,
+                    isChosen: entry.choice == choice
+                ) {
+                    model.chooseTime(choice, for: entry.id)
+                }
             }
         }
     }
@@ -580,7 +644,7 @@ private struct Confirmed: View {
                 if let visit = entry.saved?.visit {
                     VStack(alignment: .leading, spacing: Metrics.space8) {
                         GroupTitle(title: entry.pet.name)
-                        card(visit)
+                        card(visit, saysArrival: someStayed)
                         if entry.wasSavedBefore {
                             PartNote(String(localized: "The first try had been saved, so this is the time it has."))
                         }
@@ -590,8 +654,15 @@ private struct Confirmed: View {
         }
     }
 
-    private func card(_ visit: DayVisit) -> some View {
+    /// The title says it for all of them, unless only some stayed.
+    private var someStayed: Bool { Set(model.pets.map(\.isHere)).count > 1 }
+
+    private func card(_ visit: DayVisit, saysArrival: Bool) -> some View {
         EntryCard {
+            if saysArrival, visit.status != .scheduled {
+                EntryRow(label: "Checked in", value: DayWords.time(visit.statusSince, in: model.zone))
+                EntryDivider()
+            }
             EntryRow(label: "Day", value: DayWords.dateLine(visit.dropOffFrom, in: model.zone))
             EntryDivider()
             EntryRow(label: "Drop-off", value: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: model.zone))

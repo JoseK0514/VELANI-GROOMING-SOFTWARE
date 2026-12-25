@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
+import type { DropOff } from "@/core/booking";
+import { duration, sendTitle, timeOf } from "@/core/bookingWords";
+import { setLanguage } from "@/core/words";
 import { at, exact, friday, newBooking, ortiz, rivera, rules, thursday, window } from "./bookingFixtures";
 import { after, frontDesk, groomer } from "./fixtures";
 
 const kiara = { id: "m-1", name: "Kiara Vega" };
 const sonia = { id: "m-2", name: "Sonia Rosario" };
 const [max, coco] = rivera.pets as [(typeof rivera.pets)[0], (typeof rivera.pets)[0]];
+
+/** Times are written with spaces that do not break. */
+const plain = (text: string) => text.replace(/\s/g, " ");
 
 /** Max and Coco, each with a service and the same window with a groomer of their own. */
 async function both(...start: Parameters<typeof newBooking>) {
@@ -285,10 +291,89 @@ describe("Walk-in", () => {
     expect(booking.bookings[0]?.visit.dropOff).toEqual(window(thursday));
   });
 
-  it("offers nobody when no groomer has a place soon", async () => {
-    const { model } = await maxIsHere({ dropOffs: (day) => [exact(day, 13)] });
+  it("offers the next times today when nobody is free, the nearest first and at most five", async () => {
+    const { model } = await maxIsHere({ dropOffs: (day) => [window(day), exact(day, 15), exact(day, 13), exact(day, 14)] }, 150);
+    const open = model.entry(max.id)!.open!;
+    expect(model.hereNow(open)).toEqual([]);
     expect(model.entry(max.id)?.choice).toBeUndefined();
     expect(model.canSend).toBe(false);
+    expect(model.needsAnotherDay).toBe(false);
+    expect(model.laterToday(open).map((one) => plain(`${one.groomer.name} ${timeOf(one.dropOff, model.zone)}`))).toEqual([
+      "Sonia Rosario 1:00 PM",
+      "Kiara Vega 1:00 PM",
+      "Sonia Rosario 2:00 PM",
+      "Kiara Vega 2:00 PM",
+      "Sonia Rosario 3:00 PM",
+    ]);
+  });
+
+  it("a window that opens hours from now is for later, not for now", async () => {
+    const afternoon = (day: string): DropOff => ({ kind: "window", id: "w-2", from: at(day, 13), to: at(day, 15) });
+    const { model } = await maxIsHere({ dropOffs: (day) => [afternoon(day)] });
+    const open = model.entry(max.id)!.open!;
+    expect(model.hereNow(open)).toEqual([]);
+    expect(model.laterToday(open).map((one) => one.dropOff)).toEqual([afternoon(thursday), afternoon(thursday)]);
+  });
+
+  it("books a later time today and does not check the pet in, even when it is sent close to that time", async () => {
+    const { model, booking, salon, clock } = await maxIsHere({ dropOffs: (day) => [exact(day, 13)] });
+    expect(sendTitle(model)).toBe("Book");
+    model.chooseTime(max.id, model.laterToday(model.entry(max.id)!.open!)[0]!);
+    expect(plain(sendTitle(model))).toBe("Book for 1:00 PM");
+    clock.now = at(thursday, 12, 45);
+    await model.send();
+    expect(booking.bookings[0]?.visit).toMatchObject({ serviceDate: thursday, dropOff: exact(thursday, 13) });
+    expect(salon.received).toEqual([]);
+    expect(model.isDone).toBe(true);
+    expect(model.entry(max.id)?.saved?.visit.status).toBe("scheduled");
+  });
+
+  it("with one pet that stays and one that comes back, says so and checks in only the first", async () => {
+    const { model, salon } = await maxIsHere();
+    await model.toggle(coco);
+    await model.toggleService(coco.id, "s-1");
+    model.chooseTime(coco.id, { groomer: { id: "m-1", name: "Kiara Vega" }, dropOff: exact(thursday, 13), isLater: true });
+    expect(sendTitle(model)).toBe("Book 2 pets, check in 1");
+    await model.send();
+    expect(salon.received.map((one) => one.visitId)).toEqual([model.entry(max.id)?.visitId]);
+    expect(model.isDone).toBe(true);
+  });
+
+  it("with no time left today, goes on to the next open day and keeps what was chosen", async () => {
+    const { model, booking } = await maxIsHere({ dropOffs: (day) => (day === thursday ? [] : [exact(day, 9, 30)]) });
+    expect(model.needsAnotherDay).toBe(true);
+    await model.chooseAnotherDay();
+    expect(model).toMatchObject({ purpose: "appointment", day: friday, needsAnotherDay: false, household: { id: rivera.id } });
+    expect(model.entry(max.id)).toMatchObject({ services: ["s-1"], choice: undefined });
+    model.chooseTime(max.id, { groomer: { id: "m-1", name: "Kiara Vega" }, dropOff: exact(friday, 9, 30) });
+    expect(sendTitle(model)).toBe("Book");
+    await model.send();
+    expect(booking.bookings[0]?.visit).toMatchObject({ serviceDate: friday, dropOff: exact(friday, 9, 30) });
+    expect(model.isDone).toBe(true);
+  });
+
+  it("on a closed day, goes on to the next day the salon opens", async () => {
+    // Sunday. The salon opens again on Tuesday.
+    const { model, clock } = await newBooking(walkIn);
+    clock.now = at("2026-12-27", 10);
+    await model.load();
+    await model.choose(rivera);
+    await model.toggle(max);
+    await model.toggleService(max.id, "s-1");
+    expect(model.needsAnotherDay).toBe(true);
+    await model.chooseAnotherDay();
+    expect(model.day).toBe("2026-12-29");
+  });
+
+  it("a pet whose check-in failed is still checked in after another one moves to another day", async () => {
+    const { model, salon } = await maxIsHere();
+    salon.fail("apply", { kind: "offline" });
+    await model.send();
+    salon.succeed("apply");
+    await model.chooseAnotherDay();
+    expect(sendTitle(model)).toBe("Check in");
+    await model.send();
+    expect(model.entry(max.id)?.saved?.visit.status).toBe("checked_in");
   });
 
   it("says the pet is booked when the check-in fails, and sends only the check-in again", async () => {
@@ -316,5 +401,23 @@ describe("Walk-in", () => {
     await model.send();
     expect(model.isDone).toBe(true);
     expect(model.entry(max.id)?.wasSavedBefore).toBe(false);
+  });
+});
+
+describe("How long it takes", () => {
+  it.each([
+    [30, "About 30 minutes"],
+    [44, "About 45 minutes"],
+    [60, "About 1 hour"],
+    [90, "About 1 hour 30 minutes"],
+    [100, "About 1 hour 45 minutes"],
+    [120, "About 2 hours"],
+    [150, "About 2 hours 30 minutes"],
+  ])("%d minutes", (minutes, words) => expect(duration(minutes)).toBe(words));
+
+  it("says it in Spanish", () => {
+    setLanguage("es");
+    expect([45, 60, 90, 120].map(duration)).toEqual(["Cerca de 45 minutos", "Cerca de 1 hora", "Cerca de 1 hora y 30 minutos", "Cerca de 2 horas"]);
+    setLanguage("en");
   });
 });

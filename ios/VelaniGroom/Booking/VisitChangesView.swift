@@ -43,7 +43,7 @@ struct VisitChangesView: View {
                         .id(saved)
                         .transition(.arriving)
                 }
-                if model.offersAny { steps(shown.petName) }
+                if model.offersAny { steps(shown) }
             }
             .motion(Motion.noticeIn, value: saved)
             .motion(Motion.noticeIn, value: trouble)
@@ -59,11 +59,15 @@ struct VisitChangesView: View {
         }
     }
 
-    private func steps(_ pet: String) -> some View {
-        let confirming = model.working == .confirm ? ChangesModel.Work.confirm.line(pet: pet) : nil
+    private func isToday(_ shown: DayVisit) -> Bool {
+        TodayModel.serviceDate(at: shown.dropOffFrom, in: zone) == TodayModel.serviceDate(at: visit.now(), in: zone)
+    }
+
+    private func steps(_ shown: DayVisit) -> some View {
+        let confirming = model.working == .confirm ? ChangesModel.Work.confirm.line(pet: shown.petName) : nil
         let rows: [ActionRow?] = [
             model.canConfirm ? ActionRow(id: "confirm", title: "Mark as confirmed", working: confirming) { Task { await model.confirm() } } : nil,
-            model.canMove ? ActionRow(id: "move", title: "Move") { open(.move) } : nil,
+            model.canMove ? ActionRow(id: "move", title: "Move", note: isToday(shown) ? nil : "Only an appointment for today can be checked in.") { open(.move) } : nil,
             model.canChangeServices && visit.detail != nil
                 ? ActionRow(id: "services", title: "Change the services") { open(.services) } : nil,
             model.canReassign ? ActionRow(id: "reassign", title: "Change the groomer") { open(.reassign) } : nil,

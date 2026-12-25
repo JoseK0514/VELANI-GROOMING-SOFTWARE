@@ -30,6 +30,8 @@ struct DayWordsTests {
     func dateLine() {
         #expect(DayWords.dateLine(Fixture.morning, in: sanJuan, locale: english) == "Thursday, December 24")
         #expect(DayWords.dateLine(Fixture.morning, in: sanJuan, locale: spanish) == "Jueves, 24 de diciembre")
+        #expect(DayWords.dayInSentence(Fixture.morning, in: sanJuan, language: .es, locale: spanish) == "jueves, 24 de diciembre")
+        #expect(DayWords.dayInSentence(Fixture.morning, in: sanJuan, language: .en, locale: english) == "Thursday, December 24")
     }
 
     @Test("History shows the time for the day of the visit and the date for other days")
@@ -105,6 +107,18 @@ struct DayWordsTests {
         #expect(eleven.hasPrefix("las 11:00"))
         let english = DayWords.clock(Fixture.morning, in: sanJuan, language: .en, locale: english)
         #expect(english.hasPrefix("9:00"))
+    }
+
+    @Test("The bite warning is the alert a row carries")
+    func bites() {
+        func row(_ codes: [PetAlert.Code]) -> DayVisit {
+            var visit = Fixture.visit("a-1")
+            visit.alerts = codes.map { PetAlert(code: $0) }
+            return visit
+        }
+        #expect(row([.senior, .bites]).bites)
+        #expect(!row([.aggressiveWithDogs]).bites)
+        #expect(!row([]).bites)
     }
 
     @Test("An alert note reads in the phone's language, with the original under a translation")

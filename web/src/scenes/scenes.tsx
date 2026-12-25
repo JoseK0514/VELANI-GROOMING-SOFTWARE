@@ -13,6 +13,7 @@ import type { VisitSheet } from "@/ui/visit";
 import { offers } from "./bookingSample";
 import { bookingScenes, madeUpBooking } from "./booking";
 import { clientsScenes } from "./clients";
+import { deskScenes } from "./desk";
 import { infoScenes } from "./info";
 import { motionScenes } from "./motion";
 import { paymentsScenes } from "./payments";
@@ -31,6 +32,7 @@ function priced(detail: VisitDetail, opening: VisitSheet, fill: (draft: PriceDra
 const scenes: Record<string, () => ReactNode> = {
   ...bookingScenes,
   ...clientsScenes,
+  ...deskScenes,
   ...infoScenes,
   ...motionScenes,
   ...paymentsScenes,

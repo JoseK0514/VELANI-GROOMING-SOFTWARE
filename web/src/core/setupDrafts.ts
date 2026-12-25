@@ -239,8 +239,8 @@ export function arrivalDraft(book: SetupBook, location: SetupLocation, newId: Ne
   const isSuggestion = location.windows.length === 0;
   return {
     locationId: location.id,
-    // A salon that has no windows yet starts from windows alone. The owner can add exact times.
-    way: !offersWindows ? "exact" : isSuggestion || !offersExactTimes ? "windows" : "both",
+    // The server starts a new salon with both, so a pet can walk in at any hour.
+    way: !offersWindows ? "exact" : offersExactTimes ? "both" : "windows",
     windows: isSuggestion ? suggestedWindows(location.hours, newId) : location.windows,
     isSuggestion,
   };

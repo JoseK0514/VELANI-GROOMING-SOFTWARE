@@ -196,6 +196,22 @@
 
 /* A booking, in its dialog */
 
+.total.quote {
+  gap: 0 var(--space-16);
+}
+.total-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+}
+.total-side .quiet {
+  font: var(--sub);
+}
+.which-day:focus {
+  outline: none;
+}
+
 .booking {
   display: flex;
   flex-direction: column;

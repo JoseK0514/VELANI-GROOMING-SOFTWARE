@@ -129,7 +129,7 @@ function visit(pet: string, client: string, status: VisitStatus, from: Date, som
     isConfirmed: some.confirmed ?? true,
     isPriceAccepted: status !== "scheduled",
     dueCents: 0,
-    steps: stepsFrom(status),
+    steps: stepsFrom(status, from >= at(today, 0) && from < at(addDays(today, 1), 0)),
   };
 }
 

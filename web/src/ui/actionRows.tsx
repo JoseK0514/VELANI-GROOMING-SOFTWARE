@@ -6,6 +6,8 @@ import { Paw } from "./parts";
 export interface ActionRow {
   id: string;
   title: string;
+  /** What the person should know before they choose it. */
+  note?: string;
   /** Cannot be taken back with one press. */
   destructive?: boolean;
   /** What is being saved, in place of the title. */
@@ -37,6 +39,11 @@ export function ActionRows({ rows, disabled = false }: { rows: ActionRow[]; disa
                 <span className="row-working" role="status">
                   <Paw />
                   {row.working}
+                </span>
+              ) : row.note ? (
+                <span className="row-main">
+                  {row.title}
+                  <span className="quiet">{row.note}</span>
                 </span>
               ) : (
                 row.title
