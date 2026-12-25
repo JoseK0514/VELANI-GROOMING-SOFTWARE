@@ -73,9 +73,11 @@ struct BookingTests {
     func search() async {
         let b = await Booking()
         #expect(b.model.households?.map(\.name) == ["Rivera", "Ortiz"])
-        async let first: Void = b.model.find("na")
-        async let second: Void = b.model.find("nala")
-        _ = await (first, second)
+        let first = Task { await b.model.find("na") }
+        // The first search has to begin before the second, whatever the machine is doing.
+        while b.model.search != "na" { await Task.yield() }
+        await b.model.find("nala")
+        await first.value
         #expect(b.booking.searches.last == "nala")
         #expect(b.model.households?.map(\.name) == ["Ortiz"])
     }
