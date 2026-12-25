@@ -99,6 +99,24 @@ struct CalendarTests {
         #expect(!model.isLoading)
     }
 
+    @Test("Keeps the newer answer when a slow one for the same week comes after it")
+    func lateAnswer() async {
+        let (model, made) = open(F.script { $0.details = [F.booked()] })
+        await model.load()
+        #expect(model.count(on: F.thursday) == 1)
+        // The calendar reads itself again on a slow connection while the visit is cancelled.
+        made.booking.holdCalendar()
+        async let first: Void = model.load()
+        try? await Task.sleep(for: .milliseconds(30))
+        made.booking.answerCalendarAgain()
+        made.booking.setStatus("a-1", .cancelled)
+        await model.load()
+        #expect(model.count(on: F.thursday) == 0)
+        made.booking.releaseCalendar()
+        await first
+        #expect(model.count(on: F.thursday) == 0)
+    }
+
     @Test("Knows the days the salon is closed")
     func closed() async {
         let (model, _) = open(F.script())
@@ -129,6 +147,29 @@ struct CalendarTests {
         for index in idle.services.indices { idle.services[index].prices = [:] }
         idle.groomers = [BookingGroomer(id: "m-1", name: "Kiara Vega", serviceIds: [], shifts: [])]
         #expect(idle.gaps(at: F.place) == [.prices, .groomerServices, .shifts])
+    }
+
+    @Test("Counts what was set up meanwhile, without opening the calendar again")
+    func setUpMeanwhile() async {
+        var bare = F.rules
+        bare.locations = [F.place]
+        bare.locations[0].hours = []
+        let (model, made) = open(F.script { $0.rules = bare })
+        await model.load()
+        #expect(model.gaps == [.hours])
+        made.booking.set(F.rules)
+        await model.load()
+        #expect(model.gaps == [])
+        // Once nothing is missing, the rules are read again only when the calendar comes back on screen.
+        await model.load()
+        #expect(made.booking.calls.filter { $0 == .rules }.count == 2)
+        var closed = F.rules
+        closed.locations = [F.place]
+        closed.locations[0].hours.removeAll { $0.weekday == 4 }
+        made.booking.set(closed)
+        await model.refresh()
+        #expect(made.booking.calls.filter { $0 == .rules }.count == 3)
+        #expect(model.isClosed(F.thursday))
     }
 
     @Test("Signs out when the session has ended")

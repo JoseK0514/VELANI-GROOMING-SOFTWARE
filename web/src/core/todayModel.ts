@@ -72,6 +72,10 @@ export class TodayModel extends Model {
 
   private readonly now: () => Date;
   private knowsStaff = false;
+  /** This model read the locations itself, and was not given one to start with. */
+  private hasReadSalon = false;
+  /** The locations and the staff are read again with the next load. */
+  private isSalonOld = false;
   private running: Promise<void> | undefined;
   /** How many times a visit was put in the list by hand. */
   private taken = 0;
@@ -112,24 +116,39 @@ export class TodayModel extends Model {
     return this.running;
   }
 
+  /**
+   * Reads the day as the list comes on screen. Someone may have changed the
+   * locations or the staff on another page, so those are read again with it.
+   */
+  refresh(): Promise<void> {
+    if (this.hasReadSalon) this.isSalonOld = true;
+    return this.load();
+  }
+
   private async read(): Promise<void> {
     this.isLoading = true;
     this.changed();
+    const isAgain = this.isSalonOld;
+    this.isSalonOld = false;
     try {
-      if (this.locations.length === 0) {
+      if (this.locations.length === 0 || isAgain) {
         const found = await this.session.salon.locations(this.salon.businessId);
         const [first] = found;
         if (!first) {
           this.failure = { kind: "notFound" };
           return;
         }
+        this.hasReadSalon = true;
         this.locations = found;
-        const remembered = this.memory.read(this.locationKey);
-        this.location = found.find((location) => location.id === remembered) ?? first;
+        const wanted = this.location?.id ?? this.memory.read(this.locationKey);
+        const location = found.find((one) => one.id === wanted) ?? first;
+        // The location on screen is no longer in use, and its day goes with it.
+        if (this.location && this.location.id !== location.id) this.clearDay();
+        this.location = location;
       }
       const location = this.location;
       if (!location) return;
-      if (!this.knowsStaff) {
+      if (!this.knowsStaff || isAgain) {
         this.staff = await this.session.salon.staff(this.salon.businessId);
         this.knowsStaff = true;
       }
@@ -146,6 +165,7 @@ export class TodayModel extends Model {
       this.show(isLate);
       this.failure = undefined;
     } catch (error) {
+      if (isAgain) this.isSalonOld = true;
       const failure = failureOf(error);
       if (failure.kind === "signedOut") this.session.expire();
       else this.failure = failure;
@@ -243,16 +263,20 @@ export class TodayModel extends Model {
     if (other.id === this.location?.id) return;
     this.location = other;
     this.memory.write(this.locationKey, other.id);
-    this.day = undefined;
-    this.shown = undefined;
-    this.justReady = new Set();
-    this.sawLastLeave = false;
-    this.loadedAt = undefined;
+    this.clearDay();
     this.failure = undefined;
     this.changed();
     // A load for the old location may be on its way. Wait for it, then read the new one.
     if (this.running) await this.running;
     await this.load();
+  }
+
+  private clearDay(): void {
+    this.day = undefined;
+    this.shown = undefined;
+    this.justReady = new Set();
+    this.sawLastLeave = false;
+    this.loadedAt = undefined;
   }
 
   /** The groups of the list on screen. */

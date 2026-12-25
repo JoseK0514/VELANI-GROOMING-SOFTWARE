@@ -53,7 +53,7 @@ final class VisitModel {
     private(set) var saves = 0
     /// The money on this visit, and handing the pet over.
     @ObservationIgnored private(set) var payments: PaymentsModel!
-    /// How many times another part of the screen brought a newer visit.
+    /// How many times a step, or another part of the screen, brought a newer visit.
     @ObservationIgnored private var taken = 0
 
     let visitId: String
@@ -108,7 +108,7 @@ final class VisitModel {
         do {
             let before = taken
             let fresh = try await session.salon.visit(visitId, of: salon.businessId)
-            // An answer that left before newer money was saved would hide that money.
+            // An answer that left before a step or newer money was saved would take it back on the screen.
             if before == taken { show(fresh) }
             failure = nil
         } catch {
@@ -118,6 +118,12 @@ final class VisitModel {
                 failure = error
             }
         }
+    }
+
+    /// A read already on its way may have left before the change, so this one starts after it.
+    func loadAfterChange() async {
+        while isLoading { await Task.yield() }
+        await load()
     }
 
     /// Reads the salon's extra charges for the price. A failure leaves the price usable without them.
@@ -184,17 +190,20 @@ final class VisitModel {
             case .change(let change):
                 let fresh = try await session.salon.apply(change, to: visitId, of: salon.businessId, attempt: attempt)
                 unsent = nil
+                taken += 1
                 show(fresh)
                 failure = nil
             case .price(let price):
                 let total = try await session.salon.accept(price, for: visitId, of: salon.businessId, attempt: attempt)
                 unsent = nil
+                taken += 1
                 // The price is saved. Show it at once, then read the balance that follows from it.
                 visit?.isPriceAccepted = true
                 detail?.visit.isPriceAccepted = true
                 detail?.acceptedTotalCents = total
+                detail?.acceptedLines = price.lines
                 if let visit { onChange(visit) }
-                await load()
+                await loadAfterChange()
             }
             saves += 1
             done = work
@@ -208,7 +217,7 @@ final class VisitModel {
                 // Someone else got there first. Show where the visit stands now.
                 unsent = nil
                 trouble = Trouble(work: work, failure: error)
-                await load()
+                await loadAfterChange()
                 return .overtaken
             default:
                 unsent = (step, attempt, visit?.status, visit?.isPriceAccepted ?? false)

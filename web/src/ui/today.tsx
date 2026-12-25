@@ -64,20 +64,26 @@ export function Today({
   const router = useModel(givenRouter);
   const route = router.route.place === "today" ? router.route : { place: "today" as const };
 
+  const isSettingUp = route.setup !== undefined;
+
+  // What was set up on a page that just closed counts at once.
   useEffect(() => {
-    void model.load();
+    void model.refresh();
     const again = () => {
       if (document.visibilityState === "visible") void model.load();
     };
+    const back = () => {
+      if (document.visibilityState === "visible") void model.refresh();
+    };
     const timer = window.setInterval(again, 30_000);
-    document.addEventListener("visibilitychange", again);
+    document.addEventListener("visibilitychange", back);
     window.addEventListener("online", again);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", again);
+      document.removeEventListener("visibilitychange", back);
       window.removeEventListener("online", again);
     };
-  }, [model]);
+  }, [model, isSettingUp]);
 
   const zone = model.location?.timeZone ?? "UTC";
   const openId = route.visitId;
@@ -102,7 +108,7 @@ export function Today({
   useLayoutEffect(() => {
     pane.current?.scrollTo(0, 0);
   }, [openId]);
-  useListInSight(model, route.attention !== undefined || route.setup !== undefined, paneOpen);
+  useListInSight(model, route.attention !== undefined || isSettingUp, paneOpen);
   if (route.setup) return <Setup session={session} salon={model.salon} router={router} memory={session.memory} />;
 
   return (

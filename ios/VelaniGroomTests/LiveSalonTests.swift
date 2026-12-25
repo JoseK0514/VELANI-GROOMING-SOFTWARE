@@ -48,7 +48,13 @@ struct LiveSalonTests {
         "messages":[],
         "priceAcceptances":[{"id":"x-1","appointmentId":"a-1","quotedFromCents":4500,"quotedToCents":6000,"subtotalCents":5500,
            "discountCents":0,"totalCents":5500,"acceptedByContactId":"k-1","acceptedByName":"Ana Rivera","method":"in_person",
-           "acceptedAt":"2026-12-24T13:06:00.000Z","recordedBy":"m-1","recordedAt":"2026-12-24T13:06:00.000Z","lines":[]}],
+           "acceptedAt":"2026-12-24T13:06:00.000Z","recordedBy":"m-1","recordedAt":"2026-12-24T13:06:00.000Z","lines":[
+             {"id":"n-1","kind":"service","serviceId":"s-1","surchargeId":null,"labelEn":"Full groom","labelEs":"Grooming completo",
+              "amountCents":4000,"reason":null,"approvedBy":null,"position":0},
+             {"id":"n-2","kind":"surcharge","serviceId":null,"surchargeId":"x-1","labelEn":"Matting","labelEs":"Nudos",
+              "amountCents":2000,"reason":"Nudos","approvedBy":null,"position":1},
+             {"id":"n-3","kind":"discount","serviceId":null,"surchargeId":null,"labelEn":"Discount","labelEs":"Descuento",
+              "amountCents":-500,"reason":"Cumpleaños","approvedBy":"m-1","position":2}]}],
         "signatures":[],"notes":[],"photos":[],"payments":[],
         "balance":{"chargeCents":5500,"paidCents":0,"tipCents":0,"refundedCents":0,"dueCents":5500,"paymentStatus":"unpaid"},
         "requirements":{"priceAccepted":true,
@@ -121,6 +127,7 @@ struct LiveSalonTests {
         #expect(detail.events.map(\.from) == [nil, .scheduled])
         #expect(detail.events[1].actorId == "m-1")
         #expect(detail.acceptedTotalCents == 5500)
+        #expect(detail.acceptedLines == [.service(id: "s-1", cents: 4000), .surcharge(id: "x-1", cents: 2000, reason: "Nudos")])
         #expect(detail.missingAgreements == [TwoNames(en: "Grooming agreement", es: "Acuerdo de grooming")])
         #expect(detail.missingDocuments == [.vaccinationRecord])
 
@@ -143,20 +150,21 @@ struct LiveSalonTests {
         #expect(found == [SalonLocation(id: "l-1", name: "Salón Patitas", timeZoneId: "America/Puerto_Rico")])
     }
 
-    @Test("Staff are read from the short form a groomer receives, without people who left")
+    @Test("Staff are read from the short form a groomer receives, with who has not signed in yet and without who left")
     func staff() async throws {
         let body = #"""
         {"items":[
           {"id":"m-1","name":"Kiara Vega","status":"active","isOwner":false,"isFrontDesk":true,"isGroomer":true},
           {"id":"m-2","name":"Sonia Rosario","status":"active","isOwner":true,"isFrontDesk":false,"isGroomer":false},
           {"id":"m-4","name":"Luis Ortiz","status":"removed","isOwner":false,"isFrontDesk":false,"isGroomer":true},
-          {"id":"m-5","name":"","status":"invited","isOwner":false,"isFrontDesk":false,"isGroomer":true}]}
+          {"id":"m-5","name":"Marta Cruz","status":"invited","isOwner":false,"isFrontDesk":false,"isGroomer":true}]}
         """#
         let (salon, _) = salon(.json(200, body))
         let staff = try await salon.staff(of: "b-1")
         #expect(staff == [
             StaffMember(id: "m-1", name: "Kiara Vega", isGroomer: true),
             StaffMember(id: "m-2", name: "Sonia Rosario", isGroomer: false),
+            StaffMember(id: "m-5", name: "Marta Cruz", isGroomer: true),
         ])
     }
 

@@ -36,6 +36,7 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     private var moved: Set<String> = []
     private var lostAnswers = 0
     private var isDayHeld = false
+    private var isVisitHeld = false
     private var slowness: Duration?
 
     init(
@@ -73,12 +74,22 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
         lock.withLock { isDayHeld = false }
     }
 
+    /// Keeps back the answers to a visit that are asked for from now on, as they stand when asked, until `releaseVisit`.
+    func holdVisit() {
+        lock.withLock { isVisitHeld = true }
+    }
+
+    func releaseVisit() {
+        lock.withLock { isVisitHeld = false }
+    }
+
     /// How long the salon thinks about a step, so a film shows the work.
     func takes(_ time: Duration) {
         lock.withLock { slowness = time }
     }
 
     private var isHoldingDay: Bool { lock.withLock { isDayHeld } }
+    private var isHoldingVisit: Bool { lock.withLock { isVisitHeld } }
     private var thinks: Duration? { lock.withLock { slowness } }
 
     /// Replaces a visit, as when someone else at the salon moved it.
@@ -106,6 +117,14 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
 
     func succeed(_ call: Call) {
         lock.withLock { failures[call] = nil }
+    }
+
+    /// Someone changes the salon's settings on another page.
+    func set(locations: [SalonLocation], staff: [StaffMember]) {
+        lock.withLock {
+            allLocations = locations
+            allStaff = staff
+        }
     }
 
     /// The day every location answers with, whatever the date.
@@ -149,7 +168,9 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     }
 
     func visit(_ id: String, of businessId: String) async throws(APIFailure) -> VisitDetail {
-        try run(.visit) { details[id] }
+        let answer: VisitDetail = try run(.visit) { details[id] }
+        while isHoldingVisit { await Task.yield() }
+        return answer
     }
 
     func surcharges(of businessId: String) async throws(APIFailure) -> [Surcharge] {
@@ -199,6 +220,7 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
                 detail.visit.isPriceAccepted = true
                 detail.visit.dueCents = total
                 detail.acceptedTotalCents = total
+                detail.acceptedLines = price.lines
                 details[visitId] = detail
                 moved.insert(visitId)
             }

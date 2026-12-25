@@ -84,8 +84,9 @@ export class VisitModel extends Model {
   saves = 0;
   /** The money on this visit, and handing the pet over. */
   readonly payments: PaymentsModel;
-  /** How many times another part of the screen brought a newer visit. */
+  /** How many times a step, or another part of the screen, brought a newer visit. */
   private taken = 0;
+  private running: Promise<void> | undefined;
 
   readonly now: () => Date;
   private readonly onChange: (visit: DayVisit) => void;
@@ -111,14 +112,26 @@ export class VisitModel extends Model {
     this.payments = new PaymentsModel(session, salon, this, { now: this.now, ...start.payments });
   }
 
-  async load(): Promise<void> {
-    if (this.isLoading) return;
+  load(): Promise<void> {
+    this.running ??= this.read().finally(() => {
+      this.running = undefined;
+    });
+    return this.running;
+  }
+
+  /** A read already on its way may have left before the change, so this one starts after it. */
+  async loadAfterChange(): Promise<void> {
+    if (this.running) await this.running;
+    await this.load();
+  }
+
+  private async read(): Promise<void> {
     this.isLoading = true;
     this.changed();
     try {
       const taken = this.taken;
       const fresh = await this.session.salon.visit(this.visitId, this.salon.businessId);
-      // An answer that left before newer money was saved would hide that money.
+      // An answer that left before a step or newer money was saved would take it back on the screen.
       if (taken === this.taken) this.show(fresh);
       this.failure = undefined;
     } catch (error) {
@@ -192,16 +205,18 @@ export class VisitModel extends Model {
       if (step.kind === "change") {
         const fresh = await this.session.salon.apply(step.change, this.visitId, this.salon.businessId, attempt);
         this.unsent = undefined;
+        this.taken += 1;
         this.show(fresh);
         this.failure = undefined;
       } else {
         const total = await this.session.salon.accept(step.price, this.visitId, this.salon.businessId, attempt);
         this.unsent = undefined;
+        this.taken += 1;
         // The price is saved. Show it at once, then read the balance that follows from it.
         if (this.visit) this.visit = { ...this.visit, isPriceAccepted: true };
-        if (this.detail && this.visit) this.detail = { ...this.detail, visit: this.visit, acceptedTotalCents: total };
+        if (this.detail && this.visit) this.detail = { ...this.detail, visit: this.visit, acceptedTotalCents: total, acceptedLines: step.price.lines };
         if (this.visit) this.onChange(this.visit);
-        await this.load();
+        await this.loadAfterChange();
       }
       this.saves += 1;
       this.done = work;
@@ -218,7 +233,7 @@ export class VisitModel extends Model {
           // Someone else got there first. Show where the visit stands now.
           this.unsent = undefined;
           this.trouble = { work, failure };
-          await this.load();
+          await this.loadAfterChange();
           return "overtaken";
         default:
           this.unsent = {

@@ -74,10 +74,15 @@ struct TodayView: View {
             }
         }
         .task {
+            await model.refresh()
             while !Task.isCancelled {
-                await model.load()
                 try? await Task.sleep(for: TodayModel.refreshEvery)
+                if !Task.isCancelled { await model.load() }
             }
+        }
+        .onChange(of: path.isEmpty) { _, isEmpty in
+            // What an owner set up on the page that just closed counts at once.
+            if isEmpty { Task { await model.refresh() } }
         }
         .task {
             guard let returnsAfter else { return }
@@ -86,7 +91,7 @@ struct TodayView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                Task { await model.load() }
+                Task { await model.refresh() }
             }
         }
     }

@@ -8,7 +8,7 @@ import { amountText, centsFrom, looksLikeCard, type MoneyEntry, noMoney, refunda
 import { isPast } from "@/core/paymentsModel";
 import { balanceOf, ScriptedPayments } from "@/core/paymentsScript";
 import { doneNotice, finishTitle, moneyNotice, needText } from "@/core/paymentsWords";
-import type { DayVisit, VisitContact, VisitDetail, VisitStatus } from "@/core/salon";
+import { type DayVisit, liveSalon, type VisitContact, type VisitDetail, type VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
 import { Session } from "@/core/session";
 import { VisitModel } from "@/core/visitModel";
@@ -311,6 +311,18 @@ describe("Finishing a pickup", () => {
     expect(entriesOf(s)).toEqual(["payment 3000", "tip 800"]);
   });
 
+  test("Checking an unanswered payment after the session ended goes to sign-in", async () => {
+    for (const check of ["edit", "close"] as const) {
+      const s = setup();
+      openPickup(s);
+      s.api.fail("record", { kind: "noAnswer" });
+      expect(await s.model.finish()).toBe("notSaved");
+      s.salon.fail("visit", { kind: "signedOut" });
+      await s.model[check]();
+      expect(s.session.phase).toEqual({ kind: "signedOut" });
+    }
+  });
+
   test("A payment that did not arrive can be changed once the visit was read", async () => {
     const s = setup();
     openPickup(s);
@@ -551,5 +563,22 @@ describe("Payment calls", () => {
     expect(sent().url).toBe("/api/v1/businesses/b-1/appointments/a-1/pickup");
     expect(sent().body).toEqual({ occurredAt: "2026-12-24T13:05:00.000Z", releasedToName: "Marta Cruz", releaseAuthorizedBy: "Ana Rivera" });
     vi.unstubAllGlobals();
+  });
+});
+
+describe("who a tip can go to", () => {
+  test("a groomer who was invited and has not signed in yet, and not one who left", async () => {
+    const member = (id: string, name: string, status: string) => ({ id, name, status, isGroomer: true });
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ items: [member("m-1", "Kiara Vega", "invited"), member("m-2", "Sonia Rosario", "active"), member("m-9", "Luis", "removed")] }),
+    );
+    try {
+      const people = await liveSalon.staff("b-1");
+      expect(people.map((person) => person.id)).toEqual(["m-1", "m-2"]);
+      // The pet's own groomer is the one a tip starts with.
+      expect(new PaymentDraft(detail(), people, true).tipFor).toBe("m-1");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

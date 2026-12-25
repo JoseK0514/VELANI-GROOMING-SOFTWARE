@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths, monthOf, weekOf } from "@/core/bookingDates";
-import { gapsOf } from "@/core/booking";
+import { type CalendarVisit, gapsOf } from "@/core/booking";
 import { CalendarModel } from "@/core/calendarModel";
 import { calendar, friday, kiaraBooks, place, rules, thursday } from "./bookingFixtures";
 import { frontDesk, groomer, salon, visit } from "./fixtures";
@@ -90,6 +90,25 @@ describe("Calendar", () => {
     expect(model.isLoading).toBe(false);
   });
 
+  it("keeps the newer answer when a slow one for the same week comes after it", async () => {
+    const made = calendar(some);
+    const model = new CalendarModel(made.session, salon, made.memory, { now: made.clock.read });
+    await model.load();
+    // The calendar reads itself again on a slow connection while a booking is made.
+    const slow = [...some.visits!];
+    let answer: ((visits: CalendarVisit[]) => void) | undefined;
+    const live = made.booking.visits.bind(made.booking);
+    made.booking.visits = () => new Promise((resolve) => (answer = resolve));
+    const first = model.load();
+    made.booking.visits = live;
+    made.booking.script = { ...made.booking.script, visits: [...slow, { serviceDate: thursday, visit: visit("a-6", "scheduled", { petName: "Toby" }) }] };
+    await model.savedAt(visit("a-6", "scheduled").dropOffFrom);
+    expect(model.countOn(thursday)).toBe(3);
+    answer?.(slow);
+    await first;
+    expect(model.countOn(thursday)).toBe(3);
+  });
+
   it("knows the days the salon is closed", async () => {
     const made = calendar();
     const model = new CalendarModel(made.session, salon, made.memory, { now: made.clock.read });
@@ -111,6 +130,24 @@ describe("Calendar", () => {
     expect(gapsOf(empty, { ...place, hours: [], dropOffWindows: [] })).toEqual(["hours", "dropOffTimes", "services", "groomers"]);
     const idle = { ...rules, services: rules.services.map((service) => ({ ...service, prices: {} })), groomers: [{ ...kiaraBooks, serviceIds: [], shifts: [] }] };
     expect(gapsOf(idle, place)).toEqual(["prices", "groomerServices", "shifts"]);
+  });
+
+  it("counts what was set up meanwhile, without opening the calendar again", async () => {
+    const made = calendar({ rules: { ...rules, locations: [{ ...place, hours: [] }] } });
+    const model = new CalendarModel(made.session, salon, made.memory, { now: made.clock.read });
+    await model.load();
+    expect(model.gaps).toEqual(["hours"]);
+    made.booking.script = { ...made.booking.script, rules };
+    await model.load();
+    expect(model.gaps).toEqual([]);
+    // Once nothing is missing, the rules are read again only when the calendar comes back on screen.
+    const reads = () => made.booking.calls.filter((call) => call === "rules").length;
+    await model.load();
+    expect(reads()).toBe(2);
+    made.booking.script = { ...made.booking.script, rules: { ...rules, locations: [{ ...place, hours: place.hours.filter((one) => one.weekday !== 4) }] } };
+    await model.refresh();
+    expect(reads()).toBe(3);
+    expect(model.isClosed(thursday)).toBe(true);
   });
 
   it("signs out when the session has ended", async () => {

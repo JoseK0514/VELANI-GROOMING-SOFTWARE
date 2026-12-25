@@ -38,16 +38,19 @@ export function Calendar({ session, salon, router: givenRouter, memory, onChange
   const openId = rest?.[0] === "visits" ? rest[1] : undefined;
 
   useEffect(() => {
-    void model.load();
+    void model.refresh();
     const again = () => {
       if (document.visibilityState === "visible") void model.load();
     };
+    const back = () => {
+      if (document.visibilityState === "visible") void model.refresh();
+    };
     const timer = window.setInterval(again, 60_000);
-    document.addEventListener("visibilitychange", again);
+    document.addEventListener("visibilitychange", back);
     window.addEventListener("online", again);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", again);
+      document.removeEventListener("visibilitychange", back);
       window.removeEventListener("online", again);
     };
   }, [model]);

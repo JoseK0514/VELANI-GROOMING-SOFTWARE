@@ -104,43 +104,44 @@ struct PriceSheet: View {
         }
         .task { await model.loadSurcharges() }
         .onChange(of: model.surcharges, initial: true) { _, list in
-            draft.surcharges = list ?? []
+            if let list { draft.surcharges = list }
         }
     }
 
     @ViewBuilder private var extras: some View {
-        if let list = model.surcharges {
-            if !list.isEmpty {
-                VStack(alignment: .leading, spacing: Metrics.space8) {
-                    FieldTitle("Extra charges")
-                    RowCard {
-                        ForEach(Array(list.enumerated()), id: \.element.id) { index, surcharge in
-                            if index > 0 { EntryDivider() }
-                            PickRow(
-                                title: surcharge.name.text(in: .current),
-                                value: DayWords.money(surcharge.amountCents),
-                                isChosen: draft.includes(surcharge)
-                            ) {
-                                draft.toggle(surcharge)
-                            }
+        if model.surcharges == nil {
+            if model.surchargesFailure != nil {
+                StatusNote(
+                    .failed,
+                    title: "Extra charges not read.",
+                    detail: String(localized: "The price can be saved without them."),
+                    actionTitle: "Try again"
+                ) {
+                    Task { await model.loadSurcharges() }
+                }
+                .padding(.horizontal, Metrics.space16)
+                .padding(.vertical, Metrics.space8)
+                .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+            } else {
+                WorkingLine("Getting the extra charges")
+            }
+        }
+        if !draft.surcharges.isEmpty {
+            VStack(alignment: .leading, spacing: Metrics.space8) {
+                FieldTitle("Extra charges")
+                RowCard {
+                    ForEach(Array(draft.surcharges.enumerated()), id: \.element.id) { index, surcharge in
+                        if index > 0 { EntryDivider() }
+                        PickRow(
+                            title: surcharge.name.text(in: .current),
+                            value: DayWords.money(surcharge.amountCents),
+                            isChosen: draft.includes(surcharge)
+                        ) {
+                            draft.toggle(surcharge)
                         }
                     }
                 }
             }
-        } else if model.surchargesFailure != nil {
-            StatusNote(
-                .failed,
-                title: "Extra charges not read.",
-                detail: String(localized: "The price can be saved without them."),
-                actionTitle: "Try again"
-            ) {
-                Task { await model.loadSurcharges() }
-            }
-            .padding(.horizontal, Metrics.space16)
-            .padding(.vertical, Metrics.space8)
-            .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-        } else {
-            WorkingLine("Getting the extra charges")
         }
     }
 

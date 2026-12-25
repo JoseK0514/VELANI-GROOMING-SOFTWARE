@@ -38,6 +38,8 @@ export class CalendarModel extends Model {
   private readonly dayPlaces = new Map<string, DayPlaces>();
   /** Counts the questions, so an answer for days no longer on screen changes nothing there. */
   private asked = 0;
+  /** The salon's rules are read again with the next load. */
+  private areRulesOld = false;
 
   constructor(
     private readonly session: Session,
@@ -62,11 +64,13 @@ export class CalendarModel extends Model {
     this.isLoading = true;
     this.changed();
     try {
-      if (!this.rules) {
+      // What is missing may have been set up since.
+      if (!this.rules || this.areRulesOld || this.gaps.length > 0) {
         const rules = await this.session.desk.booking.rules(this.salon.businessId);
-        const remembered = this.memory.read(this.locationKey);
+        const wanted = this.location?.id ?? this.memory.read(this.locationKey);
         this.rules = rules;
-        this.location = rules.locations.find((location) => location.id === remembered) ?? rules.locations[0];
+        this.location = rules.locations.find((location) => location.id === wanted) ?? rules.locations[0];
+        this.areRulesOld = false;
       }
       const location = this.location;
       if (!location) {
@@ -77,7 +81,8 @@ export class CalendarModel extends Model {
       this.changed();
       const { key, from, to } = this.shown;
       const visits = await this.session.desk.booking.visits(from, to, location.id, this.salon.businessId);
-      this.read.set(key, visits);
+      // An answer that left before the last question may be older than what is on screen.
+      if (mine === this.asked || !this.read.has(key)) this.read.set(key, visits);
       if (mine !== this.asked) return;
       this.failure = undefined;
       this.changed();
@@ -90,6 +95,12 @@ export class CalendarModel extends Model {
       if (mine === this.asked) this.isLoading = false;
       this.changed();
     }
+  }
+
+  /** Reads the calendar as it comes on screen, with the hours, the services and the staff that may have changed meanwhile. */
+  async refresh(): Promise<void> {
+    this.areRulesOld = true;
+    await this.load();
   }
 
   /** How full the chosen day gets. The calendar works without it, so a failure only leaves the line out. */

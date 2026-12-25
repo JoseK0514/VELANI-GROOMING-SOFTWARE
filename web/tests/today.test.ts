@@ -39,6 +39,22 @@ describe("Today", () => {
     expect(salon.calls).toEqual(["locations", "staff", "day", "day"]);
   });
 
+  test("Coming back to Today reads the staff and the locations again, so a new groomer can be chosen for a tip", async () => {
+    const script = { locations: [fx.sanJuan], staff: [fx.kiara], day: fx.day([fx.visit("a-1")]) };
+    const salon = new ScriptedSalon(script);
+    const { model } = make(salon);
+    await model.refresh();
+    expect(salon.calls).toEqual(["locations", "staff", "day"]);
+    const marta = { id: "m-9", name: "Marta Cruz", isGroomer: true };
+    salon.setSalon({ locations: [{ ...fx.sanJuan, name: "San Juan Centro" }], staff: [fx.kiara, marta] });
+    await model.load();
+    expect(model.staff).toEqual([fx.kiara]);
+    await model.refresh();
+    expect(model.staff).toEqual([fx.kiara, marta]);
+    expect(model.location?.name).toBe("San Juan Centro");
+    expect(model.day?.visits.map((visit) => visit.id)).toEqual(["a-1"]);
+  });
+
   test.each([
     // 03:30 UTC on December 25 is still the evening of the 24th in San Juan.
     ["America/Puerto_Rico", 1_798_169_400, "2026-12-24"],

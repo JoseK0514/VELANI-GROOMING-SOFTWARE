@@ -93,6 +93,7 @@ struct ClientsView: View {
             ClientListView(model: shelf.list, onOpen: { path.append(.client($0)) }, onNew: { isAdding = true })
                 .navigationDestination(for: ClientsRoute.self) { destination($0) }
         }
+        .onAppear { shelf.facts.renew() }
         .sheet(isPresented: $isAdding) {
             NewClientForm(
                 session: session,

@@ -165,6 +165,8 @@ export interface VisitDetail {
   events: VisitEvent[];
   /** The total the customer accepted, once they have. */
   acceptedTotalCents?: number;
+  /** What that total is made of, so a price agreed again starts from it. */
+  acceptedLines?: PriceLine[];
   missingAgreements: TwoNames[];
   missingDocuments: DocumentKind[];
   cancellationReason?: string;
@@ -306,6 +308,11 @@ export function detailFrom(appointment: Schemas["Appointment"]): VisitDetail {
       correctionReason: event.correctionReason ?? undefined,
     })),
     acceptedTotalCents: appointment.priceAcceptances.at(-1)?.totalCents,
+    acceptedLines: appointment.priceAcceptances.at(-1)?.lines.flatMap((line): PriceLine[] => {
+      if (line.kind === "service" && line.serviceId) return [{ kind: "service", id: line.serviceId, cents: line.amountCents }];
+      if (line.kind !== "surcharge" || !line.surchargeId) return [];
+      return [{ kind: "surcharge", id: line.surchargeId, cents: line.amountCents, reason: line.reason ?? line.labelEn }];
+    }),
     missingAgreements: appointment.requirements.missingAgreements.map((name) => ({ en: name.nameEn, es: name.nameEs })),
     missingDocuments: appointment.requirements.missingDocuments,
     cancellationReason: appointment.cancellationReason ?? undefined,
@@ -329,7 +336,8 @@ export const liveSalon: SalonAPI = {
   async staff(businessId) {
     const answer = await call<Schemas["MemberList"]>("GET", `/businesses/${businessId}/members`);
     return answer.body.items
-      .filter((member) => member.status === "active")
+      // Someone invited who has not signed in yet already takes pets, and tips.
+      .filter((member) => member.status !== "removed")
       .map((member) => ({ id: member.id, name: member.name, isGroomer: member.isGroomer }));
   },
   async day(serviceDate, locationId, businessId) {

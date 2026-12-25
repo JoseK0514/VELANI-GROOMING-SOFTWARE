@@ -29,6 +29,8 @@ final class CalendarModel {
     @ObservationIgnored private let now: () -> Date
     /// Counts the questions, so an answer for days no longer on screen changes nothing there.
     @ObservationIgnored private var asked = 0
+    /// The salon's rules are read again with the next load.
+    @ObservationIgnored private var areRulesOld = false
 
     init(
         session: Session,
@@ -55,11 +57,13 @@ final class CalendarModel {
         isLoading = true
         defer { if mine == asked { isLoading = false } }
         do {
-            if rules == nil {
+            // What is missing may have been set up since.
+            if rules == nil || areRulesOld || !gaps.isEmpty {
                 let found = try await session.desk.booking.rules(of: salon.businessId)
-                let remembered = defaults.string(forKey: locationKey)
+                let wanted = location?.id ?? defaults.string(forKey: locationKey)
                 rules = found
-                location = found.locations.first { $0.id == remembered } ?? found.locations.first
+                location = found.locations.first { $0.id == wanted } ?? found.locations.first
+                areRulesOld = false
             }
             guard let location else {
                 failure = .notFound
@@ -68,7 +72,8 @@ final class CalendarModel {
             if day == nil { day = today }
             let (key, from, to) = shown
             let visits = try await session.desk.booking.visits(from: from, to: to, at: location.id, of: salon.businessId)
-            read[key] = visits
+            // An answer that left before the last question may be older than what is on screen.
+            if mine == asked || read[key] == nil { read[key] = visits }
             guard mine == asked else { return }
             failure = nil
             await loadPlaces()
@@ -79,6 +84,12 @@ final class CalendarModel {
                 failure = error
             }
         }
+    }
+
+    /// Reads the calendar as it comes on screen, with the hours, the services and the staff that may have changed meanwhile.
+    func refresh() async {
+        areRulesOld = true
+        await load()
     }
 
     /// How full the chosen day gets. The calendar works without it, so a failure only leaves the line out.

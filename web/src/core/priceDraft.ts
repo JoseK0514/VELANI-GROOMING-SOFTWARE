@@ -23,7 +23,8 @@ export interface Accepter {
 /**
  * The price while staff and the client agree on it at the counter.
  *
- * It starts from what was booked. A service quoted as a range can move inside
+ * It starts from what was booked, or from what the client accepted before when
+ * the price is agreed again. A service quoted as a range can move inside
  * that range and no further, and an extra charge costs what the salon's price
  * list says, so nothing here needs an owner's approval.
  */
@@ -40,19 +41,29 @@ export class PriceDraft {
 
   /**
    * @param offered Where the salon's extra charges come from, when someone else reads them. Without it they are set here.
+   * Until they are read, the extras accepted before stand in for them.
    */
   constructor(
     detail: VisitDetail,
-    private readonly offered?: () => Surcharge[],
+    private readonly offered?: () => Surcharge[] | undefined,
   ) {
-    this.services = detail.services.map((service) => ({ service, cents: service.fromCents }));
+    const before = detail.acceptedLines ?? [];
+    this.services = detail.services.map((service) => ({
+      service,
+      cents: before.find((line) => line.kind === "service" && line.id === service.id)?.cents ?? service.fromCents,
+    }));
+    for (const line of before) {
+      if (line.kind !== "surcharge") continue;
+      this.chosen.add(line.id);
+      this.listed.push({ id: line.id, name: { en: line.reason, es: line.reason }, amountCents: line.cents });
+    }
     const contacts = detail.contacts.map((contact) => ({ contactId: contact.id, name: contact.name }));
     this.people = contacts.length > 0 ? contacts : [{ name: detail.visit.customerName }];
     const main = detail.contacts.find((contact) => contact.isPrimary);
     this.acceptedBy = (main && this.people.find((person) => person.contactId === main.id)) ?? this.people[0]!;
   }
 
-  /** The extra charges on the salon's price list. Empty until they are read. */
+  /** The extra charges on the salon's price list. Until they are read, those accepted before. */
   get surcharges(): Surcharge[] {
     return this.offered?.() ?? this.listed;
   }

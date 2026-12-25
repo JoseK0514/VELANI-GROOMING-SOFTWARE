@@ -48,6 +48,7 @@ private enum Pay {
         let model: PaymentsModel
         let api: ScriptedPayments
         let salon: ScriptedSalon
+        let session: Session
         let seen: Seen
 
         /// Opens the pickup and fills it in: paid in full with cash, and Ana takes the pet.
@@ -102,7 +103,7 @@ private enum Pay {
             now: { now },
             onChange: { seen.visits.append($0) }
         )
-        return Setup(visit: visit, model: visit.payments, api: api, salon: salon, seen: seen)
+        return Setup(visit: visit, model: visit.payments, api: api, salon: salon, session: session, seen: seen)
     }
 }
 
@@ -352,6 +353,21 @@ struct FinishingPickupTests {
         s.api.succeed()
         #expect(await s.model.finish() == .saved)
         #expect(s.entries == ["payment 3000", "tip 800"])
+    }
+
+    @Test("Checking an unanswered payment after the session ended goes to sign-in", arguments: [true, false])
+    func checkedSignedOut(byEditing: Bool) async {
+        let s = Pay.setup()
+        s.openPickup()
+        s.api.fail(.record, with: .noAnswer)
+        #expect(await s.model.finish() == .notSaved)
+        s.salon.fail(.visit, with: .signedOut)
+        if byEditing {
+            await s.model.edit()
+        } else {
+            await s.model.close()
+        }
+        #expect(s.session.phase == .signedOut)
     }
 
     @Test("A payment that did not arrive can be changed once the visit was read")

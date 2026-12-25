@@ -142,8 +142,8 @@ export class ScriptedSalon implements SalonAPI {
   /** Every change that arrived, in order, whether or not it was a repeat. */
   readonly received: Received[] = [];
 
-  private readonly allLocations: SalonLocation[];
-  private readonly allStaff: StaffMember[];
+  private allLocations: SalonLocation[];
+  private allStaff: StaffMember[];
   private readonly allSurcharges: Surcharge[];
   private readonly days = new Map<string, SalonDay>();
   private anyDay: SalonDay | undefined;
@@ -162,6 +162,12 @@ export class ScriptedSalon implements SalonAPI {
     this.allSurcharges = script.surcharges ?? [];
     this.anyDay = script.day;
     for (const detail of script.visits ?? []) this.details.set(detail.visit.id, detail);
+  }
+
+  /** Someone changes the salon's settings on another page. */
+  setSalon({ locations, staff }: { locations: SalonLocation[]; staff: StaffMember[] }): void {
+    this.allLocations = locations;
+    this.allStaff = staff;
   }
 
   /** Applies the next changes and then loses the answer, as a connection that drops on the way back does. */
@@ -285,6 +291,7 @@ export class ScriptedSalon implements SalonAPI {
           ...detail,
           visit: { ...detail.visit, isPriceAccepted: true, dueCents: total },
           acceptedTotalCents: total,
+          acceptedLines: price.lines,
         });
         this.moved.add(visitId);
       }

@@ -49,6 +49,10 @@ final class TodayModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var knowsStaff = false
+    /// This model read the locations itself, and was not given one to start with.
+    @ObservationIgnored private var hasReadSalon = false
+    /// The locations and the staff are read again with the next load.
+    @ObservationIgnored private var isSalonOld = false
     /// How many times a visit was put in the list by hand.
     @ObservationIgnored private var taken = 0
     @ObservationIgnored private var isCovered = false
@@ -90,19 +94,25 @@ final class TodayModel {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
+        let isAgain = isSalonOld
+        isSalonOld = false
         do {
-            if locations.isEmpty {
+            if locations.isEmpty || isAgain {
                 let found = try await session.salon.locations(of: salon.businessId)
                 guard !found.isEmpty else {
                     failure = .notFound
                     return
                 }
+                hasReadSalon = true
                 locations = found
-                let remembered = defaults.string(forKey: locationKey)
-                location = found.first { $0.id == remembered } ?? found[0]
+                let wanted = location?.id ?? defaults.string(forKey: locationKey)
+                let current = found.first { $0.id == wanted } ?? found[0]
+                // The location on screen is no longer in use, and its day goes with it.
+                if let location, location.id != current.id { clearDay() }
+                location = current
             }
             guard let location else { return }
-            if !knowsStaff {
+            if !knowsStaff || isAgain {
                 staff = try await session.salon.staff(of: salon.businessId)
                 knowsStaff = true
             }
@@ -123,12 +133,20 @@ final class TodayModel {
             show(isLate: isLate)
             failure = nil
         } catch {
+            if isAgain { isSalonOld = true }
             if error == .signedOut {
                 session.expire()
             } else {
                 failure = error
             }
         }
+    }
+
+    /// Reads the day as the list comes on screen. Someone may have changed the
+    /// locations or the staff on another page, so those are read again with it.
+    func refresh() async {
+        if hasReadSalon { isSalonOld = true }
+        await load()
     }
 
     /// Puts a visit that just moved into the list at once, then reads the day
@@ -211,15 +229,19 @@ final class TodayModel {
         guard other.id != location?.id else { return }
         location = other
         defaults.set(other.id, forKey: locationKey)
+        clearDay()
+        failure = nil
+        // A load for the old location may be on its way. Wait for it, then read the new one.
+        while isLoading { await Task.yield() }
+        await load()
+    }
+
+    private func clearDay() {
         day = nil
         shown = nil
         justReady = []
         sawLastLeave = false
         loadedAt = nil
-        failure = nil
-        // A load for the old location may be on its way. Wait for it, then read the new one.
-        while isLoading { await Task.yield() }
-        await load()
     }
 
     /// The groups of the list on screen.

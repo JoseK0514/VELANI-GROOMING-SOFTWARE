@@ -360,7 +360,7 @@ function progress(model: VisitModel, sheet: VisitSheet, pet: string, zone: strin
 
 function PriceSheet({ model, detail, zone, onClose }: { model: VisitModel; detail: VisitDetail; zone: string; onClose: () => void }) {
   // The draft lives as long as the dialog: the person's choices stay while the visit reads itself again.
-  const [draft] = useState(() => new PriceDraft(detail, () => model.surcharges ?? []));
+  const [draft] = useState(() => new PriceDraft(detail, () => model.surcharges));
   const [, redraw] = useState(0);
   const change = (work: () => void) => {
     work();
@@ -422,11 +422,12 @@ function PriceSheet({ model, detail, zone, onClose }: { model: VisitModel; detai
         ) : (
           <WorkingLine>{t("Getting the extra charges")}</WorkingLine>
         )
-      ) : model.surcharges.length > 0 ? (
+      ) : null}
+      {draft.surcharges.length > 0 ? (
         <div className="group">
           <h3 className="field-label group-note">{t("Extra charges")}</h3>
           <div className="card" role="group" aria-label={t("Extra charges")}>
-            {model.surcharges.map((surcharge) => (
+            {draft.surcharges.map((surcharge) => (
               <CheckRow
                 key={surcharge.id}
                 title={nameIn(surcharge.name, language)}

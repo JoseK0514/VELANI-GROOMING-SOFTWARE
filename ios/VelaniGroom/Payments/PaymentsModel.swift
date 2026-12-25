@@ -465,6 +465,7 @@ final class PaymentsModel {
             visit.take(try await session.salon.visit(visit.visitId, of: salon.businessId))
             return nil
         } catch {
+            if error == .signedOut { session.expire() }
             return error
         }
     }

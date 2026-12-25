@@ -116,7 +116,7 @@ extension Membership {
     var isOffice: Bool { roles.owner || roles.frontDesk }
 }
 
-/// The salon's clock and its people, read once for every client and pet that is opened.
+/// The salon's clock and its people, read once for the clients and pets that are opened, until `renew`.
 @MainActor
 @Observable
 final class SalonFacts {
@@ -125,6 +125,7 @@ final class SalonFacts {
     @ObservationIgnored private let session: Session
     @ObservationIgnored private let salon: Membership
     @ObservationIgnored private var reading: Task<Result<Void, APIFailure>, Never>?
+    @ObservationIgnored private var isOld = false
 
     init(session: Session, salon: Membership, zone: TimeZone? = nil, staff: [StaffMember] = []) {
         self.session = session
@@ -133,9 +134,14 @@ final class SalonFacts {
         self.staff = staff
     }
 
+    /// Clients came back on screen. Someone may have joined the salon since, so the next read asks again.
+    func renew() {
+        if zone != nil { isOld = true }
+    }
+
     /// Throws when the salon cannot be read. The next call asks again.
     func read() async throws(APIFailure) {
-        guard zone == nil else { return }
+        guard zone == nil || isOld else { return }
         let task = reading ?? Task { await self.readOnce() }
         reading = task
         let result = await task.value
@@ -148,6 +154,7 @@ final class SalonFacts {
             let locations = try await session.salon.locations(of: salon.businessId)
             staff = try await session.salon.staff(of: salon.businessId)
             zone = locations.first?.timeZone ?? TimeZone(identifier: "America/Puerto_Rico") ?? .current
+            isOld = false
             return .success(())
         } catch {
             return .failure(error)

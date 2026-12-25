@@ -369,7 +369,9 @@ export class PaymentsModel extends Model {
       this.visit.take(await this.session.salon.visit(this.visit.visitId, this.salon.businessId));
       return undefined;
     } catch (error) {
-      return failureOf(error);
+      const failure = failureOf(error);
+      if (failure.kind === "signedOut") this.session.expire();
+      return failure;
     }
   }
 

@@ -232,7 +232,7 @@ final class ChangesModel {
             trouble = Trouble(work: work, failure: error)
             switch error {
             case .moved, .conflict, .notFound:
-                await visit.load()
+                await visit.loadAfterChange()
                 return .overtaken
             case .booking:
                 if work == .move {

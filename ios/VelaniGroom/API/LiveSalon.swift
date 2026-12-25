@@ -30,7 +30,8 @@ struct LiveSalon: SalonAPI {
             guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
             // An owner receives each member in full, everyone else a summary. Both carry these fields.
             return body.items.compactMap { $0.value2 ?? $0.value1?.value1 }
-                .filter { $0.status == .active }
+                // Someone invited who has not signed in yet already takes pets, and tips.
+                .filter { $0.status != .removed }
                 .map { StaffMember(id: $0.id, name: $0.name, isGroomer: $0.isGroomer) }
         case .unauthorized: throw .signedOut
         case .forbidden: throw .unexpected(status: 403)
@@ -342,6 +343,7 @@ extension VisitDetail {
                 )
             },
             acceptedTotalCents: more.priceAcceptances.last?.totalCents,
+            acceptedLines: (more.priceAcceptances.last?.lines ?? []).compactMap { AcceptedPrice.Line($0) },
             missingAgreements: more.requirements.missingAgreements.map { TwoNames(en: $0.nameEn, es: $0.nameEs) },
             missingDocuments: more.requirements.missingDocuments.map(DocumentKind.init),
             cancellationReason: more.cancellationReason,
@@ -355,6 +357,22 @@ extension VisitDetail {
             },
             money: VisitMoney(more.payments, balance: more.balance, release: more.release)
         )
+    }
+}
+
+extension AcceptedPrice.Line {
+    /// Nil for a discount or an adjustment, which the app does not offer.
+    init?(_ line: Components.Schemas.PriceLine) {
+        switch line.kind {
+        case .service:
+            guard let id = line.serviceId else { return nil }
+            self = .service(id: id, cents: line.amountCents)
+        case .surcharge:
+            guard let id = line.surchargeId else { return nil }
+            self = .surcharge(id: id, cents: line.amountCents, reason: line.reason ?? line.labelEn)
+        case .discount, .adjustment:
+            return nil
+        }
     }
 }
 

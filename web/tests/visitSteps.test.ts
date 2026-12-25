@@ -329,6 +329,27 @@ describe("Steps of a visit", () => {
     });
   });
 
+  test("A price agreed again starts from the one the client accepted, extras included", async () => {
+    const s = setup(detail("checked_in"));
+    const first = new PriceDraft(s.model.detail!, () => [matting, shedding]);
+    first.raise("s-1");
+    first.raise("s-1");
+    first.toggle(matting);
+    expect(await s.model.accept(first.accepted("es"))).toBe("saved");
+
+    // The extra charges are not read yet, so the ones accepted stand on their own.
+    const read: { list?: Surcharge[] } = {};
+    const again = new PriceDraft(s.model.detail!, () => read.list);
+    expect(again.totalCents).toBe(8000);
+    read.list = [matting, shedding];
+    expect(again.includes(matting)).toBe(true);
+    expect(again.totalCents).toBe(8000);
+    again.toggle(shedding);
+    expect(await s.model.accept(again.accepted("es"))).toBe("saved");
+    expect(s.model.detail?.acceptedTotalCents).toBe(9000);
+    expect(s.model.detail?.acceptedLines?.map((line) => line.cents)).toEqual([5500, 1000, 1500, 1000]);
+  });
+
   test("The main contact is the one who accepts unless staff pick someone else, and a household with no contact uses the client's name", () => {
     expect(new PriceDraft(detail("checked_in", { contacts: [luis, ana] })).acceptedBy.name).toBe("Ana Rivera");
     expect(new PriceDraft(detail("checked_in", { contacts: [luis] })).acceptedBy.contactId).toBe("k-2");
@@ -363,5 +384,44 @@ describe("Steps of a visit", () => {
     expect(troubleNotice({ work: "markingReady", failure: { kind: "noAnswer" } }, zone).detail).toBe(
       "El servidor no respondió. Intentar de nuevo no lo guarda dos veces.",
     );
+  });
+});
+
+describe("A read that left before a step", () => {
+  /** Keeps the next read of the visit back, and answers it with the visit as it stood when it was asked. */
+  function holdRead(salon: ScriptedSalon) {
+    let release = () => {};
+    const usual = salon.visit.bind(salon);
+    salon.visit = async (id) => {
+      salon.visit = usual;
+      const stood = await usual(id);
+      await new Promise<void>((resolve) => (release = resolve));
+      return stood;
+    };
+    return () => release();
+  }
+
+  test("does not take the step back on the screen", async () => {
+    const s = setup(detail("scheduled"));
+    const answer = holdRead(s.salon);
+    const opening = s.model.load();
+    expect(await s.model.checkIn()).toBe("saved");
+    answer();
+    await opening;
+    expect(s.model.visit?.status).toBe("checked_in");
+    expect(s.seen.at(-1)?.status).toBe("checked_in");
+  });
+
+  test("does not hide a price that was accepted, nor what it leaves to pay", async () => {
+    const s = setup(detail("checked_in"));
+    const answer = holdRead(s.salon);
+    const opening = s.model.load();
+    const saving = s.model.accept(new PriceDraft(s.model.detail!).accepted("es"));
+    await new Promise((resolve) => setTimeout(resolve));
+    answer();
+    await opening;
+    expect(await saving).toBe("saved");
+    expect(s.model.visit?.isPriceAccepted).toBe(true);
+    expect(s.model.visit?.dueCents).toBe(5500);
   });
 });

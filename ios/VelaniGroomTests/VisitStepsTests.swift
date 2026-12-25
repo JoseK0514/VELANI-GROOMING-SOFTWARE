@@ -374,6 +374,60 @@ struct VisitStepsTests {
         ))
     }
 
+    @Test("A price agreed again starts from the one the client accepted, extras included")
+    func agreedAgain() async {
+        let s = setup(detail(.checkedIn))
+        var first = PriceDraft(s.model.detail!)
+        first.surcharges = [Self.matting, Self.shedding]
+        first.raise("s-1")
+        first.raise("s-1")
+        first.toggle(Self.matting)
+        #expect(await s.model.accept(first.accepted(in: .es)) == .saved)
+
+        // The extra charges are not read yet, so the ones accepted stand on their own.
+        var again = PriceDraft(s.model.detail!)
+        #expect(again.totalCents == 8000)
+        again.surcharges = [Self.matting, Self.shedding]
+        #expect(again.includes(Self.matting))
+        #expect(again.totalCents == 8000)
+        again.toggle(Self.shedding)
+        #expect(await s.model.accept(again.accepted(in: .es)) == .saved)
+        #expect(s.model.detail?.acceptedTotalCents == 9000)
+        #expect(s.model.detail?.acceptedLines == [
+            .service(id: "s-1", cents: 5500), .service(id: "s-2", cents: 1000),
+            .surcharge(id: "x-1", cents: 1500, reason: "Nudos"), .surcharge(id: "x-2", cents: 1000, reason: "Deslanado"),
+        ])
+    }
+
+    @Test("A read that left before a step does not take the step back on the screen")
+    func lateRead() async {
+        let s = setup(detail(.scheduled))
+        s.salon.holdVisit()
+        let opening = Task { await s.model.load() }
+        while !s.salon.calls.contains(.visit) { await Task.yield() }
+        #expect(await s.model.checkIn() == .saved)
+        s.salon.releaseVisit()
+        await opening.value
+        #expect(s.model.visit?.status == .checkedIn)
+        #expect(s.seen.visits.last?.status == .checkedIn)
+    }
+
+    @Test("A read that left before a price was accepted hides neither the price nor what it leaves to pay")
+    func lateReadOfPrice() async {
+        let s = setup(detail(.checkedIn))
+        s.salon.holdVisit()
+        let opening = Task { await s.model.load() }
+        while !s.salon.calls.contains(.visit) { await Task.yield() }
+        let price = PriceDraft(s.model.detail!).accepted(in: .es)
+        let saving = Task { await s.model.accept(price) }
+        while !s.salon.calls.contains(.accept) { await Task.yield() }
+        s.salon.releaseVisit()
+        await opening.value
+        #expect(await saving.value == .saved)
+        #expect(s.model.visit?.isPriceAccepted == true)
+        #expect(s.model.visit?.dueCents == 5500)
+    }
+
     @Test("The main contact is the one who accepts unless staff pick someone else, and a household with no contact uses the client's name")
     func whoAccepts() {
         #expect(PriceDraft(detail(.checkedIn, contacts: [Self.luis, Self.ana])).acceptedBy.name == "Ana Rivera")

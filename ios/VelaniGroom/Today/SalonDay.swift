@@ -152,6 +152,8 @@ struct VisitDetail: Equatable, Sendable {
     var events: [VisitEvent]
     /// The total the customer accepted, once they have.
     var acceptedTotalCents: Int?
+    /// What that total is made of, so a price agreed again starts from it.
+    var acceptedLines: [AcceptedPrice.Line] = []
     var missingAgreements: [TwoNames]
     var missingDocuments: [DocumentKind]
     var cancellationReason: String?

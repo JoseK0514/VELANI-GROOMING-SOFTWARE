@@ -266,7 +266,7 @@ export class ChangesModel extends Model {
       }
       this.trouble = { work: change.kind, failure };
       if (failure.kind === "moved" || failure.kind === "conflict" || failure.kind === "notFound") {
-        await this.visit.load();
+        await this.visit.loadAfterChange();
         return "overtaken";
       }
       if (failure.kind !== "booking") this.unsent = { written, attempt };

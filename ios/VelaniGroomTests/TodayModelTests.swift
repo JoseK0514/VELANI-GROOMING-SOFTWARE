@@ -45,6 +45,24 @@ struct TodayModelTests {
         #expect(salon.calls == [.locations, .staff, .day, .day])
     }
 
+    @Test("Coming back to Today reads the staff and the locations again, so a new groomer can be chosen for a tip")
+    func refresh() async {
+        let salon = ScriptedSalon(locations: [Fixture.sanJuan], staff: [Fixture.kiara], day: Fixture.day([Fixture.visit("a-1")]))
+        let (model, _, _) = make(salon)
+        await model.refresh()
+        #expect(salon.calls == [.locations, .staff, .day])
+        let marta = StaffMember(id: "m-9", name: "Marta Cruz", isGroomer: true)
+        var renamed = Fixture.sanJuan
+        renamed.name = "San Juan Centro"
+        salon.set(locations: [renamed], staff: [Fixture.kiara, marta])
+        await model.load()
+        #expect(model.staff == [Fixture.kiara])
+        await model.refresh()
+        #expect(model.staff == [Fixture.kiara, marta])
+        #expect(model.location?.name == "San Juan Centro")
+        #expect(model.day?.visits.map(\.id) == ["a-1"])
+    }
+
     @Test("The date is the salon's, wherever the phone is", arguments: [
         // 03:30 UTC on December 25 is still the evening of the 24th in San Juan.
         ("America/Puerto_Rico", 1_798_169_400.0, "2026-12-24"),

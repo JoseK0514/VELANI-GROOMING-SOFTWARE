@@ -2,8 +2,9 @@ import Foundation
 
 /// The price while staff and the client agree on it at the counter.
 ///
-/// It starts from what was booked. A service quoted as a range can move inside
-/// that range and no further, and an extra charge costs what the salon's price
+/// It starts from what was booked, or from what the client accepted before when
+/// the price is agreed again. A service quoted as a range can move inside that
+/// range and no further, and an extra charge costs what the salon's price
 /// list says, so nothing here needs an owner's approval.
 struct PriceDraft: Equatable, Sendable {
     struct ServiceLine: Equatable, Identifiable, Sendable {
@@ -28,7 +29,7 @@ struct PriceDraft: Equatable, Sendable {
     static let step = 500
 
     private(set) var services: [ServiceLine]
-    /// The extra charges on the salon's price list. Empty until they are read.
+    /// The extra charges on the salon's price list. Until they are read, those accepted before.
     var surcharges: [Surcharge] = []
     /// The ids of the extra charges that apply to this visit.
     private(set) var chosen: Set<String> = []
@@ -37,7 +38,17 @@ struct PriceDraft: Equatable, Sendable {
     var method: AcceptanceMethod = .inPerson
 
     init(_ detail: VisitDetail) {
-        services = detail.services.map { ServiceLine(service: $0, cents: $0.fromCents) }
+        var before: [String: Int] = [:]
+        for line in detail.acceptedLines {
+            switch line {
+            case .service(let id, let cents):
+                before[id] = cents
+            case .surcharge(let id, let cents, let reason):
+                chosen.insert(id)
+                surcharges.append(Surcharge(id: id, name: TwoNames(en: reason, es: reason), amountCents: cents))
+            }
+        }
+        services = detail.services.map { ServiceLine(service: $0, cents: before[$0.id] ?? $0.fromCents) }
         let contacts = detail.contacts.map { Accepter(contactId: $0.id, name: $0.name) }
         people = contacts.isEmpty ? [Accepter(contactId: nil, name: detail.visit.customerName)] : contacts
         let main = detail.contacts.first(where: \.isPrimary).map { Accepter(contactId: $0.id, name: $0.name) }

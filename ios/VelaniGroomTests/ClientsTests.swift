@@ -570,6 +570,21 @@ struct ClientPageTests {
 @MainActor
 @Suite("A pet's page")
 struct PetPageTests {
+    @Test("Someone who joined the salon can be chosen as the preferred groomer once Clients is opened again")
+    func newGroomer() async throws {
+        let setup = Setup()
+        let salon = try #require(setup.session.salon as? ScriptedSalon)
+        _ = await setup.pet()
+        let marta = StaffMember(id: "m-9", name: "Marta Cruz", isGroomer: true)
+        salon.set(locations: [Fixture.sanJuan], staff: [Fixture.kiara, Fixture.sonia, marta])
+        _ = await setup.pet()
+        #expect(setup.facts.staff == [Fixture.kiara, Fixture.sonia])
+        setup.facts.renew()
+        _ = await setup.pet()
+        #expect(setup.facts.staff.last == marta)
+        #expect(salon.calls.filter { $0 == .staff }.count == 2)
+    }
+
     @Test("New photos belong to the latest visit that has begun")
     func photos() async {
         let model = await Setup().pet()

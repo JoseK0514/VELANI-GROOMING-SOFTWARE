@@ -51,6 +51,8 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     private var taken: Set<String> = []
     private var held: Set<Call> = []
     private var lostAnswers = 0
+    private var isCalendarHeld = false
+    private var isAnsweringCalendar = true
 
     init(_ script: Script) {
         self.script = script
@@ -117,6 +119,23 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
         lock.withLock { held = [] }
     }
 
+    /// Keeps back the calendar's answers that are asked for from now on, as they stand when asked, until `releaseCalendar`.
+    /// Those asked for after `answerCalendarAgain` come at once.
+    func holdCalendar() {
+        lock.withLock {
+            isCalendarHeld = true
+            isAnsweringCalendar = false
+        }
+    }
+
+    func answerCalendarAgain() {
+        lock.withLock { isAnsweringCalendar = true }
+    }
+
+    func releaseCalendar() {
+        lock.withLock { isCalendarHeld = false }
+    }
+
     private func run<Value: Sendable>(_ call: Call, _ answer: () throws(APIFailure) -> Value) async throws(APIFailure) -> Value {
         await Task.yield()
         while lock.withLock({ held.contains(call) }) {
@@ -135,12 +154,17 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     }
 
     func visits(from: String, to: String, at locationId: String, of businessId: String) async throws(APIFailure) -> [CalendarVisit] {
-        try await run(.visits) { () throws(APIFailure) in
+        let waits = lock.withLock { isCalendarHeld && !isAnsweringCalendar }
+        let found: [CalendarVisit] = try await run(.visits) { () throws(APIFailure) in
             read.append("\(from)/\(to)")
             let known = script.visits.filter { saved[$0.visit.id] == nil }
             let mine = order.compactMap { saved[$0] }.map { CalendarVisit(serviceDate: $0.serviceDate, visit: $0.detail.visit) }
             return (known + mine).filter { from <= $0.serviceDate && $0.serviceDate <= to }
         }
+        while waits, lock.withLock({ isCalendarHeld }) {
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { throw .noAnswer }
+        }
+        return found
     }
 
     func places(on serviceDate: String, at locationId: String, of businessId: String) async throws(APIFailure) -> DayPlaces {
