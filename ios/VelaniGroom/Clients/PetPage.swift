@@ -85,7 +85,7 @@ struct PetPage: View {
                     .accessibilityHidden(true)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: model.failure)
+        .motion(Motion.noticeIn, value: model.failure)
         .refreshable { await model.load() }
         .task {
             await model.load()
@@ -205,7 +205,7 @@ struct PetPage: View {
                         }
                     }
                 } else if model.restFailure == nil {
-                    ClientsHeldRows(count: 2, label: "Getting the last grooms")
+                    ClientsHeldRows(count: 2, label: "Getting the last grooms", lines: 3)
                 }
             }
         }
@@ -219,7 +219,7 @@ struct PetPage: View {
                 if photos.isEmpty {
                     ClientsLine("No photos yet.")
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 300 : 150), spacing: Metrics.space12, alignment: .top)], spacing: Metrics.space12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 270 : 150), spacing: Metrics.space12, alignment: .top)], spacing: Metrics.space12) {
                         ForEach(photos) { photo in
                             let day = ClientWords.date(photo.at, in: zone)
                             VStack(alignment: .leading, spacing: Metrics.space4) {
@@ -243,7 +243,7 @@ struct PetPage: View {
                             .transition(.opacity)
                         }
                     }
-                    .animation(.easeOut(duration: 0.24), value: photos.map(\.id))
+                    .motion(Motion.noticeIn, value: photos.map(\.id))
                 }
             } else if model.restFailure == nil {
                 ClientsHeldRows(count: 1, label: "Getting the photos")
@@ -344,14 +344,12 @@ struct PetPage: View {
     }
 
     private func more(_ pet: PetFacts) -> some View {
-        VStack(spacing: 0) {
-            if pet.status == .active {
-                LinkButton("\(pet.name) no longer comes") { sheet = .status(.archived) }
-                LinkButton("\(pet.name) passed away") { sheet = .status(.deceased) }
-            } else {
-                LinkButton("\(pet.name) comes to the salon again") { sheet = .status(.active) }
-            }
-        }
+        ActionRows(rows: pet.status == .active
+            ? [
+                ActionRow(id: "archived", title: "\(pet.name) no longer comes") { sheet = .status(.archived) },
+                ActionRow(id: "deceased", title: "\(pet.name) passed away") { sheet = .status(.deceased) },
+            ]
+            : [ActionRow(id: "active", title: "\(pet.name) comes to the salon again") { sheet = .status(.active) }])
     }
 
     // MARK: Sheets

@@ -8,6 +8,8 @@
 }
 .calendar-head h1 {
   flex: 1 1 auto;
+  /* At the largest text the title keeps to the width of the page, with the (i) beside it. */
+  font-size: min(2rem, 12vw);
 }
 .calendar-head .primary {
   width: auto;
@@ -38,13 +40,13 @@
   background: var(--fill);
 }
 .segments button {
-  min-width: 5.5rem;
+  min-width: min(5.5rem, 38vw);
   min-height: 2.5rem;
-  padding: 0 var(--space-16);
+  padding: 0 min(var(--space-16), 4vw);
   border-radius: 0.625rem;
   text-align: center;
   position: relative;
-  transition: background-color 0.18s ease-out;
+  transition: background-color var(--motion-swap);
 }
 /* The area a finger can hit is a little taller than the segment looks. */
 .segments button::after {
@@ -82,7 +84,7 @@
 .turn {
   display: grid;
   place-items: center;
-  width: var(--target);
+  width: min(var(--target), 13.75vw);
   height: var(--target);
   border-radius: 50%;
 }
@@ -104,6 +106,8 @@
   overflow: hidden;
   text-align: center;
   font: var(--foot);
+  /* Seven names share the width of a phone, so they stop growing where they would touch. */
+  font-size: min(0.8125rem, 3.4vw);
   color: var(--secondary);
 }
 .day {
@@ -125,10 +129,11 @@
   place-items: center;
   width: min(2.25rem, 100%);
   aspect-ratio: 1;
+  font-size: min(1rem, 5vw);
   border-radius: 50%;
   transition:
-    background-color 0.18s ease-out,
-    color 0.18s ease-out;
+    background-color var(--motion-swap),
+    color var(--motion-swap);
 }
 /* The line under a day keeps its height while the number is on its way. */
 .day-count {
@@ -177,6 +182,7 @@
   .visit-rows .row-side {
     grid-row: 2;
     align-items: flex-start;
+    max-width: none;
     text-align: left;
   }
   .visit-rows .row .arrow {
@@ -187,8 +193,12 @@
 
 /* The line keeps its place while it is read. */
 .quote-line {
+  margin-bottom: var(--space-8);
   text-wrap: balance;
   min-height: 1.3125rem;
+}
+.unseen {
+  visibility: hidden;
 }
 .wait-card {
   display: grid;
@@ -205,6 +215,9 @@
 }
 .booking .link {
   align-self: flex-start;
+}
+.which-pets {
+  padding-top: var(--space-8);
 }
 .booking .field input[type="search"] {
   appearance: none;
@@ -224,6 +237,12 @@
 }
 .booking-client .link {
   align-self: center;
+  margin: 0 calc(-1 * var(--space-4));
+}
+/* A phone number goes to the next line as a whole, and only breaks where no line can hold it. */
+.phone-number {
+  display: inline-block;
+  max-width: 100%;
 }
 .booking-client strong,
 .booked-row strong {
@@ -264,7 +283,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-16);
-  transition: opacity 0.18s ease-out;
+  transition: opacity var(--motion-swap);
 }
 .reading {
   opacity: 0.45;
@@ -306,8 +325,8 @@
   background: var(--card);
   text-align: center;
   transition:
-    background-color 0.18s ease-out,
-    color 0.18s ease-out;
+    background-color var(--motion-swap),
+    color var(--motion-swap);
 }
 .time-choice small {
   font: var(--foot);
@@ -334,21 +353,44 @@
 
 /* Changes to a visit */
 
-.changes {
+.changes:focus {
+  outline: none;
+}
+/* What else can be done: rows of a card, like everything else on the page. */
+.action-rows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-16);
 }
-.changes .working {
-  min-height: var(--target);
+.action-row {
+  min-height: 3.25rem;
+  color: var(--accent-text);
+  font: var(--body);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.action-row.destructive {
+  color: var(--danger);
+}
+.action-row:disabled {
+  color: var(--on-fill);
+}
+.row-working {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  color: var(--secondary);
+  animation: motion-fading var(--motion-swap);
+}
+.action-row[aria-busy="true"] {
+  background: none;
+  cursor: default;
 }
 
 /* Saved */
 
 .saved-note {
-  padding: var(--space-12) var(--space-16);
-  border-radius: var(--radius);
-  background: var(--card);
+  padding: 0 var(--space-4);
 }
 .saved-note strong {
   font-weight: 600;
@@ -373,7 +415,7 @@
   .booked-pets,
   .day-visits,
   .days-grid:not(.names) {
-    animation: come-in 0.22s ease-out;
+    animation: motion-arriving var(--motion-notice-in);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -381,12 +423,37 @@
   .saved-note,
   .booked-pets,
   .day-visits {
-    animation: fade-in 0.2s ease-out;
+    animation: motion-fading var(--motion-fade);
   }
 }
-@keyframes come-in {
+/* Something that arrives in the middle of a page opens its own room, and does not push the rest at once. */
+.note-room {
+  display: grid;
+  padding-bottom: var(--space-16);
+}
+.note-room > div {
+  min-width: 0;
+  min-height: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .note-room {
+    animation: note-room var(--motion-notice-in);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-room {
+    animation: motion-fading var(--motion-fade);
+  }
+}
+@keyframes note-room {
   from {
+    grid-template-rows: 0fr;
+    padding-bottom: 0;
     opacity: 0;
-    transform: translateY(0.375rem);
+    clip-path: inset(0);
+  }
+  to {
+    grid-template-rows: 1fr;
+    clip-path: inset(0);
   }
 }

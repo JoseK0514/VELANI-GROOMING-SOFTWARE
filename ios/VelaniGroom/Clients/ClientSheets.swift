@@ -56,7 +56,6 @@ struct ClientContactSheet: View {
                 ),
             ]),
             done: done,
-            extra: remove,
             onAct: save
         ) {
             ClientsField(label: "Name", kind: .name, text: $draft.name, focuses: contact == nil)
@@ -87,7 +86,7 @@ struct ClientContactSheet: View {
                     ClientsProblem(text: String(localized: "Messages need the phone or the email they go to."))
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: problems)
+            .motion(Motion.noticeIn, value: problems)
             RowCard {
                 PickRow(title: String(localized: "May pick up the pets"), isChosen: draft.mayPickUp) { draft.mayPickUp.toggle() }
                 EntryDivider()
@@ -97,12 +96,13 @@ struct ClientContactSheet: View {
                     PickRow(title: String(localized: "Main contact"), isChosen: draft.isPrimary) { draft.isPrimary.toggle() }
                 }
             }
+            if let contact, !contact.isPrimary {
+                ActionRows(rows: [
+                    ActionRow(id: "remove", title: "Remove the contact", isDestructive: true) { onRemove(contact) },
+                ])
+                .disabled(model.sender.working != nil || done != nil)
+            }
         }
-    }
-
-    private var remove: ClientsExtra? {
-        guard let contact, !contact.isPrimary else { return nil }
-        return ClientsExtra(title: "Remove the contact", isDestructive: true) { onRemove(contact) }
     }
 
     private func save() async {

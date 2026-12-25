@@ -19,127 +19,16 @@ extension ClientsSender {
     }
 }
 
-/// The one main button of a sheet. It stays the same box from the press to
-/// the server's answer: first the step, then the work, then what was saved.
-struct ClientsStepButton: View {
-    let title: String
-    var isEnabled = true
-    var isDestructive = false
-    var working: String?
-    var done: String?
-    let action: () -> Void
-
-    private var rests: Bool { working != nil || done != nil }
-
-    var body: some View {
-        Button {
-            if !rests { action() }
-        } label: {
-            HStack(spacing: Metrics.space8) {
-                if done != nil {
-                    PawCheck(isDone: true, plays: true)
-                } else if working != nil {
-                    PawProgress(size: 22)
-                        .foregroundStyle(Palette.secondaryText.color)
-                }
-                Text(verbatim: done ?? working ?? title)
-            }
-            .id(done ?? working ?? title)
-            .transition(.opacity)
-        }
-        .buttonStyle(ClientsStepStyle(isDestructive: isDestructive, rests: rests))
-        .disabled(!isEnabled && !rests)
-        .animation(.easeOut(duration: 0.18), value: done ?? working)
-        .onChange(of: done) { _, done in
-            if let done { AccessibilityNotification.Announcement(done).post() }
-        }
-    }
-}
-
-private struct ClientsStepStyle: ButtonStyle {
-    let isDestructive: Bool
-    let rests: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        ClientsStepBody(isDestructive: isDestructive, rests: rests, configuration: configuration)
-    }
-}
-
-private struct ClientsStepBody: View {
-    let isDestructive: Bool
-    let rests: Bool
-    let configuration: ButtonStyleConfiguration
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        configuration.label
-            .font(.headline)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(label)
-            .padding(.horizontal, Metrics.space16)
-            .padding(.vertical, Metrics.space12)
-            .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight)
-            .background(fill, in: shape)
-            .contentShape(shape)
-            .opacity(configuration.isPressed && !rests ? 0.7 : 1)
-    }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous) }
-
-    private var fill: Color {
-        if rests || !isEnabled { return Palette.fill.color }
-        return isDestructive ? Palette.dangerFill.color : Palette.brand.color
-    }
-
-    private var label: Color {
-        if rests { return Palette.text.color }
-        if !isEnabled { return Palette.onFill.color }
-        return isDestructive ? Palette.onDangerFill.color : Palette.onBrand.color
-    }
-}
-
-/// A check mark that draws itself once.
-struct DrawnCheck: View {
-    @State private var isDrawn = false
-    @ScaledMetric(relativeTo: .headline) private var side: CGFloat = 22
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Mark()
-            .trim(from: 0, to: isDrawn || reduceMotion ? 1 : 0)
-            .stroke(Palette.positive.color, style: StrokeStyle(lineWidth: side / 9, lineCap: .round, lineJoin: .round))
-            .frame(width: side, height: side)
-            .onAppear {
-                withAnimation(.easeOut(duration: 0.32).delay(0.06)) { isDrawn = true }
-            }
-            .accessibilityHidden(true)
-    }
-
-    private struct Mark: Shape {
-        func path(in rect: CGRect) -> Path {
-            Path { path in
-                path.move(to: CGPoint(x: rect.minX + rect.width * 0.22, y: rect.minY + rect.height * 0.53))
-                path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.41, y: rect.minY + rect.height * 0.71))
-                path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.78, y: rect.minY + rect.height * 0.3))
-            }
-        }
-    }
-}
-
 /// A second choice under the button of a sheet.
 struct ClientsExtra {
     let title: LocalizedStringKey
-    var isDestructive = false
     let action: () -> Void
 }
 
-/// A sheet for one change. After the server confirms, the button says what
-/// was saved, and then the sheet leaves by itself. A sheet with no action
-/// only shows something.
+/// A sheet for one change. After the server confirms, the line in the button's
+/// place says what was saved, and then the sheet leaves by itself. A sheet
+/// with no action only shows something.
 struct ClientsSheet<Content: View>: View {
-    /// How long a confirmation stays before the sheet closes.
-    private static var confirmedFor: Duration { .milliseconds(1100) }
-
     let title: String
     let text: String?
     let action: String?
@@ -152,6 +41,7 @@ struct ClientsSheet<Content: View>: View {
     let extra: ClientsExtra?
     let isShort: Bool
     let holds: Bool
+    let showing: String?
     let onAct: @MainActor () async -> Void
     let onDone: () -> Void
     let onClose: () -> Void
@@ -168,6 +58,7 @@ struct ClientsSheet<Content: View>: View {
     ///   - done: What the server confirmed, in the words shown to the person.
     ///   - isShort: A question that fits in half the screen.
     ///   - holds: Only its buttons close the sheet, because closing it means something.
+    ///   - showing: What the person needs to see while they type, by its `id`.
     ///   - onDone: After the confirmation was shown, as the sheet leaves.
     ///   - onClose: As the person leaves without the change.
     init(
@@ -183,6 +74,7 @@ struct ClientsSheet<Content: View>: View {
         extra: ClientsExtra? = nil,
         isShort: Bool = false,
         holds: Bool = false,
+        showing: String? = nil,
         onAct: @escaping @MainActor () async -> Void = {},
         onDone: @escaping () -> Void = {},
         onClose: @escaping () -> Void = {},
@@ -200,6 +92,7 @@ struct ClientsSheet<Content: View>: View {
         self.extra = extra
         self.isShort = isShort
         self.holds = holds
+        self.showing = showing
         self.onAct = onAct
         self.onDone = onDone
         self.onClose = onClose
@@ -208,6 +101,7 @@ struct ClientsSheet<Content: View>: View {
     }
 
     private var isBusy: Bool { progress.working != nil || done != nil }
+    private var hasFoot: Bool { action != nil || progress.notice != nil }
 
     var body: some View {
         NavigationStack {
@@ -231,13 +125,15 @@ struct ClientsSheet<Content: View>: View {
                 }
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)
-                .padding(.bottom, Metrics.space24)
+                .padding(.bottom, hasFoot ? 0 : Metrics.space16)
                 .frame(maxWidth: .infinity)
             }
+            .tellsRoom()
             .scrollDismissesKeyboard(.interactively)
+            .brings(showing, anchor: nil, after: .milliseconds(350))
             .background(Palette.screen.color)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if action != nil || progress.notice != nil { foot }
+            .barAtFoot(isShown: hasFoot) {
+                if hasFoot { foot }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -260,7 +156,7 @@ struct ClientsSheet<Content: View>: View {
         .sensoryFeedback(.error, trigger: progress.notice) { _, notice in notice != nil }
         .task(id: done) {
             guard done != nil, !stays else { return }
-            try? await Task.sleep(for: Self.confirmedFor)
+            try? await Task.sleep(for: .seconds(Motion.confirmationHold))
             guard !Task.isCancelled else { return }
             onDone()
             dismiss()
@@ -285,19 +181,24 @@ struct ClientsSheet<Content: View>: View {
                     .transition(.opacity)
             }
             if let action {
-                ClientsStepButton(
-                    title: action,
-                    isEnabled: canAct && !progress.isReview,
-                    isDestructive: isDestructive,
-                    working: progress.working,
-                    done: done
-                ) {
-                    Task { await onAct() }
+                if progress.working != nil || done != nil {
+                    // As tall as the button it stands in for, so the sheet stays still.
+                    SavingLine(working: progress.working ?? "", done: done ?? "", isDone: done != nil)
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                } else {
+                    Button {
+                        Task { await onAct() }
+                    } label: {
+                        Text(verbatim: action)
+                    }
+                    .buttonStyle(PrimaryButtonStyle(kind: isDestructive ? .destructive : .brand))
+                    .disabled(!canAct || progress.isReview)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
             }
             if let extra {
                 // It keeps its place while the confirmation shows, so the button above does not move.
-                LinkButton(extra.title, isDestructive: extra.isDestructive, action: extra.action)
+                LinkButton(extra.title, action: extra.action)
                     .disabled(isBusy)
                     .opacity(done == nil ? 1 : 0)
                     .accessibilityHidden(done != nil)
@@ -313,8 +214,9 @@ struct ClientsSheet<Content: View>: View {
         .overlay(alignment: .top) {
             Palette.separator.color.frame(height: 1 / displayScale)
         }
-        .animation(.easeOut(duration: 0.2), value: notice)
-        .animation(.easeOut(duration: 0.2), value: warning)
+        .motion(Motion.noticeIn, value: notice)
+        .motion(Motion.noticeIn, value: warning)
+        .motion(Motion.swap, value: isBusy)
         .announces(notice)
     }
 }
@@ -352,6 +254,7 @@ struct ClientsField: View {
     /// Opens the keyboard as soon as the field appears.
     var focuses = false
     var onLeave: () -> Void = {}
+    var onEnter: () -> Void = {}
 
     @FocusState private var isFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -380,7 +283,7 @@ struct ClientsField: View {
                 .accessibilityHint(Text(verbatim: problem ?? ""))
             if let problem { ClientsProblem(text: problem) }
         }
-        .animation(.easeOut(duration: 0.2), value: problem)
+        .motion(Motion.noticeIn, value: problem)
         .onChange(of: text) { _, new in
             // A field that wraps takes Return as a new line, and only a note has lines.
             if kind != .lines, new.contains(where: \.isNewline) {
@@ -391,7 +294,7 @@ struct ClientsField: View {
             }
         }
         .onChange(of: isFocused) { _, isFocused in
-            if !isFocused { onLeave() }
+            if isFocused { onEnter() } else { onLeave() }
         }
         .onAppear {
             if focuses { isFocused = true }
@@ -440,7 +343,6 @@ struct ClientsDateField: View {
     var problem: String?
 
     @State private var isOpen = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static var calendar: Calendar {
         var calendar = CalendarDay.calendar
@@ -497,8 +399,8 @@ struct ClientsDateField: View {
             .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
             if let problem { ClientsProblem(text: problem) }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: isOpen)
-        .animation(.easeOut(duration: 0.2), value: problem)
+        .motion(Motion.row, value: isOpen)
+        .motion(Motion.noticeIn, value: problem)
     }
 
     @ViewBuilder private var picker: some View {
@@ -682,6 +584,8 @@ struct ClientsLines: View {
         let text: String
         var tone: LineTone = .quiet
         var isPlain = false
+        /// A phone number: one line, a little smaller where the largest text would break it.
+        var isWhole = false
     }
 
     let title: String
@@ -698,6 +602,8 @@ struct ClientsLines: View {
                     .font(.subheadline)
                     .monospacedDigit()
                     .foregroundStyle(line.isPlain ? Palette.text.color : line.tone.color)
+                    .lineLimit(line.isWhole ? 1 : nil)
+                    .minimumScaleFactor(line.isWhole ? 0.6 : 1)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -709,7 +615,6 @@ struct ClientsLines: View {
 struct ClientsRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
     @ViewBuilder let row: (Item) -> Row
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
         self.items = items
@@ -726,7 +631,7 @@ struct ClientsRows<Item: Identifiable, Row: View>: View {
                 .transition(.opacity)
             }
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.26), value: items.map(\.id))
+        .motion(Motion.row, value: items.map(\.id))
     }
 }
 
@@ -734,6 +639,10 @@ struct ClientsRows<Item: Identifiable, Row: View>: View {
 struct ClientsHeldRows: View {
     let count: Int
     let label: LocalizedStringKey
+    /// How many lines of text each row has once it is read.
+    var lines = 2
+    /// Ends in the line with the ways to reach a person.
+    var hasWays = false
     @State private var isDim = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -741,12 +650,20 @@ struct ClientsHeldRows: View {
         EntryCard {
             ForEach(0..<count, id: \.self) { index in
                 if index > 0 { EntryDivider() }
-                VStack(alignment: .leading, spacing: Metrics.space8) {
-                    bar(width: 180)
-                    bar(width: 112)
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(0..<lines, id: \.self) { line in
+                        bar(width: line == 0 ? 180 : 112)
+                            .font(line == 0 ? .headline : .subheadline)
+                    }
+                    if hasWays {
+                        bar(width: 240)
+                            .font(.body)
+                            .frame(minHeight: Metrics.minimumTarget)
+                    }
                 }
                 .padding(.horizontal, Metrics.space16)
-                .padding(.vertical, Metrics.space16)
+                .padding(.top, Metrics.space12)
+                .padding(.bottom, hasWays ? Metrics.space4 : Metrics.space12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -758,11 +675,16 @@ struct ClientsHeldRows: View {
         }
     }
 
+    /// Takes the height of a line of text, whatever its size.
     private func bar(width: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(Palette.fill.color)
-            .opacity(isDim ? 0.45 : 1)
-            .frame(width: width, height: 14)
+        Text(verbatim: " ")
+            .frame(maxWidth: width, alignment: .leading)
+            .overlay {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Palette.fill.color)
+                    .opacity(isDim ? 0.45 : 1)
+                    .frame(height: 14)
+            }
     }
 }
 

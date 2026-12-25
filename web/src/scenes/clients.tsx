@@ -14,6 +14,7 @@ import { t } from "@/core/words";
 import { Clients, type ClientsProps } from "@/ui/clients";
 import { Router } from "@/ui/router";
 import { Shell } from "@/ui/shell";
+import { madeUpBooking } from "./booking";
 import * as some from "./clientsSample";
 import * as sample from "./sample";
 import { world } from "./stage";
@@ -40,7 +41,7 @@ function clients(path: string, scene: Scene = {}): ReactNode {
   const api = new ScriptedClients(scene.empty ? {} : some.script);
   for (const call of scene.waiting ?? []) api.hold(call);
   for (const [call, failure] of scene.fails ?? []) api.fail(call, failure);
-  const made = world(sample.person({ salons: [as] }), undefined, sample.busyDay, sample.everyVisit, { clients: api });
+  const made = world(sample.person({ salons: [as] }), undefined, sample.busyDay, sample.everyVisit, { clients: api, booking: madeUpBooking() });
   const { session } = made;
   const router = new Router(path);
   const file = scene.file ? new FileModel(session, as, scene.file.purpose, async () => undefined, scene.file.start) : undefined;

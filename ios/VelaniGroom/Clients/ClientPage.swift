@@ -88,12 +88,12 @@ struct ClientPage: View {
             } else if let failure = model.failure {
                 ClientsUnread(failure: failure, again: model.load)
             } else {
-                ClientsHeldRows(count: 1, label: "Getting the client")
+                ClientsHeldRows(count: 1, label: "Getting the client", lines: 3, hasWays: true)
                 ClientsHeldRows(count: 2, label: "Getting the client")
                     .accessibilityHidden(true)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: model.failure)
+        .motion(Motion.noticeIn, value: model.failure)
         .refreshable { await model.load() }
         .task {
             await model.load()
@@ -126,10 +126,39 @@ struct ClientPage: View {
     private func head(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ClientsHead(title: name, lines: [
-                model.client?.isArchived == true ? String(localized: "Archived") : nil,
-                model.client.flatMap { $0.noShows > 0 ? String(localized: "No-shows: \($0.noShows)") : nil },
+                model.client?.isArchived ?? known?.isArchived == true ? String(localized: "Archived") : nil,
             ])
-            if model.canEdit { ClientsLink("Change the name") { sheet = .name } }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                    rename
+                    Spacer(minLength: 0)
+                    noShows
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    rename
+                    noShows
+                }
+            }
+        }
+    }
+
+    /// Holds its place before the client is read, so the contacts under it stay where they are.
+    @ViewBuilder private var rename: some View {
+        if model.salon.isOffice, model.client?.mergedInto == nil {
+            ClientsLink("Change the name") { sheet = .name }
+                .opacity(model.canEdit ? 1 : 0)
+                .disabled(!model.canEdit)
+                .accessibilityHidden(!model.canEdit)
+        }
+    }
+
+    @ViewBuilder private var noShows: some View {
+        if let count = model.client?.noShows, count > 0 {
+            Text("No-shows: \(count)")
+                .font(.body)
+                .monospacedDigit()
+                .foregroundStyle(Palette.secondaryText.color)
+                .padding(.horizontal, Metrics.space4)
         }
     }
 
@@ -157,7 +186,7 @@ struct ClientPage: View {
             } else if let failure = model.failure {
                 ClientsUnread(failure: failure, again: model.load)
             } else {
-                ClientsHeldRows(count: 1, label: "Getting the client")
+                ClientsHeldRows(count: 1, label: "Getting the client", lines: 3, hasWays: true)
             }
         }
     }
@@ -209,7 +238,7 @@ struct ClientPage: View {
                             }
                         }
                     }
-                    .animation(.easeOut(duration: 0.2), value: model.signatures)
+                    .motion(Motion.noticeIn, value: model.signatures)
                 }
             }
         } else if model.restFailure == nil {
@@ -269,7 +298,7 @@ struct ClientPage: View {
             }
         } else {
             ClientsPart(title: String(localized: "Visits")) {
-                ClientsHeldRows(count: 2, label: "Getting the visits")
+                ClientsHeldRows(count: 2, label: "Getting the visits", lines: 3)
             }
         }
     }
@@ -289,12 +318,9 @@ struct ClientPage: View {
     }
 
     private func more(_ client: ClientDetail) -> some View {
-        VStack(spacing: 0) {
-            if !client.isArchived {
-                LinkButton("Merge with a duplicate") { sheet = .merge }
-            }
-            LinkButton(client.isArchived ? "Restore the client" : "Archive the client") { sheet = .archive }
-        }
+        let merge = ActionRow(id: "merge", title: "Merge with a duplicate") { sheet = .merge }
+        let archive = ActionRow(id: "archive", title: client.isArchived ? "Restore the client" : "Archive the client") { sheet = .archive }
+        return ActionRows(rows: client.isArchived ? [archive] : [merge, archive])
     }
 
     // MARK: Sheets
@@ -372,7 +398,10 @@ private struct ClientContactRow: View {
     }
 
     private func call(_ phone: String) -> some View {
-        way("tel:\(phone)") { Text("Call \(DayWords.phone(phone))").monospacedDigit() }
+        way("tel:\(phone)") { Text("Call \(ClientWords.unbroken(DayWords.phone(phone)))").monospacedDigit() }
+            // At the largest text "Call" and the number take a line each.
+            .lineLimit(2)
+            .minimumScaleFactor(0.6)
             .accessibilityLabel(Text("Call \(contact.name)"))
     }
 

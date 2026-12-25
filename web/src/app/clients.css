@@ -23,7 +23,7 @@
 .search input {
   width: 100%;
   min-height: var(--control);
-  padding: 0 3rem 0 var(--space-16);
+  padding: 0 min(3rem, 12vw) 0 var(--space-16);
   border: 0;
   border-radius: var(--radius);
   background: var(--card);
@@ -32,6 +32,12 @@
 }
 .search input::placeholder {
   color: var(--secondary);
+}
+.search input::placeholder,
+.clients-sheet .field input::placeholder,
+.booking .field input::placeholder {
+  /* At the largest text the whole prompt still fits in the field. */
+  font-size: min(1rem, 4.1vw);
 }
 .search input::-webkit-search-cancel-button {
   cursor: pointer;
@@ -44,7 +50,7 @@
   color: var(--secondary);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.16s ease-out;
+  transition: opacity var(--motion-swap);
 }
 /* The mark takes the place of the button that empties the field while it moves. */
 .search:has(.search-mark.on) input::-webkit-search-cancel-button {
@@ -72,6 +78,16 @@
 .clients .fact dt {
   min-width: 0;
 }
+/* At the largest text the title keeps to the width of the page, and a name too long for a line breaks between syllables. */
+.clients h1 {
+  font-size: min(2rem, 10vw);
+}
+@media (max-width: 17rem) {
+  .clients h1,
+  .clients .row-main strong {
+    hyphens: auto;
+  }
+}
 
 /* Pages turn from the side they lie on. */
 
@@ -95,23 +111,23 @@
 }
 
 .arriving {
-  animation: fade-in 0.2s ease-out;
+  animation: motion-fading var(--motion-fade);
 }
 @media (prefers-reduced-motion: no-preference) {
   .turn-on {
-    animation: turn-on 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: turn-on var(--motion-notice-in);
   }
   .turn-back {
-    animation: turn-back 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: turn-back var(--motion-notice-in);
   }
   .arriving {
-    animation: arriving 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: arriving var(--motion-notice-in);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .turn-on,
   .turn-back {
-    animation: fade-in 0.2s ease-out;
+    animation: motion-fading var(--motion-fade);
   }
 }
 @media (min-width: 72rem) {
@@ -149,14 +165,18 @@
   gap: 0 var(--space-16);
   min-height: var(--target);
 }
-.part-head > .link {
-  margin-left: auto;
-}
-.head-link,
 .under-card {
   align-self: flex-start;
 }
-.head-link {
+.head-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-16);
+  min-height: var(--target);
+}
+.head-line > .link {
   margin-left: calc(-1 * var(--space-4));
 }
 .plain-name {
@@ -167,8 +187,29 @@
 }
 .row > .answer {
   flex: none;
+  min-width: min-content;
   max-width: 45%;
   text-align: right;
+}
+
+/* At the largest text the answer goes under the question. */
+.card:has(> * > .row > .answer) {
+  container-type: inline-size;
+}
+@container (max-width: 14rem) {
+  .row:has(> .answer) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .row > .answer {
+    grid-row: 2;
+    max-width: none;
+    text-align: left;
+  }
+  .row:has(> .answer) > .arrow {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
 }
 
 /* Gray rows hold the place of the real ones. */
@@ -181,6 +222,11 @@
   margin: 0.25rem 0;
   border-radius: 0.25rem;
   background: var(--fill);
+}
+.held-ways {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
 }
 .held .bar.short,
 .held-page .bar.short {
@@ -210,17 +256,17 @@
   overflow: hidden;
 }
 .moving > .new {
-  animation: fade-in 0.24s ease-out;
+  animation: motion-fading var(--motion-fade);
 }
 .moving > .gone {
-  animation: fade-in 0.24s ease-in reverse forwards;
+  animation: motion-fading var(--motion-fade) reverse forwards;
 }
 @media (prefers-reduced-motion: no-preference) {
   .moving > .new {
-    animation: row-open 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: row-open var(--motion-row);
   }
   .moving > .gone {
-    animation: row-open 0.24s cubic-bezier(0.4, 0, 0.8, 0.4) reverse forwards;
+    animation: row-open var(--motion-row) reverse forwards;
   }
 }
 @keyframes row-open {
@@ -237,12 +283,18 @@
 }
 .person-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-12);
+}
+/* A name keeps a readable width, and the button goes under it where there is none left beside it. */
+.person-head > .row-main {
+  flex-basis: min(9rem, 100%);
 }
 .person-head > .link {
   flex: none;
   margin-top: -0.5rem;
+  margin-left: calc(-1 * var(--space-4));
 }
 .person-ways {
   display: flex;
@@ -255,10 +307,12 @@
   overflow-wrap: anywhere;
 }
 .clients .alert {
+  flex-wrap: wrap;
   align-items: flex-start;
 }
+/* The words keep a readable width beside the mark. Where there is none left for the button, it goes under them. */
 .clients .alert > div {
-  flex: 1;
+  flex: 1 1 min(9rem, 100% - 3.5rem);
 }
 .clients .alert > .link {
   flex: none;
@@ -318,7 +372,7 @@
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 0.2s ease-out;
+  transition: opacity var(--motion-fade);
 }
 .picture.shown img {
   opacity: 1;
@@ -364,7 +418,7 @@
   background: var(--fill);
   overflow: hidden;
   opacity: 0;
-  transition: opacity 0.16s ease-out;
+  transition: opacity var(--motion-swap);
 }
 .file-box progress.on {
   opacity: 1;
@@ -439,6 +493,10 @@
   outline: 2px solid var(--accent-text);
   outline-offset: 0;
 }
+/* The field being typed in keeps clear of the bar when the keyboard is open. */
+.clients-sheet .sheet-body {
+  scroll-padding-block: var(--space-16);
+}
 .clients-sheet .field input[type="date"] {
   appearance: none;
   display: flex;
@@ -463,7 +521,7 @@
   border: 0;
 }
 .pet-price legend {
-  padding: 0 0 var(--space-8);
+  padding: 0 var(--space-4) var(--space-8);
   font: var(--headline);
 }
 .pet-price .field {
@@ -479,7 +537,7 @@
   height: 1.375rem;
   border: 1.5px solid var(--secondary);
   border-radius: 50%;
-  transition: border-width 0.12s ease-out;
+  transition: border-width var(--motion-press);
 }
 .duplicate.chosen .duplicate-mark {
   border: 0.45rem solid var(--text);
@@ -487,73 +545,12 @@
 .under-button {
   align-self: center;
 }
-/* It keeps its place while the confirmation shows, so the button above does not move. */
-.step-button.done ~ .under-button {
+/* It keeps its place while the confirmation shows, so the line above does not move. */
+.motion-saving.done ~ .under-button {
   visibility: hidden;
 }
-
-/* The button keeps its box from the press to the confirmation. */
-
-.step-button {
-  overflow: hidden;
-}
-.step-button.busy,
-.step-button.done {
-  background: var(--fill);
-  color: var(--text);
-  opacity: 1;
-  cursor: default;
-}
-.step-label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-12);
-  animation: fade-in 0.18s ease-out;
-}
-.step-button.busy .paw {
-  color: var(--secondary);
-}
-.drawn-check {
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  fill: none;
-  stroke: var(--positive);
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .drawn-check path {
-    stroke-dasharray: 1;
-    animation: drawn 0.32s 0.06s ease-out backwards;
-  }
-}
-@keyframes drawn {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.clients-sheet.leaving {
-  opacity: 0;
-  transition: opacity 0.18s ease-in;
-}
-.clients-sheet.leaving::backdrop {
-  opacity: 0;
-  transition: opacity 0.18s ease-in;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .clients-sheet.leaving {
-    translate: 0 1.5rem;
-    transition:
-      opacity 0.18s ease-in,
-      translate 0.18s ease-in;
-  }
+.clients-sheet .action-bar:focus {
+  outline: none;
 }
 
 .held-page {

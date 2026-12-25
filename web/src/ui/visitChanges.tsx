@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addDays, weekOf } from "@/core/bookingDates";
 import { cancelReasons, changeLine, changeSaved, changeTrouble, isOvertakenChange, readTrouble, timeOf, whenAndWho } from "@/core/bookingWords";
 import { ChangesModel, type ChangesStart, type ChangeWork } from "@/core/changesModel";
 import type { DayVisit } from "@/core/salon";
 import type { VisitModel } from "@/core/visitModel";
 import { t } from "@/core/words";
-import { Days, SavedNote, Times, Unread } from "./bookingParts";
-import { LinkButton, PickGroup, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
+import { type ActionRow, ActionRows } from "./actionRows";
+import { Days, SavedNote, Times, Unread, useSteadyEnd } from "./bookingParts";
+import { PickGroup, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 
 export type ChangeSheet = Exclude<ChangeWork, "confirm">;
 
@@ -22,6 +23,17 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
   const model = useModel(made);
   const [sheet, setSheet] = useState<ChangeSheet | undefined>(start?.opening);
   const shown = visit.visit;
+  const place = useRef<HTMLElement>(null);
+
+  // The step that was pressed is gone once it is saved. The keyboard goes on from what was saved.
+  const { saved } = model;
+  useEffect(() => {
+    if (!saved || sheet) return;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body) place.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [saved, sheet]);
 
   if (!shown || (!model.offersAny && !model.saved && !model.trouble)) return null;
   const pet = shown.petName;
@@ -39,44 +51,31 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
   };
   const here = sheet === undefined;
   const parts = { model, pet, zone, visit: shown, onClose: close, onSave: settle };
+  const rows: ActionRow[] = [
+    ...(model.canConfirm ? [{ id: "confirm", title: t("Mark as confirmed"), working: model.working === "confirm" ? changeLine("confirm", pet) : undefined, onAct: () => void model.confirm() }] : []),
+    ...(model.canMove ? [{ id: "move", title: t("Move"), onAct: () => open("move") }] : []),
+    ...(model.canReassign ? [{ id: "reassign", title: t("Change the groomer"), onAct: () => open("reassign") }] : []),
+    ...(model.canCancel ? [{ id: "cancel", title: t("Cancel the appointment"), destructive: true, onAct: () => open("cancel") }] : []),
+    ...(model.canMarkNoShow ? [{ id: "noShow", title: t("Mark as no-show"), destructive: true, onAct: () => open("noShow") }] : []),
+  ];
 
   return (
-    <section className="changes" aria-label={t("Change the appointment")}>
-      {here && model.trouble ? <StatusNote kind={isOvertakenChange(model.trouble) ? "review" : "failed"} notice={changeTrouble(model.trouble, pet, zone)} /> : null}
-      {here && model.saved && !model.trouble ? <SavedNote key={model.saved} notice={changeSaved(model.saved, shown, zone)} /> : null}
-      {model.offersAny ? (
-        <div className="more-steps">
-          {model.canConfirm ? (
-            model.working === "confirm" ? (
-              <WorkingLine>{changeLine("confirm", pet)}</WorkingLine>
-            ) : (
-              <LinkButton onClick={() => void model.confirm()} disabled={busy}>
-                {t("Mark as confirmed")}
-              </LinkButton>
-            )
-          ) : null}
-          {model.canMove ? (
-            <LinkButton onClick={() => open("move")} disabled={busy}>
-              {t("Move")}
-            </LinkButton>
-          ) : null}
-          {model.canReassign ? (
-            <LinkButton onClick={() => open("reassign")} disabled={busy}>
-              {t("Change the groomer")}
-            </LinkButton>
-          ) : null}
-          {model.canCancel ? (
-            <LinkButton onClick={() => open("cancel")} disabled={busy} destructive>
-              {t("Cancel the appointment")}
-            </LinkButton>
-          ) : null}
-          {model.canMarkNoShow ? (
-            <LinkButton onClick={() => open("noShow")} disabled={busy} destructive>
-              {t("Mark as no-show")}
-            </LinkButton>
-          ) : null}
+    <section className="changes" ref={place} tabIndex={-1} aria-label={t("Change the appointment")}>
+      {here && model.trouble ? (
+        <div className="note-room" key={`${model.trouble.work}-trouble`}>
+          <div>
+            <StatusNote kind={isOvertakenChange(model.trouble) ? "review" : "failed"} notice={changeTrouble(model.trouble, pet, zone)} />
+          </div>
         </div>
       ) : null}
+      {here && model.saved && !model.trouble ? (
+        <div className="note-room" key={model.saved}>
+          <div>
+            <SavedNote notice={changeSaved(model.saved, shown, zone)} />
+          </div>
+        </div>
+      ) : null}
+      <ActionRows rows={rows} disabled={busy} />
       {sheet === "move" ? <MoveSheet {...parts} /> : null}
       {sheet === "reassign" ? <GroomerSheet {...parts} /> : null}
       {sheet === "cancel" ? <CancelSheet {...parts} /> : null}
@@ -105,6 +104,8 @@ function MoveSheet(props: SheetProps) {
   useEffect(() => {
     void model.startOver();
   }, [model]);
+  const form = useRef<HTMLDivElement>(null);
+  useSteadyEnd(form);
   const day = model.day;
   return (
     <Sheet
@@ -117,40 +118,42 @@ function MoveSheet(props: SheetProps) {
       onClose={onClose}
       {...progress(props, "move")}
     >
-      {day ? (
-        <Days
-          days={weekOf(day)}
-          day={day}
-          today={model.today}
-          isClosed={(one) => model.isClosed(one)}
-          notBefore={model.today}
-          onChoose={(one) => void model.chooseDay(one)}
-          onMove={(by) => {
-            const other = addDays(day, 7 * by);
-            void model.chooseDay(other < model.today ? model.today : other);
-          }}
-          previous={t("Previous week")}
-          next={t("Next week")}
-        />
-      ) : model.readFailure ? null : (
-        <div className="days-wait">
-          <WorkingLine>{t("Getting the open times")}</WorkingLine>
-        </div>
-      )}
-      {model.readFailure ? (
-        <Unread notice={readTrouble(model.readFailure)} onRetry={() => void model.read()} />
-      ) : day ? (
-        <Times
-          open={model.open}
-          zone={zone}
-          usualId={visit.groomer?.id}
-          usualNote={t("Groomer now")}
-          choice={model.choice}
-          isReading={model.isReading}
-          onChoose={(choice) => model.chooseTime(choice)}
-          empty={model.isClosed(day) ? t("The salon is closed that day. Choose another day.") : t("No groomer has an open time this day. Choose another day.")}
-        />
-      ) : null}
+      <div className="booking" ref={form}>
+        {day ? (
+          <Days
+            days={weekOf(day)}
+            day={day}
+            today={model.today}
+            isClosed={(one) => model.isClosed(one)}
+            notBefore={model.today}
+            onChoose={(one) => void model.chooseDay(one)}
+            onMove={(by) => {
+              const other = addDays(day, 7 * by);
+              void model.chooseDay(other < model.today ? model.today : other);
+            }}
+            previous={t("Previous week")}
+            next={t("Next week")}
+          />
+        ) : model.readFailure ? null : (
+          <div className="days-wait">
+            <WorkingLine>{t("Getting the open times")}</WorkingLine>
+          </div>
+        )}
+        {model.readFailure ? (
+          <Unread notice={readTrouble(model.readFailure)} onRetry={() => void model.read()} />
+        ) : day ? (
+          <Times
+            open={model.open}
+            zone={zone}
+            usualId={visit.groomer?.id}
+            usualNote={t("Groomer now")}
+            choice={model.choice}
+            isReading={model.isReading}
+            onChoose={(choice) => model.chooseTime(choice)}
+            empty={model.isClosed(day) ? t("The salon is closed that day. Choose another day.") : t("No groomer has an open time this day. Choose another day.")}
+          />
+        ) : null}
+      </div>
     </Sheet>
   );
 }

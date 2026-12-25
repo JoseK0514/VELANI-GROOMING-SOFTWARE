@@ -47,6 +47,10 @@ export class ClientModel extends Model {
   restFailure: Failure | undefined;
   readonly sender: ClientsSender;
 
+  /** The whole list is open. It stays open while the person looks at one of the visits and comes back. */
+  showsAllVisits = false;
+  showsAllSignatures = false;
+
   private readonly reader = new PageReader(() => this.read());
   private readonly now: () => Date;
   private readonly onChange: () => void;
@@ -69,6 +73,12 @@ export class ClientModel extends Model {
 
   get canEdit(): boolean {
     return isOffice(this.salon) && this.client !== undefined && this.client.mergedInto === undefined;
+  }
+
+  showAll(part: "visits" | "signatures"): void {
+    if (part === "visits") this.showsAllVisits = true;
+    else this.showsAllSignatures = true;
+    this.changed();
   }
 
   load(): Promise<void> {

@@ -258,6 +258,21 @@ struct ClientListTests {
         #expect(setup.api.searches.count == 3)
     }
 
+    @Test("Reading the list again keeps every page that was on screen")
+    func readAgain() async {
+        let setup = Setup(clients: ["Ana", "Bea", "Carla", "Dina", "Eva"].map { Sample.named($0, $0) }, pageSize: 2)
+        let model = ClientListModel(session: setup.session, salon: setup.membership)
+        await model.load()
+        await model.loadMore()
+        await model.load()
+        #expect(model.rows?.map(\.name) == ["Ana", "Bea", "Carla", "Dina"])
+        #expect(model.hasMore)
+        // Another search starts from its first page.
+        model.search = "a"
+        await model.load()
+        #expect(model.rows?.count == 2)
+    }
+
     @Test("A name is found with or without its accents", arguments: [
         ("Maria", "María Santiago"), ("munoz", "Rosa Muñoz"), ("muñoz", "Rosa Muñoz"), ("santiágo", "María Santiago"),
     ])

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type AgreementSignature, type ClientContact, type ClientRow, type ConsentKind, consentKinds, type ConsentSource, consentSources, contactChannels, type PetRow, type SalonAgreement } from "@/core/clients";
 import { contactDraft, contactFields, contactProblems } from "@/core/clientsForms";
+import { isOffice } from "@/core/clientsList";
 import type { ClientModel } from "@/core/clientsPage";
 import {
   channelName,
@@ -20,6 +21,7 @@ import * as words from "@/core/dayWords";
 import { type Failure, failureOf } from "@/core/failure";
 import { type DayVisit, nameIn } from "@/core/salon";
 import { currentLanguage, t } from "@/core/words";
+import { ActionRows } from "./actionRows";
 import { NewPetForm } from "./clientsForms";
 import { BackTo, ClientField, ClientsSheet, HeldPage, HeldRows, LanguagePick, MovingRows, Part, progressOf, Unread } from "./clientsParts";
 import { SignSheet } from "./clientsSign";
@@ -67,7 +69,6 @@ export function ClientPage({
 }) {
   const model = useModel(given);
   const [sheet, setSheet] = useState<ClientSheet | undefined>(opening);
-  const [showsAll, setShowsAll] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -105,7 +106,7 @@ export function ClientPage({
     );
   }
 
-  const past = showsAll ? model.past : model.past.slice(0, fewVisits);
+  const past = model.showsAllVisits ? model.past : model.past.slice(0, fewVisits);
   return (
     <article className="visit">
       <div className="visit-body">
@@ -124,12 +125,13 @@ export function ClientPage({
               }}
             />
           </div>
-          {client?.isArchived ? <p className="quiet">{t("Archived")}</p> : null}
-          {client && client.noShows > 0 ? <p className="quiet">{t("No-shows: %lld", client.noShows)}</p> : null}
-          {model.canEdit ? (
-            <LinkButton className="head-link" onClick={() => setSheet({ kind: "name" })}>
-              {t("Change the name")}
-            </LinkButton>
+          {(client ?? known)?.isArchived ? <p className="quiet">{t("Archived")}</p> : null}
+          {/* The line has its height before the client is read, so the contacts under it stay where they are. */}
+          {(isOffice(model.salon) && !client?.mergedInto) || (client && client.noShows > 0) ? (
+            <div className="head-line">
+              {model.canEdit ? <LinkButton onClick={() => setSheet({ kind: "name" })}>{t("Change the name")}</LinkButton> : null}
+              {client && client.noShows > 0 ? <p className="quiet numbers">{t("No-shows: %lld", client.noShows)}</p> : null}
+            </div>
           ) : null}
         </header>
 
@@ -149,7 +151,7 @@ export function ClientPage({
           ) : model.failure ? (
             <Unread failure={model.failure} onAgain={() => void model.load()} />
           ) : (
-            <HeldRows count={1} label={t("Getting the client")} />
+            <HeldContact />
           )}
         </Part>
 
@@ -202,7 +204,7 @@ export function ClientPage({
         {client && !model.restFailure ? (
           !model.visits || !zone ? (
             <Part title={t("Visits")}>
-              <HeldRows count={2} label={t("Getting the visits")} />
+              <HeldRows count={2} lines={3} label={t("Getting the visits")} />
             </Part>
           ) : model.visits.length === 0 ? (
             <Part title={t("Visits")} action={t("New appointment")} onAct={book}>
@@ -221,7 +223,7 @@ export function ClientPage({
                 <Part title={t("Past visits")}>
                   <VisitRows visits={past} zone={zone} onOpen={onVisit} />
                   {past.length < model.past.length ? (
-                    <LinkButton className="under-card" onClick={() => setShowsAll(true)}>
+                    <LinkButton className="under-card" onClick={() => model.showAll("visits")}>
                       {t("Show all %lld past visits", model.past.length)}
                     </LinkButton>
                   ) : null}
@@ -232,10 +234,12 @@ export function ClientPage({
         ) : null}
 
         {client && model.canEdit ? (
-          <div className="more-steps">
-            {client.isArchived ? null : <LinkButton onClick={() => setSheet({ kind: "merge" })}>{t("Merge with a duplicate")}</LinkButton>}
-            <LinkButton onClick={() => setSheet({ kind: "archive" })}>{client.isArchived ? t("Restore the client") : t("Archive the client")}</LinkButton>
-          </div>
+          <ActionRows
+            rows={[
+              ...(client.isArchived ? [] : [{ id: "merge", title: t("Merge with a duplicate"), onAct: () => setSheet({ kind: "merge" }) }]),
+              { id: "archive", title: client.isArchived ? t("Restore the client") : t("Archive the client"), onAct: () => setSheet({ kind: "archive" }) },
+            ]}
+          />
         ) : null}
       </div>
 
@@ -291,7 +295,7 @@ function ContactRow({ contact, onEdit }: { contact: ClientContact; onEdit?: () =
           {contact.phone ? (
             <>
               <a className="link" href={`tel:${contact.phone}`} aria-label={t("Call %@", contact.name)}>
-                <span className="numbers">{t("Call %@", words.phone(contact.phone))}</span>
+                <CallWords phone={words.phone(contact.phone)} />
               </a>
               <a className="link" href={`sms:${contact.phone}`} aria-label={t("Send %@ a text message", contact.name)}>
                 {t("Send a text message")}
@@ -305,6 +309,36 @@ function ContactRow({ contact, onEdit }: { contact: ClientContact; onEdit?: () =
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** The number goes to the next line as a whole when it does not fit beside "Call". */
+function CallWords({ phone }: { phone: string }) {
+  const [before = "", after = ""] = t("Call %@", phone).split(phone);
+  return (
+    <span>
+      {before}
+      <span className="phone-number numbers">{phone}</span>
+      {after}
+    </span>
+  );
+}
+
+/** One contact in gray: a name, two lines and the ways to reach them. */
+function HeldContact() {
+  return (
+    <div className="card held" role="status" aria-label={t("Getting the client")}>
+      <div className="person" aria-hidden="true">
+        <span className="row-main">
+          <i className="bar" />
+          <i className="bar short" />
+          <i className="bar short" />
+        </span>
+        <span className="held-ways">
+          <i className="bar" />
+        </span>
+      </div>
     </div>
   );
 }
@@ -364,9 +398,8 @@ function AgreementRow({ agreement, signature, zone, onOpen }: { agreement: Salon
 
 /** What was signed before: under an earlier text, more than once, or under an agreement no longer in use. */
 function EarlierSignatures({ model, zone }: { model: ClientModel; zone: string }) {
-  const [showsAll, setShowsAll] = useState(false);
   const all = model.earlierSignatures;
-  const rows = showsAll ? all : all.slice(0, fewSignatures);
+  const rows = model.showsAllSignatures ? all : all.slice(0, fewSignatures);
   return (
     <Part title={t("Earlier signatures")}>
       <ul className="card">
@@ -384,7 +417,7 @@ function EarlierSignatures({ model, zone }: { model: ClientModel; zone: string }
         })}
       </ul>
       {rows.length < all.length ? (
-        <LinkButton className="under-card" onClick={() => setShowsAll(true)}>
+        <LinkButton className="under-card" onClick={() => model.showAll("signatures")}>
           {t("Show all %lld earlier signatures", all.length)}
         </LinkButton>
       ) : null}
@@ -470,13 +503,6 @@ function ContactSheet({ model, contact, done: given, onRemove, onClose }: SheetP
       done={done}
       onAct={() => void save()}
       onClose={onClose}
-      extra={
-        contact && !contact.isPrimary ? (
-          <LinkButton destructive className="under-button" disabled={model.sender.working !== undefined || done !== undefined} onClick={() => onRemove(contact)}>
-            {t("Remove the contact")}
-          </LinkButton>
-        ) : undefined
-      }
     >
       <ClientField label={t("Name")} value={draft.name} onChange={(name) => change({ name })} maxLength={120} focus={!contact} />
       <ClientField
@@ -512,6 +538,12 @@ function ContactSheet({ model, contact, done: given, onRemove, onClose }: SheetP
         <CheckRow title={t("Call in an emergency")} checked={draft.isEmergency} onToggle={() => change({ isEmergency: !draft.isEmergency })} />
         {contact?.isPrimary ? null : <CheckRow title={t("Main contact")} checked={draft.isPrimary} onToggle={() => change({ isPrimary: !draft.isPrimary })} />}
       </div>
+      {contact && !contact.isPrimary ? (
+        <ActionRows
+          rows={[{ id: "remove", title: t("Remove the contact"), destructive: true, onAct: () => onRemove(contact) }]}
+          disabled={model.sender.working !== undefined || done !== undefined}
+        />
+      ) : null}
     </ClientsSheet>
   );
 }

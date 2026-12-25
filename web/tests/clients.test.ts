@@ -186,6 +186,20 @@ describe("The list of clients", () => {
     expect(api.searches).toHaveLength(3);
   });
 
+  test("Reading the list again keeps every page that was on screen", async () => {
+    const { session, membership } = setup(fx.salon, ["Ana", "Bea", "Carla", "Dina", "Eva"].map((name) => named(name, name)), 2);
+    const model = new ClientListModel(session, membership);
+    await model.load();
+    await model.loadMore();
+    await model.load();
+    expect(model.rows?.map((row) => row.name)).toEqual(["Ana", "Bea", "Carla", "Dina"]);
+    expect(model.hasMore).toBe(true);
+    // Another search starts from its first page.
+    model.setSearch("a");
+    await model.load();
+    expect(model.rows).toHaveLength(2);
+  });
+
   test("A name is found with or without its accents", async () => {
     const { session, membership } = setup(fx.salon, [maria, named("2", "Rosa Muñoz")]);
     const model = new ClientListModel(session, membership);

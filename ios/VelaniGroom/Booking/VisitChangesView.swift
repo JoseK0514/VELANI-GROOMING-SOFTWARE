@@ -31,21 +31,22 @@ struct VisitChangesView: View {
             let trouble = sheet == nil ? model.trouble : nil
             let saved = sheet == nil && trouble == nil ? model.saved : nil
             let notice = trouble?.notice(pet: shown.petName, in: zone)
-            VStack(alignment: .leading, spacing: Metrics.space8) {
+            VStack(alignment: .leading, spacing: Metrics.space16) {
                 if let trouble, let notice {
                     StatusNote(trouble.isOvertaken ? .review : .failed, notice: notice)
                         .padding(.horizontal, Metrics.space4)
-                        .transition(.opacity)
+                        .transition(.arriving)
                 }
                 if let saved {
-                    SavedNote(notice: saved.savedNotice(shown, in: zone))
+                    DoneNote(notice: saved.savedNotice(shown, in: zone))
+                        .padding(.horizontal, Metrics.space4)
                         .id(saved)
-                        .transition(.opacity)
+                        .transition(.arriving)
                 }
                 if model.offersAny { steps(shown.petName) }
             }
-            .animation(.booking, value: saved)
-            .animation(.booking, value: trouble)
+            .motion(Motion.noticeIn, value: saved)
+            .motion(Motion.noticeIn, value: trouble)
             .announces(notice)
             .saysSaved(saved?.savedNotice(shown, in: zone))
             .sensoryFeedback(trigger: saved) { _, saved in saved == nil ? nil : .success }
@@ -59,22 +60,16 @@ struct VisitChangesView: View {
     }
 
     private func steps(_ pet: String) -> some View {
-        VStack(spacing: 0) {
-            if model.canConfirm {
-                if model.working == .confirm {
-                    WorkingLine(verbatim: ChangesModel.Work.confirm.line(pet: pet))
-                        // As tall as the button it stands in for, so the ones under it stay still.
-                        .padding(.vertical, (Metrics.minimumTarget - Metrics.controlHeight) / 2)
-                } else {
-                    LinkButton("Mark as confirmed") { Task { await model.confirm() } }
-                }
-            }
-            if model.canMove { LinkButton("Move") { open(.move) } }
-            if model.canReassign { LinkButton("Change the groomer") { open(.reassign) } }
-            if model.canCancel { LinkButton("Cancel the appointment", isDestructive: true) { open(.cancel) } }
-            if model.canMarkNoShow { LinkButton("Mark as no-show", isDestructive: true) { open(.noShow) } }
-        }
-        .disabled(model.working != nil || visit.working != nil)
+        let confirming = model.working == .confirm ? ChangesModel.Work.confirm.line(pet: pet) : nil
+        let rows: [ActionRow?] = [
+            model.canConfirm ? ActionRow(id: "confirm", title: "Mark as confirmed", working: confirming) { Task { await model.confirm() } } : nil,
+            model.canMove ? ActionRow(id: "move", title: "Move") { open(.move) } : nil,
+            model.canReassign ? ActionRow(id: "reassign", title: "Change the groomer") { open(.reassign) } : nil,
+            model.canCancel ? ActionRow(id: "cancel", title: "Cancel the appointment", isDestructive: true) { open(.cancel) } : nil,
+            model.canMarkNoShow ? ActionRow(id: "noShow", title: "Mark as no-show", isDestructive: true) { open(.noShow) } : nil,
+        ]
+        return ActionRows(rows: rows.compactMap(\.self))
+            .disabled(model.working != nil || visit.working != nil)
     }
 
     private func open(_ other: Sheet) {
@@ -136,7 +131,7 @@ private struct MoveSheet: View {
             info: visit.isConfirmed ? about : nil,
             onAct: onMove
         ) {
-            Group {
+            VStack(alignment: .leading, spacing: Metrics.space24) {
                 if let day = model.day {
                     DaysGrid(
                         days: BookingDates.week(of: day),
@@ -169,6 +164,7 @@ private struct MoveSheet: View {
                     )
                 }
             }
+            .keepsItsPlace()
             .disabled(model.working != nil)
         }
         .task { await model.startOver() }

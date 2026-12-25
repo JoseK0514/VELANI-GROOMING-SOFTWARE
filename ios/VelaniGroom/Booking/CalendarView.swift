@@ -19,7 +19,6 @@ struct CalendarView: View {
     /// When the pet booked last comes in. The calendar goes to that day once the booking closes.
     @State private var lastBooked: Date?
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameter model: A prepared calendar, for a debug scene. The app makes its own.
     init(session: Session, salon: Membership, model: CalendarModel? = nil, onChange: @escaping (DayVisit) -> Void = { _ in }) {
@@ -40,10 +39,10 @@ struct CalendarView: View {
                 .padding(.top, Metrics.space8)
                 .padding(.bottom, Metrics.space24)
                 .frame(maxWidth: .infinity)
-                .animation(reduceMotion ? nil : .booking, value: model.booked.map(\.id))
-                .animation(reduceMotion ? nil : .booking, value: model.notComing.map(\.id))
-                .animation(.booking, value: model.failure)
-                .animation(.booking, value: model.span)
+                .motion(Motion.row, value: model.booked.map(\.id))
+                .motion(Motion.row, value: model.notComing.map(\.id))
+                .motion(Motion.noticeIn, value: model.failure)
+                .motion(Motion.noticeIn, value: model.span)
             }
             .background(Palette.screen.color)
             .refreshable { await model.load() }
@@ -57,6 +56,13 @@ struct CalendarView: View {
             }
             .navigationTitle("Calendar")
             .toolbar {
+                // In the bar it comes and goes without moving the day under the grid.
+                if model.day != nil, !model.showsToday {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Go to today") { Task { await model.choose(model.today) } }
+                            .tint(Palette.accentText.color)
+                    }
+                }
                 if model.location != nil {
                     ToolbarItem(placement: .primaryAction) { InfoButton(about) }
                 }
@@ -179,10 +185,6 @@ struct CalendarView: View {
                 onChoose: { one in Task { await model.choose(one) } },
                 onMove: { step in Task { await model.move(by: step) } }
             )
-            if !model.showsToday {
-                LinkButton("Go to today") { Task { await model.choose(model.today) } }
-                    .transition(.opacity)
-            }
         }
     }
 
@@ -190,8 +192,11 @@ struct CalendarView: View {
     private func visits(_ day: String) -> some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: BookingWords.dayTitle(day))
-            // The line keeps its place while it is read.
-            PartNote(BookingWords.dayLine(isClosed: model.isClosed(day), places: model.places) ?? " ")
+            // The line keeps its place while it is read, in a language that needs two of them too.
+            let line = BookingWords.dayLine(isClosed: model.isClosed(day), places: model.places)
+            PartNote(line ?? String(localized: "Places taken at the busiest time: \(0) of \(0)"))
+                .opacity(line == nil ? 0 : 1)
+                .accessibilityHidden(line == nil)
             if model.visits == nil {
                 if model.failure == nil { WaitingCard(title: "Getting the appointments") }
             } else if model.booked.isEmpty {

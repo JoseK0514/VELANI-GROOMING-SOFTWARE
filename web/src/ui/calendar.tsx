@@ -178,7 +178,8 @@ function Body({ model, zone, openId, isOwner, onSetup, onOpen }: { model: Calend
       ) : null}
       <section className="group day-visits" key={day}>
         <GroupTitle title={dayTitle(day)} />
-        <p className="group-note numbers quote-line">{dayLine(model, model.places)}</p>
+        {/* The line keeps its place while it is read, in a language that needs two of them too. */}
+        <p className="group-note numbers quote-line">{dayLine(model, model.places) ?? <span className="unseen">{t("Places taken at the busiest time: %lld of %lld", 0, 0)}</span>}</p>
         {!model.visits ? (
           model.failure ? null : (
             <div className="card wait-card">

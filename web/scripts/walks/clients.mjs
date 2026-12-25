@@ -1,7 +1,7 @@
 // Walks the clients scenes: search, a new client, a contact, a pet, a file and a signature.
 export default async function add({ walk, open, desktop, phone }) {
   const gone = (page) => page.getByRole("dialog").waitFor({ state: "detached", timeout: 6000 });
-  const says = (page, text) => page.getByRole("dialog").getByRole("button", { name: text }).waitFor({ timeout: 4000 });
+  const says = (page, text) => page.getByRole("dialog").getByRole("status").filter({ hasText: text }).waitFor({ timeout: 4000 });
 
   await walk("clients: a search finds an owner by a pet's name, and the page opens beside the list", desktop, async (page) => {
     await open(page, "clients");
@@ -40,18 +40,41 @@ export default async function add({ walk, open, desktop, phone }) {
     await page.getByRole("heading", { level: 1, name: "María Santiago" }).waitFor();
   });
 
+  await walk("clients: with little room, whose phone it is comes into view while the field is still in use", { width: 375, height: 400 }, async (page) => {
+    await open(page, "clientsNew");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Phone").fill("7875550177");
+    const note = dialog.getByText("This phone number already belongs to a client.");
+    await note.waitFor();
+    await page.waitForTimeout(700);
+    const [said, field, body] = [await note.boundingBox(), await dialog.getByLabel("Phone").boundingBox(), await dialog.locator(".sheet-body").boundingBox()];
+    if (said.y + said.height > body.y + body.height) throw new Error("the bar covers whose phone it is");
+    if (field.y < body.y) throw new Error("the phone field left the page");
+    if (!(await dialog.getByLabel("Phone").evaluate((input) => input === document.activeElement))) throw new Error("the field lost the keyboard");
+  });
+
+  await walk("clients: a contact is removed from the end of its form, away from the button that saves", phone, async (page) => {
+    await open(page, "clientsContact");
+    const dialog = page.getByRole("dialog");
+    const remove = dialog.getByRole("button", { name: "Remove the contact" });
+    if ((await dialog.locator(".action-bar").getByRole("button").count()) !== 1) throw new Error("the bar holds more than the button that saves");
+    await remove.click();
+    await dialog.getByRole("heading", { name: /Remove Carlos Santiago/ }).waitFor();
+  });
+
   await walk("clients: a contact is saved, said so in place, and the page shows it", desktop, async (page) => {
     await open(page, "clientsClient");
     await page.getByRole("button", { name: "Edit Carlos Santiago" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Carlos Santiago Ruiz");
     const button = dialog.getByRole("button", { name: "Save" });
+    // The dialog has arrived.
+    await page.waitForTimeout(500);
     const before = await button.boundingBox();
     await button.click();
-    const saved = dialog.getByRole("button", { name: "Contact saved" });
-    await saved.waitFor();
-    const after = await saved.boundingBox();
-    if (before.height !== after.height || before.width !== after.width) throw new Error("the button changed size");
+    await says(page, "Contact saved");
+    const after = await dialog.locator(".motion-saving").boundingBox();
+    if (Math.abs(before.y - after.y) > 1 || before.height !== after.height || before.width !== after.width) throw new Error("the line does not take the button's place");
     await gone(page);
     await page.getByRole("button", { name: "Edit Carlos Santiago Ruiz" }).waitFor();
   });
@@ -154,6 +177,91 @@ export default async function add({ walk, open, desktop, phone }) {
     await rosa.waitFor();
     const after = await page.evaluate(() => window.scrollY);
     if (Math.abs(after - before) > 2) throw new Error(`the list moved from ${before} to ${after}`);
+  });
+
+  await walk("clients: from the list to a client, a pet and its visit, and back through the same places", phone, async (page) => {
+    await open(page, "clients");
+    const at = () => page.evaluate(() => window.scrollY);
+    const title = (name) => page.getByRole("heading", { level: 1, name }).waitFor({ timeout: 4000 });
+    const same = async (name, place) => {
+      // The place is given back before the page is painted, and stays.
+      const now = [await at()];
+      await page.waitForTimeout(500);
+      now.push(await at());
+      if (now.some((one) => Math.abs(one - place) > 2)) throw new Error(`${name} was at ${place} and came back at ${now.join(", then ")}`);
+    };
+    const press = async (control) => {
+      await control.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const place = await at();
+      await control.click();
+      return place;
+    };
+    const list = await press(page.getByRole("button", { name: /^María Santiago/ }));
+    await title("María Santiago");
+    const visits = page.getByRole("button", { name: /^Show all \d+ past visits/ });
+    await visits.scrollIntoViewIfNeeded();
+    await visits.click();
+    await page.evaluate(() => window.scrollTo(0, 260));
+    const client = await press(page.locator("main").getByRole("button", { name: /^Max/ }).first());
+    await title("Max");
+    const pet = await press(page.getByRole("button", { name: /Oct 30, 2026/ }).first());
+    await page.locator(".visit-inside").waitFor();
+    if ((await at()) !== 0) throw new Error("the visit did not open at its top");
+    await page.locator(".back").first().click();
+    await title("Max");
+    await same("the pet", pet);
+    await page.locator(".back").first().click();
+    await title("María Santiago");
+    await same("the client", client);
+    if (await visits.count()) throw new Error("the past visits closed");
+    const book = await press(page.getByRole("button", { name: "New appointment" }));
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await same("the client after an appointment", book);
+    await page.locator(".back").first().click();
+    await title("Clients");
+    await same("the list", list);
+  });
+
+  await walk("clients: the form for a new client leaves the list where it was", phone, async (page) => {
+    await open(page, "clients");
+    await page.evaluate(() => window.scrollTo(0, 200));
+    await page.waitForTimeout(200);
+    const before = await page.evaluate(() => window.scrollY);
+    await page.getByRole("button", { name: "Add a client" }).evaluate((button) => button.click());
+    await page.getByRole("dialog").waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    const after = await page.evaluate(() => window.scrollY);
+    if (before === 0 || Math.abs(after - before) > 2) throw new Error(`the list moved from ${before} to ${after}`);
+  });
+
+  await walk("clients: the bar of a sheet keeps its height, and what was saved is a plain line in it", phone, async (page) => {
+    const bar = async (scene) => {
+      await open(page, scene);
+      // The sheet has arrived.
+      await page.waitForTimeout(500);
+      const { y, height } = await page.getByRole("dialog").locator(".action-bar").boundingBox();
+      return `${y} ${height}`;
+    };
+    const waiting = await bar("clientsContactSaving");
+    const ready = await bar("clientsContact");
+    const saved = await bar("clientsContactSaved");
+    if (ready !== waiting || ready !== saved) throw new Error(`the bar went from ${ready} to ${waiting} to ${saved}`);
+    for (const scene of ["clientsContactSaved", "clientsNewSaved", "clientsSigned", "clientsPhotoSaved", "clientsAlertRemoved"]) {
+      await open(page, scene);
+      if (!(await page.getByRole("dialog").locator(".action-bar .motion-saving.done").count())) throw new Error(`${scene} does not say what was saved in the shared line`);
+    }
+  });
+
+  await walk("clients: what is known of a client stays where it is when the rest is read", phone, async (page) => {
+    const place = async (scene) => {
+      await open(page, scene);
+      return (await page.getByRole("heading", { name: "Contacts" }).boundingBox()).y;
+    };
+    const [waiting, read] = [await place("clientsClientLoading"), await place("clientsClient")];
+    if (waiting !== read) throw new Error(`the contacts moved from ${waiting} to ${read}`);
   });
 
   for (const [name, width] of [["390", 390], ["320", 320]]) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Membership } from "@/core/account";
 import { type ClientDetail, type ClientRow, type PetRow, petSizes, speciesList } from "@/core/clients";
 import { answers, draftFrom, type PetDraft } from "@/core/clientsForms";
@@ -11,7 +11,7 @@ import type { Session } from "@/core/session";
 import { t } from "@/core/words";
 import { ClientField, ClientsSheet, LanguagePick, progressOf } from "./clientsParts";
 import { Arrow } from "./icons";
-import { PickGroup, useModel } from "./parts";
+import { PickGroup, showNote, useModel } from "./parts";
 
 /**
  * The new-client form in a dialog: who they are, how to reach them and one
@@ -44,7 +44,15 @@ export function NewClientForm({
   const model = useModel(made);
   const [done, setDone] = useState(givenDone);
   const [left, setLeft] = useState(false);
+  const [inPhone, setInPhone] = useState(false);
   const { draft, created } = model;
+
+  // The keyboard and the bar would cover it while the person is still in the field.
+  const samePhone = useRef<HTMLParagraphElement>(null);
+  const isTaken = inPhone && model.matches.length > 0;
+  useEffect(() => {
+    if (isTaken) showNote(samePhone.current, { glides: true });
+  }, [isTaken]);
 
   useEffect(() => {
     // The number is looked up once the typing rests.
@@ -82,13 +90,17 @@ export function NewClientForm({
             kind="phone"
             value={draft.phone}
             onChange={(text) => model.change({ phone: text })}
-            onLeave={() => setLeft(true)}
+            onEnter={() => setInPhone(true)}
+            onLeave={() => {
+              setInPhone(false);
+              setLeft(true);
+            }}
             maxLength={24}
             problem={left && model.isPhoneWrong ? t("Write ten digits, or a plus sign and the country code.") : undefined}
           />
           {model.matches.length > 0 ? (
             <div className="group arriving">
-              <p className="group-note" role="status">
+              <p className="group-note" role="status" ref={samePhone}>
                 {t("This phone number already belongs to a client. Open them, or keep going to add a new one.")}
               </p>
               <ul className="card">

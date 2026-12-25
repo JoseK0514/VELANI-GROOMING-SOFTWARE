@@ -40,6 +40,7 @@ import * as words from "@/core/dayWords";
 import { type AlertCode, alertNote, type DocumentKind, nameIn, type PetAlert } from "@/core/salon";
 import { outcomeName } from "@/core/stepWords";
 import { currentLanguage, type Language, t } from "@/core/words";
+import { ActionRows } from "./actionRows";
 import { FileField, fileProgress, redrawInBrowser } from "./clientsFiles";
 import { BackTo, ClientField, ClientsSheet, HeldPage, HeldRows, LanguagePick, MovingRows, Part, progressOf, StoredPicture, Unread } from "./clientsParts";
 import { Arrow, CareIcon } from "./icons";
@@ -197,7 +198,7 @@ export function PetPage({
                 <p className="group-note">{t("No finished visit yet.")}</p>
               )
             ) : model.restFailure ? null : (
-              <HeldRows count={2} label={t("Getting the last grooms")} />
+              <HeldRows count={2} lines={3} label={t("Getting the last grooms")} />
             )}
           </Part>
         ) : null}
@@ -284,16 +285,16 @@ export function PetPage({
         ) : null}
 
         {model.canEdit ? (
-          <div className="more-steps">
-            {isActive ? (
-              <>
-                <LinkButton onClick={() => setSheet({ kind: "status", status: "archived" })}>{t("%@ no longer comes", pet.name)}</LinkButton>
-                <LinkButton onClick={() => setSheet({ kind: "status", status: "deceased" })}>{t("%@ passed away", pet.name)}</LinkButton>
-              </>
-            ) : (
-              <LinkButton onClick={() => setSheet({ kind: "status", status: "active" })}>{t("%@ comes to the salon again", pet.name)}</LinkButton>
-            )}
-          </div>
+          <ActionRows
+            rows={
+              isActive
+                ? [
+                    { id: "archived", title: t("%@ no longer comes", pet.name), onAct: () => setSheet({ kind: "status", status: "archived" }) },
+                    { id: "deceased", title: t("%@ passed away", pet.name), onAct: () => setSheet({ kind: "status", status: "deceased" }) },
+                  ]
+                : [{ id: "active", title: t("%@ comes to the salon again", pet.name), onAct: () => setSheet({ kind: "status", status: "active" }) }]
+            }
+          />
         ) : null}
       </div>
 
@@ -738,7 +739,7 @@ function StatusSheet({ model, status, done: given, onClose }: SheetProps & { sta
   const [done, setDone] = useState(given);
   const name = model.detail?.pet.name ?? "";
   const save = async () => {
-    if (await model.setStatus(status)) setDone(t("%@ is saved", name));
+    if (await model.setStatus(status)) setDone(t("Saved"));
   };
   const back = status === "active";
   return (

@@ -454,7 +454,7 @@ function pictureOf(element: HTMLDialogElement): HTMLElement {
  * Keeps a dialog's height while a save runs, and moves it to a new height when
  * its inside changes, so neither the button nor the title jumps.
  */
-function useSteadyHeight(dialog: RefObject<HTMLDialogElement | null>, isBusy: boolean) {
+export function useSteadyHeight(dialog: RefObject<HTMLDialogElement | null>, isBusy: boolean) {
   const last = useRef<number>(undefined);
   useEffect(() => {
     const element = dialog.current;
