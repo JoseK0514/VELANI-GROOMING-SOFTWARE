@@ -8,6 +8,7 @@ import { type Language, setLanguage } from "@/core/words";
 import { CreateSalon, InvitationPage, NoSalon, SalonPicker, SignIn, Starting, Unreachable } from "@/ui/entry";
 import { bookingScenes } from "./booking";
 import { clientsScenes } from "./clients";
+import { infoScenes } from "./info";
 import { motionScenes } from "./motion";
 import { paymentsScenes } from "./payments";
 import * as sample from "./sample";
@@ -18,6 +19,7 @@ import { place, today, visitPath, world } from "./stage";
 const scenes: Record<string, () => ReactNode> = {
   ...bookingScenes,
   ...clientsScenes,
+  ...infoScenes,
   ...motionScenes,
   ...paymentsScenes,
   ...setupScenes,
