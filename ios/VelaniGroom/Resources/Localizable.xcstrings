@@ -5745,6 +5745,16 @@
         }
       }
     },
+    "The client does not owe this money again. If the payment itself was a mistake, undo it instead." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cliente no vuelve a deber este dinero. Si el pago fue un error, anúlelo en vez de reembolsarlo."
+          }
+        }
+      }
+    },
     "The connection dropped. Trying again cannot save it twice." : {
       "localizations" : {
         "es" : {

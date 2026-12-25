@@ -575,11 +575,15 @@ function refundView({ payments }: ViewGiven): View | undefined {
     work();
     payments.edited();
   };
-  const { chargeCents, paidCents, refundedCents } = payments.money.balance;
-  const owedAfter = Math.max(0, chargeCents - Math.max(0, paidCents - refundedCents - draft.cents));
   return {
     title: t("Record a refund"),
-    info: { title: t("About this refund"), items: [{ text: t("This only records it. Give the money back yourself.") }] },
+    info: {
+      title: t("About this refund"),
+      items: [
+        { text: t("This only records it. Give the money back yourself.") },
+        { text: t("The client does not owe this money again. If the payment itself was a mistake, undo it instead.") },
+      ],
+    },
     action: t("Record %@", words.money(draft.cents)),
     onAct: () => void payments.giveRefund(),
     content: (
@@ -598,9 +602,11 @@ function refundView({ payments }: ViewGiven): View | undefined {
             onChoose={(method) => change(() => (draft.method = method))}
           />
         </div>
-        <div className="card" aria-live="polite">
-          <StillOwed cents={owedAfter} isWarning={owedAfter > 0} />
-        </div>
+        {payments.dueCents > 0 ? (
+          <div className="card">
+            <StillOwed cents={payments.dueCents} isWarning={false} />
+          </div>
+        ) : null}
       </>
     ),
   };

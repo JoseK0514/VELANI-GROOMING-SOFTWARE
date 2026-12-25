@@ -276,13 +276,12 @@ export const recordPayment = salonRoute(
     const entry = body.answersId === undefined ? undefined : answered(body, entries, caller);
 
     const [latest] = await tx
-      .select({ totalCents: s.priceAcceptances.totalCents })
+      .select({ totalCents: s.priceAcceptances.totalCents, recordedAt: s.priceAcceptances.recordedAt })
       .from(s.priceAcceptances)
       .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.appointmentId, appointment.id)))
       .orderBy(desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id))
       .limit(1);
-    const charge = latest?.totalCents ?? 0;
-    const before = balanceOf(charge, entries);
+    const before = balanceOf(latest, entries);
     // No more goes back than came in.
     if (body.kind === "refund" && body.amountCents > before.paidCents - before.refundedCents) throw invalid("amountCents");
     // Nor is money taken off the books once it was returned to the customer: the refund is taken back first.
@@ -321,6 +320,6 @@ export const recordPayment = salonRoute(
         changes: { paymentId: body.id, amountCents: body.amountCents, answersId: body.answersId ?? null },
       });
     }
-    return { payment: shownPayment(payment!), balance: balanceOf(charge, [...entries, payment!]) };
+    return { payment: shownPayment(payment!), balance: balanceOf(latest, [...entries, payment!]) };
   },
 );

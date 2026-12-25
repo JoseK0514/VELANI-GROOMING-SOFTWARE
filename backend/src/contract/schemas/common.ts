@@ -38,6 +38,12 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 export const nameSchema = text(120);
 export const shortTextSchema = text(500);
 export const longTextSchema = text(4000);
+/**
+ * Short text beside a payment. A card number is never kept, so 13 digits in a
+ * row are refused, with spaces, dots or dashes between them or not. Both apps
+ * refuse the same before they send it.
+ */
+export const paymentTextSchema = shortTextSchema.refine((value) => !/(?:\d[\s.\-\u2010-\u2015]*){13}/.test(value));
 export const phoneSchema = z
   .string()
   .regex(/^\+[1-9]\d{6,14}$/)

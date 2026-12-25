@@ -573,6 +573,7 @@
   "The busiest time": "La hora de más citas",
   "The calendar needs a connection to read the appointments.": "El calendario necesita conexión para leer las citas.",
   "The calendar uses these to plan the day.": "El calendario los usa para planificar el día.",
+  "The client does not owe this money again. If the payment itself was a mistake, undo it instead.": "El cliente no vuelve a deber este dinero. Si el pago fue un error, anúlelo en vez de reembolsarlo.",
   "The connection dropped. Trying again cannot save it twice.": "Se perdió la conexión. Intentar de nuevo no lo guarda dos veces.",
   "The end must come after the start.": "El final debe ser después del comienzo.",
   "The first try had been saved, so this is the time it has.": "El primer intento sí se guardó, así que esta es la hora que tiene.",

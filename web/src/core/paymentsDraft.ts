@@ -36,7 +36,7 @@ export class PaymentDraft {
   readonly petName: string;
   readonly chargeCents: number;
   readonly dueCents: number;
-  /** The payments, deposits and refunds that count, as they stood when the screen opened. */
+  /** What the amount owed is made of, as it stood when the screen opened. A refund is in it only when that money is owed again. */
   readonly counted: MoneyEntry[];
   readonly takers: { id: string; name: string }[];
 
@@ -49,7 +49,8 @@ export class PaymentDraft {
     this.petName = detail.visit.petName;
     this.dueCents = detail.visit.dueCents;
     this.chargeCents = detail.money?.balance.chargeCents ?? detail.acceptedTotalCents ?? this.dueCents;
-    this.counted = standing(money.entries).filter((entry) => entry.kind !== "tip");
+    const owesRefund = this.dueCents > Math.max(0, this.chargeCents - money.balance.paidCents);
+    this.counted = standing(money.entries).filter((entry) => entry.kind !== "tip" && (entry.kind !== "refund" || owesRefund));
     this.amount = amountText(this.dueCents);
     this.takers = detail.contacts.filter((contact) => contact.mayPickUp).map((contact) => ({ id: contact.id, name: contact.name }));
     if (this.takers.length === 0) this.taker = someoneElse;
