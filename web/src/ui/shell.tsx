@@ -10,7 +10,7 @@ import { t } from "@/core/words";
 import { Calendar } from "./calendar";
 import { Clients } from "./clients";
 import { SignOut } from "./entry";
-import { CalendarIcon, ListIcon, MoreIcon, PawIcon } from "./icons";
+import { CalendarIcon, DogIcon, ListIcon, MoreIcon } from "./icons";
 import { Card, Fact, GroupTitle, LinkButton, useModel, Wordmark } from "./parts";
 import type { PlaceProps } from "./place";
 import { pathOf, type Route, type Router } from "./router";
@@ -20,7 +20,7 @@ import { Today } from "./today";
 const places: { place: Route["place"]; icon: ReactNode; title: () => string }[] = [
   { place: "today", icon: <ListIcon />, title: () => t("Today") },
   { place: "calendar", icon: <CalendarIcon />, title: () => t("Calendar") },
-  { place: "clients", icon: <PawIcon />, title: () => t("Clients") },
+  { place: "clients", icon: <DogIcon />, title: () => t("Clients") },
   { place: "more", icon: <MoreIcon />, title: () => t("More") },
 ];
 

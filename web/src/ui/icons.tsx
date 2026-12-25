@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { homewardPet, pathData } from "@/core/motion";
 
 /**
  * The app's own line icons, drawn on a 24-unit square. They are decoration:
@@ -35,16 +36,24 @@ export const CalendarIcon = () => (
   </Icon>
 );
 
-/** Four toes and a pad: the same paw the app shows while it works. */
-export const PawIcon = () => (
-  <Icon fill>
-    <ellipse cx="5.4" cy="11" rx="1.9" ry="2.3" />
-    <ellipse cx="9.5" cy="6.2" rx="2" ry="2.5" />
-    <ellipse cx="14.5" cy="6.2" rx="2" ry="2.5" />
-    <ellipse cx="18.6" cy="11" rx="1.9" ry="2.3" />
-    <path d="M12 11.6c-3 0-5.7 2.9-5.7 5.4 0 1.8 1.4 2.8 3 2.8 1.2 0 1.8-.5 2.7-.5s1.5.5 2.7.5c1.6 0 3-1 3-2.8 0-2.5-2.7-5.4-5.7-5.4Z" />
-  </Icon>
-);
+/** The Schnauzer of the drawn moments, standing: its body in one color, and its ear set apart by a thin gap. */
+const schnauzer = homewardPet(0)
+  .filter((piece) => piece.ink === "ink")
+  .map((piece) => ({ data: pathData(piece.outline), apart: piece.apart }));
+
+export function DogIcon() {
+  const gap = useId();
+  return (
+    <svg viewBox="11 -4 118 118" aria-hidden="true" focusable="false" fill="currentColor">
+      <mask id={gap} maskUnits="userSpaceOnUse" x="11" y="-4" width="118" height="118">
+        <rect x="11" y="-4" width="118" height="118" fill="#fff" />
+        {schnauzer.map(({ data, apart }) => (apart ? <path key={data} d={data} stroke="#000" strokeWidth="10" /> : null))}
+      </mask>
+      <g mask={`url(#${gap})`}>{schnauzer.map(({ data, apart }) => (apart ? null : <path key={data} d={data} />))}</g>
+      {schnauzer.map(({ data, apart }) => (apart ? <path key={data} d={data} /> : null))}
+    </svg>
+  );
+}
 
 export const MoreIcon = () => (
   <Icon>

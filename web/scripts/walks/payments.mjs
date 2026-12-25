@@ -42,7 +42,7 @@ export default async function payments({ walk, open, desktop, phone }) {
     await page.getByRole("button", { name: /^Bella[\s\S]*Picked up/ }).waitFor({ timeout: 4000 });
   });
 
-  await walk("payments: a second payment is added before the pet leaves", desktop, async (page) => {
+  await walk("payments: a second payment is added before the pet leaves", phone, async (page) => {
     await open(page, "paymentsReady");
     await page.getByRole("button", { name: "Hand over Bella" }).click();
     const dialog = page.getByRole("dialog");
@@ -52,6 +52,14 @@ export default async function payments({ walk, open, desktop, phone }) {
     await near(dialog, "Payment, cash");
     await near(dialog, "$15.00");
     await near(dialog, "Payment of $20.00 saved.");
+    // It is said above the form, which was scrolled down to the button.
+    await page.waitForTimeout(700);
+    const [top, said, bottom] = await dialog.evaluate((sheet) => {
+      const body = sheet.querySelector(".sheet-body").getBoundingClientRect();
+      const note = sheet.querySelector(".money-said").getBoundingClientRect();
+      return [body.top, note.top, body.bottom - note.height].map(Math.round);
+    });
+    if (said < top || said > bottom) throw new Error(`what was saved is out of sight: ${said}, seen from ${top} to ${bottom}`);
     if (await dialog.getByRole("radio", { name: "Cash" }).isChecked()) throw new Error("the second payment starts with the first one's method");
     await dialog.getByRole("button", { name: "Close" }).click();
     await gone(page);
@@ -103,10 +111,21 @@ export default async function payments({ walk, open, desktop, phone }) {
     await open(page, "paymentsPickupPartSaved");
     const dialog = page.getByRole("dialog");
     const before = await heightOf(dialog);
+    await page.evaluate(() => {
+      window.heights = [];
+      const look = () => {
+        // The dialog, and then the picture of it that leaves.
+        const one = document.querySelector("dialog.sheet");
+        if (one) window.heights.push(one.offsetHeight);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
     await dialog.getByRole("button", { name: "Try again" }).click();
-    const during = await heightOf(dialog);
-    if (Math.abs(during - before) > 2) throw new Error(`the dialog went from ${before} to ${during}`);
     await gone(page);
+    await page.waitForTimeout(400);
+    const during = await page.evaluate(() => window.heights);
+    if (during.length < 3 || during.some((height) => Math.abs(height - before) > 2)) throw new Error(`the dialog went from ${before} to ${during}`);
     await near(page, "Bella handed over.");
   });
 

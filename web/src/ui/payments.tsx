@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import { memo, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import * as words from "@/core/dayWords";
 import type { Need, PaymentDraft, PayChoice } from "@/core/paymentsDraft";
 import { someoneElse } from "@/core/paymentsDraft";
@@ -187,6 +187,7 @@ export function MoneySheets({ model, staff, zone }: Given) {
   const payments = useModel(model.payments);
   const { sheet, stuck } = payments;
   const place = useRef<HTMLDivElement>(null);
+  useShowSaved(place, payments.done);
   useShowMissing(place, (sheet?.kind === "refund" ? payments.refund : payments.draft)?.asks ?? 0);
   const visit = model.visit;
   if (!sheet || !visit || !model.detail) return null;
@@ -228,6 +229,15 @@ function useShowMissing(place: RefObject<HTMLElement | null>, asks: number) {
     field.scrollIntoView({ block: "center", behavior: isCalm ? "auto" : "smooth" });
     field.querySelector<HTMLElement>("input, select, [role=radio][tabindex='0']")?.focus({ preventScroll: true });
   }, [place, asks]);
+}
+
+/** Brings what was just saved into view, when the dialog stays open for one more payment. */
+function useShowSaved(place: RefObject<HTMLElement | null>, done: Confirmation | undefined) {
+  useEffect(() => {
+    const said = done ? place.current?.querySelector(".money-said") : undefined;
+    const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    said?.parentElement?.scrollIntoView({ block: "end", behavior: isCalm ? "auto" : "smooth" });
+  }, [place, done]);
 }
 
 interface ViewGiven {
@@ -540,11 +550,18 @@ function refundView({ payments }: ViewGiven): View | undefined {
   };
 }
 
+/** While a place closes it keeps the words it had, so nothing changes on its way out. */
+const Inside = memo(
+  ({ children }: { open: boolean; children: ReactNode }) => <div className="reveal-inside">{children}</div>,
+  (_, now) => !now.open,
+);
+Inside.displayName = "Inside";
+
 /** Opens and closes its place smoothly, so what is under it moves and never jumps. */
 function Reveal({ open, children }: { open: boolean; children: ReactNode }) {
   return (
     <div className={`reveal${open ? " open" : ""}`} inert={!open} aria-hidden={!open}>
-      <div className="reveal-inside">{children}</div>
+      <Inside open={open}>{children}</Inside>
     </div>
   );
 }

@@ -71,6 +71,7 @@ struct VisitView: View {
                     WorkingLine("Getting the rest of the visit")
                 }
             }
+            .environment(\.linksLead, true)
             .frame(maxWidth: 640, alignment: .leading)
             .padding(.horizontal, Metrics.space16)
             .padding(.top, Metrics.space8)
