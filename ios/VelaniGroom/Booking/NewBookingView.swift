@@ -246,7 +246,7 @@ private struct Finder: View {
     private func row(_ household: Household) -> some View {
         let pets = household.pets.filter(\.isActive).map(\.name).joined(separator: ", ")
         return HStack(spacing: Metrics.space12) {
-            ClientLines(name: household.name, pets: pets.isEmpty ? String(localized: "No pets") : pets, phone: household.phone)
+            HouseholdLines(name: household.name, pets: pets.isEmpty ? String(localized: "No pets") : pets, phone: household.phone)
             RowArrow()
         }
         .padding(.horizontal, Metrics.space16)
@@ -258,7 +258,7 @@ private struct Finder: View {
 }
 
 /// A household's name, with its pets and phone under it.
-private struct ClientLines: View {
+private struct HouseholdLines: View {
     let name: String
     let pets: String?
     let phone: String?
@@ -319,7 +319,7 @@ private struct ClientPart: View {
     }
 
     private func lines(_ household: Household) -> some View {
-        ClientLines(
+        HouseholdLines(
             name: household.name,
             pets: model.bookable.count == 1 ? model.bookable.first?.name : nil,
             phone: household.phone
