@@ -10,7 +10,7 @@ enum SampleDay {
     static let andres = StaffMember(id: "scene-andres", name: "Andrés Colón", isGroomer: false)
     static let staff = [kiara, sonia, andres]
 
-    private static let fullGroom = TwoNames(en: "Full groom", es: "Corte completo")
+    private static let fullGroom = TwoNames(en: "Full groom", es: "Grooming completo")
     private static let bath = TwoNames(en: "Bath and brush", es: "Baño y cepillado")
     private static let nails = TwoNames(en: "Nail trim", es: "Corte de uñas")
 

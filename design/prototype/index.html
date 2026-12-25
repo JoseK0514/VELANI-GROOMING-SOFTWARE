@@ -842,7 +842,7 @@ const longDate = (iso) => { const p = iso.split('-').map(Number); return es ? p[
 const dress = (r) => { const x = Object.assign({ hasSub: false, sub: '', tone: 'var(--text)', isLink: false, isHref: false, ink: 'var(--text)' }, r); x.isPlain = !x.isLink && !x.isHref; return x; };
 const clock = (min) => (Math.floor(min / 60) % 12 || 12) + ':' + String(min % 60).padStart(2, '0');
 const fmt = (min) => clock(min) + (es ? (min >= 720 ? ' p. m.' : ' a. m.') : (min >= 720 ? ' PM' : ' AM'));
-const svc = { full: L('Full groom', 'Corte completo'), bath: L('Bath and nails', 'Baño y uñas'), wash: L('Bath', 'Baño') };
+const svc = { full: L('Full groom', 'Grooming completo'), bath: L('Bath and nails', 'Baño y uñas'), wash: L('Bath', 'Baño') };
 const acts = { checkin: L('Check in', 'Registrar llegada'), price: L('Accept price', 'Aceptar precio'), start: L('Start grooming', 'Empezar grooming'), ready: L('Mark ready', 'Marcar para recoger'), pickup: L('Hand over', 'Entregar'), undo: L('Undo check-in', 'Anular llegada'), back: L('Return to grooming', 'Regresar a grooming'), tell: L('Tell the customer', 'Avisar al cliente'), confirm: L('Mark confirmed', 'Marcar confirmada'), move: L('Move', 'Mover'), cancel: L('Cancel appointment', 'Cancelar cita'), noshow: L('Mark as no-show', 'Marcar ausencia'), pay: L('Take payment', 'Cobrar') };
 const reasons = {
 undo: [L('Wrong pet', 'Mascota equivocada'), L('Customer left before drop-off', 'El cliente se fue antes de dejarla'), L('Checked in by mistake', 'Se registró por error')],
@@ -1115,7 +1115,7 @@ if (m.more === 'changes') return page({ name: L('Changes to review', 'Cambios po
 return page({ name: L('Activity', 'Actividad'), who: L('Who changed what, and when.', 'Quién cambió qué y cuándo.'), groups: [
 { title: L('December', 'Diciembre'), rows: fillRows([
 { k: L('Check-in undone for Luna', 'Llegada de Luna anulada'), sub: 'Paola Reyes: ' + reasons.undo[2], v: L('Dec 22', '22 dic') },
-{ k: L('Full groom, small, changed to $55–$65', 'Corte completo, pequeño, cambiado a $55–$65'), sub: 'Sonia Rosario', v: L('Dec 21', '21 dic') },
+{ k: L('Full groom, small, changed to $55–$65', 'Grooming completo, pequeño, cambiado a $55–$65'), sub: 'Sonia Rosario', v: L('Dec 21', '21 dic') },
 { k: L('Andrés Cotto invited as groomer', 'Andrés Cotto invitado como groomer'), sub: 'Sonia Rosario', v: L('Dec 19', '19 dic') },
 { k: L('Commission for Kiara Lugo changed to 40%', 'Comisión de Kiara Lugo cambiada a 40%'), sub: 'Sonia Rosario', v: L('Dec 15', '15 dic') },
 { k: L('Refund of $20 to Marta Ruiz', 'Reembolso de $20 a Marta Ruiz'), sub: 'Sonia Rosario: ' + L('Charged twice', 'Se cobró dos veces'), v: L('Dec 12', '12 dic') }

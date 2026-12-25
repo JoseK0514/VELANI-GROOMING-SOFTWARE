@@ -92,7 +92,7 @@ const mariaVisits = [
   visit("scene-v7", "Max", "scheduled", 42),
 ];
 
-const names = { full: { en: "Full groom", es: "Corte completo" }, bath: { en: "Bath and brush", es: "Baño y cepillado" }, nails: { en: "Nail trim", es: "Corte de uñas" } };
+const names = { full: { en: "Full groom", es: "Grooming completo" }, bath: { en: "Bath and brush", es: "Baño y cepillado" }, nails: { en: "Nail trim", es: "Corte de uñas" } };
 const services: SalonService[] = [
   { id: "scene-full", name: names.full, prices: [{ size: "large", fromCents: 6500, toCents: 8500 }, { size: "small", fromCents: 4500, toCents: 6000 }] },
   { id: "scene-bath", name: names.bath, prices: [{ size: "large", fromCents: 4000, toCents: 4000 }, { size: "small", fromCents: 2500, toCents: 2500 }] },

@@ -134,7 +134,7 @@ enum SampleClients {
 
     // MARK: What the salon offers
 
-    private static let full = TwoNames(en: "Full groom", es: "Corte completo")
+    private static let full = TwoNames(en: "Full groom", es: "Grooming completo")
     private static let bath = TwoNames(en: "Bath and brush", es: "Baño y cepillado")
     private static let nails = TwoNames(en: "Nail trim", es: "Corte de uñas")
 

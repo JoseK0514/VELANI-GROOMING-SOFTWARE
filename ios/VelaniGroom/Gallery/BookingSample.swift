@@ -24,7 +24,7 @@ enum BookingSample {
     }
 
     private static let groom = BookableService(
-        id: "scene-groom", name: TwoNames(en: "Full groom", es: "Corte completo"), isAddOn: false, prices: prices((4500, 6000), (7000, 9000))
+        id: "scene-groom", name: TwoNames(en: "Full groom", es: "Grooming completo"), isAddOn: false, prices: prices((4500, 6000), (7000, 9000))
     )
     private static let bath = BookableService(
         id: "scene-bath", name: TwoNames(en: "Bath and brush", es: "Baño y cepillado"), isAddOn: false, prices: prices((3000, 3500), (4500, 5500))
@@ -189,7 +189,7 @@ enum BookingSample {
         id: groom.id,
         name: TwoNames(
             en: "Full groom with de-shedding, hand scissoring and conditioning",
-            es: "Corte completo con deslanado, tijera a mano y acondicionamiento"
+            es: "Grooming completo con deslanado, tijera a mano y acondicionamiento"
         ),
         isAddOn: false,
         prices: prices((123_456, 234_567), (123_456, 234_567))

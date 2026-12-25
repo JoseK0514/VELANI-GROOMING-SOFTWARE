@@ -53,7 +53,7 @@ export function person(some: Partial<Person> = {}): Person {
 }
 export const twoSalons = [groomer, otherSalon];
 
-const fullGroom: TwoNames = { en: "Full groom", es: "Corte completo" };
+const fullGroom: TwoNames = { en: "Full groom", es: "Grooming completo" };
 const bath: TwoNames = { en: "Bath and brush", es: "Baño y cepillado" };
 const nails: TwoNames = { en: "Nail trim", es: "Corte de uñas" };
 

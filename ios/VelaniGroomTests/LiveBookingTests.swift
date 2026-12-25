@@ -50,7 +50,7 @@ struct LiveBookingTests {
         "id":"\#(id)","version":1,"status":"scheduled","statusSince":"2026-12-24T12:00:00.000Z","locationId":"l-1","serviceDate":"2026-12-24",
         "dropOffFrom":"2026-12-24T13:00:00.000Z","dropOffTo":"2026-12-24T13:00:00.000Z","expectedPickupAt":"2026-12-24T16:00:00.000Z",
         "pet":{"id":"p-max","name":"Max","species":"dog","size":"small","alerts":[]},"customer":{"id":"c-1","name":"Rivera"},
-        "groomer":{"id":"m-1","name":"Kiara Vega"},"bather":null,"serviceNames":[{"nameEn":"Full groom","nameEs":"Corte completo"}],
+        "groomer":{"id":"m-1","name":"Kiara Vega"},"bather":null,"serviceNames":[{"nameEn":"Full groom","nameEs":"Grooming completo"}],
         "quotedFromCents":4500,"quotedToCents":6000,"confirmed":false,"priceAccepted":false,"dueCents":0,"nextActions":["check_in"]
         """#
     }

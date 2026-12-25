@@ -42,7 +42,7 @@ const row = (id: string, serviceDate = thursday): Schemas["AppointmentRow"] => (
   customer: { id: "c-1", name: "Rivera" },
   groomer: { id: "m-1", name: "Kiara Vega" },
   bather: null,
-  serviceNames: [{ nameEn: "Full groom", nameEs: "Corte completo" }],
+  serviceNames: [{ nameEn: "Full groom", nameEs: "Grooming completo" }],
   quotedFromCents: 4500,
   quotedToCents: 6000,
   confirmed: false,

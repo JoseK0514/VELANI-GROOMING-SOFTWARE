@@ -58,9 +58,9 @@ struct DayWordsTests {
 
     @Test("Services are named in the language of the phone")
     func services() {
-        let names = [TwoNames(en: "Full groom", es: "Corte completo"), TwoNames(en: "Nail trim", es: "Corte de uñas")]
+        let names = [TwoNames(en: "Full groom", es: "Grooming completo"), TwoNames(en: "Nail trim", es: "Corte de uñas")]
         #expect(DayWords.services(names, in: .en) == "Full groom, Nail trim")
-        #expect(DayWords.services(names, in: .es) == "Corte completo, Corte de uñas")
+        #expect(DayWords.services(names, in: .es) == "Grooming completo, Corte de uñas")
     }
 
     @Test("A row says what the pet comes for until it arrives, then where it stands")

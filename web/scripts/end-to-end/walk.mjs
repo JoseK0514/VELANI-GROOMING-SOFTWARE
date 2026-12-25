@@ -101,7 +101,7 @@ async function walk() {
   must("PUT hours", await api("PUT", `/businesses/${b}/locations/${location.id}/hours`, { hours: week }, { "if-match": String(location.version), ...key() }), 200, 204);
   const service = randomUUID(), customer = randomUUID(), contact = randomUUID(), pet = randomUUID(), appointment = randomUUID();
   must("POST service", await api("POST", `/businesses/${b}/services`, {
-    id: service, nameEn: "Full groom", nameEs: "Corte completo", kind: "main", bathMinutes: 30, finishMinutes: 60,
+    id: service, nameEn: "Full groom", nameEs: "Grooming completo", kind: "main", bathMinutes: 30, finishMinutes: 60,
     prices: ["small", "medium", "large", "extra_large"].map((size) => ({ size, priceFromCents: 4500, priceToCents: 6000 })),
   }, key()), 200, 201);
   must("POST customer and pet", await api("POST", `/businesses/${b}/customers`, {

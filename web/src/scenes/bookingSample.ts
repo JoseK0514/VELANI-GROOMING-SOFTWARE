@@ -16,7 +16,7 @@ const every = (small: [number, number], large: [number, number]): BookableServic
   const price = ([fromCents, toCents]: [number, number]) => ({ fromCents, toCents });
   return { small: price(small), medium: price(small), large: price(large), extra_large: price(large) };
 };
-const groom: BookableService = { id: "scene-groom", name: { en: "Full groom", es: "Corte completo" }, isAddOn: false, prices: every([4500, 6000], [7000, 9000]) };
+const groom: BookableService = { id: "scene-groom", name: { en: "Full groom", es: "Grooming completo" }, isAddOn: false, prices: every([4500, 6000], [7000, 9000]) };
 const bath: BookableService = { id: "scene-bath", name: { en: "Bath and brush", es: "Baño y cepillado" }, isAddOn: false, prices: every([3000, 3500], [4500, 5500]) };
 const nails: BookableService = { id: "scene-nails", name: { en: "Nail trim", es: "Corte de uñas" }, isAddOn: true, prices: every([1000, 1000], [1000, 1000]) };
 
@@ -161,7 +161,7 @@ const longPet = "Princesa Canela de los Ángeles Maximiliana";
 const longGroomer = { id: sample.kiara.id, name: "Kiara Alejandra Vega-Montalvo de Santiago" };
 const longService: BookableService = {
   ...groom,
-  name: { en: "Full groom with de-shedding, hand scissoring and conditioning", es: "Corte completo con deslanado, tijera a mano y acondicionamiento" },
+  name: { en: "Full groom with de-shedding, hand scissoring and conditioning", es: "Grooming completo con deslanado, tijera a mano y acondicionamiento" },
   prices: every([123456, 234567], [123456, 234567]),
 };
 export const longHousehold: Household = {

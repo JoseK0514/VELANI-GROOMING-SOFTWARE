@@ -271,12 +271,12 @@ describe("The words of a day", () => {
 
   test("Services are named in the language of the browser", () => {
     const names = [
-      { en: "Full groom", es: "Corte completo" },
+      { en: "Full groom", es: "Grooming completo" },
       { en: "Nail trim", es: "Corte de uñas" },
     ];
     expect(words.serviceNames(names)).toBe("Full groom, Nail trim");
     setLanguage("es");
-    expect(words.serviceNames(names)).toBe("Corte completo, Corte de uñas");
+    expect(words.serviceNames(names)).toBe("Grooming completo, Corte de uñas");
   });
 
   test("A row says what the pet comes for until it arrives, then where it stands", () => {

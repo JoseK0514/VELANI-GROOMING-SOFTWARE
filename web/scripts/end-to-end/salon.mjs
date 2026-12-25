@@ -68,7 +68,7 @@ export async function openSalon({ web, mail, viewport = { width: 1440, height: 9
     const serviceId = randomUUID();
     await must("hours", api("PUT", `${base}/locations/${location.id}/hours`, { hours: days.map((weekday) => ({ weekday, opensAt: "00:00", closesAt: "23:59" })) }));
     await must("service", api("POST", `${base}/services`, {
-      id: serviceId, nameEn: "Full groom", nameEs: "Corte completo", kind: "main", bathMinutes: 30, finishMinutes: 60,
+      id: serviceId, nameEn: "Full groom", nameEs: "Grooming completo", kind: "main", bathMinutes: 30, finishMinutes: 60,
       prices: ["small", "medium", "large", "extra_large"].map((size) => ({ size, priceFromCents: 4500, priceToCents: 6000 })),
     }));
     const full = await must("member", api("GET", `${base}/members/${member.id}`));
