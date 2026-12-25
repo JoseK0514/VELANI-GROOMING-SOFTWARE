@@ -1,0 +1,10 @@
+# One scene a line. "large" also takes it at the largest text size.
+motionPawCheck large
+motionCombedLine large
+motionSettledDog
+motionSettledCat
+motionHomewardDog large
+motionHomewardCat
+motionFirstBrush
+motionPetHeads
+motionPlaying

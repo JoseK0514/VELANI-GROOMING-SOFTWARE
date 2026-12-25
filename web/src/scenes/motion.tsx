@@ -1,0 +1,162 @@
+"use client";
+
+import { type ReactNode, useEffect, useState } from "react";
+import type { Species } from "@/core/motion";
+import { CombedLine, FirstBrush, HomewardPet, PawCheck, PetHead, SavingLine, SettledPet } from "@/ui/motion";
+
+/** Every moment at its start, on its way and at its end. List each name in scripts/scenes/motion.txt too. */
+
+function Stage({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main className="list motion-stage">
+      <h1 className="group-title">{title}</h1>
+      {children}
+    </main>
+  );
+}
+
+function Instant({ at, children }: { at?: number; children: ReactNode }) {
+  return (
+    <div className="group">
+      <p className="group-note numbers">{at === undefined ? "Playing" : `${at.toFixed(2)} s`}</p>
+      {children}
+    </div>
+  );
+}
+
+const row = (name: string, line: ReactNode) => (
+  <div className="card">
+    <div className="row motion-row">
+      <span className="row-main">
+        <strong>{name}</strong>
+        <span className="good">Ready since 10:42 AM</span>
+      </span>
+      {line}
+    </div>
+    <div className="row">
+      <span className="row-main">
+        <strong>Bella</strong>
+        <span className="good">Ready since 10:15 AM</span>
+      </span>
+    </div>
+  </div>
+);
+
+const goneHome = (pet: ReactNode) => (
+  <div className="motion-gone">
+    <span className="quiet">Everyone has gone home.</span>
+    {pet}
+  </div>
+);
+
+const settled = (species: Species) => (
+  <Stage title="The day is empty">
+    {[0, 0.7, 1.7].map((at) => (
+      <Instant key={at} at={at}>
+        <SettledPet species={species} at={at} />
+      </Instant>
+    ))}
+  </Stage>
+);
+
+const homeward = (species: Species) => (
+  <Stage title="The last one goes home">
+    {[0, 0.9, 1.7, 2.4].map((at) => (
+      <Instant key={at} at={at}>
+        {goneHome(<HomewardPet species={species} at={at} />)}
+      </Instant>
+    ))}
+  </Stage>
+);
+
+/** The paw works for a moment, then the server answers. */
+function Saving() {
+  const [isDone, setIsDone] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsDone(true), 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return <SavingLine working="Checking in Coco" done="Coco is checked in" isDone={isDone} />;
+}
+
+export const motionScenes: Record<string, () => ReactNode> = {
+  motionPawCheck: () => (
+    <Stage title="The server confirmed it">
+      <div className="motion-big">
+        {[0, 0.1, 0.16, 0.22, 0.36].map((at) => (
+          <PawCheck key={at} done at={at} />
+        ))}
+      </div>
+      <Instant>
+        <SavingLine working="Checking in Coco" done="Coco is checked in" isDone={false} />
+      </Instant>
+      <Instant at={0.36}>
+        <SavingLine working="Registrando la llegada de Maximiliano Fernando de la Vega" done="La llegada de Maximiliano Fernando de la Vega quedó registrada" isDone at={0.36} />
+      </Instant>
+      {[0, 0.16, 0.36].map((at) => (
+        <Instant key={at} at={at}>
+          <SavingLine working="Checking in Coco" done="Coco is checked in" isDone at={at} />
+        </Instant>
+      ))}
+    </Stage>
+  ),
+  motionCombedLine: () => (
+    <Stage title="A pet is ready">
+      {[0.08, 0.24, 0.36, 0.66].map((at) => (
+        <Instant key={at} at={at}>
+          {row("Toby", <CombedLine at={at} />)}
+        </Instant>
+      ))}
+    </Stage>
+  ),
+  motionSettledDog: () => settled("dog"),
+  motionSettledCat: () => settled("cat"),
+  motionHomewardDog: () => homeward("dog"),
+  motionHomewardCat: () => homeward("cat"),
+  motionFirstBrush: () => (
+    <Stage title="The first sign-in">
+      {[0, 0.8, 1.6, 2.3].map((at) => (
+        <Instant key={at} at={at}>
+          <FirstBrush at={at} />
+        </Instant>
+      ))}
+    </Stage>
+  ),
+  motionPetHeads: () => (
+    <Stage title="A pet with no photo">
+      {(["dog", "cat"] as const).map((species) => (
+        <div className="motion-big" key={species}>
+          {[24, 40, 120].map((width) => (
+            <PetHead key={width} species={species} width={width} />
+          ))}
+        </div>
+      ))}
+      <div className="card">
+        {(["dog", "cat"] as const).map((species) => (
+          <div className="row" key={species}>
+            <PetHead species={species} />
+            <span className="row-main">
+              <strong>{species === "dog" ? "Coco" : "Mishi"}</strong>
+              <span className="quiet">{species === "dog" ? "Schnauzer" : "Persian"}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </Stage>
+  ),
+  motionPlaying: () => (
+    <Stage title="Every moment, playing">
+      <Instant>
+        <Saving />
+      </Instant>
+      <Instant>{row("Toby", <CombedLine />)}</Instant>
+      <Instant>{goneHome(<HomewardPet />)}</Instant>
+      <Instant>
+        <SettledPet />
+      </Instant>
+      <Instant>
+        <FirstBrush />
+      </Instant>
+    </Stage>
+  ),
+};

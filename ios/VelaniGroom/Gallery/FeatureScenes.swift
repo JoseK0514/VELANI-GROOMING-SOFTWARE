@@ -7,7 +7,7 @@ import SwiftUI
 enum FeatureScenes {
     static var requested: AnyView? {
         guard let name = UserDefaults.standard.string(forKey: "scene") else { return nil }
-        for scenes in [PaymentsScenes.all, ClientsScenes.all, BookingScenes.all, SetupScenes.all] {
+        for scenes in [PaymentsScenes.all, ClientsScenes.all, BookingScenes.all, SetupScenes.all, MotionScenes.all] {
             if let make = scenes[name] { return make() }
         }
         return nil
