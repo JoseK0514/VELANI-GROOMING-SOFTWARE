@@ -31,7 +31,7 @@ import type { VisitModel } from "@/core/visitModel";
 import { t } from "@/core/words";
 import { Arrow, AttentionIcon } from "./icons";
 import type { ScreenInfo } from "./info";
-import { Card, Fact, Field, GroupTitle, LinkButton, Paw, PickGroup, PrimaryButton, Sheet, StatusNote, useModel } from "./parts";
+import { Card, Fact, Field, GroupTitle, LinkButton, Paw, PickGroup, PrimaryButton, Sheet, showNote, StatusNote, useModel } from "./parts";
 
 interface Given {
   model: VisitModel;
@@ -236,9 +236,7 @@ function useShowMissing(place: RefObject<HTMLElement | null>, asks: number) {
 /** Brings what was just saved into view, when the dialog stays open for one more payment. */
 function useShowSaved(place: RefObject<HTMLElement | null>, done: Confirmation | undefined) {
   useEffect(() => {
-    const said = done ? place.current?.querySelector(".money-said") : undefined;
-    const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    said?.parentElement?.scrollIntoView({ block: "end", behavior: isCalm ? "auto" : "smooth" });
+    if (done) showNote(place.current?.querySelector(".money-said"), { at: "end", glides: true });
   }, [place, done]);
 }
 

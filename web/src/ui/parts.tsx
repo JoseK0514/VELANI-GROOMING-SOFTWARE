@@ -124,6 +124,20 @@ export function StatusNote({
   );
 }
 
+/**
+ * Brings a note into view, with `at` for where it goes when it fits. Of a note
+ * that is taller than the space there is, the start shows and not the end.
+ */
+export function showNote(note: Element | null | undefined, { at = "nearest", glides = false }: { at?: ScrollLogicalPosition; glides?: boolean } = {}): void {
+  if (!note) return;
+  const room = note.closest(".sheet-body")?.clientHeight ?? window.innerHeight;
+  const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  void note.scrollIntoView({
+    block: note.getBoundingClientRect().height > room ? "start" : at,
+    behavior: glides && !isCalm ? "smooth" : "auto",
+  });
+}
+
 /** A save with its own words for the work and for the end of it. */
 export interface Saving {
   working: string;

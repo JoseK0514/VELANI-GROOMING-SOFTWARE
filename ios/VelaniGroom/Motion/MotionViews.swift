@@ -287,12 +287,17 @@ struct SavingLine: View {
             // Both take up room, so the line is as wide as the longer one from the start. The old
             // words are nearly gone before the new ones show, so the two are never read as one.
             ZStack(alignment: .topLeading) {
-                Text(verbatim: working)
-                    .opacity(isDone ? 0 : 1)
-                    .animation(.linear(duration: isDone ? 0.08 : 0.12).delay(isDone ? 0 : 0.06), value: isDone)
-                saved
-                    .opacity(isDone ? 1 : 0)
-                    .animation(.linear(duration: isDone ? 0.12 : 0.08).delay(isDone ? 0.06 : 0), value: isDone)
+                // An empty text has its baseline at the top and would lift the mark above the words.
+                if !working.isEmpty {
+                    Text(verbatim: working)
+                        .opacity(isDone ? 0 : 1)
+                        .animation(.linear(duration: isDone ? 0.08 : 0.12).delay(isDone ? 0 : 0.06), value: isDone)
+                }
+                if !spoken.isEmpty {
+                    saved
+                        .opacity(isDone ? 1 : 0)
+                        .animation(.linear(duration: isDone ? 0.12 : 0.08).delay(isDone ? 0.06 : 0), value: isDone)
+                }
             }
             .font(.body)
             .fixedSize(horizontal: false, vertical: true)
@@ -307,7 +312,7 @@ struct SavingLine: View {
         }
     }
 
-    private var spoken: String { [done, detail].compactMap(\.self).joined(separator: " ") }
+    private var spoken: String { [done, detail].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " ") }
 
     private var saved: Text {
         let head = Text(verbatim: done).fontWeight(.semibold).foregroundStyle(Palette.text.color)

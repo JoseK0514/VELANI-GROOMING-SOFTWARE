@@ -154,7 +154,9 @@ export function PlayedOnce(once: Once) {
 
 function PlayedOnceFor({ memory, moment, whose, when, children }: Once) {
   const [plays] = useState(() => motion.isFirstTime(memory, moment, whose, when));
-  useEffect(() => motion.markPlayed(memory, moment, whose, when), [memory, moment, whose, when]);
+  useEffect(() => {
+    motion.markPlayed(memory, moment, whose, when);
+  }, [memory, moment, whose, when]);
   return children(plays);
 }
 

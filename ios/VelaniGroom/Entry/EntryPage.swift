@@ -70,6 +70,7 @@ struct EntryPage<Content: View>: View {
             .padding(.bottom, Metrics.space24)
             .frame(maxWidth: .infinity)
         }
+        .tellsRoom()
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.screen.color)
         // With the keyboard up the page scrolls. This keeps its text from
