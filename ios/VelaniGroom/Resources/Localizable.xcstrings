@@ -885,6 +885,16 @@
         }
       }
     },
+    "About PomBop" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre PomBop"
+          }
+        }
+      }
+    },
     "About a new client" : {
       "localizations" : {
         "es" : {
@@ -4135,6 +4145,16 @@
         }
       }
     },
+    "Help" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda"
+          }
+        }
+      }
+    },
     "History" : {
       "localizations" : {
         "es" : {
@@ -7195,6 +7215,16 @@
         }
       }
     },
+    "Privacy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidad"
+          }
+        }
+      }
+    },
     "Publish the new text" : {
       "localizations" : {
         "es" : {
@@ -8711,6 +8741,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Equipo"
+          }
+        }
+      }
+    },
+    "Terms" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Términos"
           }
         }
       }

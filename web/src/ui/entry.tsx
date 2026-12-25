@@ -13,6 +13,7 @@ import { t } from "@/core/words";
 import { Arrow, NoAnswerIcon, NoConnectionIcon } from "./icons";
 import { StartingLogo, Wordmark } from "./brand";
 import { PlayedOnce } from "./motion";
+import { PublicLinks } from "./publicLinks";
 import { AmountStepper, Ask, Card, Fact, Field, LinkButton, PrimaryButton, showNote, StatusNote, useModel, WorkingLine } from "./parts";
 
 /** What went wrong. It comes into view, also when the largest text had it out of sight. */
@@ -145,6 +146,7 @@ export function SignIn({ session, model: given }: { session: Session; model?: Si
           </div>
         ) : null}
       </form>
+      <PublicLinks />
     </EntryPage>
   );
 }

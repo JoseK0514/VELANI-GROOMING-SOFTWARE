@@ -20,6 +20,7 @@ struct SignInView: View {
                     .comesIntoView(as: EntryPart.notice)
             }
             actions
+            PublicLinks()
         }
         .announces(notice)
         .motion(Motion.noticeIn, value: notice)

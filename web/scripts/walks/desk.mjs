@@ -64,4 +64,19 @@ export default async function desk({ walk, open, desktop, phone }) {
     await page.getByRole("button", { name: "Today" }).first().click();
     await page.getByRole("heading", { name: "No appointments today" }).waitFor();
   });
+
+  await walk("help, privacy and terms: opened beside the sign-in, in both languages, and one leads to the other", phone, async (page) => {
+    await open(page, "signIn");
+    const opened = page.waitForEvent("popup");
+    await page.getByRole("link", { name: "Privacy" }).click();
+    const reader = await opened;
+    await reader.getByRole("heading", { name: "Privacy", level: 1 }).waitFor();
+    await reader.getByText("Draft, being reviewed by a lawyer").waitFor();
+    await reader.getByRole("link", { name: "Español" }).click();
+    await reader.getByRole("heading", { name: "Privacidad", level: 1 }).waitFor();
+    await reader.getByRole("link", { name: "Ayuda" }).click();
+    await reader.getByRole("heading", { name: "Ayuda", level: 1 }).waitFor();
+    if ((await reader.getByRole("link", { name: "help@velanigroom.com" }).getAttribute("href")) !== "mailto:help@velanigroom.com") throw new Error("the address does not open an email");
+    if ((await page.getByLabel("Email").inputValue()) !== "kiara@patitas.example") throw new Error("the email that was typed is gone");
+  });
 }

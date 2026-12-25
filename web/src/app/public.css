@@ -1,0 +1,94 @@
+/* Help, privacy and terms: long text, read by anyone, signed in or not. */
+
+.public {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-24) 1.25rem;
+}
+.public-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  width: 100%;
+  max-width: 40rem;
+}
+.public-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+  padding: 0 var(--space-4);
+}
+.public-top a {
+  display: flex;
+}
+.public-top .link {
+  align-items: center;
+  margin: 0 calc(-1 * var(--space-4));
+}
+.public-draft {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-12);
+}
+.public-draft strong {
+  border: 0;
+  font: var(--headline);
+}
+.public-draft svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--caution);
+}
+.public section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: 0 var(--space-4);
+}
+.public h2 {
+  font: var(--title);
+}
+.public li + li {
+  margin-top: var(--space-8);
+}
+.public ul,
+.public ol {
+  padding-left: 1.5rem;
+}
+.public ul {
+  list-style: disc;
+}
+.public ol {
+  list-style: decimal;
+}
+.public li {
+  padding-left: var(--space-4);
+}
+.public li::marker {
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.public-mail {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.public-foot,
+.public-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-16);
+}
+.public-foot {
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--separator);
+}
+/* One long word per row, which needs the width at the largest text. */
+.setup-links a.row {
+  gap: 0;
+}

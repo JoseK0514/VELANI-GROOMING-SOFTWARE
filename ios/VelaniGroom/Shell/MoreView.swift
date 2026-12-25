@@ -18,6 +18,7 @@ struct MoreView: View {
                     account
                     if salon.isOffice { ReviewRow(session: session, salon: salon) }
                     SetupSections(session: session, salon: salon)
+                    PublicRows()
                     waysOut
                 }
                 .frame(maxWidth: 640, alignment: .leading)

@@ -15,6 +15,7 @@ import { SignOut } from "./entry";
 import { CalendarIcon, DogIcon, ListIcon, MoreIcon } from "./icons";
 import { Card, Fact, GroupTitle, LinkButton, useModel } from "./parts";
 import type { PlaceProps } from "./place";
+import { PublicRows } from "./publicLinks";
 import { isOffice, Review, ReviewRow } from "./review";
 import { pathOf, type Route, type Router } from "./router";
 import { Setup, SetupSections } from "./setup";
@@ -148,6 +149,7 @@ export function More({ session, salon, router, memory, onChange }: PlaceProps & 
       </section>
       {isOffice(salon) ? <ReviewRow session={session} salon={salon} onOpen={() => router.go({ place: "more", rest: ["review"] })} /> : null}
       <SetupSections session={session} salon={salon} router={router} memory={memory} />
+      <PublicRows />
       <div className="more-steps">
         {person.salons.length > 1 ? <LinkButton onClick={() => session.leaveSalon()}>{t("Switch salon")}</LinkButton> : null}
         <SignOut session={session} />
