@@ -19,3 +19,10 @@ server, the contract, the iPhone app and the merges to `main`.
   for a Rams review. Give the path and line for each one.
 - A push to `main` deploys the server to staging. Production needs the
   owner's approval each time.
+
+## iPhone and web together
+
+The owner decided on 2026-12-25 that a feature is done only when it works on
+the iPhone and on the web. The full rule is in `CLAUDE.md`. Review both when
+you review a feature.
+
