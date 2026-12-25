@@ -1,4 +1,7 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import { z } from "zod";
+import { env } from "@/server/env";
 import { problem, Refusal } from "./problem";
 
 /**
@@ -110,7 +113,28 @@ export function idempotencyKey(request: Request): string {
   });
 }
 
-/** The caller's address as Vercel reports it. Absent when run locally. */
+/** The two headers the web app's server sends when it calls for a browser. */
+export const clientAddressHeader = "x-velani-client-address";
+export const proxySecretHeader = "x-velani-proxy-secret";
+
+/**
+ * The caller's address, for the limits on sign-in. Absent when run locally.
+ *
+ * Vercel reports the address of whoever connected. For the web app that is
+ * the web app's own server, which calls for every browser, so one busy salon
+ * would use up the limit for all of them. The web server therefore passes the
+ * browser's address in a header. That header is believed only when the
+ * request also carries the secret the two servers share: anyone else who
+ * sends it is ignored and counted under their real address.
+ */
 export function callerAddress(request: Request): string | undefined {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined;
+  const connected = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined;
+  const claimed = request.headers.get(clientAddressHeader)?.trim();
+  if (!claimed || !isIP(claimed)) return connected;
+  const secret = env().WEB_PROXY_SECRET;
+  const shown = request.headers.get(proxySecretHeader);
+  if (!secret || !shown) return connected;
+  // Compared as hashes, so the comparison takes the same time whatever was sent.
+  const digest = (text: string) => createHash("sha256").update(text).digest();
+  return timingSafeEqual(digest(shown), digest(secret)) ? claimed : connected;
 }

@@ -15,6 +15,8 @@ export interface CallOptions {
   /** Left out, a change gets a new key. `null` sends none. */
   key?: string | null;
   address?: string;
+  /** Extra headers, as another server calling this one would send. */
+  headers?: Record<string, string>;
   /** The ids in the path, as the router would pass them. */
   params?: Record<string, string>;
 }
@@ -25,6 +27,7 @@ export function call(handler: Handler, method: string, path: string, options: Ca
   if (options.body !== undefined) headers.set("content-type", "application/json");
   if (options.token) headers.set("authorization", `Bearer ${options.token}`);
   if (options.address) headers.set("x-forwarded-for", options.address);
+  for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
   const key = options.key === undefined && method !== "GET" ? randomUUID() : options.key;
   if (key) headers.set("idempotency-key", key);
   return handler(

@@ -25,10 +25,14 @@ vi.mock("@/server/auth/mailer", () => ({
 }));
 
 const owner = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
-const askForCode = (email: string, extra: { language?: string; address?: string } = {}) =>
+const askForCode = (
+  email: string,
+  extra: { language?: string; address?: string; headers?: Record<string, string> } = {},
+) =>
   call(requestCode, "POST", "/auth/codes", {
     body: { email, ...(extra.language ? { language: extra.language } : {}) },
     ...(extra.address ? { address: extra.address } : {}),
+    ...(extra.headers ? { headers: extra.headers } : {}),
   });
 const trySignIn = (email: string, code: string) =>
   call(signIn, "POST", "/auth/sessions", { body: { email, code } });
@@ -107,6 +111,44 @@ describe("requestSignInCode", () => {
     }
     await refusal(await askForCode(address(), { address: "203.0.113.7" }), 429, "rate_limited");
     expect((await askForCode(address(), { address: "203.0.113.8" })).status).toBe(202);
+  });
+
+  it("counts a browser behind the web app under its own address, when the web server proves who it is", async () => {
+    const webServer = "198.51.100.20";
+    const through = (browser: string, secret = "test-only-proxy-secret-test-only-0000") =>
+      askForCode(address(), {
+        address: webServer,
+        headers: { "x-velani-client-address": browser, "x-velani-proxy-secret": secret },
+      });
+    for (let i = 0; i < limits.codesPerAddress; i++) {
+      expect((await through("203.0.113.40")).status).toBe(202);
+    }
+    await refusal(await through("203.0.113.40"), 429, "rate_limited");
+    // Another browser behind the same web server has its own count.
+    expect((await through("203.0.113.41")).status).toBe(202);
+  });
+
+  it("ignores a claimed address from a caller without the secret", async () => {
+    const liar = "198.51.100.30";
+    const claim = (pretended: string, secret?: string) =>
+      askForCode(address(), {
+        address: liar,
+        headers: { "x-velani-client-address": pretended, ...(secret ? { "x-velani-proxy-secret": secret } : {}) },
+      });
+    for (let i = 0; i < limits.codesPerAddress; i++) {
+      // A new pretended address each time, with no secret, a wrong one, or something that is no address.
+      const secret = i % 3 === 0 ? undefined : "wrong-secret-wrong-secret-wrong-secret";
+      expect((await claim(`203.0.113.${100 + i}`, secret)).status).toBe(202);
+    }
+    await refusal(await claim("203.0.113.200"), 429, "rate_limited");
+    await refusal(
+      await askForCode(address(), {
+        address: liar,
+        headers: { "x-velani-client-address": "not an address", "x-velani-proxy-secret": "test-only-proxy-secret-test-only-0000" },
+      }),
+      429,
+      "rate_limited",
+    );
   });
 
   it("refuses something that is not an email", async () => {
