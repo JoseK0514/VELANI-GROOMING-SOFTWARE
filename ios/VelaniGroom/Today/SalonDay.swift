@@ -89,6 +89,20 @@ struct DayVisit: Equatable, Identifiable, Sendable {
     var isConfirmed: Bool
     var isPriceAccepted: Bool
     var dueCents: Int
+    /// What the server lets this person do to the visit now. The app offers nothing else.
+    var steps: Set<VisitStep> = []
+}
+
+/// A step of a visit, as the server names the ones a person may take.
+enum VisitStep: String, Equatable, Sendable, CaseIterable {
+    case checkIn
+    case acceptPrice
+    case start
+    case markReady
+    case pickUp
+    case cancel
+    case markNoShow
+    case reschedule
 }
 
 /// How full the location is.
@@ -141,6 +155,84 @@ struct VisitDetail: Equatable, Sendable {
     var missingAgreements: [TwoNames]
     var missingDocuments: [DocumentKind]
     var cancellationReason: String?
+    /// What was booked, each with the range quoted for this pet.
+    var services: [BookedService] = []
+}
+
+/// One service on a visit and the range it was quoted at when it was booked.
+struct BookedService: Equatable, Identifiable, Sendable {
+    let id: String
+    var name: TwoNames
+    var fromCents: Int
+    var toCents: Int
+}
+
+/// An extra charge from the salon's price list, such as matting.
+struct Surcharge: Equatable, Identifiable, Sendable {
+    let id: String
+    var name: TwoNames
+    var amountCents: Int
+}
+
+/// How the grooming ended.
+enum ServiceOutcome: String, Equatable, Sendable, CaseIterable {
+    case complete
+    case partial
+    case notPerformed
+}
+
+/// How the client said yes to the price.
+enum AcceptanceMethod: String, Equatable, Sendable, CaseIterable {
+    case inPerson
+    case phone
+    case message
+}
+
+/// A step that moves a visit forward, or takes one back.
+enum VisitChange: Equatable, Sendable {
+    case checkIn
+    /// The reason stays in the visit's history.
+    case undoCheckIn(reason: String)
+    /// An owner gives a reason to start while something required is missing.
+    case start(exceptionReason: String?)
+    case markReady(outcome: ServiceOutcome, reason: String?)
+}
+
+/// The price a client accepted, line by line.
+struct AcceptedPrice: Equatable, Sendable {
+    enum Line: Equatable, Sendable {
+        case service(id: String, cents: Int)
+        /// The server keeps a reason with every extra charge. The app sends the charge's name.
+        case surcharge(id: String, cents: Int, reason: String)
+    }
+
+    var lines: [Line]
+    /// The listed contact who accepted, when it was one.
+    var contactId: String?
+    var acceptedBy: String
+    var method: AcceptanceMethod
+}
+
+/// One try at a change. The server applies a try once, however often it arrives,
+/// so a try that got no answer can be sent again as it is.
+struct Attempt: Equatable, Sendable {
+    /// A UUID. It names the try to the server.
+    let key: String
+    /// When the person did it, which can be before the server hears of it.
+    let at: Date
+
+    init(key: String = UUID().uuidString.lowercased(), at: Date) {
+        self.key = key
+        self.at = at
+    }
+}
+
+/// Where a visit stands when someone else changed it first.
+struct StatusConflict: Equatable, Sendable {
+    var status: VisitStatus
+    /// Who changed it last, when the server said.
+    var byName: String?
+    var at: Date?
 }
 
 struct VisitContact: Equatable, Identifiable, Sendable {

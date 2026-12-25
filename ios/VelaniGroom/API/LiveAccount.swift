@@ -145,6 +145,14 @@ extension APIFailure {
         case .notFound: self = .notFound
         case .versionConflict, .idempotencyKeyReused: self = .conflict
         case .rateLimited: self = .wait(seconds: nil)
+        case .invalidTransition, .correctionNotAllowed:
+            self = StatusConflict(problem).map(APIFailure.moved) ?? .conflict
+        case .priceNotAccepted: self = .refused(.priceNotAccepted)
+        case .agreementMissing: self = .refused(.agreementMissing)
+        case .documentMissing: self = .refused(.documentMissing)
+        case .ownerApprovalRequired: self = .refused(.ownerNeeded)
+        case .forbidden: self = .refused(.notAllowed)
+        case .subscriptionSuspended: self = .refused(.salonSuspended)
         default: self = status == 401 ? .signedOut : .unexpected(status: status)
         }
     }

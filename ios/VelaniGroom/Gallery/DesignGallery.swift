@@ -65,6 +65,26 @@ private struct ControlsPage: View {
                         action: {}
                     )
                 }
+                GalleryGroup(name: "Choices in a list") {
+                    RowCard {
+                        PickRow(title: "Matting", value: "$15.00", isChosen: true) {}
+                        EntryDivider()
+                        PickRow(title: "De-shedding", value: "$10.00", isChosen: false) {}
+                    }
+                }
+                GalleryGroup(name: "An amount inside a quoted range") {
+                    EntryCard {
+                        AmountStepper(
+                            title: "Full groom",
+                            note: "Quoted $45.00 to $60.00",
+                            value: "$45.00",
+                            canLower: false,
+                            canRaise: true,
+                            lower: {},
+                            raise: {}
+                        )
+                    }
+                }
                 GalleryGroup(name: "Two people changed the same visit") {
                     StatusNote(
                         .review,

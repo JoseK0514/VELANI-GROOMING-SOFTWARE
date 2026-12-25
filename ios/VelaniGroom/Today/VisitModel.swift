@@ -1,30 +1,94 @@
 import Foundation
 import Observation
 
-/// One visit, read in full when its screen opens.
+/// One visit: read in full when its screen opens, then moved step by step.
 ///
 /// The screen opens with what the row on Today already knew, so the pet's
 /// name and status are there at once and the rest follows.
+///
+/// A step changes the screen only after the server confirms it. Until then
+/// the screen says what is being saved, and a step that fails stays undone
+/// on screen with the reason. Sending a failed step again uses the same try,
+/// so the server applies it once however often it arrives.
 @MainActor
 @Observable
 final class VisitModel {
+    /// What is on its way to the server.
+    enum Work: Equatable, Sendable {
+        case checkingIn
+        case undoingCheckIn
+        case savingPrice
+        case starting
+        case markingReady
+    }
+
+    /// How a step ended, for the sheet that asked for it.
+    enum Outcome: Equatable, Sendable {
+        /// The server confirmed it.
+        case saved
+        /// Not saved. The reason is in `trouble`, and the same step can be sent again.
+        case notSaved
+        /// The visit is no longer where the step started from. The screen shows where it stands.
+        case overtaken
+    }
+
+    /// A step that did not go through.
+    struct Trouble: Equatable, Sendable {
+        let work: Work
+        let failure: APIFailure
+    }
+
     private(set) var visit: DayVisit?
     private(set) var detail: VisitDetail?
     private(set) var failure: APIFailure?
     private(set) var isLoading = false
+    private(set) var working: Work?
+    private(set) var trouble: Trouble?
+    /// The salon's extra charges. Nil until they are read.
+    private(set) var surcharges: [Surcharge]?
+    private(set) var surchargesFailure: APIFailure?
+    /// How many steps the server has confirmed from this screen.
+    private(set) var saves = 0
 
     let visitId: String
     let salon: Membership
 
     @ObservationIgnored private let session: Session
+    @ObservationIgnored private let now: () -> Date
+    /// Tells Today that the visit moved, so its list is right the moment the person goes back.
+    @ObservationIgnored private let onChange: (DayVisit) -> Void
+    /// The last try that did not go through, kept to send again as it was.
+    @ObservationIgnored private var unsent: (step: Step, attempt: Attempt, statusThen: VisitStatus?, acceptedThen: Bool)?
 
-    init(session: Session, salon: Membership, visitId: String, known: DayVisit? = nil, detail: VisitDetail? = nil, failure: APIFailure? = nil) {
+    private enum Step: Equatable {
+        case change(VisitChange)
+        case price(AcceptedPrice)
+    }
+
+    init(
+        session: Session,
+        salon: Membership,
+        visitId: String,
+        known: DayVisit? = nil,
+        detail: VisitDetail? = nil,
+        failure: APIFailure? = nil,
+        working: Work? = nil,
+        trouble: Trouble? = nil,
+        surcharges: [Surcharge]? = nil,
+        now: @escaping () -> Date = Date.init,
+        onChange: @escaping (DayVisit) -> Void = { _ in }
+    ) {
         self.session = session
         self.salon = salon
         self.visitId = visitId
         self.visit = detail?.visit ?? known
         self.detail = detail
         self.failure = failure
+        self.working = working
+        self.trouble = trouble
+        self.surcharges = surcharges
+        self.now = now
+        self.onChange = onChange
     }
 
     func load() async {
@@ -33,8 +97,7 @@ final class VisitModel {
         defer { isLoading = false }
         do {
             let fresh = try await session.salon.visit(visitId, of: salon.businessId)
-            detail = fresh
-            visit = fresh.visit
+            show(fresh)
             failure = nil
         } catch {
             if error == .signedOut {
@@ -43,5 +106,151 @@ final class VisitModel {
                 failure = error
             }
         }
+    }
+
+    /// Reads the salon's extra charges for the price. A failure leaves the price usable without them.
+    func loadSurcharges() async {
+        guard surcharges == nil else { return }
+        do {
+            surcharges = try await session.salon.surcharges(of: salon.businessId)
+            surchargesFailure = nil
+        } catch {
+            if error == .signedOut {
+                session.expire()
+            } else {
+                surchargesFailure = error
+            }
+        }
+    }
+
+    // MARK: Steps
+
+    @discardableResult
+    func checkIn() async -> Outcome {
+        await send(.change(.checkIn), as: .checkingIn)
+    }
+
+    func undoCheckIn(reason: String) async -> Outcome {
+        await send(.change(.undoCheckIn(reason: reason)), as: .undoingCheckIn)
+    }
+
+    /// - Parameter exceptionReason: An owner's reason for starting while something required is missing.
+    @discardableResult
+    func start(exceptionReason: String? = nil) async -> Outcome {
+        await send(.change(.start(exceptionReason: exceptionReason)), as: .starting)
+    }
+
+    func markReady(_ outcome: ServiceOutcome, reason: String?) async -> Outcome {
+        await send(.change(.markReady(outcome: outcome, reason: reason)), as: .markingReady)
+    }
+
+    func accept(_ price: AcceptedPrice) async -> Outcome {
+        await send(.price(price), as: .savingPrice)
+    }
+
+    /// Forgets a step that did not go through, when the person closes the sheet it came from.
+    func dismissTrouble() {
+        trouble = nil
+    }
+
+    private func send(_ step: Step, as work: Work) async -> Outcome {
+        // A second tap while the first is on its way does nothing.
+        guard working == nil else { return .notSaved }
+        // The same step after a failure is the same try. Anything else is a new one.
+        let attempt = unsent.flatMap { $0.step == step ? $0.attempt : nil } ?? Attempt(at: now())
+        working = work
+        trouble = nil
+        defer { working = nil }
+        do {
+            switch step {
+            case .change(let change):
+                let fresh = try await session.salon.apply(change, to: visitId, of: salon.businessId, attempt: attempt)
+                unsent = nil
+                show(fresh)
+                failure = nil
+            case .price(let price):
+                let total = try await session.salon.accept(price, for: visitId, of: salon.businessId, attempt: attempt)
+                unsent = nil
+                // The price is saved. Show it at once, then read the balance that follows from it.
+                visit?.isPriceAccepted = true
+                detail?.visit.isPriceAccepted = true
+                detail?.acceptedTotalCents = total
+                if let visit { onChange(visit) }
+                await load()
+            }
+            saves += 1
+            return .saved
+        } catch {
+            switch error {
+            case .signedOut:
+                session.expire()
+                return .notSaved
+            case .moved, .conflict, .notFound:
+                // Someone else got there first. Show where the visit stands now.
+                unsent = nil
+                trouble = Trouble(work: work, failure: error)
+                await load()
+                return .overtaken
+            default:
+                unsent = (step, attempt, visit?.status, visit?.isPriceAccepted ?? false)
+                trouble = Trouble(work: work, failure: error)
+                return .notSaved
+            }
+        }
+    }
+
+    private func show(_ fresh: VisitDetail) {
+        let moved = fresh.visit != visit
+        detail = fresh
+        visit = fresh.visit
+        // A step that got no answer may have been saved all the same. Once the
+        // visit is seen to have moved, the note that it was not saved is wrong.
+        if let unsent, fresh.visit.status != unsent.statusThen || fresh.visit.isPriceAccepted != unsent.acceptedThen {
+            self.unsent = nil
+            trouble = nil
+        }
+        if moved { onChange(fresh.visit) }
+    }
+
+    // MARK: What the screen offers
+
+    /// The one main step for this person now, when the server allows one that the phone can do.
+    var mainStep: MainStep? {
+        guard let visit else { return nil }
+        switch visit.status {
+        case .scheduled:
+            return visit.steps.contains(.checkIn) ? .checkIn : nil
+        case .checkedIn:
+            if !visit.isPriceAccepted {
+                return visit.steps.contains(.acceptPrice) && detail != nil ? .confirmPrice : nil
+            }
+            guard visit.steps.contains(.start), let detail else { return nil }
+            if detail.missingAgreements.isEmpty && detail.missingDocuments.isEmpty { return .start }
+            return salon.roles.owner ? .startAnyway : nil
+        case .inProgress:
+            return visit.steps.contains(.markReady) ? .markReady : nil
+        case .ready, .completed, .cancelled, .noShow:
+            return nil
+        }
+    }
+
+    enum MainStep: Equatable, Sendable {
+        case checkIn
+        case confirmPrice
+        case start
+        /// An owner starts while something required is missing, and says why.
+        case startAnyway
+        case markReady
+    }
+
+    /// Owners and front desk may take back a check-in made by mistake.
+    var canUndoCheckIn: Bool {
+        visit?.status == .checkedIn && (salon.roles.owner || salon.roles.frontDesk)
+    }
+
+    /// The price can be agreed again while the pet is in the salon, when the work turns out different.
+    var canChangePrice: Bool {
+        guard let visit, detail != nil else { return false }
+        return visit.isPriceAccepted && visit.steps.contains(.acceptPrice)
     }
 }

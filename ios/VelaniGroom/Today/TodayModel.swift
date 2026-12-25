@@ -107,6 +107,12 @@ final class TodayModel {
         }
     }
 
+    /// Puts a visit that just moved into the list, so the list is right before the next read confirms it.
+    func took(_ visit: DayVisit) {
+        guard let index = day?.visits.firstIndex(where: { $0.id == visit.id }) else { return }
+        day?.visits[index] = visit
+    }
+
     /// Shows another location's day. The phone remembers the choice for this salon.
     func choose(_ other: SalonLocation) async {
         guard other.id != location?.id else { return }

@@ -18,8 +18,23 @@ enum APIFailure: Error, Equatable, Sendable {
     /// The record changed on the server since the app read it.
     case conflict
     case notFound
+    /// Someone else moved the visit first, so the step no longer applies.
+    case moved(StatusConflict)
+    /// The server refused the step for a reason the app can name.
+    case refused(Refusal)
     /// An answer the contract does not describe.
     case unexpected(status: Int)
+
+    enum Refusal: Equatable, Sendable {
+        case priceNotAccepted
+        case agreementMissing
+        case documentMissing
+        /// Only an owner may do it.
+        case ownerNeeded
+        /// This person's role does not include it.
+        case notAllowed
+        case salonSuspended
+    }
 }
 
 struct SignedIn: Equatable, Sendable {

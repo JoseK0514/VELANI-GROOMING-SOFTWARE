@@ -1,14 +1,20 @@
 import SwiftUI
 
-/// One visit, read only: the pet, what staff must know before they handle it,
-/// what was booked, who to call, and what has happened so far.
+/// One visit: the pet, what staff must know before they handle it, what was
+/// booked, who to call, what has happened so far, and the next step.
+///
+/// The foot of the screen holds the one step the server allows now. A step
+/// that needs a decision opens a sheet. The screen changes only after the
+/// server confirms.
 struct VisitView: View {
     @State private var model: VisitModel
+    @State private var sheet: VisitSheet?
     let zone: TimeZone
     let staff: [StaffMember]
 
-    init(model: VisitModel, zone: TimeZone, staff: [StaffMember]) {
+    init(model: VisitModel, zone: TimeZone, staff: [StaffMember], opening sheet: VisitSheet? = nil) {
         _model = State(initialValue: model)
+        _sheet = State(initialValue: sheet)
         self.zone = zone
         self.staff = staff
     }
@@ -18,6 +24,9 @@ struct VisitView: View {
             VStack(alignment: .leading, spacing: Metrics.space24) {
                 if let visit = model.visit {
                     top(visit)
+                    if visit.status == .ready, let people = model.detail?.contacts, !people.isEmpty {
+                        contacts(people, readyPet: visit.petName)
+                    }
                     if !visit.alerts.isEmpty {
                         alerts(visit.alerts)
                     }
@@ -27,16 +36,13 @@ struct VisitView: View {
                     booked(visit)
                 }
                 if let detail = model.detail {
-                    if !detail.contacts.isEmpty {
+                    if !detail.contacts.isEmpty, detail.visit.status != .ready {
                         contacts(detail.contacts)
                     }
                     if !detail.events.isEmpty {
                         history(detail)
                     }
-                    Text("Check-in and the steps after it are not built on the phone yet.")
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText.color)
-                        .padding(.horizontal, Metrics.space4)
+                    more(detail.visit)
                 } else if let failure = model.failure {
                     unread(failure)
                 } else {
@@ -60,8 +66,109 @@ struct VisitView: View {
                     .accessibilityHidden(true)
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { foot }
+        .sheet(item: $sheet, onDismiss: closed) { sheet in
+            Group {
+                switch sheet {
+                case .price:
+                    if let detail = model.detail {
+                        PriceSheet(model: model, detail: detail, zone: zone)
+                    }
+                case .ready: ReadySheet(model: model, zone: zone)
+                case .undoCheckIn: UndoCheckInSheet(model: model, zone: zone)
+                case .startAnyway: StartAnywaySheet(model: model, zone: zone)
+                }
+            }
+            .presentationDetents(sheet == .price ? [.large] : [.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+        .sensoryFeedback(.success, trigger: model.saves)
+        .sensoryFeedback(trigger: model.trouble) { _, trouble in trouble == nil ? nil : .error }
+        .onChange(of: model.saves) {
+            // A person using VoiceOver hears where the visit stands after their step.
+            if let visit = model.visit {
+                AccessibilityNotification.Announcement(visit.statusLine(in: zone).text).post()
+            }
+        }
         .refreshable { await model.load() }
         .task { await model.load() }
+    }
+
+    // MARK: The next step
+
+    @ViewBuilder private var foot: some View {
+        let pet = model.visit?.petName ?? ""
+        // A step taken from a sheet reports inside that sheet.
+        let working = sheet == nil ? model.working : nil
+        let trouble = sheet == nil ? model.trouble : nil
+        let step = model.mainStep
+        // A step sent straight from this button failed: the button offers the same step again.
+        let isRetry = trouble?.isOvertaken == false && (step == .checkIn || step == .start)
+        if step != nil || working != nil || trouble != nil {
+            ActionBar(
+                title: isRetry ? String(localized: "Try again") : step.map(label),
+                working: working?.line(pet: pet),
+                notice: trouble?.notice(in: zone),
+                noticeIsReview: trouble?.isOvertaken ?? false
+            ) {
+                if let step { take(step) }
+            }
+        }
+    }
+
+    private func label(_ step: VisitModel.MainStep) -> String {
+        switch step {
+        case .checkIn: String(localized: "Check in")
+        case .confirmPrice: String(localized: "Confirm price")
+        case .start: String(localized: "Start grooming")
+        case .startAnyway: String(localized: "Start without these")
+        case .markReady: String(localized: "Mark ready")
+        }
+    }
+
+    private func take(_ step: VisitModel.MainStep) {
+        switch step {
+        case .checkIn: Task { await model.checkIn() }
+        case .start: Task { await model.start() }
+        case .confirmPrice: sheet = .price
+        case .startAnyway: sheet = .startAnyway
+        case .markReady: sheet = .ready
+        }
+    }
+
+    /// A sheet closed without saving takes its failure with it. A change someone else made stays on screen.
+    private func closed() {
+        if model.trouble?.isOvertaken == false { model.dismissTrouble() }
+    }
+
+    /// The smaller steps, and what the phone cannot do yet.
+    @ViewBuilder
+    private func more(_ visit: DayVisit) -> some View {
+        if model.canChangePrice || model.canUndoCheckIn {
+            VStack(spacing: 0) {
+                if model.canChangePrice {
+                    LinkButton("Change the price") { sheet = .price }
+                }
+                if model.canUndoCheckIn {
+                    LinkButton("Undo check-in") { sheet = .undoCheckIn }
+                }
+            }
+            .disabled(model.working != nil)
+        }
+        if let line = notYet(visit.status) {
+            Text(verbatim: line)
+                .font(.footnote)
+                .foregroundStyle(Palette.secondaryText.color)
+                .padding(.horizontal, Metrics.space4)
+        }
+    }
+
+    private func notYet(_ status: VisitStatus) -> String? {
+        switch status {
+        case .scheduled: String(localized: "Cancelling, moving and no-shows are not on the phone yet.")
+        case .ready: String(localized: "Pickup and payment are not on the phone yet.")
+        default: nil
+        }
     }
 
     // MARK: Who and where it stands
@@ -125,31 +232,17 @@ struct VisitView: View {
     }
 
     private func missing(_ detail: VisitDetail) -> some View {
-        let names = detail.missingDocuments.map(\.name) + detail.missingAgreements.map { $0.text(in: .current) }
-        return VStack(alignment: .leading, spacing: Metrics.space8) {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: String(localized: "Missing"))
-            EntryCard {
-                ForEach(Array(names.enumerated()), id: \.offset) { index, name in
-                    if index > 0 { EntryDivider() }
-                    HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
-                        Image(systemName: "exclamationmark.circle")
-                            .fontWeight(.medium)
-                            .foregroundStyle(Palette.danger.color)
-                            .accessibilityHidden(true)
-                        Text(verbatim: name)
-                            .font(.body)
-                            .foregroundStyle(Palette.text.color)
-                    }
-                    .padding(.horizontal, Metrics.space16)
-                    .padding(.vertical, Metrics.space12)
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            Text("Grooming cannot start until the salon has these.")
-                .font(.footnote)
-                .foregroundStyle(Palette.secondaryText.color)
-                .padding(.horizontal, Metrics.space4)
+            MissingCard(detail: detail)
+            Text(
+                verbatim: model.salon.roles.owner
+                    ? String(localized: "Grooming cannot start until the salon has these.")
+                    : String(localized: "Grooming cannot start until the salon has these. An owner can start without them, with a reason.")
+            )
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText.color)
+            .padding(.horizontal, Metrics.space4)
         }
     }
 
@@ -202,7 +295,9 @@ struct VisitView: View {
 
     // MARK: Who to call
 
-    private func contacts(_ contacts: [VisitContact]) -> some View {
+    /// - Parameter readyPet: The pet's name while it waits to be picked up. Nothing
+    ///   messages the client yet, so the screen says to call.
+    private func contacts(_ contacts: [VisitContact], readyPet: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: String(localized: "Contacts"))
             EntryCard {
@@ -210,6 +305,12 @@ struct VisitView: View {
                     if index > 0 { EntryDivider() }
                     ContactRow(contact: contact)
                 }
+            }
+            if let readyPet {
+                Text("The app does not message clients yet. Call to say \(readyPet) is ready.")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText.color)
+                    .padding(.horizontal, Metrics.space4)
             }
         }
     }

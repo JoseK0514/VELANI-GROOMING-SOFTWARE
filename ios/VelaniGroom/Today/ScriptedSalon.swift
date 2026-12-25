@@ -5,7 +5,19 @@ import Foundation
 /// debug scenes use it; a release build does not contain it.
 final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     enum Call: Hashable, Sendable {
-        case locations, staff, day, visit
+        case locations, staff, day, visit, surcharges, apply, accept
+    }
+
+    /// One change that reached the salon, with the try it came in.
+    struct Received: Equatable, Sendable {
+        enum What: Equatable, Sendable {
+            case change(VisitChange)
+            case price(AcceptedPrice)
+        }
+
+        let what: What
+        let visitId: String
+        let attempt: Attempt
     }
 
     private let lock = NSLock()
@@ -17,17 +29,41 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
     private var failures: [Call: APIFailure] = [:]
     private var made: [Call] = []
     private var asked: [String] = []
+    private var allSurcharges: [Surcharge] = []
+    private var got: [Received] = []
+    private var applied: Set<String> = []
+    private var lostAnswers = 0
 
-    init(locations: [SalonLocation], staff: [StaffMember] = [], day: SalonDay? = nil, visits: [VisitDetail] = []) {
+    init(
+        locations: [SalonLocation],
+        staff: [StaffMember] = [],
+        day: SalonDay? = nil,
+        visits: [VisitDetail] = [],
+        surcharges: [Surcharge] = []
+    ) {
         self.allLocations = locations
         self.allStaff = staff
         self.anyDay = day
+        self.allSurcharges = surcharges
         for detail in visits { details[detail.visit.id] = detail }
     }
 
     var calls: [Call] { lock.withLock { made } }
     /// The "location/date" of each day that was asked for, in order.
     var askedDays: [String] { lock.withLock { asked } }
+
+    /// Every change that arrived, in order, whether or not it was a repeat.
+    var received: [Received] { lock.withLock { got } }
+
+    /// Applies the next changes and then loses the answer, as a connection that drops on the way back does.
+    func loseAnswers(_ count: Int) {
+        lock.withLock { lostAnswers = count }
+    }
+
+    /// Replaces a visit, as when someone else at the salon moved it.
+    func set(_ detail: VisitDetail) {
+        lock.withLock { details[detail.visit.id] = detail }
+    }
 
     /// Makes every later call of this kind fail, until `succeed` undoes it.
     func fail(_ call: Call, with failure: APIFailure) {
@@ -76,6 +112,108 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
 
     func visit(_ id: String, of businessId: String) async throws(APIFailure) -> VisitDetail {
         try run(.visit) { details[id] }
+    }
+
+    func surcharges(of businessId: String) async throws(APIFailure) -> [Surcharge] {
+        try run(.surcharges) { allSurcharges }
+    }
+
+    func apply(_ change: VisitChange, to visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail {
+        let result: Result<VisitDetail, APIFailure> = lock.withLock {
+            made.append(.apply)
+            if let failure = failures[.apply] { return .failure(failure) }
+            got.append(Received(what: .change(change), visitId: visitId, attempt: attempt))
+            guard var detail = details[visitId] else { return .failure(.notFound) }
+            // A try the salon has seen before changes nothing: it gets the visit as it stands.
+            if applied.insert(attempt.key).inserted {
+                guard let moved = Self.moved(detail, by: change, at: attempt.at) else {
+                    return .failure(.moved(StatusConflict(status: detail.visit.status, byName: nil, at: detail.visit.statusSince)))
+                }
+                detail = moved
+                details[visitId] = detail
+            }
+            if lostAnswers > 0 {
+                lostAnswers -= 1
+                return .failure(.noAnswer)
+            }
+            return .success(detail)
+        }
+        return try result.get()
+    }
+
+    func accept(_ price: AcceptedPrice, for visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> Int {
+        let result: Result<Int, APIFailure> = lock.withLock {
+            made.append(.accept)
+            if let failure = failures[.accept] { return .failure(failure) }
+            got.append(Received(what: .price(price), visitId: visitId, attempt: attempt))
+            guard var detail = details[visitId] else { return .failure(.notFound) }
+            let total = price.lines.reduce(0) { sum, line in
+                switch line {
+                case .service(_, let cents), .surcharge(_, let cents, _): sum + cents
+                }
+            }
+            if applied.insert(attempt.key).inserted {
+                guard detail.visit.status == .checkedIn || detail.visit.status == .inProgress else {
+                    return .failure(.moved(StatusConflict(status: detail.visit.status, byName: nil, at: detail.visit.statusSince)))
+                }
+                detail.visit.isPriceAccepted = true
+                detail.visit.dueCents = total
+                detail.acceptedTotalCents = total
+                details[visitId] = detail
+            }
+            if lostAnswers > 0 {
+                lostAnswers -= 1
+                return .failure(.noAnswer)
+            }
+            return .success(total)
+        }
+        return try result.get()
+    }
+
+    /// The visit after one step, by the server's own rules. Nil when the step does not start from where the visit stands.
+    private static func moved(_ detail: VisitDetail, by change: VisitChange, at moment: Date) -> VisitDetail? {
+        var detail = detail
+        let before = detail.visit.status
+        let after: VisitStatus
+        var correction: String?
+        switch change {
+        case .checkIn:
+            guard before == .scheduled else { return nil }
+            after = .checkedIn
+        case .undoCheckIn(let reason):
+            guard before == .checkedIn else { return nil }
+            after = .scheduled
+            correction = reason
+        case .start:
+            guard before == .checkedIn else { return nil }
+            after = .inProgress
+        case .markReady:
+            guard before == .checkedIn || before == .inProgress else { return nil }
+            after = .ready
+        }
+        detail.visit.status = after
+        detail.visit.statusSince = moment
+        detail.visit.steps = steps(after)
+        detail.events.append(VisitEvent(
+            id: "event-\(detail.events.count + 1)",
+            status: after,
+            from: before,
+            at: moment,
+            actorId: detail.events.last?.actorId ?? "",
+            correctionReason: correction
+        ))
+        return detail
+    }
+
+    /// The steps the server offers from each status to a person who may take them all.
+    static func steps(_ status: VisitStatus) -> Set<VisitStep> {
+        switch status {
+        case .scheduled: [.checkIn, .cancel, .markNoShow, .reschedule]
+        case .checkedIn: [.acceptPrice, .start, .markReady]
+        case .inProgress: [.acceptPrice, .markReady]
+        case .ready: [.pickUp]
+        case .completed, .cancelled, .noShow: []
+        }
     }
 }
 #endif

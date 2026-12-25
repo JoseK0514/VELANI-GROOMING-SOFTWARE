@@ -53,7 +53,8 @@ enum SampleDay {
             quotedToCents: 6000,
             isConfirmed: confirmed,
             isPriceAccepted: priceAccepted ?? (status != .scheduled && status != .checkedIn),
-            dueCents: dueCents
+            dueCents: dueCents,
+            steps: ScriptedSalon.steps(status)
         )
     }
 
@@ -65,15 +66,15 @@ enum SampleDay {
         ]
     )
 
-    private static let coco = visit("Coco", "Ana Rivera", .scheduled, from: at(10), confirmed: false)
+    static let coco = visit("Coco", "Ana Rivera", .scheduled, from: at(10), confirmed: false)
     private static let nala = visit(
         "Nala", "Luis Ortiz", .scheduled, from: at(10, 30), window: 0, groomer: sonia, services: [bath, nails]
     )
     private static let rocky = visit("Rocky", "Carmen Díaz", .scheduled, from: at(11), confirmed: false)
-    private static let luna = visit(
+    static let luna = visit(
         "Luna", "Javier Rivera", .checkedIn, from: at(8, 30), groomer: sonia, priceAccepted: true, dueCents: 4800
     )
-    private static let toby = visit("Toby", "Elena Cruz", .inProgress, from: at(8), dueCents: 5500, since: at(8, 35))
+    static let toby = visit("Toby", "Elena Cruz", .inProgress, from: at(8), dueCents: 5500, since: at(8, 35))
     static let bella = visit(
         "Bella", "Pedro Morales", .ready, from: at(8), groomer: sonia, dueCents: 5500, since: at(10, 42)
     )
@@ -147,7 +148,70 @@ enum SampleDay {
         ],
         acceptedTotalCents: nil,
         missingAgreements: [],
-        missingDocuments: [.vaccinationRecord]
+        missingDocuments: [.vaccinationRecord],
+        services: [groomService]
+    )
+
+    private static let groomService = BookedService(id: "scene-service-1", name: fullGroom, fromCents: 4500, toCents: 6000)
+
+    static let surcharges = [
+        Surcharge(id: "scene-extra-1", name: TwoNames(en: "Matting", es: "Nudos"), amountCents: 1500),
+        Surcharge(id: "scene-extra-2", name: TwoNames(en: "De-shedding", es: "Deslanado"), amountCents: 1000),
+    ]
+
+    /// Max with the price accepted and the vaccination record still missing: only an owner can start.
+    static let maxAccepted: VisitDetail = {
+        var detail = maxInFull
+        detail.visit.isPriceAccepted = true
+        detail.visit.dueCents = 6000
+        detail.acceptedTotalCents = 6000
+        return detail
+    }()
+
+    static let cocoInFull = VisitDetail(
+        visit: coco,
+        contacts: [
+            VisitContact(id: "scene-contact-4", name: "Ana Rivera", phone: "(787) 555-0163", isPrimary: true, mayPickUp: true),
+        ],
+        events: [
+            VisitEvent(id: "scene-event-7", status: .scheduled, from: nil, at: at(11, 20, daysAgo: 3), actorId: andres.id),
+        ],
+        acceptedTotalCents: nil,
+        missingAgreements: [],
+        missingDocuments: [],
+        services: [groomService]
+    )
+
+    static let lunaInFull = VisitDetail(
+        visit: luna,
+        contacts: [
+            VisitContact(id: "scene-contact-5", name: "Javier Rivera", phone: "(787) 555-0129", isPrimary: true, mayPickUp: true),
+            VisitContact(id: "scene-contact-6", name: "Marta Rivera", phone: "(787) 555-0151", isPrimary: false, mayPickUp: true),
+        ],
+        events: [
+            VisitEvent(id: "scene-event-8", status: .scheduled, from: nil, at: at(9, 5, daysAgo: 8), actorId: andres.id),
+            VisitEvent(id: "scene-event-9", status: .checkedIn, from: .scheduled, at: at(8, 42), actorId: andres.id),
+        ],
+        acceptedTotalCents: 4800,
+        missingAgreements: [],
+        missingDocuments: [],
+        services: [groomService]
+    )
+
+    static let tobyInFull = VisitDetail(
+        visit: toby,
+        contacts: [
+            VisitContact(id: "scene-contact-7", name: "Elena Cruz", phone: "(787) 555-0184", isPrimary: true, mayPickUp: true),
+        ],
+        events: [
+            VisitEvent(id: "scene-event-10", status: .scheduled, from: nil, at: at(15, 30, daysAgo: 5), actorId: andres.id),
+            VisitEvent(id: "scene-event-11", status: .checkedIn, from: .scheduled, at: at(8, 6), actorId: andres.id),
+            VisitEvent(id: "scene-event-12", status: .inProgress, from: .checkedIn, at: at(8, 35), actorId: kiara.id),
+        ],
+        acceptedTotalCents: 5500,
+        missingAgreements: [],
+        missingDocuments: [],
+        services: [groomService]
     )
 
     static let bellaInFull = VisitDetail(
@@ -163,12 +227,19 @@ enum SampleDay {
         ],
         acceptedTotalCents: 5500,
         missingAgreements: [],
-        missingDocuments: []
+        missingDocuments: [],
+        services: [groomService]
     )
 
     /// A salon that answers with this day.
-    static func salon(day: SalonDay = busyDay, failing: ScriptedSalon.Call? = nil) -> ScriptedSalon {
-        let salon = ScriptedSalon(locations: [location], staff: staff, day: day, visits: [maxInFull, bellaInFull])
+    static func salon(day: SalonDay = busyDay, failing: ScriptedSalon.Call? = nil, max: VisitDetail = maxInFull) -> ScriptedSalon {
+        let salon = ScriptedSalon(
+            locations: [location],
+            staff: staff,
+            day: day,
+            visits: [max, bellaInFull, cocoInFull, lunaInFull, tobyInFull],
+            surcharges: surcharges
+        )
         if let failing {
             salon.fail(failing, with: .offline)
         }
@@ -189,5 +260,12 @@ struct SlowSalon: SalonAPI {
         try await wait()
     }
     func visit(_ id: String, of businessId: String) async throws(APIFailure) -> VisitDetail { try await wait() }
+    func surcharges(of businessId: String) async throws(APIFailure) -> [Surcharge] { try await wait() }
+    func apply(_ change: VisitChange, to visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail {
+        try await wait()
+    }
+    func accept(_ price: AcceptedPrice, for visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> Int {
+        try await wait()
+    }
 }
 #endif

@@ -287,7 +287,8 @@ struct TodayView: View {
                     session: session,
                     salon: model.salon,
                     visitId: id,
-                    known: model.day?.visits.first { $0.id == id }
+                    known: model.day?.visits.first { $0.id == id },
+                    onChange: { [model] visit in model.took(visit) }
                 ),
                 zone: zone,
                 staff: model.staff

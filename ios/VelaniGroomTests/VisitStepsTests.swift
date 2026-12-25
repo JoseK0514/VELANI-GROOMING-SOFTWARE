@@ -1,0 +1,390 @@
+import Foundation
+import Testing
+@testable import VelaniGroom
+
+/// A visit moved step by step, against a salon that follows the server's rules.
+@Suite("Steps of a visit")
+@MainActor
+struct VisitStepsTests {
+    private static let ana = VisitContact(id: "k-1", name: "Ana Rivera", phone: "+17875550123", isPrimary: true, mayPickUp: true)
+    private static let luis = VisitContact(id: "k-2", name: "Luis Rivera", phone: nil, isPrimary: false, mayPickUp: true)
+    private static let groom = BookedService(id: "s-1", name: TwoNames(en: "Full groom", es: "Grooming completo"), fromCents: 4500, toCents: 6000)
+    private static let nails = BookedService(id: "s-2", name: TwoNames(en: "Nail trim", es: "Corte de uñas"), fromCents: 1000, toCents: 1000)
+    private static let matting = Surcharge(id: "x-1", name: TwoNames(en: "Matting", es: "Nudos"), amountCents: 1500)
+    private static let shedding = Surcharge(id: "x-2", name: TwoNames(en: "De-shedding", es: "Deslanado"), amountCents: 1000)
+
+    private func detail(
+        _ status: VisitStatus,
+        accepted: Bool = false,
+        missing: [DocumentKind] = [],
+        contacts: [VisitContact] = [ana, luis]
+    ) -> VisitDetail {
+        var visit = Fixture.visit("a-1", status)
+        visit.isPriceAccepted = accepted
+        visit.steps = ScriptedSalon.steps(status)
+        return VisitDetail(
+            visit: visit,
+            contacts: contacts,
+            events: [],
+            acceptedTotalCents: accepted ? 5500 : nil,
+            missingAgreements: [],
+            missingDocuments: missing,
+            services: [Self.groom, Self.nails]
+        )
+    }
+
+    private struct Setup {
+        let model: VisitModel
+        let salon: ScriptedSalon
+        let clock: TestClock
+        let seen: Seen
+    }
+
+    /// What Today was told.
+    private final class Seen: @unchecked Sendable {
+        var visits: [DayVisit] = []
+    }
+
+    private func setup(_ detail: VisitDetail, as membership: Membership = Fixture.salon) -> Setup {
+        let salon = ScriptedSalon(locations: [Fixture.sanJuan], visits: [detail], surcharges: [Self.matting, Self.shedding])
+        let (session, _) = Fixture.session(ScriptedAccount(person: Fixture.person(salons: [membership])), salon: salon)
+        let clock = TestClock(Fixture.morning)
+        let seen = Seen()
+        let model = VisitModel(
+            session: session,
+            salon: membership,
+            visitId: "a-1",
+            detail: detail,
+            now: { clock.now },
+            onChange: { seen.visits.append($0) }
+        )
+        return Setup(model: model, salon: salon, clock: clock, seen: seen)
+    }
+
+    private static let frontDesk = Membership(businessId: "b-1", businessName: "Salón Patitas", memberId: "m-3", roles: Roles(frontDesk: true))
+    private static let groomer = Membership(businessId: "b-1", businessName: "Salón Patitas", memberId: "m-1", roles: Roles(groomer: true))
+
+    // MARK: The whole way
+
+    @Test("A visit goes from arriving to ready, and each step shows only after the salon confirms it")
+    func wholeWay() async {
+        let s = setup(detail(.scheduled))
+        #expect(s.model.mainStep == .checkIn)
+
+        #expect(await s.model.checkIn() == .saved)
+        #expect(s.model.visit?.status == .checkedIn)
+        #expect(s.model.visit?.statusSince == Fixture.morning)
+        #expect(s.model.mainStep == .confirmPrice)
+
+        var draft = PriceDraft(s.model.detail!)
+        draft.surcharges = [Self.matting, Self.shedding]
+        draft.raise("s-1")
+        draft.toggle(Self.matting)
+        #expect(await s.model.accept(draft.accepted(in: .es)) == .saved)
+        #expect(s.model.visit?.isPriceAccepted == true)
+        #expect(s.model.detail?.acceptedTotalCents == 7500)
+        #expect(s.model.mainStep == .start)
+
+        #expect(await s.model.start() == .saved)
+        #expect(s.model.visit?.status == .inProgress)
+        #expect(s.model.mainStep == .markReady)
+
+        #expect(await s.model.markReady(.complete, reason: nil) == .saved)
+        #expect(s.model.visit?.status == .ready)
+        #expect(s.model.mainStep == nil)
+        #expect(s.model.trouble == nil)
+
+        // Today heard about every move, in order. The price reaches it twice: when it is saved, then with the balance.
+        #expect(s.seen.visits.map(\.status) == [.checkedIn, .checkedIn, .checkedIn, .inProgress, .ready])
+        #expect(s.seen.visits.map(\.dueCents) == [0, 0, 7500, 7500, 7500])
+        #expect(s.salon.received.count == 4)
+    }
+
+    // MARK: When the connection fails
+
+    @Test("With no connection nothing changes on screen, and the step can be sent again")
+    func offline() async {
+        let s = setup(detail(.scheduled))
+        s.salon.fail(.apply, with: .offline)
+
+        #expect(await s.model.checkIn() == .notSaved)
+        #expect(s.model.visit?.status == .scheduled)
+        #expect(s.model.trouble == VisitModel.Trouble(work: .checkingIn, failure: .offline))
+        #expect(s.model.trouble?.isOvertaken == false)
+        #expect(s.model.mainStep == .checkIn)
+        #expect(s.seen.visits.isEmpty)
+        #expect(s.salon.received.isEmpty)
+
+        s.salon.succeed(.apply)
+        #expect(await s.model.checkIn() == .saved)
+        #expect(s.model.visit?.status == .checkedIn)
+        #expect(s.model.trouble == nil)
+    }
+
+    @Test("A step whose answer is lost is sent again as the same try, so the salon applies it once")
+    func lostAnswer() async {
+        let s = setup(detail(.scheduled))
+        s.salon.loseAnswers(1)
+
+        #expect(await s.model.checkIn() == .notSaved)
+        // The salon has it. The phone does not know, so the screen still shows the visit as arriving.
+        #expect(s.model.visit?.status == .scheduled)
+        #expect(s.model.trouble?.failure == .noAnswer)
+
+        s.clock.now = Fixture.morning.addingTimeInterval(90)
+        #expect(await s.model.checkIn() == .saved)
+        #expect(s.model.visit?.status == .checkedIn)
+
+        let received = s.salon.received
+        #expect(received.count == 2)
+        #expect(received[0].attempt == received[1].attempt)
+        // The check-in keeps the time of the first tap, not of the second.
+        #expect(s.model.visit?.statusSince == Fixture.morning)
+        #expect(s.model.detail?.events.count == 1)
+    }
+
+    @Test("A step that was saved without an answer stops being called unsaved once the visit is read again")
+    func lostAnswerThenRead() async {
+        let s = setup(detail(.scheduled))
+        s.salon.loseAnswers(1)
+        #expect(await s.model.checkIn() == .notSaved)
+        #expect(s.model.trouble != nil)
+
+        await s.model.load()
+        #expect(s.model.visit?.status == .checkedIn)
+        #expect(s.model.trouble == nil)
+    }
+
+    @Test("A different step after a failure is a new try")
+    func newTry() async {
+        let s = setup(detail(.inProgress, accepted: true))
+        s.salon.fail(.apply, with: .offline)
+        #expect(await s.model.markReady(.complete, reason: nil) == .notSaved)
+        s.salon.succeed(.apply)
+        s.salon.loseAnswers(1)
+        #expect(await s.model.markReady(.partial, reason: "Se puso nerviosa") == .notSaved)
+        #expect(await s.model.markReady(.partial, reason: "Se puso nerviosa") == .saved)
+
+        let received = s.salon.received
+        #expect(received.count == 2)
+        #expect(received[0].attempt == received[1].attempt)
+        #expect(received[0].what == .change(.markReady(outcome: .partial, reason: "Se puso nerviosa")))
+    }
+
+    @Test("A second tap while the first is on its way sends nothing")
+    func repeatedTaps() async {
+        let s = setup(detail(.scheduled))
+        async let first = s.model.checkIn()
+        async let second = s.model.checkIn()
+        let outcomes = await [first, second]
+        #expect(outcomes.contains(.saved))
+        #expect(s.salon.received.count == 1)
+        #expect(s.model.visit?.status == .checkedIn)
+    }
+
+    // MARK: When someone else got there first
+
+    @Test("A step someone else already took is not sent twice: the screen shows where the visit stands")
+    func overtaken() async {
+        let s = setup(detail(.scheduled))
+        // Another phone checked the pet in and started.
+        s.salon.set(detail(.inProgress, accepted: true))
+
+        #expect(await s.model.checkIn() == .overtaken)
+        #expect(s.model.visit?.status == .inProgress)
+        #expect(s.model.trouble?.isOvertaken == true)
+        #expect(s.model.mainStep == .markReady)
+    }
+
+    @Test("A visit that is gone says so")
+    func gone() async {
+        let s = setup(detail(.scheduled))
+        s.salon.fail(.apply, with: .notFound)
+        #expect(await s.model.checkIn() == .overtaken)
+        #expect(s.model.trouble?.failure == .notFound)
+    }
+
+    @Test("A session that ended signs the person out instead of reporting a failed step")
+    func signedOut() async {
+        let detail = detail(.scheduled)
+        let salon = ScriptedSalon(locations: [Fixture.sanJuan], visits: [detail])
+        salon.fail(.apply, with: .signedOut)
+        let (session, _) = Fixture.session(ScriptedAccount(person: Fixture.person(salons: [Fixture.salon])), salon: salon)
+        let model = VisitModel(session: session, salon: Fixture.salon, visitId: "a-1", detail: detail)
+        #expect(await model.checkIn() == .notSaved)
+        #expect(model.trouble == nil)
+        #expect(session.phase == .signedOut)
+    }
+
+    // MARK: What the screen offers
+
+    @Test("Grooming cannot start while something required is missing, except by an owner who says why")
+    func missing() async {
+        let blocked = detail(.checkedIn, accepted: true, missing: [.vaccinationRecord])
+        #expect(setup(blocked, as: Self.frontDesk).model.mainStep == nil)
+        #expect(setup(blocked, as: Self.groomer).model.mainStep == nil)
+
+        let s = setup(blocked)
+        #expect(s.model.mainStep == .startAnyway)
+        #expect(await s.model.start(exceptionReason: "La dueña trae el certificado mañana") == .saved)
+        #expect(s.salon.received.last?.what == .change(.start(exceptionReason: "La dueña trae el certificado mañana")))
+    }
+
+    @Test("The phone offers only the steps the server lists")
+    func onlyListedSteps() {
+        var visit = detail(.scheduled)
+        visit.visit.steps = []
+        #expect(setup(visit).model.mainStep == nil)
+
+        var grooming = detail(.inProgress, accepted: true)
+        grooming.visit.steps = [.markReady]
+        let model = setup(grooming).model
+        #expect(model.mainStep == .markReady)
+        #expect(model.canChangePrice == false)
+    }
+
+    @Test("Owners and front desk can undo a check-in, a groomer cannot")
+    func undo() async {
+        let checkedIn = detail(.checkedIn)
+        #expect(setup(checkedIn).model.canUndoCheckIn)
+        #expect(setup(checkedIn, as: Self.frontDesk).model.canUndoCheckIn)
+        #expect(setup(checkedIn, as: Self.groomer).model.canUndoCheckIn == false)
+        #expect(setup(detail(.inProgress, accepted: true)).model.canUndoCheckIn == false)
+
+        let s = setup(checkedIn)
+        #expect(await s.model.undoCheckIn(reason: UndoReason.wrongPet.text) == .saved)
+        #expect(s.model.visit?.status == .scheduled)
+        #expect(s.model.detail?.events.last?.correctionReason == UndoReason.wrongPet.text)
+        #expect(s.model.mainStep == .checkIn)
+    }
+
+    @Test("The price can be agreed again while the pet is in the salon")
+    func changePrice() async {
+        let s = setup(detail(.inProgress, accepted: true))
+        #expect(s.model.canChangePrice)
+        var draft = PriceDraft(s.model.detail!)
+        draft.surcharges = [Self.matting]
+        draft.toggle(Self.matting)
+        #expect(await s.model.accept(draft.accepted(in: .en)) == .saved)
+        #expect(s.model.detail?.acceptedTotalCents == 7000)
+        #expect(s.model.visit?.status == .inProgress)
+    }
+
+    @Test("A price that was not saved leaves the visit without an accepted price")
+    func priceNotSaved() async {
+        let s = setup(detail(.checkedIn))
+        s.salon.fail(.accept, with: .offline)
+        #expect(await s.model.accept(PriceDraft(s.model.detail!).accepted(in: .es)) == .notSaved)
+        #expect(s.model.visit?.isPriceAccepted == false)
+        #expect(s.model.detail?.acceptedTotalCents == nil)
+        #expect(s.model.trouble?.work == .savingPrice)
+        #expect(s.model.mainStep == .confirmPrice)
+    }
+
+    @Test("The extra charges are read once, and a failure leaves the price usable without them")
+    func surcharges() async {
+        let s = setup(detail(.checkedIn))
+        s.salon.fail(.surcharges, with: .offline)
+        await s.model.loadSurcharges()
+        #expect(s.model.surcharges == nil)
+        #expect(s.model.surchargesFailure == .offline)
+
+        s.salon.succeed(.surcharges)
+        await s.model.loadSurcharges()
+        #expect(s.model.surcharges == [Self.matting, Self.shedding])
+        #expect(s.model.surchargesFailure == nil)
+        await s.model.loadSurcharges()
+        #expect(s.salon.calls.filter { $0 == .surcharges }.count == 2)
+    }
+
+    // MARK: The price
+
+    @Test("The price starts at what was booked and moves only inside the quoted range")
+    func draft() {
+        var draft = PriceDraft(detail(.checkedIn))
+        #expect(draft.totalCents == 5500)
+        #expect(draft.services.map(\.isRange) == [true, false])
+        #expect(draft.canLower("s-1") == false)
+        #expect(draft.canRaise("s-2") == false)
+
+        draft.lower("s-1")
+        #expect(draft.totalCents == 5500)
+        for _ in 0..<5 { draft.raise("s-1") }
+        #expect(draft.services[0].cents == 6000)
+        #expect(draft.canRaise("s-1") == false)
+        draft.raise("s-2")
+        #expect(draft.services[1].cents == 1000)
+        draft.lower("s-1")
+        #expect(draft.totalCents == 6500)
+    }
+
+    @Test("A range that does not divide by five dollars still reaches both of its ends")
+    func oddRange() {
+        var detail = detail(.checkedIn)
+        detail.services = [BookedService(id: "s-9", name: TwoNames(en: "Bath", es: "Baño"), fromCents: 4200, toCents: 5800)]
+        var draft = PriceDraft(detail)
+        var seen = [draft.totalCents]
+        while draft.canRaise("s-9") {
+            draft.raise("s-9")
+            seen.append(draft.totalCents)
+        }
+        #expect(seen == [4200, 4700, 5200, 5700, 5800])
+        while draft.canLower("s-9") { draft.lower("s-9") }
+        #expect(draft.totalCents == 4200)
+    }
+
+    @Test("Extras cost what the price list says and go to the server after the services")
+    func extras() {
+        var draft = PriceDraft(detail(.checkedIn))
+        draft.surcharges = [Self.matting, Self.shedding]
+        draft.toggle(Self.shedding)
+        draft.toggle(Self.matting)
+        #expect(draft.totalCents == 8000)
+        draft.toggle(Self.shedding)
+        #expect(draft.includes(Self.shedding) == false)
+        #expect(draft.totalCents == 7000)
+
+        draft.acceptedBy = draft.people[1]
+        draft.method = .phone
+        #expect(draft.accepted(in: .es) == AcceptedPrice(
+            lines: [.service(id: "s-1", cents: 4500), .service(id: "s-2", cents: 1000), .surcharge(id: "x-1", cents: 1500, reason: "Nudos")],
+            contactId: "k-2",
+            acceptedBy: "Luis Rivera",
+            method: .phone
+        ))
+    }
+
+    @Test("The main contact is the one who accepts unless staff pick someone else, and a household with no contact uses the client's name")
+    func whoAccepts() {
+        #expect(PriceDraft(detail(.checkedIn, contacts: [Self.luis, Self.ana])).acceptedBy.name == "Ana Rivera")
+        #expect(PriceDraft(detail(.checkedIn, contacts: [Self.luis])).acceptedBy.contactId == "k-2")
+        let alone = PriceDraft(detail(.checkedIn, contacts: []))
+        #expect(alone.people == [PriceDraft.Accepter(contactId: nil, name: "Ana Rivera")])
+        #expect(alone.accepted(in: .en).contactId == nil)
+    }
+
+    // MARK: The words
+
+    @Test("A failed step says what did not happen and why")
+    func words() {
+        let zone = Fixture.sanJuan.timeZone
+        let offline = VisitModel.Trouble(work: .checkingIn, failure: .offline).notice(in: zone)
+        #expect(offline.head == "Not checked in.")
+        #expect(offline.detail == "The phone has no connection.")
+
+        let refused = VisitModel.Trouble(work: .starting, failure: .refused(.documentMissing)).notice(in: zone)
+        #expect(refused.head == "Not started.")
+        #expect(refused.detail == "A required document is missing.")
+
+        let moved = VisitModel.Trouble(
+            work: .checkingIn,
+            failure: .moved(StatusConflict(status: .checkedIn, byName: "Kiara Vega", at: Fixture.morning.addingTimeInterval(720)))
+        )
+        #expect(moved.isOvertaken)
+        #expect(moved.notice(in: zone).head == "Already changed.")
+        #expect(moved.notice(in: zone).detail.hasPrefix("Kiara Vega changed this visit at "))
+
+        let unnamed = VisitModel.Trouble(work: .checkingIn, failure: .moved(StatusConflict(status: .checkedIn, byName: nil, at: nil)))
+        #expect(unnamed.notice(in: zone).detail.hasPrefix("Someone else changed this visit first."))
+    }
+}

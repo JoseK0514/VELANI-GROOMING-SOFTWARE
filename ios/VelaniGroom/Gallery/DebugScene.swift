@@ -27,6 +27,17 @@ enum DebugScene: String, CaseIterable {
     case visit
     case visitUnread
     case visitReady
+    case visitArriving
+    case visitCheckingIn
+    case visitNotSaved
+    case visitOvertaken
+    case visitPrice
+    case visitPriceNotSaved
+    case visitStart
+    case visitUndo
+    case visitOwnerStart
+    case visitGrooming
+    case visitReadySheet
     case calendar
     case more
 
@@ -110,6 +121,49 @@ enum DebugScene: String, CaseIterable {
             Self.visitScreen(salon: SampleDay.salon(failing: .visit))
         case .visitReady:
             Self.visitScreen(SampleDay.bella, salon: SampleDay.salon())
+        case .visitArriving:
+            Self.visitScreen(SampleDay.coco, salon: SampleDay.salon())
+        case .visitCheckingIn:
+            Self.visitScreen(SampleDay.coco, salon: SampleDay.salon(), working: .checkingIn)
+        case .visitNotSaved:
+            Self.visitScreen(
+                SampleDay.coco,
+                salon: SampleDay.salon(),
+                trouble: VisitModel.Trouble(work: .checkingIn, failure: .offline)
+            )
+        case .visitOvertaken:
+            Self.visitScreen(
+                SampleDay.toby,
+                salon: SampleDay.salon(),
+                trouble: VisitModel.Trouble(
+                    work: .checkingIn,
+                    failure: .moved(StatusConflict(status: .inProgress, byName: "Sonia Rosario", at: SampleDay.at(8, 35)))
+                )
+            )
+        case .visitPrice:
+            Self.visitScreen(salon: SampleDay.salon(), detail: SampleDay.maxInFull, opening: .price)
+        case .visitPriceNotSaved:
+            Self.visitScreen(
+                salon: SampleDay.salon(),
+                detail: SampleDay.maxInFull,
+                trouble: VisitModel.Trouble(work: .savingPrice, failure: .noAnswer),
+                opening: .price
+            )
+        case .visitStart:
+            Self.visitScreen(SampleDay.luna, salon: SampleDay.salon())
+        case .visitUndo:
+            Self.visitScreen(SampleDay.luna, salon: SampleDay.salon(), detail: SampleDay.lunaInFull, opening: .undoCheckIn)
+        case .visitOwnerStart:
+            Self.visitScreen(
+                as: Self.ownerSalon,
+                salon: SampleDay.salon(max: SampleDay.maxAccepted),
+                detail: SampleDay.maxAccepted,
+                opening: .startAnyway
+            )
+        case .visitGrooming:
+            Self.visitScreen(SampleDay.toby, salon: SampleDay.salon())
+        case .visitReadySheet:
+            Self.visitScreen(SampleDay.toby, salon: SampleDay.salon(), detail: SampleDay.tobyInFull, opening: .ready)
         case .calendar:
             Self.tabs(salon: SampleDay.salon(), start: .calendar)
         case .more:
@@ -141,16 +195,40 @@ enum DebugScene: String, CaseIterable {
 
     /// One visit, opened the way a tap on its row opens it.
     @MainActor
-    private static func visitScreen(_ visit: DayVisit = SampleDay.max, salon: any SalonAPI) -> some View {
-        let session = Self.session(Self.person(salons: [sampleSalon]), salon: salon)
+    private static func visitScreen(
+        _ visit: DayVisit = SampleDay.max,
+        as membership: Membership = sampleSalon,
+        salon: any SalonAPI,
+        detail: VisitDetail? = nil,
+        working: VisitModel.Work? = nil,
+        trouble: VisitModel.Trouble? = nil,
+        opening sheet: VisitSheet? = nil
+    ) -> some View {
+        let session = Self.session(Self.person(salons: [membership]), salon: salon)
         return NavigationStack {
             VisitView(
-                model: VisitModel(session: session, salon: sampleSalon, visitId: visit.id, known: visit),
+                model: VisitModel(
+                    session: session,
+                    salon: membership,
+                    visitId: detail?.visit.id ?? visit.id,
+                    known: visit,
+                    detail: detail,
+                    working: working,
+                    trouble: trouble
+                ),
                 zone: SampleDay.location.timeZone,
-                staff: SampleDay.staff
+                staff: SampleDay.staff,
+                opening: sheet
             )
         }
     }
+
+    private static let ownerSalon = Membership(
+        businessId: "scene-salon",
+        businessName: "Salón Patitas",
+        memberId: "scene-sonia",
+        roles: Roles(owner: true, groomer: true)
+    )
 
     private static let groomerOnly = Membership(
         businessId: "scene-salon",

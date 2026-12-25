@@ -93,16 +93,21 @@ struct EntryField: View {
 
 /// Stands where the main button was while the server works on what it started.
 struct WorkingLine: View {
-    let title: LocalizedStringKey
+    let title: Text
 
     init(_ title: LocalizedStringKey) {
-        self.title = title
+        self.title = Text(title)
+    }
+
+    /// For words that are already in the person's language.
+    init(verbatim title: String) {
+        self.title = Text(verbatim: title)
     }
 
     var body: some View {
         HStack(spacing: Metrics.space8) {
             PawProgress(size: 22)
-            Text(title)
+            title
                 .font(.body)
         }
         .foregroundStyle(Palette.secondaryText.color)

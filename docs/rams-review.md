@@ -22,7 +22,7 @@ They come from the owner and from `CLAUDE.md`.
 
 ## 1. The design system
 
-Seven files. Every screen is built from these, so a problem here repeats on
+Eight files. Every screen is built from these, so a problem here repeats on
 every screen.
 
 - `ios/VelaniGroom/Design/Palette.swift`: colors, each with a light and a dark value
@@ -32,6 +32,7 @@ every screen.
 - `ios/VelaniGroom/Design/PawProgress.swift`: the paw shown while the app waits for the server
 - `ios/VelaniGroom/Design/Wordmark.swift`: the VELANI mark
 - `ios/VelaniGroom/Design/FactRow.swift`: a label with its value
+- `ios/VelaniGroom/Design/FormParts.swift`: a choice in a list, an amount with minus and plus, the foot of a screen with its one button, and the layout of a sheet
 
 ## 2. Sign-in and the way into a salon
 
@@ -47,13 +48,14 @@ Seven files. These are the first real screens.
 
 ## 3. Today and the tabs
 
-Six files. Today is the first screen of the salon itself.
+Seven files. Today is the first screen of the salon itself.
 
 - `ios/VelaniGroom/Shell/MainTabs.swift`: the four tabs
 - `ios/VelaniGroom/Shell/MoreView.swift`: the account, switching salon and signing out
 - `ios/VelaniGroom/Today/TodayView.swift`: the day, what needs attention, and the states with no list
 - `ios/VelaniGroom/Today/DayParts.swift`: the row for one pet, group titles and the card of rows
-- `ios/VelaniGroom/Today/VisitView.swift`: one visit, read only
+- `ios/VelaniGroom/Today/VisitView.swift`: one visit and its next step
+- `ios/VelaniGroom/Today/VisitSheets.swift`: the sheets for the price, the outcome, an undone check-in and an owner's start with something missing
 - `ios/VelaniGroom/Today/DayWords.swift`: the wording of statuses, times and money (no layout)
 
 ## 4. Debug only
@@ -70,8 +72,8 @@ Four files that never reach a customer. Review them last, or skip them.
 - `design/prototype/index.html`
 
 One HTML file with its styles inside. It holds the screens not yet built in
-SwiftUI: the visit workflow, Calendar and Clients. Today is built, so review
-the Swift files for it. Read
+SwiftUI: pickup and payment, Calendar and Clients. Today and the steps from
+arrival to ready are built, so review the Swift files for them. Read
 `design/prototype/README.md` first.
 
 ## Not interface code
@@ -79,7 +81,7 @@ the Swift files for it. Read
 Do not send these. They hold each screen's decisions and the calls to the
 server: every file in `ios/VelaniGroom/API` and `ios/VelaniGroom/Account`,
 and every `*Model.swift`, `SalonDay.swift`, `SalonAPI.swift` and
-`ScriptedSalon.swift`.
+`ScriptedSalon.swift`, `PriceDraft.swift` and `StepWords.swift`.
 
 ## Seeing the screens
 

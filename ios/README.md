@@ -77,8 +77,10 @@ a real iPhone.
 
 ## Not here yet
 
-Check-in and every later step of a visit, Calendar, Clients, settings and
-working offline. Today and a visit are read only.
+Pickup, payment, cancelling, moving and no-shows, Calendar, Clients, settings
+and working offline. A visit goes from arrival to ready on the phone; the
+decisions behind that are in `docs/decisions/0008-iphone-visit-steps.md`. No
+step has been sent to the staging server from a phone.
 
 Today has not been run against the staging server from a phone. The
 decisions behind it are in `docs/decisions/0007-iphone-today.md`.

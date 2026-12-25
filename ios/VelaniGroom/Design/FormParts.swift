@@ -1,0 +1,269 @@
+import SwiftUI
+
+/// One choice in a card of choices. The mark in front shows whether it is
+/// chosen, so the row reads the same in a list where one can be picked and in
+/// a list where several can.
+struct PickRow: View {
+    let title: String
+    /// Something about the choice, such as what it costs.
+    var value: String?
+    let isChosen: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
+                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isChosen ? Palette.accentText.color : Palette.secondaryText.color)
+                    .accessibilityHidden(true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                        name
+                        Spacer(minLength: 0)
+                        amount
+                    }
+                    VStack(alignment: .leading, spacing: Metrics.space4) {
+                        name
+                        amount
+                    }
+                }
+            }
+            .padding(.horizontal, Metrics.space16)
+            .padding(.vertical, Metrics.space12)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    private var name: some View {
+        Text(verbatim: title)
+            .font(.body)
+            .foregroundStyle(Palette.text.color)
+            .multilineTextAlignment(.leading)
+    }
+
+    @ViewBuilder private var amount: some View {
+        if let value {
+            Text(verbatim: value)
+                .font(.body)
+                .monospacedDigit()
+                .foregroundStyle(Palette.secondaryText.color)
+        }
+    }
+}
+
+/// An amount with a button on each side to lower or raise it.
+struct AmountStepper: View {
+    let title: String
+    /// What the amount may move between, such as the range that was quoted.
+    var note: String?
+    let value: String
+    let canLower: Bool
+    let canRaise: Bool
+    let lower: () -> Void
+    let raise: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: Metrics.space12) {
+                words
+                Spacer(minLength: 0)
+                controls
+            }
+            VStack(alignment: .leading, spacing: Metrics.space8) {
+                words
+                controls
+            }
+        }
+        .padding(.leading, Metrics.space16)
+        .padding(.trailing, Metrics.space8)
+        .padding(.vertical, Metrics.space8)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: [title, note].compactMap { $0 }.joined(separator: ". ")))
+        .accessibilityValue(Text(verbatim: value))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: if canRaise { raise() }
+            case .decrement: if canLower { lower() }
+            @unknown default: break
+            }
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: title)
+                .font(.body)
+                .foregroundStyle(Palette.text.color)
+            if let note {
+                Text(verbatim: note)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText.color)
+            }
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 0) {
+            turn("minus", isOn: canLower, action: lower)
+            Text(verbatim: value)
+                .font(.body)
+                .fontWeight(.semibold)
+                .monospacedDigit()
+                .foregroundStyle(Palette.text.color)
+                .frame(minWidth: 72)
+            turn("plus", isOn: canRaise, action: raise)
+        }
+    }
+
+    private func turn(_ symbol: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(isOn ? Palette.accentText.color : Palette.onFill.color)
+                .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
+                .background(Palette.fill.color.opacity(isOn ? 1 : 0.5), in: Circle().inset(by: 5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isOn)
+    }
+}
+
+/// The foot of a screen or a sheet: what went wrong with the last try, then
+/// the one main button, or the line that stands in for it while the server works.
+struct ActionBar: View {
+    /// The button's label, already in the person's language. Nil when there is no step to take.
+    var title: String?
+    var isEnabled = true
+    /// What is being saved. The button gives way to this line until the server answers.
+    var working: String?
+    var notice: Notice?
+    /// A notice about someone else's change asks the person to look. Any other is a failure.
+    var noticeIsReview = false
+    var action: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            if let notice, working == nil {
+                StatusNote(noticeIsReview ? .review : .failed, notice: notice)
+                    .padding(.horizontal, Metrics.space4)
+            }
+            if let working {
+                WorkingLine(verbatim: working)
+            } else if let title {
+                Button(action: action) {
+                    Text(verbatim: title)
+                }
+                .buttonStyle(.primary)
+                .disabled(!isEnabled)
+            }
+        }
+        .frame(maxWidth: 640)
+        .padding(.horizontal, Metrics.space16)
+        .padding(.top, Metrics.space12)
+        .padding(.bottom, Metrics.space8)
+        .frame(maxWidth: .infinity)
+        .background(Palette.screen.color)
+        .announces(working == nil ? notice : nil)
+    }
+}
+
+/// A sheet for one decision: a title, what staff choose, and the button that saves it.
+/// The sheet stays open until the server confirms, and cannot be swiped away while it saves.
+struct SheetPage<Content: View>: View {
+    let title: String
+    var text: String?
+    let action: String
+    var canAct = true
+    var working: String?
+    var notice: Notice?
+    let onAct: () -> Void
+    let content: Content
+
+    @Environment(\.dismiss) private var dismiss
+
+    init(
+        title: String,
+        text: String? = nil,
+        action: String,
+        canAct: Bool = true,
+        working: String? = nil,
+        notice: Notice? = nil,
+        onAct: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.text = text
+        self.action = action
+        self.canAct = canAct
+        self.working = working
+        self.notice = notice
+        self.onAct = onAct
+        self.content = content()
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.space24) {
+                    VStack(alignment: .leading, spacing: Metrics.space4) {
+                        Text(verbatim: title)
+                            .font(.title2)
+                            .fontWeight(.bold)
+                            .foregroundStyle(Palette.text.color)
+                            .accessibilityAddTraits(.isHeader)
+                        if let text {
+                            Text(verbatim: text)
+                                .font(.body)
+                                .foregroundStyle(Palette.secondaryText.color)
+                        }
+                    }
+                    .padding(.horizontal, Metrics.space4)
+                    content
+                }
+                .frame(maxWidth: 640, alignment: .leading)
+                .padding(.horizontal, Metrics.space16)
+                .padding(.bottom, Metrics.space16)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Palette.screen.color)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                ActionBar(title: action, isEnabled: canAct, working: working, notice: notice, action: onAct)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .tint(Palette.accentText.color)
+                        .disabled(working != nil)
+                }
+            }
+        }
+        .interactiveDismissDisabled(working != nil)
+    }
+}
+
+/// A small heading over a card inside a sheet.
+struct FieldTitle: View {
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline)
+            .fontWeight(.medium)
+            .foregroundStyle(Palette.secondaryText.color)
+            .padding(.horizontal, Metrics.space4)
+            .accessibilityAddTraits(.isHeader)
+    }
+}

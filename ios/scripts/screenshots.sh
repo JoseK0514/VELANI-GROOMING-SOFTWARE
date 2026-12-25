@@ -13,7 +13,8 @@ BUNDLE="com.velanigroom.app"
 
 SCENES="signInEmail signInCode signInWrongCode signInChecking signInOffline invitation noSalon createSalon salonPicker starting unreachable"
 SCENES="$SCENES today todayGroomer todayStale todayLate todayEmpty todayReading todayUnread attentionList visit visitUnread visitReady calendar more"
-LARGE_SCENES="signInCode signInWrongCode invitation createSalon today todayStale todayLate visit"
+SCENES="$SCENES visitArriving visitCheckingIn visitNotSaved visitOvertaken visitPrice visitPriceNotSaved visitStart visitUndo visitOwnerStart visitGrooming visitReadySheet"
+LARGE_SCENES="signInCode signInWrongCode invitation createSalon today todayStale todayLate visit visitNotSaved visitPrice visitReadySheet"
 
 mkdir -p "$OUT"
 xcrun simctl bootstatus "$SIMULATOR" -b
