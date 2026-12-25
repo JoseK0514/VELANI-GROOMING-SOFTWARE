@@ -9,6 +9,7 @@ import SwiftUI
 struct VisitView: View {
     @State private var model: VisitModel
     @State private var sheet: VisitSheet?
+    @Environment(\.dynamicTypeSize) private var typeSize
     let zone: TimeZone
     let staff: [StaffMember]
 
@@ -79,7 +80,8 @@ struct VisitView: View {
                 case .startAnyway: StartAnywaySheet(model: model, zone: zone)
                 }
             }
-            .presentationDetents(sheet == .price ? [.large] : [.medium, .large])
+            // Half height holds a short choice. At the largest text sizes it does not, so the sheet opens full.
+            .presentationDetents(sheet == .price || typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
             .presentationDragIndicator(.visible)
         }
         .sensoryFeedback(.success, trigger: model.saves)

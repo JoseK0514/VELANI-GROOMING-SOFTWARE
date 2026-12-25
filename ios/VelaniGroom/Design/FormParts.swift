@@ -125,6 +125,8 @@ struct AmountStepper: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
+                // The sign stays inside its circle at the largest text sizes.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(isOn ? Palette.accentText.color : Palette.onFill.color)
                 .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
                 .background(Palette.fill.color.opacity(isOn ? 1 : 0.5), in: Circle().inset(by: 5))
@@ -148,6 +150,8 @@ struct ActionBar: View {
     var noticeIsReview = false
     var action: () -> Void = {}
 
+    @Environment(\.displayScale) private var displayScale
+
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             if let notice, working == nil {
@@ -170,6 +174,10 @@ struct ActionBar: View {
         .padding(.bottom, Metrics.space8)
         .frame(maxWidth: .infinity)
         .background(Palette.screen.color)
+        // A line shows where the page passes under the bar.
+        .overlay(alignment: .top) {
+            Palette.separator.color.frame(height: 1 / displayScale)
+        }
         .announces(working == nil ? notice : nil)
     }
 }
