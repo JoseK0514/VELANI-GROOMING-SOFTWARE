@@ -10,8 +10,8 @@ setupHoursNone
 setupOpening
 setupHours large
 setupArrival
-setupHoursOutside
-setupArrivalOutside
+setupHoursOutside large
+setupArrivalOutside large
 setupHoursOvertaken
 setupServicesNone
 setupServices
@@ -32,7 +32,7 @@ setupMember
 setupMemberVisits
 setupInvite
 setupInvited
-setupInvitationNotSent
+setupInvitationNotSent large
 setupInvitationSent
 setupRoles
 setupAgreements

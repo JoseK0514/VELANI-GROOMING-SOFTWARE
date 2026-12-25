@@ -33,6 +33,7 @@ enum PetSheet: Identifiable {
 
 /// One pet: what to know before touching it, how the last grooms went, and its papers.
 struct PetPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: PetModel
     @State private var opening: PetSheet?
     @State private var sheet: PetSheet?
@@ -218,7 +219,7 @@ struct PetPage: View {
                 if photos.isEmpty {
                     ClientsLine("No photos yet.")
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Metrics.space12, alignment: .top)], spacing: Metrics.space12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 300 : 150), spacing: Metrics.space12, alignment: .top)], spacing: Metrics.space12) {
                         ForEach(photos) { photo in
                             let day = ClientWords.date(photo.at, in: zone)
                             VStack(alignment: .leading, spacing: Metrics.space4) {
