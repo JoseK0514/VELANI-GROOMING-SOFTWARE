@@ -1,0 +1,10 @@
+# One scene a line. "large" also takes it at the largest text size.
+visitPriceServices small
+visitPriceNeedsOwner
+visitPriceDiscount large small keyboard
+visitPriceTooMuch
+visitPriceKeepsDiscount
+visitLowerPrice
+visitLowerPriceFilled small
+visitGiveBack
+visitReturn large

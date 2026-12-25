@@ -69,6 +69,11 @@ final class ClientListModel {
 
     var hasMore: Bool { next != nil }
 
+    /// Reads the list again after a change. Where only one client's page is open there is no list to read.
+    func reload() async {
+        if rows != nil { await load() }
+    }
+
     /// Reads the page after the last one on screen.
     func loadMore() async {
         guard let next, !isLoading, !isLoadingMore else { return }
@@ -132,11 +137,6 @@ final class SalonFacts {
         self.salon = salon
         self.zone = zone
         self.staff = staff
-    }
-
-    /// Reads the list again after a change. Where only one client's page is open there is no list to read.
-    func reload() async {
-        if rows != nil { await load() }
     }
 
     /// Clients came back on screen. Someone may have joined the salon since, so the next read asks again.

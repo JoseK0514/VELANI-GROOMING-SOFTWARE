@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Pictures of a price with its services and discounts, and of a ready pet
-/// that goes back. List each name in `ios/scripts/scenes/base.txt` too, so a
+/// that goes back. List each name in `ios/scripts/scenes/visits.txt` too, so a
 /// build photographs it.
 @MainActor
 enum VisitScenes {
