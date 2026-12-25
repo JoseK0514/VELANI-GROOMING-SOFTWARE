@@ -252,17 +252,6 @@
 .booked-row strong {
   overflow-wrap: anywhere;
 }
-/* A long service keeps a readable width, and its price moves under it. */
-.booking .pick {
-  flex-wrap: wrap;
-}
-.booking .pick-text {
-  flex-basis: 9rem;
-  overflow-wrap: anywhere;
-}
-.booking .pick-value {
-  margin-left: auto;
-}
 /* The list of clients keeps its height while the person types, so the field above it stays still. */
 .found {
   min-height: 60dvh;

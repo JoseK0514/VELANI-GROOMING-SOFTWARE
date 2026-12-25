@@ -767,11 +767,17 @@ a.row:active {
 .pick[aria-checked="true"] svg {
   color: var(--text);
 }
+/* The name stays whole beside its mark. A price with no room beside the name goes under it. */
+.pick:has(.pick-value) {
+  flex-wrap: wrap;
+}
 .pick-text {
-  flex: 1;
+  flex: 1 1 min(9rem, calc(100% - 1.375rem - var(--space-12)));
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .pick-value {
+  margin-left: auto;
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
 }
