@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { newId } from "@/core/http";
 import { nameIn } from "@/core/salon";
 import { agreementKinds, type SetupLocation, type TeamMember } from "@/core/setup";
@@ -11,7 +11,7 @@ import { currentLanguage, t } from "@/core/words";
 import { MinusIcon } from "./icons";
 import { Card, CheckRow, Field, PickGroup } from "./parts";
 import * as info from "./setupInfo";
-import { LineField, LocationPicker, LongField, Missing, NamesCard, type SecondSave, SetupSheet, SwitchRow, TimeSpan, WeekEditor } from "./setupParts";
+import { LineField, LocationPicker, LongField, Missing, NamesCard, type SecondSave, SetupSheet, showMissing, SwitchRow, TimeSpan, WeekEditor } from "./setupParts";
 
 /** The form that is open over a setup page. */
 export type SetupSheetName =
@@ -222,6 +222,9 @@ function ServiceSheet({ model, onClose, id, idea, showing }: SheetProps & { id?:
   const [service] = useState(() => book.services.find((one) => one.id === id));
   const [draft, setDraft] = useState(() => (service ? drafts.serviceDraft(service, book) : drafts.newServiceDraft(book, idea, newId)));
   const [tried, setTried] = useState(showing === "missing");
+  useEffect(() => {
+    if (showing === "missing") showMissing();
+  }, [showing]);
   const gap = drafts.serviceGap(draft);
   const groomers = drafts.groomersOf(book);
   const name = nameIn({ en: draft.nameEn.trim(), es: draft.nameEs.trim() }, currentLanguage());

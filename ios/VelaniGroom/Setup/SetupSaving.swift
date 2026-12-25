@@ -65,6 +65,9 @@ extension View {
         ScrollViewReader { proxy in
             self.backgroundPreferenceValue(MissingMarks.self) { marks in
                 Color.clear
+                    .onAppear {
+                        if let mark = marks.first { proxy.scrollTo(mark.id, anchor: .center) }
+                    }
                     .onChange(of: marks) { before, marks in
                         if before.isEmpty { show(marks.first, proxy) }
                     }

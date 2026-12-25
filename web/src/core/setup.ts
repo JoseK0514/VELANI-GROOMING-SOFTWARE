@@ -367,6 +367,11 @@ export function yearAfter(day: string): string {
   return next.endsWith("-02-29") ? `${next.slice(0, 5)}02-28` : next;
 }
 
+const noAnswer = () => Promise.reject(new APIError({ kind: "noAnswer" }));
+
+/** Stands in where none of it is needed. Every call fails. */
+export const noSetup: SetupAPI = { book: noAnswer, apply: noAnswer, remove: noAnswer };
+
 export const liveSetup: SetupAPI = {
   async book(businessId, today) {
     const base = `/businesses/${businessId}`;

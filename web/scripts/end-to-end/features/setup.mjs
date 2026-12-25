@@ -1,0 +1,137 @@
+// A person who works alone opens a new salon and finishes the steps on Today
+// through the screens. Then a real appointment is booked, in a window and at
+// an exact time, to show that the salon can take one.
+//
+//   node features/setup.mjs <web address> [folder for pictures]
+import { randomUUID } from "node:crypto";
+import { openSalon } from "../salon.mjs";
+
+const [web, folder] = process.argv.slice(2);
+const { page, api, must, log, base, location, member, finish } = await openSalon({ web, mail: process.env.CAPTURE_FILE, viewport: { width: 390, height: 844 } });
+
+const picture = async (name) => folder && page.screenshot({ path: `${folder}/setup-${name}.png` });
+const saved = (text) => page.getByRole("status").filter({ hasText: text }).waitFor();
+const dialog = page.getByRole("dialog");
+const today = async () => {
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+};
+const expect = (what, is) => {
+  if (!is) throw new Error(what);
+};
+
+// ── The three steps ─────────────────────────────────────────────────────────
+await page.getByText("Before your first booking").waitFor();
+await picture("steps");
+
+await page.getByRole("button", { name: "Set your hours" }).click();
+await page.getByRole("button", { name: "Set your hours" }).click();
+await dialog.getByRole("radio", { name: "Both" }).click();
+await picture("hours");
+await dialog.getByRole("button", { name: "Save hours" }).click();
+await saved("These are the salon's hours now.");
+await dialog.waitFor({ state: "detached" });
+const place = (await must("GET locations", api("GET", `${base}/locations`))).items[0];
+expect("the hours were not saved", place.hours.length === 5);
+expect("the windows were not saved", place.dropOffWindows.length > 0);
+log("ok   one save sets the hours and the windows the owner confirmed");
+
+await today();
+await page.getByRole("button", { name: /^Add services and prices/ }).click();
+await page.getByRole("button", { name: /^Full groom/ }).click();
+await dialog.getByRole("button", { name: "Add service" }).click();
+await dialog.getByText("Set the price of at least one size.").waitFor();
+await dialog.getByLabel("Small, up to 20 lb, from").fill("45");
+await dialog.getByLabel("Small, up to 20 lb, up to").fill("60");
+await dialog.getByRole("button", { name: "Add service" }).click();
+await saved("Full groom is on your list of services.");
+await dialog.waitFor({ state: "detached" });
+await picture("services");
+log("ok   a service needs a price, and is added with one");
+
+await today();
+await page.getByRole("button", { name: /^Say who grooms/ }).click();
+await page.getByRole("button", { name: "I groom" }).click();
+await picture("groomer");
+await dialog.getByRole("button", { name: "Save" }).click();
+await saved("The salon can take bookings now.");
+await picture("ready");
+await dialog.waitFor({ state: "detached" });
+await today();
+expect("the steps are still on Today", !(await page.getByText("Before your first booking").isVisible()));
+await picture("today");
+log("ok   one question about the owner finishes the steps, and they leave Today");
+
+// ── A real booking ──────────────────────────────────────────────────────────
+// The next Monday that is not today, so the whole day is still ahead.
+const day = new Date();
+day.setUTCDate(day.getUTCDate() + ((8 - day.getUTCDay()) % 7 || 7));
+const serviceDate = day.toISOString().slice(0, 10);
+const serviceId = (await must("GET services", api("GET", `${base}/services`))).items[0].id;
+const pets = [randomUUID(), randomUUID()];
+const toby = randomUUID();
+await must("POST customer", api("POST", `${base}/customers`, {
+  id: randomUUID(),
+  name: "Ana Rivera",
+  contacts: [{ id: randomUUID(), name: "Ana Rivera", phone: "+17875550123", language: "es", mayPickUp: true }],
+  pets: pets.map((id, index) => ({ id, name: ["Coco", "Nala"][index], species: "dog", size: "small" })),
+}));
+const open = async (petId) =>
+  (await must("GET availability", api("GET", `${base}/availability?locationId=${location.id}&serviceDate=${serviceDate}&petId=${petId}&serviceIds=${serviceId}`))).groomers.find((one) => one.groomer.id === member.id);
+const book = (petId, dropOff) =>
+  must("POST appointment", api("POST", `${base}/appointments`, { id: randomUUID(), locationId: location.id, petId, serviceIds: [serviceId], groomerId: member.id, serviceDate, dropOff }));
+
+const choices = await open(pets[0]);
+await book(pets[0], { windowId: choices.windows[0].windowId });
+log("ok   a pet is booked with the owner in a drop-off window");
+const times = (await open(pets[1])).exactTimes;
+await book(pets[1], { exactTime: times[times.length - 1].exactTime });
+log("ok   another pet is booked at an exact time");
+
+// ── Changing it later ───────────────────────────────────────────────────────
+const more = async (row) => {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: row }).click();
+};
+await more(/^Rules/);
+await page.getByRole("switch", { name: "Limit after missed visits" }).click();
+await page.getByRole("button", { name: "Save rules" }).click();
+await saved("These rules apply from now on.");
+expect("the limit was not saved", (await must("GET business", api("GET", base))).noShowLimit !== null);
+await page.getByRole("button", { name: "Save rules" }).waitFor();
+await page.getByRole("switch", { name: "Limit after missed visits" }).click();
+await page.getByRole("button", { name: "Save rules" }).click();
+await saved("These rules apply from now on.");
+expect("the limit was not taken off", (await must("GET business", api("GET", base))).noShowLimit === null);
+log("ok   a limit is set, and taken off again");
+
+await more(/^Team/);
+await page.getByRole("button", { name: "Invite someone" }).click();
+await dialog.getByLabel("Name").fill("Kiara Vega");
+await dialog.getByLabel("Email").fill("kiara@patitas.example");
+await dialog.getByRole("button", { name: "Invite", exact: true }).click();
+await saved("Ask Kiara Vega to sign in and accept.");
+await dialog.waitFor({ state: "detached" });
+const kiara = (await must("GET members", api("GET", `${base}/members`))).items.find((one) => one.name === "Kiara Vega");
+expect("the invited groomer has no shifts", kiara.shifts.length === 5);
+expect("the invited groomer does no service", kiara.serviceIds.includes(serviceId));
+await must("POST customer", api("POST", `${base}/customers`, {
+  id: randomUUID(),
+  name: "Luis Ortiz",
+  contacts: [{ id: randomUUID(), name: "Luis Ortiz", phone: "+17875550124", language: "es", mayPickUp: true }],
+  pets: [{ id: toby, name: "Toby", species: "dog", size: "small" }],
+}));
+await must("POST appointment", api("POST", `${base}/appointments`, {
+  id: randomUUID(), locationId: location.id, petId: toby, serviceIds: [serviceId], groomerId: kiara.id, serviceDate, dropOff: { windowId: choices.windows[0].windowId },
+}));
+log("ok   a groomer who was invited can be booked before they sign in");
+
+await page.getByRole("button", { name: /^Kiara Vega/ }).click();
+await page.getByRole("button", { name: "Remove from the team" }).click();
+await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+await page.getByRole("status").filter({ hasText: "Not removed." }).waitFor();
+await picture("coming-visits");
+expect("a groomer with coming visits was removed", (await must("GET member", api("GET", `${base}/members/${kiara.id}`))).status === "invited");
+log("ok   a groomer with coming visits stays, and the page says so");
+
+await finish();

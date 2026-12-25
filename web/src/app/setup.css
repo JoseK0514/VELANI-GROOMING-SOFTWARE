@@ -275,14 +275,22 @@
 
 /* Prices */
 
+/* Beside the size when there is room for both, and as wide as the card under it when not. */
 .price-size {
-  flex: 1 1 9rem;
+  flex: 1 1 13rem;
 }
 .price-fields {
   display: flex;
+  flex: 1 1 15rem;
   align-items: center;
   gap: var(--space-8);
-  margin-left: auto;
+}
+.price-fields .money {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.price-fields .money input {
+  width: 100%;
 }
 .money {
   display: inline-flex;
