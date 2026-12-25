@@ -236,10 +236,12 @@ export const setupScenes: Record<string, () => ReactNode> = {
   setupMember: () => page(`team/${sample.kiara.id}`),
   setupMemberVisits: () =>
     page(`team/${sample.kiara.id}`, { start: { about: sample.kiara.name, trouble: { work: "removal", failure: undefined, isPartly: false, visits: { count: 3, nextDay: "2026-12-28" } } } }),
+  setupMemberLeaving: () => page(`team/${sample.kiara.id}`, { start: { about: sample.kiara.name, working: "removal" } }),
   setupInvite: () => page("team", { sheet: { kind: "invite" } }),
   setupInvited: () => page(`team/${luis}`),
   setupInvitationNotSent: () =>
     page(`team/${luis}`, { book: notEmailed, start: { about: "Luis Ortiz", trouble: { work: "invitation", failure: { kind: "unexpected", status: 503 }, isPartly: false } } }),
+  setupInvitationSending: () => page(`team/${luis}`, { start: { about: "Luis Ortiz", working: "invitation" } }),
   setupInvitationSent: () => page(`team/${luis}`, { start: { about: "Luis Ortiz", saved: { work: "invitation", about: "Luis Ortiz", opensBookings: false, count: 1 } } }),
   setupRoles: () => page(`team/${sample.sonia.id}`, { sheet: { kind: "roles", memberId: sample.sonia.id } }),
   setupAgreements: () => page("agreements"),

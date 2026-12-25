@@ -10,8 +10,9 @@ import * as setupWords from "@/core/setupWords";
 import { currentLanguage, t } from "@/core/words";
 import { MinusIcon } from "./icons";
 import { Card, CheckRow, Field, PickGroup } from "./parts";
+import { Noted, Rooms, showMissing } from "./rooms";
 import * as info from "./setupInfo";
-import { LineField, LocationPicker, LongField, Missing, NamesCard, type SecondSave, SetupSheet, showMissing, SwitchRow, TimeSpan, WeekEditor } from "./setupParts";
+import { LineField, LocationPicker, LongField, NamesCard, type SecondSave, SetupSheet, SwitchRow, TimeSpan, WeekEditor } from "./setupParts";
 
 /** The form that is open over a setup page. */
 export type SetupSheetName =
@@ -85,8 +86,9 @@ function OpeningSheet({ model, location, onClose }: SheetProps) {
       work="hours"
       onClose={onClose}
     >
-      <WeekEditor week={hours.week} off={t("Closed")} tried={tried} onChange={(week) => setDraft(drafts.openingWithWeek(draft, week, newId))} />
-      {tried && !hours.week.some((day) => day.isOn) ? <Missing>{t("Choose at least one day.")}</Missing> : null}
+      <Noted note={tried && !hours.week.some((day) => day.isOn) ? t("Choose at least one day.") : undefined}>
+        <WeekEditor week={hours.week} off={t("Closed")} tried={tried} onChange={(week) => setDraft(drafts.openingWithWeek(draft, week, newId))} />
+      </Noted>
       <ArrivalFields draft={arrival} hours={drafts.hoursOf(hours.week)} tried={tried} onChange={(next) => setDraft({ ...draft, arrival: next })} />
     </SetupSheet>
   );
@@ -98,6 +100,7 @@ function HoursSheet({ model, location, onClose }: SheetProps) {
   const [tried, setTried] = useState(false);
   const hours = drafts.hoursOf(draft.week);
   const lost = book.salon.offersWindows && drafts.weekIsReady(draft.week) ? location.windows.filter((window) => !drafts.isOffered(window, hours)) : [];
+  const isShut = !draft.week.some((day) => day.isOn);
   return (
     <SetupSheet
       model={model}
@@ -110,11 +113,20 @@ function HoursSheet({ model, location, onClose }: SheetProps) {
       work="hours"
       onClose={onClose}
     >
-      <WeekEditor week={draft.week} off={t("Closed")} tried={tried} onChange={(week) => setDraft({ ...draft, week })} />
-      {tried && !draft.week.some((day) => day.isOn) ? <Missing>{t("Choose at least one day.")}</Missing> : null}
-      {lost.length > 0 ? (
-        <p className="group-note warning">{t("Not offered with these hours: %@.", setupWords.namesText(lost.map((window) => setupWords.timesText(window.opensAt, window.closesAt))))}</p>
-      ) : null}
+      <Noted
+        tone={isShut ? "bad" : "warning"}
+        note={
+          isShut
+            ? tried
+              ? t("Choose at least one day.")
+              : undefined
+            : lost.length > 0
+              ? t("Not offered with these hours: %@.", setupWords.namesText(lost.map((window) => setupWords.timesText(window.opensAt, window.closesAt))))
+              : undefined
+        }
+      >
+        <WeekEditor week={draft.week} off={t("Closed")} tried={tried} onChange={(week) => setDraft({ ...draft, week })} />
+      </Noted>
       {draft.followers.length > 0 ? (
         <Card>
           <SwitchRow
@@ -164,63 +176,68 @@ function ArrivalFields({ draft, hours, tried, onChange }: { draft: drafts.Arriva
           { id: "both", title: t("Both") },
         ]}
       />
-      {draft.way !== "exact" ? (
-        <div className="group enters">
-          <h3 className="field-label group-note">{draft.isSuggestion ? t("Suggested windows") : t("Windows")}</h3>
-          <ul className="card">
-            {draft.windows.map((window, index) => (
-              <li className="window-row" key={window.id}>
-                <TimeSpan
-                  name={t("Window %lld", index + 1)}
-                  from={window.opensAt}
-                  to={window.closesAt}
-                  onChange={(set) =>
-                    onChange(
-                      drafts.setWindows(
-                        draft,
-                        draft.windows.map((one) => (one.id === window.id ? { ...one, opensAt: set.from ?? one.opensAt, closesAt: set.to ?? one.closesAt } : one)),
-                      ),
-                    )
-                  }
-                />
-                <button
-                  type="button"
-                  className="round"
-                  aria-label={t("Remove window %lld", index + 1)}
-                  onClick={() =>
-                    onChange(
-                      drafts.setWindows(
-                        draft,
-                        draft.windows.filter((one) => one.id !== window.id),
-                      ),
-                    )
-                  }
-                >
-                  <MinusIcon />
-                </button>
-                <WindowNote window={window} hours={hours} tried={tried} />
-              </li>
-            ))}
-            <li>
-              <button type="button" className="pick add" onClick={() => onChange(drafts.addWindow(draft, newId))}>
-                {t("Add a window")}
-              </button>
-            </li>
-          </ul>
-          {tried && draft.windows.length === 0 ? <Missing>{t("Add at least one window.")}</Missing> : null}
-        </div>
-      ) : null}
+      <Rooms>
+        {draft.way !== "exact" ? (
+          <div className="group" key="windows">
+            <h3 className="field-label group-note">{draft.isSuggestion ? t("Suggested windows") : t("Windows")}</h3>
+            <Noted note={tried && draft.windows.length === 0 ? t("Add at least one window.") : undefined}>
+              <ul className="card">
+                <Rooms as="li">
+                  {draft.windows.map((window, index) => (
+                    <Noted key={window.id} {...windowNote(window, hours, tried)}>
+                      <div className="window-row">
+                        <TimeSpan
+                          name={t("Window %lld", index + 1)}
+                          from={window.opensAt}
+                          to={window.closesAt}
+                          onChange={(set) =>
+                            onChange(
+                              drafts.setWindows(
+                                draft,
+                                draft.windows.map((one) => (one.id === window.id ? { ...one, opensAt: set.from ?? one.opensAt, closesAt: set.to ?? one.closesAt } : one)),
+                              ),
+                            )
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="round"
+                          aria-label={t("Remove window %lld", index + 1)}
+                          onClick={() =>
+                            onChange(
+                              drafts.setWindows(
+                                draft,
+                                draft.windows.filter((one) => one.id !== window.id),
+                              ),
+                            )
+                          }
+                        >
+                          <MinusIcon />
+                        </button>
+                      </div>
+                    </Noted>
+                  ))}
+                </Rooms>
+                <li>
+                  <button type="button" className="pick add" onClick={() => onChange(drafts.addWindow(draft, newId))}>
+                    {t("Add a window")}
+                  </button>
+                </li>
+              </ul>
+            </Noted>
+          </div>
+        ) : null}
+      </Rooms>
     </>
   );
 }
 
 /** What is wrong with a window, or the days it is offered when that is not all of them. */
-function WindowNote({ window, hours, tried }: { window: DropOffWindow; hours: SetupLocation["hours"]; tried: boolean }) {
-  if (window.closesAt <= window.opensAt) return tried ? <Missing>{t("The end must come after the start.")}</Missing> : null;
+function windowNote(window: DropOffWindow, hours: SetupLocation["hours"], tried: boolean): { note: string | undefined; tone: "bad" | "quiet" } {
+  if (window.closesAt <= window.opensAt) return { note: tried ? t("The end must come after the start.") : undefined, tone: "bad" };
   // A week that is still being written has no hours to compare with.
   const note = hours.length > 0 ? setupWords.windowNote(window, hours) : undefined;
-  if (!note) return null;
-  return drafts.isOffered(window, hours) ? <p className="field-note">{note}</p> : <Missing>{note}</Missing>;
+  return { note, tone: drafts.isOffered(window, hours) ? "quiet" : "bad" };
 }
 
 // ── Services and extra charges ──────────────────────────────────────────────
@@ -264,32 +281,37 @@ function ServiceSheet({ model, onClose, id, idea, showing }: SheetProps & { id?:
       <NamesCard en={draft.nameEn} es={draft.nameEs} tried={tried} onChange={(set) => setDraft({ ...draft, ...set })} />
       <div className="group">
         <h3 className="field-label group-note">{t("Price for each size")}</h3>
-        <ul className="card">
-          {draft.prices.map((line) => {
-            const fault = drafts.priceFault(line);
-            const size = setupWords.sizeName(line.size);
-            return (
-              <li className="price-line" key={line.size}>
-                <span className="price-size">{size}</span>
-                <span className="price-fields">
-                  <Money label={t("%@, from", size)} value={line.from} onChange={(from) => setPrice(line.size, { from })} placeholder={t("From")} />
-                  <span className="quiet" aria-hidden="true">–</span>
-                  <Money label={t("%@, up to", size)} value={line.to} onChange={(to) => setPrice(line.size, { to })} placeholder={t("Up to")} />
-                </span>
-                {tried && fault ? <Missing>{fault === "endsLower" ? t("The second price must be the higher one.") : t("Write an amount, such as 45 or 45.50.")}</Missing> : null}
-              </li>
-            );
-          })}
-        </ul>
-        {tried && draft.prices.every((line) => line.from.trim() === "" && line.to.trim() === "") ? <Missing>{setupWords.serviceGapText("price")}</Missing> : null}
+        <Noted note={tried && draft.prices.every((line) => line.from.trim() === "" && line.to.trim() === "") ? setupWords.serviceGapText("price") : undefined}>
+          <ul className="card">
+            {draft.prices.map((line) => {
+              const fault = drafts.priceFault(line);
+              const size = setupWords.sizeName(line.size);
+              return (
+                <li key={line.size}>
+                  <Noted note={!tried || !fault ? undefined : fault === "endsLower" ? t("The second price must be the higher one.") : t("Write an amount, such as 45 or 45.50.")}>
+                    <div className="price-line">
+                      <span className="price-size">{size}</span>
+                      <span className="price-fields">
+                        <Money label={t("%@, from", size)} value={line.from} onChange={(from) => setPrice(line.size, { from })} placeholder={t("From")} />
+                        <span className="quiet" aria-hidden="true">–</span>
+                        <Money label={t("%@, up to", size)} value={line.to} onChange={(to) => setPrice(line.size, { to })} placeholder={t("Up to")} />
+                      </span>
+                    </div>
+                  </Noted>
+                </li>
+              );
+            })}
+          </ul>
+        </Noted>
       </div>
       <div className="group">
         <h3 className="field-label group-note">{draft.minutesAreAStart ? t("Suggested time") : t("Time")}</h3>
-        <Card>
-          <LineField label={t("Bath")} unit={t("min")} value={draft.bath} onChange={(bath) => setDraft({ ...draft, bath, minutesAreAStart: false })} />
-          <LineField label={t("Grooming")} unit={t("min")} value={draft.finish} onChange={(finish) => setDraft({ ...draft, finish, minutesAreAStart: false })} />
-        </Card>
-        {tried && drafts.minutesAreMissing(draft) ? <Missing>{setupWords.serviceGapText("minutes")}</Missing> : null}
+        <Noted note={tried && drafts.minutesAreMissing(draft) ? setupWords.serviceGapText("minutes") : undefined}>
+          <Card>
+            <LineField label={t("Bath")} unit={t("min")} value={draft.bath} onChange={(bath) => setDraft({ ...draft, bath, minutesAreAStart: false })} />
+            <LineField label={t("Grooming")} unit={t("min")} value={draft.finish} onChange={(finish) => setDraft({ ...draft, finish, minutesAreAStart: false })} />
+          </Card>
+        </Noted>
       </div>
       <PickGroup
         label={t("Kind")}
@@ -361,11 +383,12 @@ function ChargeSheet({ model, onClose, id, idea }: SheetProps & { id?: string; i
       onClose={onClose}
     >
       <NamesCard en={draft.nameEn} es={draft.nameEs} tried={tried} onChange={(set) => setDraft({ ...draft, ...set })} />
-      <div className="field">
-        <span className="field-label">{t("Amount")}</span>
-        <Money label={t("Amount")} value={draft.amount} onChange={(amount) => setDraft({ ...draft, amount })} />
-        {tried && !((drafts.centsFrom(draft.amount) ?? 0) > 0) ? <Missing>{t("Write an amount, such as 45 or 45.50.")}</Missing> : null}
-      </div>
+      <Noted note={tried && !((drafts.centsFrom(draft.amount) ?? 0) > 0) ? t("Write an amount, such as 45 or 45.50.") : undefined}>
+        <div className="field">
+          <span className="field-label">{t("Amount")}</span>
+          <Money label={t("Amount")} value={draft.amount} onChange={(amount) => setDraft({ ...draft, amount })} />
+        </div>
+      </Noted>
     </SetupSheet>
   );
 }
@@ -412,8 +435,9 @@ function AgreementSheet({ model, onClose, id }: SheetProps & { id?: string }) {
           )}
           <NamesCard en={draft.nameEn} es={draft.nameEs} tried={tried} onChange={(set) => setDraft({ ...draft, ...set })} />
           <LongField label={t("Text in English")} lang="en" placeholder={t("Write your own text")} value={draft.textEn} onChange={(textEn) => setDraft({ ...draft, textEn })} />
-          <LongField label={t("Text in Spanish")} lang="es" placeholder={t("Write your own text")} value={draft.textEs} onChange={(textEs) => setDraft({ ...draft, textEs })} />
-          {tried && (draft.textEn.trim() === "" || draft.textEs.trim() === "") ? <Missing>{t("Write the text in both languages.")}</Missing> : null}
+          <Noted note={tried && (draft.textEn.trim() === "" || draft.textEs.trim() === "") ? t("Write the text in both languages.") : undefined}>
+            <LongField label={t("Text in Spanish")} lang="es" placeholder={t("Write your own text")} value={draft.textEs} onChange={(textEs) => setDraft({ ...draft, textEs })} />
+          </Noted>
           <Card>
             <SwitchRow
               title={t("Required before grooming starts")}
@@ -480,8 +504,9 @@ function GroomerSheet({ model, member, location, onLocation, onClose }: MemberSh
           setDraft({ ...drafts.groomerDraft(member, book, next, newId), serviceIds: draft.serviceIds });
         }}
       />
-      <WeekEditor week={draft.week} off={t("Day off")} tried={tried} onChange={(week) => setDraft({ ...draft, week })} />
-      {tried && !draft.week.some((day) => day.isOn) ? <Missing>{t("Choose at least one day.")}</Missing> : null}
+      <Noted note={tried && !draft.week.some((day) => day.isOn) ? t("Choose at least one day.") : undefined}>
+        <WeekEditor week={draft.week} off={t("Day off")} tried={tried} onChange={(week) => setDraft({ ...draft, week })} />
+      </Noted>
       <ServiceTicks model={model} chosen={draft.serviceIds} onChange={(serviceIds) => setDraft({ ...draft, serviceIds })} />
     </SetupSheet>
   );
@@ -538,18 +563,21 @@ function PerformsSheet({ model, member, location, onClose }: MemberSheetProps) {
   );
 }
 
-function RoleSwitches({ roles, tried, onChange, keepsOwner = false }: { roles: TeamMember["roles"]; tried: boolean; onChange: (roles: TeamMember["roles"]) => void; keepsOwner?: boolean }) {
+function RoleSwitches({ roles, tried, onChange, keepsOwner = false, warning }: { roles: TeamMember["roles"]; tried: boolean; onChange: (roles: TeamMember["roles"]) => void; keepsOwner?: boolean; /** What these roles would change for the person who sets them. */ warning?: string }) {
   const [triedOwner, setTriedOwner] = useState(false);
   return (
     <div className="group">
       <h3 className="field-label group-note">{t("Roles")}</h3>
-      <Card>
-        <SwitchRow title={t("Groomer")} isOn={roles.groomer} onToggle={() => onChange({ ...roles, groomer: !roles.groomer })} />
-        <SwitchRow title={t("Front desk")} isOn={roles.frontDesk} onToggle={() => onChange({ ...roles, frontDesk: !roles.frontDesk })} />
-        <SwitchRow title={t("Owner")} isOn={roles.owner} onToggle={() => (keepsOwner ? setTriedOwner(true) : onChange({ ...roles, owner: !roles.owner }))} />
-      </Card>
-      {triedOwner ? <Missing>{t("The only owner. Make someone else an owner first.")}</Missing> : null}
-      {tried && !drafts.hasARole(roles) ? <Missing>{t("Choose at least one role.")}</Missing> : null}
+      <Noted
+        tone={warning && !triedOwner ? "warning" : "bad"}
+        note={triedOwner ? t("The only owner. Make someone else an owner first.") : tried && !drafts.hasARole(roles) ? t("Choose at least one role.") : warning}
+      >
+        <Card>
+          <SwitchRow title={t("Groomer")} isOn={roles.groomer} onToggle={() => onChange({ ...roles, groomer: !roles.groomer })} />
+          <SwitchRow title={t("Front desk")} isOn={roles.frontDesk} onToggle={() => onChange({ ...roles, frontDesk: !roles.frontDesk })} />
+          <SwitchRow title={t("Owner")} isOn={roles.owner} onToggle={() => (keepsOwner ? setTriedOwner(true) : onChange({ ...roles, owner: !roles.owner }))} />
+        </Card>
+      </Noted>
     </div>
   );
 }
@@ -578,22 +606,26 @@ function InviteSheet({ model, location, onClose }: SheetProps) {
       about={draft.name.trim()}
       onClose={onClose}
     >
-      <Field label={t("Name")} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} placeholder={t("First and last name")} maxLength={120} />
-      {tried && draft.name.trim() === "" ? <Missing>{t("Write their name.")}</Missing> : null}
-      <Field label={t("Email")} type="email" inputMode="email" value={draft.email} onChange={(email) => setDraft({ ...draft, email })} />
-      {tried && isTaken ? <Missing>{t("%@ already uses this email.", mate.name)}</Missing> : tried && !drafts.emailIsWhole(draft.email) ? <Missing>{t("Write the whole email address.")}</Missing> : null}
+      <Noted note={tried && draft.name.trim() === "" ? t("Write their name.") : undefined}>
+        <Field label={t("Name")} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} placeholder={t("First and last name")} maxLength={120} />
+      </Noted>
+      <Noted note={!tried ? undefined : isTaken ? t("%@ already uses this email.", mate.name) : drafts.emailIsWhole(draft.email) ? undefined : t("Write the whole email address.")}>
+        <Field label={t("Email")} type="email" inputMode="email" value={draft.email} onChange={(email) => setDraft({ ...draft, email })} />
+      </Noted>
       <RoleSwitches roles={draft.roles} tried={tried} onChange={(roles) => setDraft({ ...draft, roles })} />
-      {draft.roles.groomer ? (
-        <div className="group enters">
-          <h3 className="field-label group-note">{t("To book them right away")}</h3>
-          <Card>
-            {location.hours.length > 0 ? (
-              <CheckRow title={t("Works the salon's hours")} checked={draft.worksSalonHours} onToggle={() => setDraft({ ...draft, worksSalonHours: !draft.worksSalonHours })} />
-            ) : null}
-            <CheckRow title={t("Does every service")} checked={draft.doesEveryService} onToggle={() => setDraft({ ...draft, doesEveryService: !draft.doesEveryService })} />
-          </Card>
-        </div>
-      ) : null}
+      <Rooms>
+        {draft.roles.groomer ? (
+          <div className="group" key="booked">
+            <h3 className="field-label group-note">{t("To book them right away")}</h3>
+            <Card>
+              {location.hours.length > 0 ? (
+                <CheckRow title={t("Works the salon's hours")} checked={draft.worksSalonHours} onToggle={() => setDraft({ ...draft, worksSalonHours: !draft.worksSalonHours })} />
+              ) : null}
+              <CheckRow title={t("Does every service")} checked={draft.doesEveryService} onToggle={() => setDraft({ ...draft, doesEveryService: !draft.doesEveryService })} />
+            </Card>
+          </div>
+        ) : null}
+      </Rooms>
     </SetupSheet>
   );
 }
@@ -617,10 +649,16 @@ function RolesSheet({ model, member, onClose }: MemberSheetProps) {
       about={draft.name.trim()}
       onClose={onClose}
     >
-      <Field label={t("Name")} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} maxLength={120} />
-      {tried && draft.name.trim() === "" ? <Missing>{t("Write their name.")}</Missing> : null}
-      <RoleSwitches roles={draft.roles} tried={tried} keepsOwner={keepsOwner} onChange={(roles) => setDraft({ ...draft, roles })} />
-      {isMe && member.roles.owner && !draft.roles.owner ? <p className="group-note warning enters">{t("You will no longer be able to change these settings.")}</p> : null}
+      <Noted note={tried && draft.name.trim() === "" ? t("Write their name.") : undefined}>
+        <Field label={t("Name")} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} maxLength={120} />
+      </Noted>
+      <RoleSwitches
+        roles={draft.roles}
+        tried={tried}
+        keepsOwner={keepsOwner}
+        warning={isMe && member.roles.owner && !draft.roles.owner ? t("You will no longer be able to change these settings.") : undefined}
+        onChange={(roles) => setDraft({ ...draft, roles })}
+      />
     </SetupSheet>
   );
 }
@@ -641,14 +679,13 @@ function PaySheet({ model, member, onClose }: MemberSheetProps) {
       about={member.name}
       onClose={onClose}
     >
-      <div className="group">
+      <Noted note={tried && !drafts.payIsReady(draft) ? t("Commission goes from 0 to 100. Limits are whole numbers.") : undefined}>
         <Card>
           <LineField label={t("Commission")} unit="%" placeholder={t("None")} inputMode="decimal" maxLength={6} value={draft.commission} onChange={(commission) => setDraft({ ...draft, commission })} />
           <LineField label={t("Most pets in a day")} placeholder={t("No limit")} value={draft.perDay} onChange={(perDay) => setDraft({ ...draft, perDay })} />
           <LineField label={t("Most pets at one time")} placeholder={t("No limit")} value={draft.atOnce} onChange={(atOnce) => setDraft({ ...draft, atOnce })} />
         </Card>
-        {tried && !drafts.payIsReady(draft) ? <Missing>{t("Commission goes from 0 to 100. Limits are whole numbers.")}</Missing> : null}
-      </div>
+      </Noted>
     </SetupSheet>
   );
 }

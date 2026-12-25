@@ -73,8 +73,10 @@ describe("hours and arrivals", () => {
   it("suggested windows follow the hours until the owner changes one", () => {
     let draft = drafts.openingDraft(fresh, place, ids());
     expect(draft.arrival).toMatchObject({ way: "windows", isSuggestion: true });
+    const first = draft.arrival.windows[0]!.id;
     draft = drafts.openingWithWeek(draft, drafts.toggleDay(drafts.setSpan(draft.hours.week, "id-1", { to: "13:00" }), 6), ids("new"));
     expect(draft.arrival.windows.map((one) => one.closesAt)).toEqual(["11:00"]);
+    expect(draft.arrival.windows.map((one) => one.id)).toEqual([first]);
     const own = { ...draft, arrival: drafts.addWindow(draft.arrival, ids("own")) };
     expect(own.arrival.windows.map((one) => one.opensAt)).toEqual(["09:00", "11:00"]);
     expect(drafts.openingWithWeek(own, drafts.toggleDay(own.hours.week, 1), ids()).arrival.windows).toEqual(own.arrival.windows);

@@ -58,7 +58,7 @@ export const inviteInfo = (): ScreenInfo => ({
   title: t("About inviting"),
   items: [
     { text: t("They get an email. They join after signing in with the same address and accepting.") },
-    { head: t("To book them right away"), text: t("You can change this later. They can be booked before they sign in.") },
+    { head: t("To book them right away"), text: t("They can be booked before they sign in.") },
     ...roles(),
   ],
 });

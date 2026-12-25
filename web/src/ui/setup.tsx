@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
+import { confirmationHold } from "@/core/motion";
 import { rolesText } from "@/core/dayWords";
 import { nameIn } from "@/core/salon";
 import type { TeamMember } from "@/core/setup";
@@ -11,10 +12,11 @@ import * as words from "@/core/setupWords";
 import { currentLanguage, t } from "@/core/words";
 import { ChosenIcon, NotChosenIcon } from "./icons";
 import type { ScreenInfo } from "./info";
-import { AmountStepper, Arrow, Ask, Card, Fact, Field, GroupTitle, LinkButton, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
+import { AmountStepper, Arrow, Ask, Card, Fact, Field, GroupTitle, LinkButton, PrimaryButton, StatusNote, useModel } from "./parts";
 import type { PlaceProps } from "./place";
+import { Noted, Rooms, showMissing, useRoom } from "./rooms";
 import { agreementInfo, invitedInfo, rulesInfo } from "./setupInfo";
-import { LocationPicker, Missing, SaveBar, SavedLine, saveOnPage, SetupPage, SetupRow, showMissing, SwitchRow } from "./setupParts";
+import { LocationPicker, SaveBar, saveOnPage, SavePlace, SetupPage, SetupRow, SwitchRow } from "./setupParts";
 import { OpenSheet, type SetupSheetName } from "./setupSheets";
 
 /** The salon's setup: its rows in More, its pages, and the short list on Today for a new salon. */
@@ -98,36 +100,49 @@ export function SetupSections(props: PlaceProps) {
 
 // ── The first steps, on Today ───────────────────────────────────────────────
 
-/** What a new salon still needs before its first booking. It goes away once the server has all of it. */
+/**
+ * What a new salon still needs before its first booking. A person who saw the
+ * steps unfinished sees the last one done too, and then they fold away.
+ */
 export function SetupSteps({ session, salon, router }: Omit<PlaceProps, "memory">) {
   const model = useModel(setupOf(session, salon));
   const isDone = model.progress?.isDone === true;
   useEffect(() => {
     if (salon.roles.owner && !isDone) void model.load();
   }, [model, salon, isDone]);
-  const progress = model.progress;
-  if (!progress || progress.isDone) return null;
+  const steps = model.steps;
+  const areFinished = steps?.isDone === true;
+  useEffect(() => {
+    if (steps) model.sawSteps();
+  }, [model, steps]);
+  useEffect(() => {
+    if (!areFinished) return;
+    const timer = window.setTimeout(() => model.closeSteps(), confirmationHold * 1000);
+    return () => window.clearTimeout(timer);
+  }, [model, areFinished]);
   const place: Record<SetupStep, string> = { hours: "hours", services: "services", team: "team" };
   return (
-    <div className="opens">
-      <section className="group">
-        <GroupTitle title={t("Before your first booking")} />
-        <ul className="card">
-          {progress.gaps.map(({ step, gap }) => (
-            <li key={step}>
-              <button type="button" className="row step-row" onClick={() => router.go({ place: "more", rest: [place[step]] })}>
-                {gap ? <NotChosenIcon /> : <ChosenIcon />}
-                <span className="row-main">
-                  <strong>{words.stepTitle(step)}</strong>
-                  {gap ? <StepGap gap={gap} /> : <span className="hidden-words">{t("Done")}</span>}
-                </span>
-                <Arrow />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
+    <Rooms>
+      {steps ? (
+        <section className="group" key="steps">
+          <GroupTitle title={t("Before your first booking")} />
+          <ul className="card">
+            {steps.gaps.map(({ step, gap }) => (
+              <li key={step}>
+                <button type="button" className={`row step-row${gap ? "" : " done"}`} onClick={() => router.go({ place: "today", setup: [place[step]] })}>
+                  {gap ? <NotChosenIcon /> : <ChosenIcon />}
+                  <span className="row-main">
+                    <strong>{words.stepTitle(step)}</strong>
+                    {gap ? <StepGap gap={gap} /> : <span className="hidden-words">{t("Done")}</span>}
+                  </span>
+                  <Arrow />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </Rooms>
   );
 }
 
@@ -143,17 +158,23 @@ interface PageProps extends PlaceProps {
   model: SetupModel;
   open: (sheet: SetupSheetName) => void;
   isSheetOpen: boolean;
+  /** Where the page was opened from, and the way back there. */
+  from: string;
   back: () => void;
+  /** Opens another page of the setup, with the same way back. */
+  turnTo: (page: string[], replace?: boolean) => void;
   locationId: string | undefined;
   onLocation: (id: string) => void;
 }
 
-/** One page of the setup, from the address after "more". */
+/** One page of the setup, from the address after "more", or after the step on Today that opened it. */
 export function Setup({ start, opening, ...props }: PlaceProps & { /** For scenes. */ start?: SetupStart; opening?: SetupSheetName }) {
   const { router } = props;
   const model = useSetup(props, start);
   const [locationId, setLocation] = useState<string>();
-  const [page, detail] = router.route.place === "more" ? (router.route.rest ?? []) : [];
+  const { route } = router;
+  const isStep = route.place === "today";
+  const [page, detail] = (route.place === "today" ? route.setup : route.rest) ?? [];
   const address = `${page}/${detail ?? ""}`;
   // A form belongs to the page it was opened on, so the browser's back button closes it too.
   const [opened, setOpened] = useState<{ sheet: SetupSheetName; on: string } | undefined>(opening && { sheet: opening, on: address });
@@ -168,7 +189,9 @@ export function Setup({ start, opening, ...props }: PlaceProps & { /** For scene
       setOpened({ sheet: next, on: address });
     },
     isSheetOpen: sheet !== undefined,
-    back: () => router.go({ place: "more" }),
+    from: isStep ? t("Today") : t("More"),
+    back: () => router.go({ place: isStep ? "today" : "more" }),
+    turnTo: (to, replace) => router.go(isStep ? { place: "today", setup: to } : { place: "more", rest: to }, replace),
     locationId: location?.id,
     onLocation: setLocation,
   };
@@ -207,15 +230,15 @@ function PageBody({ page, detail, ...props }: PageProps & { page: string | undef
 }
 
 /** An address that leads nowhere, or to something this person's role does not include. */
-const NotHere = ({ back }: PageProps) => (
+const NotHere = ({ router }: PageProps) => (
   <div className="center">
     <h2>{t("This page is not here")}</h2>
-    <PrimaryButton onClick={back}>{t("Go to More")}</PrimaryButton>
+    <PrimaryButton onClick={() => router.go({ place: "more" })}>{t("Go to More")}</PrimaryButton>
   </div>
 );
 
 const Page = ({ title, info, props, foot, children }: { title: string; info?: ScreenInfo; props: PageProps; foot?: ReactNode; children: ReactNode }) => (
-  <SetupPage title={title} info={info} back={t("More")} onBack={props.back} model={props.model} isSheetOpen={props.isSheetOpen} foot={foot}>
+  <SetupPage title={title} info={info} back={props.from} onBack={props.back} model={props.model} isSheetOpen={props.isSheetOpen} foot={foot}>
     {children}
   </SetupPage>
 );
@@ -225,8 +248,7 @@ function SalonPage(props: PageProps) {
   const title = pageTitle("salon");
   const location = model.locations.find((one) => one.id === props.locationId);
   if (!model.book || !location) return <Page title={title} props={props}>{null}</Page>;
-  // A new version on the server starts the form over, so it never shows what someone else replaced.
-  return <SalonForm key={`${location.id} ${location.version} ${model.book.salon.version}`} {...props} title={title} />;
+  return <SalonForm key={location.id} {...props} title={title} />;
 }
 
 function SalonForm({ title, ...props }: PageProps & { title: string }) {
@@ -235,6 +257,13 @@ function SalonForm({ title, ...props }: PageProps & { title: string }) {
   const location = model.locations.find((one) => one.id === props.locationId)!;
   const [form, setForm] = useState(() => salonForm(book, location));
   const [tried, setTried] = useState(false);
+  // A new version on the server starts the form over, so it never shows what someone else replaced.
+  const [read, setRead] = useState({ salon: book.salon.version, location: location.version });
+  if (read.salon !== book.salon.version || read.location !== location.version) {
+    setRead({ salon: book.salon.version, location: location.version });
+    setForm(salonForm(book, location));
+    setTried(false);
+  }
   const zone = <Fact label={t("Time zone")} value={words.zoneText(location.timeZone)} />;
   if (!model.canEdit) {
     return (
@@ -271,13 +300,18 @@ function SalonForm({ title, ...props }: PageProps & { title: string }) {
       }
     >
       <LocationPicker locations={model.locations} chosen={location} onChoose={props.onLocation} />
-      <Field label={t("Salon name")} value={form.salonName} onChange={(salonName) => setForm({ ...form, salonName })} maxLength={120} />
-      {tried && form.salonName.trim() === "" ? <Missing>{t("Write the salon's name.")}</Missing> : null}
-      {form.namesFollow ? null : <Field label={t("Location name")} value={form.locationName} onChange={(locationName) => setForm({ ...form, locationName })} maxLength={120} />}
-      {tried && !form.namesFollow && form.locationName.trim() === "" ? <Missing>{t("Write the location's name.")}</Missing> : null}
+      <Noted note={tried && form.salonName.trim() === "" ? t("Write the salon's name.") : undefined}>
+        <Field label={t("Salon name")} value={form.salonName} onChange={(salonName) => setForm({ ...form, salonName })} maxLength={120} />
+      </Noted>
+      {form.namesFollow ? null : (
+        <Noted note={tried && form.locationName.trim() === "" ? t("Write the location's name.") : undefined}>
+          <Field label={t("Location name")} value={form.locationName} onChange={(locationName) => setForm({ ...form, locationName })} maxLength={120} />
+        </Noted>
+      )}
       <Field label={t("Address")} value={form.address} onChange={(address) => setForm({ ...form, address })} autoComplete="street-address" maxLength={500} />
-      <Field label={t("Phone")} value={form.phone} onChange={(phone) => setForm({ ...form, phone })} autoComplete="tel" maxLength={24} />
-      {tried && phoneIsOff ? <Missing>{t("Write a phone number with its area code.")}</Missing> : null}
+      <Noted note={tried && phoneIsOff ? t("Write a phone number with its area code.") : undefined}>
+        <Field label={t("Phone")} value={form.phone} onChange={(phone) => setForm({ ...form, phone })} autoComplete="tel" maxLength={24} />
+      </Noted>
       <Card>
         <AmountStepper
           title={t("Pets at one time")}
@@ -359,32 +393,34 @@ function ServicesPage(props: PageProps) {
   const language = currentLanguage();
   return (
     <Page title={pageTitle("services")} props={props}>
-      {groups.map((group) => (
-        <section className="group" key={group.title}>
-          <GroupTitle title={group.title} />
-          <ul className="card">
-            {group.services.map((service) => (
-              <li className="arrives" key={service.id}>
-                <SetupRow
-                  title={nameIn(service.name, language)}
-                  lines={[words.minutesText(service)]}
-                  side={words.priceRange(service)}
-                  onOpen={model.canEdit ? () => open({ kind: "service", id: service.id }) : undefined}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <Rooms>
+        {groups.map((group) => (
+          <section className="group" key={group.title}>
+            <GroupTitle title={group.title} />
+            <ul className="card">
+              <Rooms as="li">
+                {group.services.map((service) => (
+                  <SetupRow
+                    key={service.id}
+                    title={nameIn(service.name, language)}
+                    lines={[words.priceRange(service), words.minutesText(service)]}
+                    onOpen={model.canEdit ? () => open({ kind: "service", id: service.id }) : undefined}
+                  />
+                ))}
+              </Rooms>
+            </ul>
+          </section>
+        ))}
+      </Rooms>
       {model.canEdit ? (
         <section className="group">
           <GroupTitle title={groups.length === 0 ? t("What do you offer?") : t("Add another")} />
           <ul className="card">
-            {ideas.map((idea) => (
-              <li key={idea.name.en}>
-                <SetupRow title={nameIn(idea.name, language)} side={idea.kind === "add_on" ? t("Add-on") : undefined} onOpen={() => open({ kind: "service", idea })} />
-              </li>
-            ))}
+            <Rooms as="li">
+              {ideas.map((idea) => (
+                <SetupRow key={idea.name.en} title={nameIn(idea.name, language)} side={idea.kind === "add_on" ? t("Add-on") : undefined} onOpen={() => open({ kind: "service", idea })} />
+              ))}
+            </Rooms>
             <li>
               <SetupRow title={t("Write your own")} onOpen={() => open({ kind: "service" })} />
             </li>
@@ -408,27 +444,29 @@ function ChargesPage(props: PageProps) {
   ].filter((group) => group.charges.length > 0);
   return (
     <Page title={pageTitle("charges")} props={props}>
-      {groups.map((group) => (
-        <section className="group" key={group.title}>
-          {group.title ? <GroupTitle title={group.title} /> : null}
-          <ul className="card">
-            {group.charges.map((charge) => (
-              <li className="arrives" key={charge.id}>
-                <SetupRow title={nameIn(charge.name, language)} side={words.centsText(charge.amountCents)} onOpen={model.canEdit ? () => open({ kind: "charge", id: charge.id }) : undefined} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <Rooms>
+        {groups.map((group) => (
+          <section className="group" key={group.title || "offered"}>
+            {group.title ? <GroupTitle title={group.title} /> : null}
+            <ul className="card">
+              <Rooms as="li">
+                {group.charges.map((charge) => (
+                  <SetupRow key={charge.id} title={nameIn(charge.name, language)} lines={[words.centsText(charge.amountCents)]} onOpen={model.canEdit ? () => open({ kind: "charge", id: charge.id }) : undefined} />
+                ))}
+              </Rooms>
+            </ul>
+          </section>
+        ))}
+      </Rooms>
       {model.canEdit ? (
         <section className="group">
           <GroupTitle title={t("Add one")} />
           <ul className="card">
-            {chargeIdeasLeft(book).map((idea) => (
-              <li key={idea.en}>
-                <SetupRow title={nameIn(idea, language)} onOpen={() => open({ kind: "charge", idea: chargeIdeas.indexOf(idea) })} />
-              </li>
-            ))}
+            <Rooms as="li">
+              {chargeIdeasLeft(book).map((idea) => (
+                <SetupRow key={idea.en} title={nameIn(idea, language)} onOpen={() => open({ kind: "charge", idea: chargeIdeas.indexOf(idea) })} />
+              ))}
+            </Rooms>
             <li>
               <SetupRow title={t("Write your own")} onOpen={() => open({ kind: "charge" })} />
             </li>
@@ -450,7 +488,7 @@ function memberGap(member: TeamMember): string | undefined {
 }
 
 function TeamPage(props: PageProps) {
-  const { model, open, router } = props;
+  const { model, open } = props;
   const book = model.book;
   if (!book) return <Page title={pageTitle("team")} props={props}>{null}</Page>;
   const me = model.me;
@@ -459,34 +497,32 @@ function TeamPage(props: PageProps) {
   const asksWhoGrooms = model.canEdit && me !== undefined && (groomersOf(book).length === 0 || (teamGap !== undefined && teamGap !== "waitsForServices" && groomersOf(book).every((one) => one.id === me.id)));
   return (
     <Page title={pageTitle("team")} props={props}>
-      {asksWhoGrooms ? (
-        <section className="group">
-          <GroupTitle title={t("Who grooms here?")} />
-          <PrimaryButton onClick={() => open({ kind: "groomer", memberId: me.id })}>{t("I groom")}</PrimaryButton>
-        </section>
-      ) : null}
+      <Rooms>
+        {asksWhoGrooms ? (
+          <section className="group" key="who">
+            <GroupTitle title={t("Who grooms here?")} />
+            <PrimaryButton onClick={() => open({ kind: "groomer", memberId: me.id })}>{t("I groom")}</PrimaryButton>
+          </section>
+        ) : null}
+      </Rooms>
       <section className="group">
         <ul className="card">
-          {model.team.map((member) => {
-            const gap = memberGap(member);
-            return (
-              <li className="arrives" key={member.id}>
-                <button type="button" className="row" onClick={() => router.go({ place: "more", rest: ["team", member.id] })}>
+          <Rooms as="li">
+            {model.team.map((member) => {
+              const gap = memberGap(member);
+              return (
+                <button type="button" className="row" key={member.id} onClick={() => props.turnTo(["team", member.id])}>
                   <span className="row-main">
                     <strong>{member.name}</strong>
                     <span className="quiet">{rolesText(member.roles)}</span>
+                    {member.status === "invited" ? <span className="quiet">{t("Invited")}</span> : null}
                     {gap ? <span className="warning">{gap}</span> : null}
                   </span>
-                  {member.status === "invited" ? (
-                    <span className="row-side">
-                      <span className="quiet">{t("Invited")}</span>
-                    </span>
-                  ) : null}
                   <Arrow />
                 </button>
-              </li>
-            );
-          })}
+              );
+            })}
+          </Rooms>
         </ul>
         {model.canEdit ? <LinkButton onClick={() => open({ kind: "invite" })}>{t("Invite someone")}</LinkButton> : null}
       </section>
@@ -495,29 +531,21 @@ function TeamPage(props: PageProps) {
 }
 
 function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
-  const { model, open, router, salon } = props;
+  const { model, open, salon } = props;
   const [isAsking, setAsking] = useState(false);
   const book = model.book;
   const isOffice = salon.roles.owner || salon.roles.frontDesk;
-  const back = () => router.go(isOffice ? { place: "more", rest: ["team"] } : { place: "more" });
+  const back = () => (isOffice ? props.turnTo(["team"]) : props.back());
   const member = book?.members.find((one) => one.id === memberId);
   const frame = (title: string, children: ReactNode, info?: ScreenInfo) => (
-    <SetupPage title={title} info={info} back={isOffice ? t("Team") : t("More")} onBack={back} model={model} isSheetOpen={props.isSheetOpen}>
+    <SetupPage title={title} info={info} back={isOffice ? t("Team") : props.from} onBack={back} model={model} isSheetOpen={props.isSheetOpen}>
       {children}
     </SetupPage>
   );
   if (!book || !member) return frame(isOffice ? t("Team") : t("Your work"), book ? <p className="group-note">{t("This person is not on the team.")}</p> : null);
-  const isGone = member.status === "removed";
-  if (isGone) {
-    return frame(
-      member.name,
-      model.saved?.work === "removal" ? (
-        <SavedLine model={model} start />
-      ) : (
-        <p className="group-note">{t("This person is not on the team.")}</p>
-      ),
-    );
-  }
+  // While the page says that they were removed, it stays as it was and nothing on it can be pressed.
+  const isLeaving = member.status === "removed" && model.saved?.work === "removal";
+  if (member.status === "removed" && !isLeaving) return frame(member.name, <p className="group-note">{t("This person is not on the team.")}</p>);
   const edit = (sheet: SetupSheetName) => (model.canEdit ? () => open(sheet) : undefined);
   const services = words.servicesText(member, servicesInUse(book));
   const pay = [
@@ -525,10 +553,9 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
     ...(member.maxPetsPerDay === undefined ? [] : [t("Most pets in a day: %lld", member.maxPetsPerDay)]),
     ...(member.maxPetsAtOnce === undefined ? [] : [t("Most pets at one time: %lld", member.maxPetsAtOnce)]),
   ];
-  const daysOff = book.timeOff.filter((one) => one.memberId === member.id);
   return frame(
     member.name,
-    <>
+    <div className="member" inert={isLeaving}>
       {member.status === "invited" ? <Invitation model={model} member={member} isSheetOpen={props.isSheetOpen} /> : null}
       <ul className="card">
         <li>
@@ -555,24 +582,25 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
       </ul>
       <section className="group">
         <GroupTitle title={t("Days off")} />
-        {daysOff.length === 0 ? <p className="group-note">{t("None planned.")}</p> : <DaysOff model={model} member={member} />}
-        {model.saved?.work === "timeOffEnded" ? <SavedLine model={model} start /> : null}
-        {model.canPlanDaysOff ? <LinkButton onClick={() => open({ kind: "timeOff", memberId })}>{t("Add days off")}</LinkButton> : null}
+        <DaysOff model={model} member={member} />
+        {model.canPlanDaysOff ? (
+          <SavePlace model={model} mine={(work) => work === "timeOffEnded"} start>
+            <LinkButton onClick={() => open({ kind: "timeOff", memberId })}>{t("Add days off")}</LinkButton>
+          </SavePlace>
+        ) : null}
       </section>
       {model.canEdit ? (
         <section className="group">
-          {isLastOwner(member, book) ? null : model.working === "removal" ? (
-            <p className="save-state working-in start" role="status">
-              <Paw />
-              <span>{words.setupWorkLine("removal", member.name)}</span>
-            </p>
-          ) : (
-            <LinkButton destructive disabled={model.working !== undefined} onClick={() => setAsking(true)}>
-              {t("Remove from the team")}
-            </LinkButton>
-          )}
+          {isLeaving || !isLastOwner(member, book) ? (
+            <SavePlace model={model} mine={(work) => work === "removal"} start>
+              <LinkButton destructive disabled={model.working !== undefined} onClick={() => setAsking(true)}>
+                {t("Remove from the team")}
+              </LinkButton>
+            </SavePlace>
+          ) : null}
+          {/* At the end of the page nothing stands under it, so it is there at once and can be scrolled to. */}
           {model.trouble?.work === "removal" && !props.isSheetOpen ? (
-            <div className="stale enters clears-bar" ref={(element) => element?.scrollIntoView({ block: "nearest" })}>
+            <div className="stale arrives clears-bar" ref={(element) => element?.scrollIntoView({ block: "nearest" })}>
               <StatusNote kind={model.trouble.visits ? "review" : "failed"} notice={words.setupNotice(model.trouble)} />
             </div>
           ) : null}
@@ -586,41 +614,38 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
           onAct={() => {
             setAsking(false);
             // Once it is confirmed and read, there is nothing left to do here.
-            void saveOnPage(model, () => model.remove(member), () => router.go({ place: "more", rest: ["team"] }, true));
+            void saveOnPage(model, () => model.remove(member), () => props.turnTo(["team"], true));
           }}
           onClose={() => setAsking(false)}
         />
       ) : null}
-    </>,
+    </div>,
     member.status === "invited" ? invitedInfo(member.name, member.email) : undefined,
   );
 }
 
 /** Where an invited person stands, and the email about it, which an owner can send again. */
 function Invitation({ model, member, isSheetOpen }: { model: SetupModel; member: TeamMember; isSheetOpen: boolean }) {
-  const trouble = model.trouble?.work === "invitation" && !isSheetOpen ? model.trouble : undefined;
+  const given = model.trouble?.work === "invitation" && !isSheetOpen ? model.trouble : undefined;
+  const trouble = given && !words.isSetupOvertaken(given) ? given : undefined;
+  const notice = trouble && words.setupNotice(trouble);
+  const stand = words.invitationText(member, model.zone);
+  const line = useRoom<HTMLDivElement>(notice?.head ?? stand);
   return (
     <section className="group">
-      <p className="group-note">{words.invitationText(member, model.zone)}</p>
-      {model.working === "invitation" ? (
-        <p className="save-state working-in start" role="status">
-          <Paw />
-          <span>{words.setupWorkLine("invitation", member.name)}</span>
-        </p>
-      ) : model.saved?.work === "invitation" ? (
-        <SavedLine model={model} start />
-      ) : model.canEdit ? (
-        <LinkButton
-          disabled={model.working !== undefined}
-          onClick={() => void saveOnPage(model, () => model.save([{ kind: "invitation", memberId: member.id }], "invitation", member.name))}
-        >
-          {member.invitationSentAt ? t("Send the email again") : t("Send the email")}
-        </LinkButton>
-      ) : null}
-      {trouble && !words.isSetupOvertaken(trouble) ? (
-        <div className="stale enters">
-          <StatusNote kind="failed" notice={words.setupNotice(trouble)} />
-        </div>
+      {/* One line says how the invitation stands. What went wrong takes its place. */}
+      <div ref={line} className="stand">
+        {notice ? <StatusNote kind="failed" notice={notice} /> : <p className="swaps">{stand}</p>}
+      </div>
+      {model.canEdit ? (
+        <SavePlace model={model} mine={(work) => work === "invitation"} start>
+          <LinkButton
+            disabled={model.working !== undefined}
+            onClick={() => void saveOnPage(model, () => model.save([{ kind: "invitation", memberId: member.id }], "invitation", member.name))}
+          >
+            {member.invitationSentAt ? t("Send the email again") : t("Send the email")}
+          </LinkButton>
+        </SavePlace>
       ) : null}
     </section>
   );
@@ -639,43 +664,46 @@ function shiftLines(member: TeamMember, model: SetupModel): string[] {
   });
 }
 
+/** The days a person is away. The words for ending one stand under the list, where they stay when its row has closed. */
 function DaysOff({ model, member }: { model: SetupModel; member: TeamMember }) {
   const daysOff = model.book?.timeOff.filter((one) => one.memberId === member.id) ?? [];
-  const [endingId, setEnding] = useState<string>();
-  const isEnding = model.working === "timeOffEnded";
-  const trouble = model.trouble?.work === "timeOffEnded" ? model.trouble : undefined;
+  const trouble = model.trouble?.work === "timeOffEnded" && !words.isSetupOvertaken(model.trouble) ? model.trouble : undefined;
   return (
-    <>
-      <ul className="card">
-        {daysOff.map((one) => (
-          <li className="row" key={one.id}>
-            <span className="row-main">
-              <strong>{words.daysOffText(one.firstDay, one.lastDay)}</strong>
-              {one.note ? <span className="quiet">{one.note}</span> : null}
-            </span>
-            {model.canPlanDaysOff ? (
-              <LinkButton
-                disabled={isEnding}
-                className="row-act"
-                onClick={() => {
-                  setEnding(one.id);
-                  void saveOnPage(model, () => model.save([{ kind: "endTimeOff", id: one.id }], "timeOffEnded", member.name));
-                }}
-              >
-                <span className="hidden-words">{words.daysOffText(one.firstDay, one.lastDay)}: </span>
-                <span className={isEnding && endingId === one.id ? "is-busy" : undefined}>{t("Remove")}</span>
-                {isEnding && endingId === one.id ? <Paw /> : null}
-              </LinkButton>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      {trouble && !words.isSetupOvertaken(trouble) ? (
-        <div className="stale enters">
+    <Rooms>
+      {daysOff.length === 0 ? (
+        <p className="group-note" key="none">
+          {t("None planned.")}
+        </p>
+      ) : (
+        <ul className="card" key="days">
+          <Rooms as="li">
+            {daysOff.map((one) => (
+              <div className="row" key={one.id}>
+                <span className="row-main">
+                  <strong>{words.daysOffText(one.firstDay, one.lastDay)}</strong>
+                  {one.note ? <span className="quiet">{one.note}</span> : null}
+                </span>
+                {model.canPlanDaysOff ? (
+                  <LinkButton
+                    disabled={model.working !== undefined}
+                    className="row-act"
+                    onClick={() => void saveOnPage(model, () => model.save([{ kind: "endTimeOff", id: one.id }], "timeOffEnded", member.name))}
+                  >
+                    <span className="hidden-words">{words.daysOffText(one.firstDay, one.lastDay)}: </span>
+                    {t("Remove")}
+                  </LinkButton>
+                ) : null}
+              </div>
+            ))}
+          </Rooms>
+        </ul>
+      )}
+      {trouble ? (
+        <div className="stale" key="trouble">
           <StatusNote kind="failed" notice={words.setupNotice(trouble)} />
         </div>
       ) : null}
-    </>
+    </Rooms>
   );
 }
 
@@ -689,24 +717,26 @@ function AgreementsPage(props: PageProps) {
   ].filter((group) => group.agreements.length > 0);
   return (
     <Page title={pageTitle("agreements")} info={agreementInfo()} props={props}>
-      {groups.length === 0 ? <p className="group-note">{t("No agreements yet. VELANI supplies no legal text.")}</p> : null}
-      {groups.map((group) => (
-        <section className="group" key={group.title}>
-          {group.title ? <GroupTitle title={group.title} /> : null}
-          <ul className="card">
-            {group.agreements.map((agreement) => (
-              <li className="arrives" key={agreement.id}>
-                <SetupRow
-                  title={nameIn(agreement.name, currentLanguage())}
-                  lines={[agreement.isRequired ? t("Required before grooming starts") : t("Not required")]}
-                  side={t("Version %lld", agreement.number)}
-                  onOpen={model.canEdit ? () => open({ kind: "agreement", id: agreement.id }) : undefined}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {groups.length === 0 ? <p className="group-note">{t("No agreements yet")}</p> : null}
+      <Rooms>
+        {groups.map((group) => (
+          <section className="group" key={group.title || "used"}>
+            {group.title ? <GroupTitle title={group.title} /> : null}
+            <ul className="card">
+              <Rooms as="li">
+                {group.agreements.map((agreement) => (
+                  <SetupRow
+                    key={agreement.id}
+                    title={nameIn(agreement.name, currentLanguage())}
+                    lines={[agreement.isRequired ? t("Required before grooming starts") : t("Not required"), t("Version %lld", agreement.number)]}
+                    onOpen={model.canEdit ? () => open({ kind: "agreement", id: agreement.id }) : undefined}
+                  />
+                ))}
+              </Rooms>
+            </ul>
+          </section>
+        ))}
+      </Rooms>
       {model.canEdit ? <PrimaryButton onClick={() => open({ kind: "agreement" })}>{t("Add agreement")}</PrimaryButton> : null}
     </Page>
   );
@@ -715,7 +745,7 @@ function AgreementsPage(props: PageProps) {
 function RulesPage(props: PageProps) {
   const { model } = props;
   if (!model.book) return <Page title={pageTitle("rules")} props={props}>{null}</Page>;
-  return <RulesForm key={model.book.salon.version} {...props} />;
+  return <RulesForm {...props} />;
 }
 
 function RulesForm(props: PageProps) {
@@ -726,6 +756,11 @@ function RulesForm(props: PageProps) {
   const needsWindows = salon.offersWindows && !model.locations.some(hasWindows);
   const ready = rulesAreReady(salon);
   const [tried, setTried] = useState(false);
+  // A new version on the server starts the form over, so it never shows what someone else replaced.
+  if (salon.version !== book.salon.version) {
+    setSalon(book.salon);
+    setTried(false);
+  }
   return (
     <Page
       title={pageTitle("rules")}
@@ -749,13 +784,16 @@ function RulesForm(props: PageProps) {
     >
       <section className="group">
         <GroupTitle title={t("Bookings")} />
-        <Card>
-          <SwitchRow title={t("Drop-off windows")} disabled={off} isOn={salon.offersWindows} onToggle={() => setSalon({ ...salon, offersWindows: !salon.offersWindows })} />
-          <SwitchRow title={t("Exact times")} disabled={off} isOn={salon.offersExactTimes} onToggle={() => setSalon({ ...salon, offersExactTimes: !salon.offersExactTimes })} />
-          <SwitchRow title={t("Large dogs count double")} disabled={off} isOn={salon.largeDogsCountDouble} onToggle={() => setSalon({ ...salon, largeDogsCountDouble: !salon.largeDogsCountDouble })} />
-        </Card>
-        {tried && !ready ? <Missing>{t("Keep windows, exact times or both.")}</Missing> : null}
-        {needsWindows ? <p className="group-note warning">{t("The salon has no windows to offer. Set them in Hours.")}</p> : null}
+        <Noted
+          tone={tried && !ready ? "bad" : "warning"}
+          note={tried && !ready ? t("Keep windows, exact times or both.") : needsWindows ? t("The salon has no windows to offer. Set them in Hours.") : undefined}
+        >
+          <Card>
+            <SwitchRow title={t("Drop-off windows")} disabled={off} isOn={salon.offersWindows} onToggle={() => setSalon({ ...salon, offersWindows: !salon.offersWindows })} />
+            <SwitchRow title={t("Exact times")} disabled={off} isOn={salon.offersExactTimes} onToggle={() => setSalon({ ...salon, offersExactTimes: !salon.offersExactTimes })} />
+            <SwitchRow title={t("Large dogs count double")} disabled={off} isOn={salon.largeDogsCountDouble} onToggle={() => setSalon({ ...salon, largeDogsCountDouble: !salon.largeDogsCountDouble })} />
+          </Card>
+        </Noted>
       </section>
       <section className="group">
         <GroupTitle title={t("Missed visits")} />
@@ -766,16 +804,19 @@ function RulesForm(props: PageProps) {
             isOn={salon.noShowLimit !== undefined}
             onToggle={() => setSalon({ ...salon, noShowLimit: salon.noShowLimit === undefined ? (book.salon.noShowLimit ?? 2) : undefined })}
           />
-          {salon.noShowLimit !== undefined && !off ? (
-            <AmountStepper
-              title={t("Missed visits allowed")}
-              value={String(salon.noShowLimit)}
-              canLower={salon.noShowLimit > 1}
-              canRaise={salon.noShowLimit < 1000}
-              onLower={() => setSalon({ ...salon, noShowLimit: (salon.noShowLimit ?? 2) - 1 })}
-              onRaise={() => setSalon({ ...salon, noShowLimit: (salon.noShowLimit ?? 0) + 1 })}
-            />
-          ) : null}
+          <Rooms>
+            {salon.noShowLimit !== undefined && !off ? (
+              <AmountStepper
+                key="allowed"
+                title={t("Missed visits allowed")}
+                value={String(salon.noShowLimit)}
+                canLower={salon.noShowLimit > 1}
+                canRaise={salon.noShowLimit < 1000}
+                onLower={() => setSalon({ ...salon, noShowLimit: (salon.noShowLimit ?? 2) - 1 })}
+                onRaise={() => setSalon({ ...salon, noShowLimit: (salon.noShowLimit ?? 0) + 1 })}
+              />
+            ) : null}
+          </Rooms>
         </Card>
       </section>
       <section className="group">

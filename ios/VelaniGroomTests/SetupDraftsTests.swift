@@ -98,11 +98,13 @@ struct HoursDraftTests {
         var draft = OpeningDraft(Fx.fresh, at: Fx.place, newId: Fx.ids())
         #expect(draft.arrival.way == .windows)
         #expect(draft.arrival.isSuggestion)
+        let first = draft.arrival.windows[0].id
         var week = draft.hours.week
         week.set("id-1", to: "13:00")
         week.toggle(6)
         draft.setWeek(week, newId: Fx.ids("new"))
         #expect(draft.arrival.windows.map(\.closesAt) == ["11:00"])
+        #expect(draft.arrival.windows.map(\.id) == [first])
         draft.arrival.addWindow(newId: Fx.ids("own"))
         #expect(draft.arrival.windows.map(\.opensAt) == ["09:00", "11:00"])
         let own = draft.arrival.windows

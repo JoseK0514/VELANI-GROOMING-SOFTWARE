@@ -29,9 +29,11 @@ setupBookable
 setupTeam
 setupMember
 setupMemberVisits
+setupMemberLeaving
 setupInvite
 setupInvited
 setupInvitationNotSent
+setupInvitationSending
 setupInvitationSent
 setupRoles
 setupAgreements

@@ -4,6 +4,9 @@ import * as fx from "./fixtures";
 import { fresh, groom, ids, member, ready, setup } from "./setupFixtures";
 import { invitationText, savedNotice, setupNotice, weekLines } from "@/core/setupWords";
 
+/** What the line in the button's place says once the save is confirmed. */
+const said = (model: ReturnType<typeof setup>["model"]) => Object.values(savedNotice(model.saved!.work, model.saved!.about, model.saved!.opensBookings)).join(" ");
+
 const retired = { kind: "service" as const, service: { ...groom, isRetired: true } };
 
 describe("saving the setup", () => {
@@ -18,7 +21,39 @@ describe("saving the setup", () => {
     expect(await model.save(drafts.groomerPlan(drafts.groomerDraft(model.me!, model.book!, at(), ids("g")), model.book!), "groomer", "Sonia")).toBe("saved");
     expect(model.progress?.isDone).toBe(true);
     expect(model.saved).toMatchObject({ work: "groomer", opensBookings: true });
-    expect(savedNotice(model.saved!).detail).toBe("The salon can take bookings now.");
+    expect(said(model)).toBe("Saved. The salon can take bookings now.");
+  });
+
+  it("the last step is shown done to someone who saw it unfinished, and then the steps go", async () => {
+    const { model } = setup({ ...ready, members: fresh.members });
+    expect(model.steps?.isDone).toBe(false);
+    model.sawSteps();
+    model.closeSteps();
+    expect(model.steps?.isDone).toBe(false);
+    await model.save(drafts.groomerPlan(drafts.groomerDraft(model.me!, model.book!, model.locations[0]!, ids()), model.book!), "groomer");
+    expect(model.steps?.isDone).toBe(true);
+    model.closeSteps();
+    expect(model.steps).toBeUndefined();
+  });
+
+  it("a salon that is ready when Today opens never shows the steps", () => {
+    const { model } = setup(ready);
+    model.sawSteps();
+    expect(model.steps).toBeUndefined();
+  });
+
+  it("only the save of the last step may open bookings", async () => {
+    const { model } = setup({ ...ready, members: fresh.members });
+    const last = model.save(drafts.groomerPlan(drafts.groomerDraft(model.me!, model.book!, model.locations[0]!, ids()), model.book!), "groomer");
+    expect(model.mayOpenBookings).toBe(true);
+    await last;
+    const other = model.save([{ kind: "salon", salon: model.book!.salon }], "salon");
+    expect(model.mayOpenBookings).toBe(false);
+    await other;
+    const first = setup(fresh).model;
+    const hours = first.save(drafts.openingPlan(drafts.openingDraft(first.book!, first.locations[0]!, ids("o")), first.book!), "hours");
+    expect(first.mayOpenBookings).toBe(false);
+    await hours;
   });
 
   it("saved is said only after the server confirms, and once for each save", async () => {
@@ -124,7 +159,7 @@ describe("inviting a person", () => {
     const { model, api } = setup(ready);
     expect(await invite(model)()).toBe("saved");
     expect(api.received.map((one) => one.change.kind)).toEqual(["invite", "shifts", "performs", "invitation"]);
-    expect(savedNotice(model.saved!)).toEqual({ head: "Saved.", detail: "An email tells Kiara Vega how to join." });
+    expect(said(model)).toBe("Saved. An email tells Kiara Vega how to join.");
     expect(invitationText(model.team[1]!, model.zone)).toBe("Invited on Dec 24, 2026, has not joined yet");
   });
 
@@ -149,7 +184,7 @@ describe("inviting a person", () => {
     expect(await send()).toBe("notSaved");
     expect(setupNotice(model.trouble!).head).toBe("Not confirmed.");
     expect(await send()).toBe("saved");
-    expect(savedNotice(model.saved!).head).toBe("Sent.");
+    expect(said(model)).toBe("Sent. An email tells Kiara Vega how to join.");
     expect(new Set(api.received.map((one) => one.key)).size).toBe(1);
   });
 

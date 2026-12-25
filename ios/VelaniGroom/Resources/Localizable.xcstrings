@@ -5145,12 +5145,12 @@
         }
       }
     },
-    "No agreements yet. VELANI supplies no legal text." : {
+    "No agreements yet" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todavía no hay acuerdos. VELANI no provee texto legal."
+            "value" : "Todavía no hay acuerdos"
           }
         }
       }
@@ -9205,6 +9205,16 @@
         }
       }
     },
+    "They can be booked before they sign in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se le pueden dar citas antes de que inicie sesión."
+          }
+        }
+      }
+    },
     "They can no longer open this salon or be booked. Past visits keep their name." : {
       "localizations" : {
         "es" : {
@@ -10501,16 +10511,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El salón queda a su nombre. Si su salón ya usa VELANI, pida que le inviten, para no terminar con dos salones."
-          }
-        }
-      }
-    },
-    "You can change this later. They can be booked before they sign in." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puede cambiarlo después. Se le pueden dar citas antes de que inicie sesión."
           }
         }
       }

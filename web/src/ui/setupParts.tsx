@@ -1,7 +1,8 @@
 "use client";
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { setSpan, toggleDay, type Week, weekFaults, weekVaries, copyFirstDay } from "@/core/setupDrafts";
+import { confirmationHold, timings } from "@/core/motion";
+import { copyFirstDay, setSpan, toggleDay, type Week, type WeekDay, weekFaults, weekVaries } from "@/core/setupDrafts";
 import { newId } from "@/core/http";
 import type { SetupChange, SetupLocation } from "@/core/setup";
 import type { SetupModel, SetupOutcome, SetupWork } from "@/core/setupModel";
@@ -9,19 +10,38 @@ import { dayName, isSetupOvertaken, savedNotice, setupNotice, setupWorkLine } fr
 import { t } from "@/core/words";
 import { InfoButton, type ScreenInfo } from "./info";
 import { ChosenIcon, NoAnswerIcon, NoConnectionIcon, NotChosenIcon } from "./icons";
-import { PawCheck } from "./motion";
-import { Arrow, LinkButton, Paw, PrimaryButton, StatusNote } from "./parts";
+import { SavingLine } from "./motion";
+import { Arrow, LinkButton, PrimaryButton, StatusNote } from "./parts";
+import { Noted, Rooms, showMissing, useRoom } from "./rooms";
 
 /** The parts the setup screens share. Their look is in setup.css. */
 
-/** How long a confirmation stays before its sheet leaves: time to read one short line. */
-const confirmedFor = 1500;
-const leavesIn = 180;
+/** How long a confirmation stays before its sheet leaves. */
+const confirmedFor = confirmationHold * 1000;
+const leavesIn = timings.sheetOut.seconds * 1000;
 
 /**
- * The one main button of a form, and in its place what is being saved and
- * then what was saved. The place keeps its height through all three.
+ * One place for a button, for the work it started and for what was saved. The
+ * paw closes into a check only once the server has confirmed it.
  */
+export function SavePlace({ model, mine, start = false, children }: { model: SetupModel; /** The saves that show here. */ mine: (work: SetupWork) => boolean; /** Along the left edge, for a link. */ start?: boolean; children: ReactNode }) {
+  const working = model.working && mine(model.working) ? model.working : undefined;
+  const saved = !working && model.saved && mine(model.saved.work) ? model.saved : undefined;
+  const work = working ?? saved?.work;
+  const place = useRoom<HTMLDivElement>(work ?? "");
+  const said = work && savedNotice(work, model.about, saved ? saved.opensBookings : model.mayOpenBookings);
+  return (
+    <div ref={place} className={`save-place${start ? " start" : ""}`}>
+      {work && said ? (
+        <SavingLine working={setupWorkLine(work, model.about)} done={`${said.head} ${said.detail}`} isDone={saved !== undefined} />
+      ) : (
+        children
+      )}
+    </div>
+  );
+}
+
+/** The one main button of a form that stays in view, with what went wrong above it. */
 export function SaveBar({
   title,
   model,
@@ -39,46 +59,17 @@ export function SaveBar({
   submit?: boolean;
   onAct?: () => void;
 }) {
-  const isMine = (one: SetupWork | undefined) => work === undefined || one === work;
-  const working = isMine(model.working) ? model.working : undefined;
-  const saved = isMine(model.saved?.work) ? model.saved : undefined;
-  const trouble = !working && isMine(model.trouble?.work) ? model.trouble : undefined;
+  const mine = (one: SetupWork) => work === undefined || one === work;
+  const trouble = model.trouble && !model.working && mine(model.trouble.work) ? model.trouble : undefined;
   return (
     <div className="action-bar save-bar">
-      {trouble ? (
-        <div className="enters">
-          <StatusNote kind={isSetupOvertaken(trouble) ? "review" : "failed"} notice={setupNotice(trouble)} />
-        </div>
-      ) : null}
-      <div className="save-place">
-        {working ? (
-          <p className="save-state working-in" role="status" key="working">
-            <Paw />
-            <span>{setupWorkLine(working, model.about)}</span>
-          </p>
-        ) : saved ? (
-          <SavedLine model={model} />
-        ) : (
-          <PrimaryButton disabled={!enabled} submit={submit} onClick={onAct}>
-            {title}
-          </PrimaryButton>
-        )}
-      </div>
+      <Rooms quick>{trouble ? <StatusNote key="trouble" kind={isSetupOvertaken(trouble) ? "review" : "failed"} notice={setupNotice(trouble)} /> : null}</Rooms>
+      <SavePlace model={model} mine={mine}>
+        <PrimaryButton disabled={!enabled} submit={submit} onClick={onAct}>
+          {title}
+        </PrimaryButton>
+      </SavePlace>
     </div>
-  );
-}
-
-/** What the server has confirmed. The check draws itself once. */
-export function SavedLine({ model, start = false }: { model: SetupModel; start?: boolean }) {
-  if (!model.saved) return null;
-  const notice = savedNotice(model.saved);
-  return (
-    <p className={`save-state confirmed${start ? " start" : ""}`} role="status" key={model.saved.count}>
-      <PawCheck done play />
-      <span>
-        <strong>{notice.head}</strong> {notice.detail}
-      </span>
-    </p>
   );
 }
 
@@ -91,18 +82,6 @@ export async function saveOnPage(model: SetupModel, save: () => Promise<SetupOut
     then?.();
     model.settle();
   }, confirmedFor);
-}
-
-/** What is still missing or wrong, beside what it is about. It shows after the person tried to save. */
-export const Missing = ({ children }: { children: ReactNode }) => (
-  <p className="field-note bad enters" role="alert">
-    {children}
-  </p>
-);
-
-/** Brings the first thing that is missing into view, once it is drawn. */
-export function showMissing(within: ParentNode | null = document): void {
-  requestAnimationFrame(() => within?.querySelector(".field-note.bad")?.scrollIntoView({ block: "center", behavior: "smooth" }));
 }
 
 /** Another thing a form can save, such as no longer offering a service. */
@@ -286,12 +265,14 @@ export function SetupPage({
             <h1>{title}</h1>
           )}
         </header>
-        {model.book && model.failure ? <Stale model={model} /> : null}
-        {!foot && !isSheetOpen && trouble && isSetupOvertaken(trouble) ? (
-          <div className="stale enters">
-            <StatusNote kind="review" notice={setupNotice(trouble)} actionTitle={t("OK")} onAction={() => model.settle()} />
-          </div>
-        ) : null}
+        <Rooms>
+          {model.book && model.failure ? <Stale key="stale" model={model} /> : null}
+          {!foot && !isSheetOpen && trouble && isSetupOvertaken(trouble) ? (
+            <div className="stale" key="overtaken">
+              <StatusNote kind="review" notice={setupNotice(trouble)} actionTitle={t("OK")} onAction={() => model.settle()} />
+            </div>
+          ) : null}
+        </Rooms>
         {model.book ? children : model.failure ? <FirstReadFailed model={model} /> : <Waiting />}
       </div>
       {model.book && foot ? <div className="visit-foot">{foot}</div> : null}
@@ -302,7 +283,7 @@ export function SetupPage({
 function Stale({ model }: { model: SetupModel }) {
   const head = model.failure?.kind === "offline" ? t("No connection.") : t("The server did not answer.");
   return (
-    <div className="stale enters">
+    <div className="stale">
       <StatusNote kind="review" notice={{ head, detail: t("This is what the app last read.") }} actionTitle={t("Try again")} onAction={() => void model.load()} />
     </div>
   );
@@ -398,31 +379,34 @@ export function WeekEditor({ week, off, tried, onChange }: { week: Week; /** Wha
   const faults = weekFaults(week);
   return (
     <div className="group">
-      <ul className="card">
+      <ul className="card week">
         {week.map((day) => (
-          <li className="week-day" key={day.weekday}>
-            <button type="button" role="checkbox" aria-checked={day.isOn} className="week-name" onClick={() => onChange(toggleDay(week, day.weekday))}>
-              {day.isOn ? <ChosenIcon /> : <NotChosenIcon />}
-              <span>{dayName(day.weekday)}</span>
-            </button>
-            {day.isOn ? (
-              <span className="week-times">
-                {day.spans.map((span) => (
-                  <TimeSpan key={span.id} name={dayName(day.weekday)} from={span.from} to={span.to} onChange={(set) => onChange(setSpan(week, span.id, set))} />
-                ))}
-              </span>
-            ) : (
-              <span className="week-times quiet">{off}</span>
-            )}
-            {tried && faults.includes(day.weekday) ? <Missing>{t("The end must come after the start.")}</Missing> : null}
+          <li key={day.weekday}>
+            <Noted note={tried && faults.includes(day.weekday) ? t("The end must come after the start.") : undefined}>
+              <DayLine day={day} off={off} onToggle={() => onChange(toggleDay(week, day.weekday))} onSpan={(id, set) => onChange(setSpan(week, id, set))} />
+            </Noted>
           </li>
         ))}
       </ul>
-      <div className="group-note">
-        <LinkButton disabled={!weekVaries(week)} onClick={() => onChange(copyFirstDay(week, newId))}>
-          {t("Use the first day's times every day")}
-        </LinkButton>
-      </div>
+      <LinkButton disabled={!weekVaries(week)} onClick={() => onChange(copyFirstDay(week, newId))}>
+        {t("Use the first day's times every day")}
+      </LinkButton>
+    </div>
+  );
+}
+
+/** One day. Where its times stand under its name, the row opens and closes with them. */
+function DayLine({ day, off, onToggle, onSpan }: { day: WeekDay; off: string; onToggle: () => void; onSpan: (id: string, set: { from?: string; to?: string }) => void }) {
+  const row = useRoom<HTMLDivElement>(day.isOn ? String(day.spans.length) : "off");
+  return (
+    <div ref={row} className="week-day">
+      <button type="button" role="checkbox" aria-checked={day.isOn} className="week-name" onClick={onToggle}>
+        {day.isOn ? <ChosenIcon /> : <NotChosenIcon />}
+        <span>{dayName(day.weekday)}</span>
+      </button>
+      <span className={`week-times${day.isOn ? "" : " quiet"}`} key={String(day.isOn)}>
+        {day.isOn ? day.spans.map((span) => <TimeSpan key={span.id} name={dayName(day.weekday)} from={span.from} to={span.to} onChange={(set) => onSpan(span.id, set)} />) : off}
+      </span>
     </div>
   );
 }
@@ -461,13 +445,14 @@ export function NamesCard({ en, es, onChange, tried }: { en: string; es: string;
     </label>
   );
   return (
-    <fieldset className="group plain">
+    <fieldset className="plain">
       <legend className="field-label group-note">{t("Name")}</legend>
-      <div className="card">
-        {line(t("English"), "en", en, (nameEn) => onChange({ nameEn }))}
-        {line(t("Spanish"), "es", es, (nameEs) => onChange({ nameEs }))}
-      </div>
-      {tried && (en.trim() === "" || es.trim() === "") ? <Missing>{t("Give it a name in both languages.")}</Missing> : null}
+      <Noted note={tried && (en.trim() === "" || es.trim() === "") ? t("Give it a name in both languages.") : undefined}>
+        <div className="card">
+          {line(t("English"), "en", en, (nameEn) => onChange({ nameEn }))}
+          {line(t("Spanish"), "es", es, (nameEs) => onChange({ nameEs }))}
+        </div>
+      </Noted>
     </fieldset>
   );
 }

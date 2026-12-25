@@ -244,7 +244,11 @@ struct ArrivalDraft: Equatable, Sendable {
     /// Fits the suggestion to new hours. The owner's own windows stay.
     mutating func follow(_ hours: [DayHours], newId: NewId) {
         guard isSuggestion else { return }
-        windows = Self.suggestedWindows(hours, newId: newId)
+        // A window keeps its place in the list and only its times change.
+        let kept = windows.map(\.id)
+        windows = Self.suggestedWindows(hours, newId: newId).enumerated().map { index, window in
+            DropOffWindow(id: index < kept.count ? kept[index] : window.id, opensAt: window.opensAt, closesAt: window.closesAt)
+        }
     }
 
     /// From here on the list is the owner's own. It no longer follows the hours.

@@ -6,7 +6,7 @@ import { Model } from "./model";
 import type { Attempt } from "./salon";
 import type { Session } from "./session";
 import { type ComingVisits, holderOf, type SetupBook, type SetupChange, type SetupLocation, type TeamMember } from "./setup";
-import { type SetupProgress, setupProgress } from "./setupProgress";
+import { type SetupProgress, setupProgress, type SetupStep } from "./setupProgress";
 
 /** What is on its way to the server. */
 export type SetupWork =
@@ -34,6 +34,25 @@ export type SetupWork =
   | "timeOff"
   | "timeOffEnded"
   | "removal";
+
+/** The step of a new salon that a save can finish. */
+function stepOf(work: SetupWork): SetupStep | undefined {
+  switch (work) {
+    case "hours":
+    case "arrival":
+      return "hours";
+    case "service":
+    case "serviceBack":
+      return "services";
+    case "groomer":
+    case "shifts":
+    case "performs":
+    case "invite":
+      return "team";
+    default:
+      return undefined;
+  }
+}
 
 /** How a save ended, for the dialog that asked for it. */
 export type SetupOutcome =
@@ -146,6 +165,34 @@ export class SetupModel extends Model {
     return this.book && this.canEdit ? setupProgress(this.book) : undefined;
   }
 
+  /** True while Today still shows the steps to someone who has seen them unfinished. */
+  private showsSteps = false;
+
+  /** The steps on Today: while one is missing, and once more when the last one is done. */
+  get steps(): SetupProgress | undefined {
+    const progress = this.progress;
+    return progress && (!progress.isDone || this.showsSteps) ? progress : undefined;
+  }
+
+  /** Today shows the steps now, so it will also show the last one done. */
+  sawSteps(): void {
+    if (this.progress?.isDone === false) this.showsSteps = true;
+  }
+
+  /** The person has seen every step done, and Today no longer needs them. */
+  closeSteps(): void {
+    if (!this.showsSteps || !this.progress?.isDone) return;
+    this.showsSteps = false;
+    this.changed();
+  }
+
+  /** True when only the step that is being saved is missing, so its last words are known from the start. */
+  get mayOpenBookings(): boolean {
+    const missing = this.missingAtStart;
+    return this.working !== undefined && missing.length === 1 && missing[0] === stepOf(this.working);
+  }
+  private missingAtStart: SetupStep[] = [];
+
   /** The salon's own clock. */
   get zone(): string {
     return this.locations[0]?.timeZone ?? "UTC";
@@ -231,6 +278,8 @@ export class SetupModel extends Model {
 
   private begin(work: SetupWork, about: string): void {
     this.working = work;
+    // A groomer who only waits for a service is ready with it.
+    this.missingAtStart = this.progress?.gaps.filter((one) => one.gap !== undefined && one.gap !== "waitsForServices").map((one) => one.step) ?? [];
     this.about = about;
     this.trouble = undefined;
     this.saved = undefined;

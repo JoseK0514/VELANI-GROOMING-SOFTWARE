@@ -29,6 +29,11 @@
   outline: 2px solid var(--accent-text);
   outline-offset: 0;
 }
+.member {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
 .setup-links .row {
   min-height: var(--control);
 }
@@ -46,20 +51,8 @@
 .setup-sheet .warning {
   font-weight: 400;
 }
-.group-note.warning {
-  color: var(--caution);
-}
 .row-act {
   flex: none;
-  position: relative;
-}
-.row-act .is-busy {
-  visibility: hidden;
-}
-.row-act .paw {
-  position: absolute;
-  inset: 0;
-  margin: auto;
 }
 
 /* The browser's own look for a set of fields is not wanted. */
@@ -92,43 +85,32 @@
   color: var(--text);
 }
 
-/* The one main button, and in its place what is being saved and what was. */
+/* One place for a button, for the work it started and for what was saved. */
 
 .save-place {
   display: grid;
-  min-height: var(--control);
-}
-.save-place > * {
-  grid-area: 1 / 1;
-}
-.save-state {
-  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-12);
   min-height: var(--control);
-  color: var(--secondary);
 }
-.save-state.start {
+.save-place.start {
+  justify-items: start;
+}
+.save-place.start .working {
   justify-content: flex-start;
   padding: 0 var(--space-4);
 }
-.save-state strong {
-  color: var(--text);
-  font-weight: 600;
-}
-.save-state > span {
+.save-place .motion-words {
+  align-items: center;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.check-mark {
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  color: var(--positive);
-}
-.check-mark path {
-  stroke-dasharray: 1;
+
+/* How an invitation stands, or what went wrong with it. */
+
+.stand {
+  padding: 0 var(--space-4);
+  color: var(--secondary);
+  font: var(--sub);
 }
 
 /* A switch, for a rule that is on or off. */
@@ -140,7 +122,7 @@
   height: 1.875rem;
   border-radius: 1rem;
   background: color-mix(in srgb, var(--on-fill) 65%, var(--card));
-  transition: background 0.18s ease-out;
+  transition: background var(--motion-swap);
 }
 .switch::after {
   content: "";
@@ -149,7 +131,7 @@
   aspect-ratio: 1;
   border-radius: 50%;
   background: #ffffff;
-  transition: transform 0.18s ease-out;
+  transition: transform var(--motion-swap);
 }
 [aria-checked="true"] > .switch {
   background: var(--positive);
@@ -176,6 +158,8 @@
 .price-line {
   display: flex;
   flex-wrap: wrap;
+  /* From the top, so nothing in a row moves while the row opens or closes. */
+  align-content: flex-start;
   align-items: center;
   justify-content: space-between;
   gap: 0 var(--space-12);
@@ -186,14 +170,34 @@
   padding-block: var(--space-12);
   row-gap: var(--space-8);
 }
-.week-day .field-note,
-.window-row .field-note,
-.price-line .field-note {
-  flex-basis: 100%;
-  padding-bottom: var(--space-4);
+.noted > .room > div > .field-note {
+  padding: 0 var(--space-4);
+}
+/* Inside a row the words belong to the row, on the line of its content. */
+.card .noted {
+  gap: 0;
+}
+.card .noted > .room > div > .field-note {
+  padding: 0 var(--space-16) var(--space-12);
 }
 .field-note.bad {
   color: var(--danger);
+}
+.field-note.warning {
+  color: var(--caution);
+}
+/* It no longer applies, and keeps its room until the person leaves the field. */
+.field-note.over {
+  visibility: hidden;
+}
+/* Where the longest name has no room beside its times, no day has them beside it. */
+.week {
+  container-type: inline-size;
+}
+@container (max-width: 20rem) {
+  .week-day:has(.time-span) > .week-name {
+    flex-basis: 100%;
+  }
 }
 .week-name {
   display: flex;
@@ -230,6 +234,8 @@
   font-variant-numeric: tabular-nums;
 }
 .time-field {
+  /* As wide as the widest time, so the times stand in columns. */
+  min-width: 5.75rem;
   min-height: var(--target);
   padding: 0 var(--space-4);
   border: 0;
@@ -248,11 +254,15 @@
   width: var(--target);
   height: var(--target);
   border-radius: 50%;
-  color: var(--secondary);
+  color: var(--danger);
 }
 .round svg {
-  width: 1rem;
-  height: 1rem;
+  box-sizing: content-box;
+  width: 0.75rem;
+  height: 0.75rem;
+  padding: 0.25rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
 }
 .pick.add {
   color: var(--accent-text);
@@ -267,9 +277,14 @@
   .week-name {
     gap: var(--space-8);
   }
+  .week .noted > .room > div > .field-note {
+    padding-inline: var(--space-12);
+  }
   .time-field {
+    min-width: 5.125rem;
     padding: 0;
     font: var(--sub);
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -388,7 +403,7 @@
   height: 1.5rem;
   color: var(--secondary);
 }
-.step-row:has(.good) > svg:first-child {
+.step-row.done > svg:first-child {
   color: var(--positive);
 }
 
@@ -406,83 +421,95 @@
   width: 35%;
 }
 
-/* Movement: short, one way, and only to show where something came from. */
+/* Movement. The timings are in motion.css. */
 
-.enters,
+/* Something that comes and goes, in a room that opens and closes. */
+.room {
+  --room-gap: 0px;
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.room > div {
+  min-width: 0;
+  min-height: 0;
+}
+.group > .room {
+  --room-gap: var(--space-8);
+}
+.list > .room,
+.member > .room,
+.sheet-body > fieldset > .room {
+  --room-gap: var(--space-24);
+}
+.save-bar > .room {
+  --room-gap: var(--space-8);
+}
+.card .noted > .room {
+  --room-gap: 0px;
+}
+.room.opens {
+  animation: motion-fading var(--motion-fade);
+}
+.room.closes {
+  animation: motion-fading var(--motion-fade) reverse forwards;
+  pointer-events: none;
+}
+
+/* A page that was opened, and words that took the place of others. */
+.turns,
+.swaps,
 .arrives,
-.save-state,
-.turns {
-  animation: fade-in 0.2s ease-out;
+.week-times {
+  animation: motion-fading var(--motion-swap);
 }
-.setup-sheet.leaving {
-  opacity: 0;
-  transition: opacity 0.16s ease-in;
-}
-.setup-sheet::backdrop {
-  transition: opacity 0.16s ease-in;
-}
+
+.setup-sheet.leaving,
 .setup-sheet.leaving::backdrop {
   opacity: 0;
+  transition: opacity var(--motion-sheet-out);
 }
+
 @media (prefers-reduced-motion: no-preference) {
-  .turns {
-    animation: page-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  .room.opens {
+    animation: room-opens var(--motion-row);
   }
-  .enters {
-    animation: drops-in 0.22s ease-out;
+  .room.closes {
+    animation: room-closes var(--motion-row) forwards;
   }
-  .save-state {
-    animation: rises-in 0.22s ease-out;
+  .room.opens.quick {
+    animation: room-opens var(--motion-notice-in);
   }
-  .confirmed .check-mark path {
-    animation: draws 0.35s 0.1s ease-out both;
+  .room.closes.quick {
+    animation: room-closes var(--motion-notice-out) forwards;
   }
   .setup-sheet.leaving {
     transform: translateY(1.5rem);
     transition:
-      opacity 0.18s ease-in,
-      transform 0.18s ease-in;
-  }
-  /* The steps open the space they need instead of pushing the day down at once. */
-  .opens {
-    display: grid;
-    animation: opens 0.28s ease-out;
-  }
-  .opens > * {
-    min-height: 0;
-    overflow: hidden;
+      opacity var(--motion-sheet-out),
+      transform var(--motion-sheet-out);
   }
 }
-@keyframes page-in {
-  from {
-    transform: translateX(1rem);
-    opacity: 0;
-  }
-}
-@keyframes drops-in {
-  from {
-    transform: translateY(-0.5rem);
-    opacity: 0;
-  }
-}
-@keyframes rises-in {
-  from {
-    transform: translateY(0.375rem);
-    opacity: 0;
-  }
-}
-@keyframes draws {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-@keyframes opens {
+/* A closed room takes no height, nor the space between it and what is above. */
+@keyframes room-opens {
   from {
     grid-template-rows: 0fr;
+    margin-top: calc(-1 * var(--room-gap));
+    clip-path: inset(0);
     opacity: 0;
   }
   to {
-    grid-template-rows: 1fr;
+    clip-path: inset(0);
+  }
+}
+@keyframes room-closes {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    grid-template-rows: 0fr;
+    margin-top: calc(-1 * var(--room-gap));
+    clip-path: inset(0);
+    opacity: 0;
   }
 }
 

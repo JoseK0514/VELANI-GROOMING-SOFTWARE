@@ -297,7 +297,9 @@ export function openingDraft(book: SetupBook, location: SetupLocation, newId: Ne
 export function openingWithWeek(draft: OpeningDraft, week: Week, newId: NewId): OpeningDraft {
   const hours = { ...draft.hours, week };
   if (!draft.arrival.isSuggestion || !weekIsReady(week)) return { ...draft, hours };
-  return { hours, arrival: { ...draft.arrival, windows: suggestedWindows(hoursOf(week), newId) } };
+  // A window keeps its place in the list and only its times change.
+  const windows = suggestedWindows(hoursOf(week), newId).map((window, index) => ({ ...window, id: draft.arrival.windows[index]?.id ?? window.id }));
+  return { hours, arrival: { ...draft.arrival, windows } };
 }
 
 export const openingPlan = (draft: OpeningDraft, book: SetupBook): SetupChange[] => [...hoursPlan(draft.hours, book), ...arrivalPlan(draft.arrival, book)];

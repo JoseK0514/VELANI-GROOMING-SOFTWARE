@@ -1,7 +1,7 @@
 import { money, price, serviceDate, serviceNames, timeWindow } from "./dayWords";
 import type { DayHours, DropOffWindow, PetSize, SalonService, TeamMember } from "./setup";
 import { type ServiceGap, weekOrder, windowDays } from "./setupDrafts";
-import type { SetupSaved, SetupTrouble, SetupWork } from "./setupModel";
+import type { SetupTrouble, SetupWork } from "./setupModel";
 import type { SetupGap, SetupStep } from "./setupProgress";
 import { type Notice, refusalText } from "./stepWords";
 import { currentLocale, t } from "./words";
@@ -184,12 +184,15 @@ export function setupWorkLine(work: SetupWork, about: string): string {
   }
 }
 
-/** What the server confirmed. */
-export function savedNotice(saved: SetupSaved): Notice {
-  return { head: saved.work === "invitation" ? t("Sent.") : t("Saved."), detail: saved.opensBookings ? t("The salon can take bookings now.") : savedText(saved.work, saved.about) };
+/**
+ * What a save says once the server has confirmed it.
+ * @param opensBookings It was the last thing a new salon needed.
+ */
+export function savedNotice(work: SetupWork, about: string, opensBookings: boolean): Notice {
+  return { head: work === "invitation" ? t("Sent.") : t("Saved."), detail: opensBookings ? t("The salon can take bookings now.") : isSoNow(work, about) };
 }
 
-function savedText(work: SetupWork, about: string): string {
+function isSoNow(work: SetupWork, about: string): string {
   switch (work) {
     case "salon":
       return t("These are the salon's details now.");

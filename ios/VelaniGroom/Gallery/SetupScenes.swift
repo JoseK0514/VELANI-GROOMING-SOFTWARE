@@ -38,9 +38,11 @@ enum SetupScenes {
         case setupTeam
         case setupMember
         case setupMemberVisits
+        case setupMemberLeaving
         case setupInvite
         case setupInvited
         case setupInvitationNotSent
+        case setupInvitationSending
         case setupInvitationSent
         case setupRoles
         case setupAgreements
@@ -102,6 +104,7 @@ enum SetupScenes {
         case .setupTeam: return page(.team)
         case .setupMember: return member()
         case .setupMemberVisits: return member(trouble: .init(work: .removal, visits: ComingVisits(count: 3, nextDay: "2026-12-28")))
+        case .setupMemberLeaving: return member(working: .removal)
         case .setupInvite: return page(.team, opening: .invite)
         case .setupInvited: return member(SampleSetup.luis)
         case .setupInvitationNotSent:
@@ -110,6 +113,7 @@ enum SetupScenes {
                 in: SampleSetup.notEmailed,
                 trouble: .init(work: .invitation, failure: .unexpected(status: 503))
             )
+        case .setupInvitationSending: return member(SampleSetup.luis, working: .invitation)
         case .setupInvitationSent:
             return member(SampleSetup.luis, saved: .init(work: .invitation, about: SampleSetup.luis.name))
         case .setupRoles: return member(SampleDay.sonia, opening: .roles(memberId: SampleDay.sonia.id))
@@ -208,11 +212,12 @@ enum SetupScenes {
     private static func member(
         _ person: StaffMember = SampleDay.kiara,
         in book: SetupBook = SampleSetup.working,
+        working: SetupModel.Work? = nil,
         trouble: SetupModel.Trouble? = nil,
         saved: SetupModel.Saved? = nil,
         opening sheet: SetupSheet? = nil
     ) -> AnyView {
-        let model = model(book, as: DebugScene.ownerSalon, about: person.name, trouble: trouble, saved: saved)
+        let model = model(book, as: DebugScene.ownerSalon, working: working, about: person.name, trouble: trouble, saved: saved)
         return AnyView(NavigationStack { MemberPage(model: model, memberId: person.id, sheet: sheet) })
     }
 }

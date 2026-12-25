@@ -13,7 +13,7 @@ import { Arrow, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
 import { Arriving, CombedLine, HomewardPet, moveRows, PlayedOnce, SettledPet } from "./motion";
 import { GroupTitle, LinkButton, Owed, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
 import type { Router } from "./router";
-import { SetupSteps } from "./setup";
+import { Setup, SetupSteps } from "./setup";
 import { Visit, type VisitSheet } from "./visit";
 import { WalkIn } from "./walkIn";
 
@@ -97,7 +97,8 @@ export function Today({
   const open = (id: string) => router.go({ place: "today", visitId: id });
   const back = () => router.go(route.attention ? { place: "today", attention: route.attention } : { place: "today" });
   const paneOpen = visit !== undefined;
-  useListInSight(model, route.attention !== undefined, paneOpen);
+  useListInSight(model, route.attention !== undefined || route.setup !== undefined, paneOpen);
+  if (route.setup) return <Setup session={session} salon={model.salon} router={router} memory={session.memory} />;
 
   return (
     <div className={`today${paneOpen ? " open" : ""}`}>
