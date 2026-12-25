@@ -20,6 +20,8 @@ bookingDone large
 bookingWalkIn
 bookingWalkInHalf
 bookingWalkInDone
+bookingOwes large small
+bookingWalkInOwes
 bookingVisit large small
 bookingConfirming
 bookingConfirmed

@@ -636,6 +636,52 @@ struct ClientsRows<Item: Identifiable, Row: View>: View {
     }
 }
 
+/// What a client owes from earlier visits, each one a way to that visit, where it can be paid. Nothing when nothing is owed.
+struct OwesPart: View {
+    /// How many unpaid visits show before the person asks for the rest.
+    private static let few = 3
+
+    let visits: [UnpaidVisit]?
+    let onOpen: (String) -> Void
+
+    @State private var showsAll = false
+
+    var body: some View {
+        if let visits, let title = ClientWords.owes(visits) {
+            ClientsPart(title: title) {
+                ClientsRows(showsAll ? visits : Array(visits.prefix(Self.few))) { visit in
+                    ClientsRow(onOpen: { onOpen(visit.id) }) { lines(visit) }
+                }
+                if !showsAll, visits.count > Self.few {
+                    ClientsLink("Show all \(visits.count) unpaid visits") { showsAll = true }
+                }
+            }
+        }
+    }
+
+    private func lines(_ visit: UnpaidVisit) -> some View {
+        let name = Text(verbatim: visit.petName).font(.headline)
+        let due = Text(verbatim: DayWords.money(visit.dueCents)).font(.body).monospacedDigit()
+        return VStack(alignment: .leading, spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
+                    name
+                    Spacer(minLength: 0)
+                    due
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    name
+                    due
+                }
+            }
+            .foregroundStyle(Palette.text.color)
+            Text(verbatim: ClientWords.day(visit.serviceDate))
+                .font(.subheadline)
+                .foregroundStyle(Palette.secondaryText.color)
+        }
+    }
+}
+
 /// Gray rows in the size of the real ones, so nothing moves when they arrive.
 struct ClientsHeldRows: View {
     let count: Int

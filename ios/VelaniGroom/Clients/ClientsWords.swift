@@ -154,6 +154,12 @@ enum ClientWords {
         return date(day.date, in: .gmt, locale: locale)
     }
 
+    /// "Owes $45.00" for every unpaid visit together. Nothing when nothing is owed, or when the person may not see it.
+    static func owes(_ visits: [UnpaidVisit]?) -> String? {
+        let cents = (visits ?? []).reduce(0) { $0 + $1.dueCents }
+        return cents > 0 ? String(localized: "Owes \(DayWords.money(cents))") : nil
+    }
+
     /// The date of a moment on the salon's calendar.
     static func date(_ moment: Date, in zone: TimeZone, locale: Locale = .autoupdatingCurrent) -> String {
         var style = Date.FormatStyle(locale: locale).year().month(.abbreviated).day()

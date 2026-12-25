@@ -132,6 +132,52 @@ enum SampleClients {
         ]
     }()
 
+    // MARK: What is still owed
+
+    /// A visit from before that the pet went home from with money still owed.
+    private static func unpaidVisit(_ visit: DayVisit, total: Int, due: Int) -> VisitDetail {
+        let entries = [MoneyEntry(
+            id: "\(visit.id)-paid", kind: .payment, cents: total - due, method: .cash, byId: SampleDay.andres.id, at: visit.statusSince
+        )]
+        var detail = SampleDay.bellaInFull
+        detail.visit = visit
+        detail.visit.steps = []
+        detail.visit.dueCents = due
+        detail.contacts = SampleDay.maxInFull.contacts
+        detail.events = [
+            VisitEvent(id: "\(visit.id)-left", status: .completed, from: .ready, at: visit.statusSince, actorId: SampleDay.andres.id),
+        ]
+        detail.acceptedTotalCents = total
+        detail.money = VisitMoney(
+            entries: entries, balance: Balance(charge: total, entries: entries), release: Release(name: maria.name)
+        )
+        return detail
+    }
+
+    static let unpaidVisits = [
+        unpaidVisit(visit("scene-v3", "Lola", .completed, -120), total: 4000, due: 1500),
+        unpaidVisit(visit("scene-v6", "Max", .completed, -56), total: 7000, due: 3000),
+    ]
+
+    private static func owed(_ id: String, _ pet: String, _ fromNow: Int, _ cents: Int) -> UnpaidVisit {
+        UnpaidVisit(id: id, serviceDate: date(fromNow), petName: pet, dueCents: cents)
+    }
+
+    /// The same salon, where two clients still owe money. One has more visits to pay than show at first.
+    static let owing: ScriptedClients.Script = {
+        let unpaid: [String: [UnpaidVisit]] = [
+            maria.id: [owed("scene-v3", "Lola", -120, 1500), owed("scene-v6", "Max", -56, 3000)],
+            long.id: [-210, -168, -126, -84, -42].enumerated().map { owed("scene-long-\($0.offset)", princesa.name, $0.element, 123_456) },
+        ]
+        var script = Self.script
+        script.clients = script.clients.map { client in
+            var client = client
+            client.unpaid = unpaid[client.id]
+            return client
+        }
+        return script
+    }()
+
     // MARK: What the salon offers
 
     private static let full = TwoNames(en: "Full groom", es: "Grooming completo")

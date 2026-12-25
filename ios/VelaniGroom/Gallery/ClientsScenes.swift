@@ -23,6 +23,8 @@ enum ClientsScenes {
         "clientsClientEnd": { atPart(scene(maria), 0.62) },
         "clientsClientLoading": { scene(maria, waiting: [.client]) },
         "clientsClientGroomer": { scene(maria, as: DebugScene.groomerOnly) },
+        "clientsOwes": { scene(maria, owes: true) },
+        "clientsOwesMany": { scene([.client(SampleClients.long.id)], owes: true) },
         "clientsLongNames": { scene([.client(SampleClients.long.id)]) },
         "clientsContact": { scene(maria, client: .contact(SampleClients.carlos)) },
         "clientsContactSaving": { scene(maria, client: .contact(SampleClients.carlos), working: .savingContact) },
@@ -104,6 +106,7 @@ enum ClientsScenes {
         _ path: [ClientsRoute] = [],
         as membership: Membership = DebugScene.ownerSalon,
         isEmpty: Bool = false,
+        owes: Bool = false,
         waiting: [ScriptedClients.Call] = [],
         fails: [ScriptedClients.Call: APIFailure] = [:],
         search: String? = nil,
@@ -117,11 +120,17 @@ enum ClientsScenes {
         file purpose: FilePurpose? = nil,
         _ makeFile: ((Session) -> FileModel)? = nil
     ) -> AnyView {
-        let clients = ScriptedClients(isEmpty ? .init() : SampleClients.script)
+        let salon = SampleDay.salon()
+        var script: ScriptedClients.Script = isEmpty ? .init() : owes ? SampleClients.owing : SampleClients.script
+        script.salon = salon
+        if owes { SampleClients.unpaidVisits.forEach { salon.set($0) } }
+        let clients = ScriptedClients(script)
         waiting.forEach(clients.hold)
         fails.forEach { clients.fail($0.key, with: $0.value) }
         let session = DebugScene.session(
-            DebugScene.person(salons: [membership]), salon: SampleDay.salon(), desk: Desk(clients: clients)
+            DebugScene.person(salons: [membership]),
+            salon: salon,
+            desk: Desk(payments: ScriptedPayments(salon, me: membership.memberId, isOwner: membership.roles.owner), clients: clients)
         )
         var start = ClientsStart(path: path, clientSheet: client, petSheet: pet, working: working, done: done)
         if let search { start.list = ClientListModel(session: session, salon: membership, search: search) }

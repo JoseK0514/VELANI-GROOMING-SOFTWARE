@@ -722,8 +722,15 @@ private extension ClientDetail {
                     contactId: $0.contactId,
                     petId: $0.petId
                 )
-            }
+            },
+            unpaid: client.unpaidVisits?.map(UnpaidVisit.init)
         )
+    }
+}
+
+extension UnpaidVisit {
+    init(_ visit: Components.Schemas.UnpaidVisit) {
+        self.init(id: visit.appointmentId, serviceDate: visit.serviceDate, petName: visit.petName, dueCents: visit.dueCents)
     }
 }
 

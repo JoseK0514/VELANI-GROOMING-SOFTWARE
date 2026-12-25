@@ -121,6 +121,56 @@ struct BookingTests {
         #expect(b.booking.searches.count == before + 1)
     }
 
+    private static let nalaOwes = [UnpaidVisit(id: "a-7", serviceDate: "2026-12-14", petName: "Nala", dueCents: 4500)]
+
+    /// The household of Nala, with a visit still to pay.
+    private static var ortizOwes: Household {
+        var household = F.ortiz
+        household.unpaid = nalaOwes
+        return household
+    }
+
+    @Test("Reads what the household owes without waiting for it, and never for a groomer")
+    func owes() async throws {
+        let households = [F.rivera, Self.ortizOwes]
+        let b = await Booking(script: F.script { $0.households = households })
+        b.booking.hold(.household)
+        await b.model.choose(try #require(b.model.households?.last))
+        #expect(b.model.pets.map(\.pet.name) == ["Nala"])
+        #expect(b.model.household?.unpaid == nil)
+        b.booking.release()
+        await b.model.readingUnpaid?.value
+        #expect(b.model.household?.unpaid == Self.nalaOwes)
+
+        let forGroomer = await Booking(script: F.script { $0.households = households }, as: F.groomer)
+        await forGroomer.model.choose(F.ortiz)
+        await forGroomer.model.readingUnpaid?.value
+        #expect(!forGroomer.booking.calls.contains(.household))
+    }
+
+    @Test("Says what an earlier household owes only beside that household, and books without the answer")
+    func owesLate() async {
+        let households = [F.rivera, Self.ortizOwes]
+        let b = await Booking(script: F.script { $0.households = households })
+        b.booking.hold(.household)
+        await b.model.choose(F.ortiz)
+        let first = b.model.readingUnpaid
+        await b.model.leaveHousehold()
+        await b.model.choose(F.rivera)
+        b.booking.release()
+        await first?.value
+        await b.model.readingUnpaid?.value
+        #expect(b.booking.calls.filter { $0 == .household }.count == 2)
+        #expect(b.model.household?.id == F.rivera.id)
+        #expect(b.model.household?.unpaid ?? [] == [])
+
+        b.booking.fail(.household, with: .offline)
+        await b.model.choose(F.ortiz)
+        await b.model.readingUnpaid?.value
+        #expect(b.model.failure == nil)
+        #expect(b.model.household?.name == "Ortiz")
+    }
+
     @Test("Adds a new pet to the booking and keeps what was chosen for the others")
     func newPet() async {
         let b = await Booking()

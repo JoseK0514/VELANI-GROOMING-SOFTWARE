@@ -13,6 +13,8 @@ clientsClient small large
 clientsClientEnd large
 clientsClientLoading
 clientsClientGroomer
+clientsOwes small
+clientsOwesMany large small
 clientsLongNames large small
 clientsContact small keyboard=2 large
 clientsContactSaving

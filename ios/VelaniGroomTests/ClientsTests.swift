@@ -65,9 +65,10 @@ private struct Setup {
     let membership: Membership
     let facts: SalonFacts
 
-    init(roles: Roles = Roles(owner: true), clients: [ClientDetail] = [Sample.maria], pageSize: Int = 50) {
+    init(roles: Roles = Roles(owner: true), clients: [ClientDetail] = [Sample.maria], unpaid: [VisitDetail] = [], pageSize: Int = 50) {
         var membership = Fixture.salon
         membership.roles = roles
+        let salon = ScriptedSalon(locations: [Fixture.sanJuan], staff: [Fixture.kiara, Fixture.sonia], visits: unpaid)
         api = ScriptedClients(.init(
             clients: clients,
             pets: [Sample.maxInFull],
@@ -86,13 +87,14 @@ private struct Setup {
                 Sample.signed("n-1", "g-1", "v-1", daysAgo: 90),
             ]],
             agreements: [Sample.waiver, Sample.retired],
-            pageSize: pageSize
+            pageSize: pageSize,
+            salon: salon
         ))
         let account = ScriptedAccount(person: Fixture.person(salons: [membership]))
         session = Session(
             account: account,
-            salon: ScriptedSalon(locations: [Fixture.sanJuan], staff: [Fixture.kiara, Fixture.sonia]),
-            desk: Desk(clients: api),
+            salon: salon,
+            desk: Desk(payments: ScriptedPayments(salon, me: membership.memberId, isOwner: roles.owner), clients: api),
             tokens: MemoryTokenStore(token: "stored-token"),
             defaults: Fixture.defaults(),
             phase: .signedIn(account.person)
@@ -552,6 +554,54 @@ struct ClientPageTests {
         #expect(setup.api.detail(ofClient: "c-2")?.mergedInto == "c-1")
     }
 
+    @Test("What a client owes is added up, and moves with the client in a merge")
+    func owes() async {
+        var maria = Sample.maria
+        maria.unpaid = [UnpaidVisit(id: "a-2", serviceDate: "2026-12-14", petName: "Max", dueCents: 3000)]
+        var other = Sample.named("c-2", "Maria Santiago")
+        other.unpaid = [UnpaidVisit(id: "a-9", serviceDate: "2026-10-01", petName: "Lola", dueCents: 1500)]
+        let setup = Setup(clients: [maria, other])
+        let model = await setup.client()
+        #expect(ClientWords.owes(model.client?.unpaid) == String(localized: "Owes \("$30.00")"))
+        #expect(await model.takeOver(ClientRow(id: other.id, name: other.name)))
+        await model.afterChange?.value
+        #expect(model.client?.unpaid?.map(\.petName) == ["Lola", "Max"])
+        #expect(ClientWords.owes(model.client?.unpaid) == String(localized: "Owes \("$45.00")"))
+        #expect(setup.api.detail(ofClient: "c-2")?.unpaid == [])
+    }
+
+    @Test("Nothing is said when nothing is owed, or to a groomer")
+    func owesNothing() {
+        #expect(ClientWords.owes([]) == nil)
+        #expect(ClientWords.owes(nil) == nil)
+    }
+
+    @Test("The page no longer says a visit is owed once it was paid")
+    func paid() async {
+        var maria = Sample.maria
+        maria.unpaid = [UnpaidVisit(id: "a-1", serviceDate: "2026-11-14", petName: "Max", dueCents: 4500)]
+        let left = VisitDetail(
+            visit: Fixture.visit("a-1", .completed, dueCents: 4500),
+            contacts: [],
+            events: [],
+            acceptedTotalCents: 4500,
+            missingAgreements: [],
+            missingDocuments: []
+        )
+        let setup = Setup(clients: [maria], unpaid: [left])
+        let model = await setup.client()
+        #expect(model.client?.unpaid?.map(\.dueCents) == [4500])
+        let visit = VisitModel(
+            session: setup.session, salon: setup.membership, visitId: "a-1", detail: left,
+            now: { Fixture.morning }, onChange: { _ in model.tookVisit() }
+        )
+        visit.payments.open(.takePayment, staff: [Fixture.kiara])
+        visit.payments.change { $0.choice = .paid(.cash) }
+        #expect(await visit.payments.finish() == .saved)
+        await model.afterChange?.value
+        #expect(model.client?.unpaid == [])
+    }
+
     @Test("A change made right after another one starts from what the first one saved")
     func inOrder() async {
         let model = await Setup().client()
@@ -807,6 +857,19 @@ struct LiveClientsTests {
         let line = try #require((prices.json["prices"] as? [[String: Any]])?.first)
         #expect(line["durationMinutes"] is NSNull)
         #expect((line["priceCents"] as? NSNumber)?.intValue == 5000)
+    }
+
+    @Test("The unpaid visits come with the client, and are missing for a groomer")
+    func unpaid() async throws {
+        func answer(_ unpaid: String) -> StubTransport.Answer {
+            .json(200, #"{"id":"c-1","name":"Ana","archivedAt":null,"mergedIntoId":null,"version":1,"contacts":[],"pets":[],"noShowCount":0,"consents":[],"unpaidVisits":"# + unpaid + "}")
+        }
+        let visits = #"[{"appointmentId":"a-1","serviceDate":"2026-12-14","petName":"Max","dueCents":4500}]"#
+        let expected = [UnpaidVisit(id: "a-1", serviceDate: "2026-12-14", petName: "Max", dueCents: 4500)]
+        #expect(try await live(answer(visits)).0.client("c-1", of: "b-1").unpaid == expected)
+        #expect(try await live(answer("null")).0.client("c-1", of: "b-1").unpaid == nil)
+        let booking = LiveBooking(client: Backend.client(token: { "token-123" }, transport: StubTransport(answer(visits))))
+        #expect(try await booking.household("c-1", of: "b-1").unpaid == expected)
     }
 
     @Test("The search and the page go in the address, and empty ones are left out")

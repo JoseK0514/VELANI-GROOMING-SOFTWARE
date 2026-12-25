@@ -102,6 +102,15 @@ struct Consent: Hashable, Sendable {
     var petId: String?
 }
 
+/// A visit the pet went home from with money still owed.
+struct UnpaidVisit: Equatable, Identifiable, Sendable {
+    let id: String
+    /// "2026-12-24".
+    var serviceDate: String
+    var petName: String
+    var dueCents: Int
+}
+
 /// A household in full.
 struct ClientDetail: Equatable, Identifiable, Sendable {
     let id: String
@@ -114,6 +123,8 @@ struct ClientDetail: Equatable, Identifiable, Sendable {
     var pets: [PetRow]
     var noShows = 0
     var consents: [Consent] = []
+    /// The oldest first. Nil for a groomer, who does not see what a household owes.
+    var unpaid: [UnpaidVisit]?
 }
 
 struct PetFacts: Equatable, Identifiable, Sendable {

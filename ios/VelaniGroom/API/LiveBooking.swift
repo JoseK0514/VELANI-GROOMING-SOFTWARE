@@ -195,7 +195,8 @@ struct LiveBooking: BookingAPI {
                 id: body.id,
                 name: body.name,
                 phone: (contacts.first(where: \.isPrimary) ?? contacts.first)?.phone,
-                pets: body.pets.map(HouseholdPet.init)
+                pets: body.pets.map(HouseholdPet.init),
+                unpaid: body.unpaidVisits?.map(UnpaidVisit.init)
             )
         case .unauthorized: throw .signedOut
         case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
