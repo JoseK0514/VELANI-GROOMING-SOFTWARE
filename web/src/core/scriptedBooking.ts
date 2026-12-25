@@ -142,7 +142,8 @@ export class ScriptedBooking implements BookingAPI {
       const text = search.toLowerCase();
       const all = this.script.households ?? [];
       return {
-        households: all.filter((one) => [one.name, one.phone ?? "", ...one.pets.map((pet) => pet.name)].some((word) => word.toLowerCase().includes(text))),
+        // The list does not say what a household owes.
+        households: all.map((one) => ({ ...one, unpaid: undefined })).filter((one) => [one.name, one.phone ?? "", ...one.pets.map((pet) => pet.name)].some((word) => word.toLowerCase().includes(text))),
         hasMore: false,
       };
     });
@@ -152,7 +153,7 @@ export class ScriptedBooking implements BookingAPI {
     return this.run("household", () => {
       const found = this.script.households?.find((one) => one.id === customerId);
       if (!found) throw fail({ kind: "notFound" });
-      return found;
+      return { ...found, unpaid: this.script.salon?.stillUnpaid(found.unpaid) ?? found.unpaid };
     });
   }
 

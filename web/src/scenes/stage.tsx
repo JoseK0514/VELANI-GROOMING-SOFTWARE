@@ -35,7 +35,7 @@ export function world(person: Person, phase?: Phase, day: SalonDay = sample.busy
   // The motion scenes show the first sign-in. Everywhere else the person has been here before.
   markPlayed(memory, "welcome", person.id);
   const me = person.salons[0];
-  const payments = new ScriptedPayments(salon, me?.memberId ?? "", me?.roles.owner ?? false);
+  const payments = new ScriptedPayments(salon, me?.memberId ?? "", me?.roles.owner ?? false, me ? me.roles.owner || me.roles.frontDesk : false);
   return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, setup: noSetup, ...desk }), salon, account, memory };
 }
 

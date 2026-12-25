@@ -245,6 +245,11 @@ export class ClientModel extends Model {
     return rows.filter((row) => row.id !== this.clientId && !row.isArchived);
   }
 
+  /** One of the visits moved or was paid. A read on its way may be older than that, so the page reads itself again after it. */
+  tookVisit(): void {
+    void this.reader.again();
+  }
+
   /** A signature was saved. The page reads itself again to show it. */
   tookSignature(): void {
     void this.reader.again();

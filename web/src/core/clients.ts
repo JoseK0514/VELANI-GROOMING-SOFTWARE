@@ -98,6 +98,15 @@ export interface Consent {
   petId?: string;
 }
 
+/** A visit the pet went home from with money still owed. */
+export interface UnpaidVisit {
+  id: string;
+  /** "2026-12-24". */
+  serviceDate: string;
+  petName: string;
+  dueCents: number;
+}
+
 /** A household in full. */
 export interface ClientDetail {
   id: string;
@@ -110,6 +119,8 @@ export interface ClientDetail {
   pets: PetRow[];
   noShows: number;
   consents: Consent[];
+  /** The oldest first. Not there for a groomer, who does not see what a household owes. */
+  unpaid?: UnpaidVisit[];
 }
 
 export interface PetFacts {
@@ -359,6 +370,9 @@ const clientRow = (client: Schemas["CustomerSummary"]): ClientRow => ({
   pets: client.pets.map(petRow),
 });
 
+export const unpaidVisits = (client: Schemas["Customer"]): UnpaidVisit[] | undefined =>
+  client.unpaidVisits?.map((visit) => ({ id: visit.appointmentId, serviceDate: visit.serviceDate, petName: visit.petName, dueCents: visit.dueCents }));
+
 const clientDetail = (client: Schemas["Customer"]): ClientDetail => ({
   id: client.id,
   name: client.name,
@@ -388,6 +402,7 @@ const clientDetail = (client: Schemas["Customer"]): ClientDetail => ({
     contactId: consent.contactId ?? undefined,
     petId: consent.petId ?? undefined,
   })),
+  unpaid: unpaidVisits(client),
 });
 
 const note = (one: Schemas["Note"]): PetNote => ({

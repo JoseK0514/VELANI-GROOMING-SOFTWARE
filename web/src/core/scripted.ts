@@ -1,4 +1,5 @@
 import type { AccountAPI, Person, SalonDraft } from "./account";
+import type { UnpaidVisit } from "./clients";
 import { type Failure, fail } from "./failure";
 import type {
   AcceptedPrice,
@@ -197,6 +198,21 @@ export class ScriptedSalon implements SalonAPI {
     this.details.set(visitId, changed);
     this.moved.add(visitId);
     return changed;
+  }
+
+  /** Every visit as it stands. */
+  get everyVisit(): VisitDetail[] {
+    return [...this.details.values()];
+  }
+
+  /** The time zone a location keeps its days in. */
+  zoneOf(locationId: string): string | undefined {
+    return this.allLocations.find((location) => location.id === locationId)?.timeZone;
+  }
+
+  /** These visits with what each still owes, after the money recorded here since. */
+  stillUnpaid(visits: UnpaidVisit[] | undefined): UnpaidVisit[] | undefined {
+    return visits?.map((visit) => ({ ...visit, dueCents: this.details.get(visit.id)?.visit.dueCents ?? visit.dueCents })).filter((visit) => visit.dueCents > 0);
   }
 
   /** The day every location answers with, whatever the date, or one location's day. */

@@ -312,7 +312,15 @@ function VisitInside({ client: given, from, visitId, now, onBack }: { client: Cl
   const client = useModel(given);
   const back = from ? ((from.detail?.pet ?? from.known)?.name ?? t("Pets")) : (client.client?.name ?? t("Client"));
   const [visit] = useState(
-    () => new VisitModel(client.session, client.salon, visitId, { known: client.visits?.find((one) => one.id === visitId), now, onChange: () => void Promise.all([client.load(), from?.load()]) }),
+    () =>
+      new VisitModel(client.session, client.salon, visitId, {
+        known: client.visits?.find((one) => one.id === visitId),
+        now,
+        onChange: () => {
+          client.tookVisit();
+          void from?.load();
+        },
+      }),
   );
   const [failure, setFailure] = useState<Failure>();
   const [zone, setZone] = useState(client.facts.zone);

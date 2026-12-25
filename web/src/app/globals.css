@@ -1246,6 +1246,7 @@ dialog.ask .link {
 }
 .location {
   align-self: flex-start;
+  max-width: 100%;
   min-height: var(--target);
   margin-left: calc(-1 * var(--space-4));
   padding: 0 var(--space-8) 0 var(--space-4);

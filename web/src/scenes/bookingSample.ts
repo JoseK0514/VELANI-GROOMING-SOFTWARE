@@ -69,6 +69,14 @@ const ortiz: Household = { id: "scene-ortiz", name: "Luis Ortiz", phone: "+17875
 const morales: Household = { id: "scene-morales", name: "Pedro Morales", phone: "+17875550118", pets: [{ id: "scene-pet-bella", name: "Bella", size: "large", isActive: true }] };
 export const households = [rivera, ortiz, santiago, morales];
 export const santiagoOnly = santiago;
+/** The same household with two visits still to pay. */
+export const santiagoOwes: Household = {
+  ...santiago,
+  unpaid: [
+    { id: "scene-v3", serviceDate: "2026-08-26", petName: "Lola", dueCents: 1500 },
+    { id: "scene-v6", serviceDate: "2026-10-29", petName: "Max", dueCents: 3000 },
+  ],
+};
 
 export const files: Record<string, PetFile> = {
   "scene-pet-coco": { usualGroomerId: sample.sonia.id, agreedCents: {} },

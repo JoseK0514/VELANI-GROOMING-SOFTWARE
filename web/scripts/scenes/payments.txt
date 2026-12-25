@@ -32,3 +32,11 @@ paymentsRefundSaving
 paymentsRefundDone
 paymentsLongNames
 paymentsLongNamesPickup
+moneyDay
+moneyDayRefunds
+moneyDayEmpty
+moneyDayEmptyBefore
+moneyDayWaiting
+moneyDayOffline
+moneyDayStale
+moneyDayLong

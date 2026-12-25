@@ -10,6 +10,7 @@ import { t } from "@/core/words";
 import { BrandSymbol, Wordmark } from "./brand";
 import { Calendar } from "./calendar";
 import { Clients } from "./clients";
+import { DayMoney } from "./dayMoney";
 import { SignOut } from "./entry";
 import { CalendarIcon, DogIcon, ListIcon, MoreIcon } from "./icons";
 import { Card, Fact, GroupTitle, LinkButton, useModel } from "./parts";
@@ -115,6 +116,7 @@ export function Shell({
 export function More({ session, salon, router, memory }: PlaceProps) {
   const person = session.person;
   if (!person) return null;
+  if (router.route.place === "more" && router.route.rest?.[0] === "money") return <DayMoney session={session} salon={salon} router={router} memory={memory} />;
   if (router.route.place === "more" && router.route.rest) return <Setup session={session} salon={salon} router={router} memory={memory} />;
   return (
     <div className="list">

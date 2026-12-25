@@ -4,11 +4,12 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 import { type Gap, type OpenTimes, startOf, sameTime } from "@/core/booking";
 import { addDays, dayNumber, weekdayOf } from "@/core/bookingDates";
 import type { TimeChoice } from "@/core/bookingModel";
-import { dayLabel, gapText, monthTitle, timeOf, weekdayShort } from "@/core/bookingWords";
+import { dayLabel, gapText, monthTitle, timeOf, unread, weekdayShort } from "@/core/bookingWords";
+import type { Failure } from "@/core/failure";
 import { t } from "@/core/words";
 import type { Notice } from "@/core/stepWords";
-import { Arrow } from "./icons";
-import { LinkButton, StatusNote } from "./parts";
+import { Arrow, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
+import { LinkButton, PrimaryButton, StatusNote } from "./parts";
 
 /** One of two or three ways to look at the same thing. */
 export function Segments<T extends string>({ label, options, chosen, onChoose }: { label: string; options: { id: T; title: string }[]; chosen: T; onChoose: (id: T) => void }) {
@@ -253,6 +254,20 @@ export function Unread({ notice, onRetry }: { notice: Notice; onRetry: () => voi
         <strong>{notice.head}</strong> <span className="quiet">{notice.detail}</span>
       </p>
       <LinkButton onClick={onRetry}>{t("Try again")}</LinkButton>
+    </div>
+  );
+}
+
+/** Why a page has nothing to show: its first read failed. */
+export function NothingRead({ failure, offline, onRetry }: { failure: Failure; /** What the page needs a connection for. */ offline: string; onRetry: () => void }) {
+  if (failure.kind === "refused") return <Unread notice={unread(failure)} onRetry={onRetry} />;
+  const kind = failure.kind;
+  return (
+    <div className="center enter">
+      {kind === "offline" ? <NoConnectionIcon /> : kind === "notFound" ? <NoLocationIcon /> : <NoAnswerIcon />}
+      <h2>{kind === "offline" ? t("No connection") : kind === "notFound" ? t("No location in use") : t("The server did not answer")}</h2>
+      <p>{kind === "offline" ? offline : kind === "notFound" ? t("This salon has no location in use. Ask its owner to add one.") : t("Try again in a moment.")}</p>
+      {kind === "notFound" ? null : <PrimaryButton onClick={onRetry}>{t("Try again")}</PrimaryButton>}
     </div>
   );
 }

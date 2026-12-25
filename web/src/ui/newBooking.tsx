@@ -16,7 +16,9 @@ import { Days, HeldChoices, MissingSetup, Times, Unread, useSteadyEnd } from "./
 import { NewClientForm, NewPetForm } from "./clientsForms";
 import { Arrow } from "./icons";
 import type { ScreenInfo } from "./info";
+import { Owes } from "./owes";
 import { AmountStepper, CheckRow, Fact, GroupTitle, LinkButton, PickGroup, Sheet, useModel, WorkingLine } from "./parts";
+import { pathOf } from "./router";
 
 export interface NewBookingProps {
   session: Session;
@@ -74,6 +76,13 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
     heading?.closest(".sheet-body")?.scrollTo({ top: 0 });
   }, [step]);
 
+  // A visit it owes for opens in another tab. Coming back shows what was paid there.
+  useEffect(() => {
+    const back = () => void model.readUnpaid();
+    window.addEventListener("focus", back);
+    return () => window.removeEventListener("focus", back);
+  }, [model]);
+
   // What still has to be chosen comes into view, with the others left where they are.
   useEffect(() => {
     if (!refused || model.working) return;
@@ -86,6 +95,7 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
   const retry = trouble !== undefined && model.pets.every((entry) => entry.trouble?.kind !== "booking");
   const done = walkIn ? t("Booked and checked in") : booked.length > 1 ? t("Appointments booked") : t("Appointment booked");
   const title = model.isDone ? done : walkIn ? t("Book and check in") : t("New appointment");
+  const customerId = model.household?.id ?? "";
   const ready = model.household !== undefined && !model.failure && model.gaps.length === 0;
 
   return (
@@ -118,6 +128,7 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
             <>
               {booked.length > 0 ? <Already model={model} zone={zone} /> : null}
               <Who model={model} onAdd={model.canLeaveHousehold ? () => setAdding("pet") : undefined} />
+              <Owes visits={model.household.unpaid} pathOf={(visitId) => pathOf({ place: "clients", rest: [customerId, "visits", visitId] })} />
               {waiting.map((entry) => (
                 <Services key={entry.pet.id} model={model} entry={entry} language={language} />
               ))}

@@ -20,6 +20,7 @@ import {
 } from "./booking";
 import type { BookingRefusal } from "./bookingRefusals";
 import { weekdayOf } from "./bookingDates";
+import { isOffice } from "./clientsList";
 import { serviceDate } from "./dayWords";
 import { type Failure, failureOf } from "./failure";
 import { newId } from "./http";
@@ -191,7 +192,7 @@ export class BookingModel extends Model {
   /** Takes a household the server just saved. The list that was read before is out of date. */
   async chooseNew(household: Household): Promise<void> {
     this.households = undefined;
-    await this.choose(household);
+    await this.choose({ ...household, unpaid: [] });
   }
 
   /** Adds a pet the server just saved to this household, and to the booking. What was chosen for the others stays. */
@@ -232,10 +233,25 @@ export class BookingModel extends Model {
     this.needsDeposit = false;
     this.depositCents = 0;
     this.changed();
+    if (!household.unpaid) void this.readUnpaid();
     const active = this.bookable;
     const first = active.find((pet) => pet.id === this.firstPetId) ?? (active.length === 1 ? active[0] : undefined);
     this.firstPetId = undefined;
     if (first) await this.toggle(first);
+  }
+
+  /** Reads what the household owes from earlier visits. Booking never waits for it, and goes on without it. */
+  async readUnpaid(): Promise<void> {
+    const id = this.household?.id;
+    if (!id || !isOffice(this.salon)) return;
+    try {
+      const { unpaid } = await this.session.desk.booking.household(id, this.salon.businessId);
+      if (this.household?.id !== id) return;
+      this.household = { ...this.household, unpaid };
+      this.changed();
+    } catch (error) {
+      this.noted(error);
+    }
   }
 
   /** Goes back to the list of households. Not once a pet of this one is booked. */

@@ -7,9 +7,8 @@ import { CalendarModel, type CalendarStart } from "@/core/calendarModel";
 import type { DayVisit, StaffMember } from "@/core/salon";
 import { VisitModel } from "@/core/visitModel";
 import { t } from "@/core/words";
-import { Days, MissingSetup, Segments, Unread } from "./bookingParts";
+import { Days, MissingSetup, NothingRead, Segments } from "./bookingParts";
 import { NewBooking } from "./newBooking";
-import { NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from "./icons";
 import { GroupTitle, LinkButton, PrimaryButton, StatusNote, useModel, WorkingLine } from "./parts";
 import { InfoButton, type ScreenInfo } from "./info";
 import type { PlaceProps } from "./place";
@@ -134,7 +133,7 @@ const aboutCalendar = (hasPlaces: boolean): ScreenInfo => ({
 function Body({ model, zone, openId, isOwner, onSetup, onOpen }: { model: CalendarModel; zone: string; openId?: string; isOwner: boolean; onSetup: (page: string) => void; onOpen: (id: string) => void }) {
   const day = model.day;
   if (!model.rules || !model.location || !day) {
-    if (model.failure) return <Nothing model={model} />;
+    if (model.failure) return <NothingRead failure={model.failure} offline={t("The calendar needs a connection to read the appointments.")} onRetry={() => void model.load()} />;
     return (
       <div className="center" role="status">
         <WorkingLine>{t("Getting the calendar")}</WorkingLine>
@@ -222,26 +221,4 @@ function dayLine(model: CalendarModel, places: DayPlaces | undefined): string | 
   if (!places) return null;
   if (places.plannedPlaces >= places.holdingPlaces) return t("Full at the busiest time: %lld of %lld places.", places.plannedPlaces, places.holdingPlaces);
   return t("Places taken at the busiest time: %lld of %lld", places.plannedPlaces, places.holdingPlaces);
-}
-
-/** The calendar could not be read even once. */
-function Nothing({ model }: { model: CalendarModel }) {
-  const failure = model.failure;
-  if (!failure) return null;
-  if (failure.kind === "refused") return <Unread notice={unread(failure)} onRetry={() => void model.load()} />;
-  const kind = failure.kind;
-  return (
-    <div className="center enter">
-      {kind === "offline" ? <NoConnectionIcon /> : kind === "notFound" ? <NoLocationIcon /> : <NoAnswerIcon />}
-      <h2>{kind === "offline" ? t("No connection") : kind === "notFound" ? t("No location in use") : t("The server did not answer")}</h2>
-      <p>
-        {kind === "offline"
-          ? t("The calendar needs a connection to read the appointments.")
-          : kind === "notFound"
-            ? t("This salon has no location in use. Ask its owner to add one.")
-            : t("Try again in a moment.")}
-      </p>
-      {kind === "notFound" ? null : <PrimaryButton onClick={() => void model.load()}>{t("Try again")}</PrimaryButton>}
-    </div>
-  );
 }

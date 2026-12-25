@@ -21,11 +21,13 @@ import { NewClientModel, NewPetModel } from "@/core/clientsNew";
 import { ClientModel } from "@/core/clientsPage";
 import { PetModel } from "@/core/clientsPet";
 import { ScriptedClients } from "@/core/clientsScripted";
-import { ageText, clientsNotice } from "@/core/clientsWords";
+import { ageText, clientsNotice, owesTitle } from "@/core/clientsWords";
 import { liveDesk } from "@/core/desk";
 import { PlainMemory } from "@/core/memory";
+import { ScriptedPayments } from "@/core/paymentsScript";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
 import { Session } from "@/core/session";
+import { VisitModel } from "@/core/visitModel";
 import { setLanguage } from "@/core/words";
 import * as fx from "./fixtures";
 
@@ -427,6 +429,42 @@ describe("A client's page", () => {
     expect(api.allClients.get("c-2")?.mergedInto).toBe("c-1");
   });
 
+  test("What a client owes is added up, and moves with the client in a merge", async () => {
+    const owing = { ...maria, unpaid: [{ id: "a-2", serviceDate: "2026-12-14", petName: "Max", dueCents: 3000 }] };
+    const other = { ...named("c-2", "Maria Santiago"), unpaid: [{ id: "a-9", serviceDate: "2026-10-01", petName: "Lola", dueCents: 1500 }] };
+    const { model, api } = await open(fx.salon, [owing, other]);
+    expect(owesTitle(model.client?.unpaid)).toBe("Owes $30.00");
+    expect(await model.takeOver({ id: other.id, name: other.name, isArchived: false, pets: [] })).toBe(true);
+    await model.afterChange;
+    expect(model.client?.unpaid?.map((visit) => visit.petName)).toEqual(["Lola", "Max"]);
+    expect(owesTitle(model.client?.unpaid)).toBe("Owes $45.00");
+    expect(api.allClients.get("c-2")?.unpaid).toEqual([]);
+  });
+
+  test("Nothing is said when nothing is owed, or to a groomer", () => {
+    expect(owesTitle([])).toBeUndefined();
+    expect(owesTitle(undefined)).toBeUndefined();
+  });
+
+  test("The page no longer says a visit is owed once it was paid", async () => {
+    const owing = { ...maria, unpaid: [{ id: "a-1", serviceDate: "2026-11-14", petName: "Max", dueCents: 4500 }] };
+    const { model, api, membership } = await open(fx.salon, [owing]);
+    const left = fx.visit("a-1", "completed", { dueCents: 4500 });
+    const salon = new ScriptedSalon({
+      visits: [{ visit: left, contacts: [], events: [], acceptedTotalCents: 4500, missingAgreements: [], missingDocuments: [], services: [] }],
+    });
+    api.script.salon = salon;
+    const person = fx.person({ salons: [membership] });
+    const desk = { ...liveDesk, payments: new ScriptedPayments(salon, "m-1") };
+    const atCounter = new Session(new ScriptedAccount(person), salon, new PlainMemory(), { kind: "signedIn", person }, desk);
+    const visit = new VisitModel(atCounter, membership, "a-1", { onChange: () => model.tookVisit() });
+    await visit.load();
+    visit.payments.open({ kind: "takePayment" }, []);
+    visit.payments.draft!.choice = "cash";
+    expect(await visit.payments.finish()).toBe("saved");
+    await vi.waitFor(() => expect(model.client?.unpaid).toEqual([]));
+  });
+
   test("A change made right after another one starts from what the first one saved", async () => {
     const { model } = await open();
     expect(await model.rename("María S.")).toBe(true);
@@ -615,5 +653,16 @@ describe("Client calls", () => {
     vi.unstubAllGlobals();
     expect(asked).toEqual(["/api/v1/businesses/b-1/customers?search=Ana+%26+Max&cursor=next", "/api/v1/businesses/b-1/customers"]);
     expect(page).toEqual({ items: [{ id: "c-1", name: "Ana", isArchived: false, phone: undefined, pets: [] }], next: undefined });
+  });
+
+  test("The unpaid visits come with the client, and are missing for a groomer", async () => {
+    const client = { id: "c-1", name: "Ana", archivedAt: null, mergedIntoId: null, version: 1, contacts: [], pets: [], noShowCount: 0, consents: [] };
+    const answers = [[{ appointmentId: "a-1", serviceDate: "2026-12-14", petName: "Max", dueCents: 4500 }], null];
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ ...client, unpaidVisits: answers.shift() }), { status: 200 }));
+    const owing = await liveClients.client("c-1", "b-1");
+    const forGroomer = await liveClients.client("c-1", "b-1");
+    vi.unstubAllGlobals();
+    expect(owing.unpaid).toEqual([{ id: "a-1", serviceDate: "2026-12-14", petName: "Max", dueCents: 4500 }]);
+    expect(forGroomer.unpaid).toBeUndefined();
   });
 });

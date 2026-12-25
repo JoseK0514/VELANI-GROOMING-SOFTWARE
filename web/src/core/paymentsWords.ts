@@ -8,6 +8,9 @@ import { t } from "./words";
 
 /** The words of payments and pickup. */
 
+/** An amount that can be below zero, with the real minus sign. */
+export const signedMoney = (cents: number): string => (cents < 0 ? `−${money(-cents)}` : money(cents));
+
 export function payMethodName(method: PayChoice): string {
   switch (method) {
     case "cash":

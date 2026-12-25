@@ -1,6 +1,7 @@
+import { serviceDate } from "./dayWords";
 import { type Failure, fail } from "./failure";
 import type { NewEntry, NewRelease, PaymentsAPI, RecordedEntry } from "./payments";
-import { type Balance, type MoneyEntry, noMoney, refundable, standing, undoRule } from "./paymentsMoney";
+import { type Balance, type DayMoney, type MoneyEntry, noMoney, paymentMethods, refundable, standing, undoRule } from "./paymentsMoney";
 import type { Attempt, VisitDetail } from "./salon";
 import type { ScriptedSalon } from "./scripted";
 
@@ -10,7 +11,7 @@ export interface ReceivedMoney {
   attempt: Attempt;
 }
 
-type Call = "record" | "handOver";
+type Call = "record" | "handOver" | "dayMoney";
 
 /** The totals by the server's own rules, for a visit whose price was accepted before any refund: money returned is not owed again. */
 export function balanceOf(chargeCents: number, entries: MoneyEntry[]): Balance {
@@ -23,10 +24,23 @@ export function balanceOf(chargeCents: number, entries: MoneyEntry[]): Balance {
   return { chargeCents, paidCents, tipCents: sum("tip"), refundedCents, dueCents: Math.max(0, chargeCents - paidCents) };
 }
 
+/** A day's totals by the server's own rules: deposits are payments, and what was undone counts nowhere. */
+export function dayMoneyOf(entries: MoneyEntry[]): DayMoney {
+  const methods = paymentMethods.flatMap((method) => {
+    const used = entries.filter((entry) => entry.method === method);
+    if (used.length === 0) return [];
+    const { paidCents: paymentCents, tipCents, refundedCents: refundCents } = balanceOf(0, used);
+    return [{ method, paymentCents, tipCents, refundCents, netCents: paymentCents + tipCents - refundCents }];
+  });
+  return { methods, netCents: methods.reduce((sum, one) => sum + one.netCents, 0) };
+}
+
 /** Payments and pickups against a scripted salon, by the server's rules. Tests and the scenes use it. The app never does. */
 export class ScriptedPayments implements PaymentsAPI {
   /** Every request that arrived, in order, whether or not it was a repeat. */
   readonly received: ReceivedMoney[] = [];
+  /** The "location/date" of each day whose money was asked for, in order. */
+  readonly askedDays: string[] = [];
   private readonly failures = new Map<Call, Failure>();
   private readonly answered = new Map<string, RecordedEntry>();
   private readonly released = new Set<string>();
@@ -38,6 +52,8 @@ export class ScriptedPayments implements PaymentsAPI {
     /** Who is signed in. */
     private readonly me: string,
     private readonly isOwner = true,
+    /** Owners and front desk see the day's money. */
+    private readonly isOffice = true,
   ) {}
 
   /** Makes every later call of this kind fail before it is saved, until `succeed` undoes it. */
@@ -139,6 +155,17 @@ export class ScriptedPayments implements PaymentsAPI {
     this.released.add(attempt.key);
     this.maybeLose("handOver");
     return changed;
+  }
+
+  async dayMoney(day: string, locationId: string): Promise<DayMoney> {
+    this.askedDays.push(`${locationId}/${day}`);
+    await this.arrive("dayMoney");
+    if (!this.isOffice) throw fail({ kind: "refused", reason: "notAllowed" });
+    const zone = this.salon.zoneOf(locationId);
+    if (!zone) throw fail({ kind: "notFound" });
+    // An entry can be undone on a later day, so what stands is settled first.
+    const counted = this.salon.everyVisit.flatMap((visit) => standing(visit.money?.entries ?? []));
+    return dayMoneyOf(counted.filter((entry) => serviceDate(entry.at, zone) === day));
   }
 }
 

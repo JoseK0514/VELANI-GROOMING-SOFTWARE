@@ -1,6 +1,8 @@
-import type { AgreementSignature, ClientContact, ClientDetail, GroomCard, PetDetail, PetNote, PetPhoto, PetRow, SalonAgreement, SalonService } from "@/core/clients";
+import type { AgreementSignature, ClientContact, ClientDetail, GroomCard, PetDetail, PetNote, PetPhoto, PetRow, SalonAgreement, SalonService, UnpaidVisit } from "@/core/clients";
 import type { ClientsScript } from "@/core/clientsScripted";
-import type { DayVisit, VisitStatus } from "@/core/salon";
+import { type MoneyEntry, noMoney } from "@/core/paymentsMoney";
+import { balanceOf } from "@/core/paymentsScript";
+import type { DayVisit, VisitDetail, VisitStatus } from "@/core/salon";
 import * as sample from "./sample";
 
 /** Made-up clients for the scenes. Nobody here is real, and the iPhone app shows the same ones. */
@@ -80,6 +82,27 @@ const visit = (id: string, petName: string, status: VisitStatus, daysFromNow: nu
   isConfirmed: true,
   isPriceAccepted: status === "completed",
 });
+
+/** A visit from before that the pet went home from with money still owed. */
+const unpaidVisit = (visit: DayVisit, totalCents: number, dueCents: number): VisitDetail => {
+  const entries: MoneyEntry[] = [{ id: `${visit.id}-paid`, kind: "payment", cents: totalCents - dueCents, method: "cash", byId: sample.andres.id, at: visit.statusSince }];
+  return {
+    ...sample.bellaInFull,
+    visit: { ...visit, customerName: "María Santiago", dueCents },
+    contacts: sample.maxInFull.contacts,
+    events: [{ id: `${visit.id}-left`, status: "completed", from: "ready", at: visit.statusSince, actorId: sample.andres.id }],
+    acceptedTotalCents: totalCents,
+    money: { ...noMoney, entries, balance: balanceOf(totalCents, entries), release: { name: "María Santiago" } },
+  };
+};
+export const unpaidVisits = [
+  unpaidVisit(visit("scene-v3", "Lola", "completed", -120), 4000, 1500),
+  unpaidVisit(visit("scene-v6", "Max", "completed", -56), 7000, 3000),
+];
+const owed = (visitId: string, petName: string, daysFromNow: number, dueCents: number): UnpaidVisit => ({ id: visitId, serviceDate: date(daysFromNow), petName, dueCents });
+const mariaOwes = [owed("scene-v3", "Lola", -120, 1500), owed("scene-v6", "Max", -56, 3000)];
+/** More visits than show at first. */
+const longOwes = [-210, -168, -126, -84, -42].map((days, index) => owed(`scene-long-${index}`, longRow.name, days, 123_456));
 
 const mariaVisits = [
   visit("scene-v1", "Max", "completed", -196),
@@ -212,4 +235,10 @@ export const script: ClientsScript = {
   agreements,
   services,
   addresses: { "scene-photo-before": drawing("#b98a5a", "#93683d"), "scene-photo-after": drawing("#c99a69", "#a5764a"), "scene-photo-older": drawing("#b98a5a", "#93683d"), "scene-document": paper, "scene-document-2": paper, "scene-document-3": paper },
+};
+
+/** The same salon, where two clients still owe money. */
+export const owing: ClientsScript = {
+  ...script,
+  clients: everyone.map((one) => (one.id === maria.id ? { ...one, unpaid: mariaOwes } : one.id === long.id ? { ...one, unpaid: longOwes } : one)),
 };
