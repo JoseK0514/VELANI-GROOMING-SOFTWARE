@@ -28,6 +28,10 @@
   justify-content: space-between;
   gap: var(--space-8);
 }
+/* Its tap area may reach into the gap, so a long word keeps its place at large text. */
+.title-line > .info {
+  margin-inline-start: calc(-1 * var(--space-8));
+}
 
 .info-panel {
   inset: auto 0 0;
