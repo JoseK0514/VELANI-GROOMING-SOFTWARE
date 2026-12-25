@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// The parts of an entry page that can be scrolled to.
+enum EntryPart {
+    static let notice = "notice"
+}
+
 /// The layout of every screen a person passes on the way into a salon: the
 /// name, one question, one or two lines that explain it, and what to do.
 struct EntryPage<Content: View>: View {
@@ -8,17 +13,34 @@ struct EntryPage<Content: View>: View {
     let showsWordmark: Bool
     /// Set on the first page after signing in, which greets a new person.
     let welcomes: Session?
+    /// What went wrong. The page brings it into view, also over the keyboard at the largest text.
+    let notice: Notice?
     let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(title: Text, text: Text, showsWordmark: Bool = true, welcomes: Session? = nil, @ViewBuilder content: () -> Content) {
+    init(title: Text, text: Text, showsWordmark: Bool = true, welcomes: Session? = nil, notice: Notice? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.text = text
         self.showsWordmark = showsWordmark
         self.welcomes = welcomes
+        self.notice = notice
         self.content = content()
     }
 
     var body: some View {
+        ScrollViewReader { scroll in
+            page.task(id: notice) {
+                guard notice != nil else { return }
+                // It cannot be scrolled to before it has its place.
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !Task.isCancelled else { return }
+                // With no anchor the page only moves when the notice is not in sight yet.
+                withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(EntryPart.notice) }
+            }
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space24) {
                 if showsWordmark {

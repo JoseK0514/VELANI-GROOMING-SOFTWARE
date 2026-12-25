@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Invitation } from "@/core/account";
 import { CreateSalonModel } from "@/core/createSalonModel";
 import { rolesText } from "@/core/dayWords";
@@ -13,6 +13,17 @@ import { t } from "@/core/words";
 import { Arrow, NoAnswerIcon, NoConnectionIcon } from "./icons";
 import { FirstBrush, PlayedOnce } from "./motion";
 import { AmountStepper, Ask, Card, Fact, Field, LinkButton, Paw, PrimaryButton, StatusNote, useModel, Wordmark, WorkingLine } from "./parts";
+
+/** What went wrong. It comes into view, also when the largest text or the keyboard had it out of sight. */
+function EntryNote({ notice }: { notice: Notice }) {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => place.current?.scrollIntoView({ block: "nearest" }), [notice.head, notice.detail]);
+  return (
+    <div ref={place}>
+      <StatusNote kind="failed" notice={notice} />
+    </div>
+  );
+}
 
 /** The page a person sees before they are in a salon: the name, a title, one short text, then the task. */
 export function EntryPage({ title, text, children, wordmark = true, drawing }: { title: string; text?: ReactNode; children: ReactNode; wordmark?: boolean; drawing?: ReactNode }) {
@@ -103,7 +114,7 @@ export function SignIn({ session, model: given }: { session: Session; model?: Si
             focus
           />
         )}
-        {notice && !model.work ? <StatusNote kind="failed" notice={notice} /> : null}
+        {notice && !model.work ? <EntryNote notice={notice} /> : null}
         {model.work === "sendingCode" ? (
           <WorkingLine>{t("Sending the code")}</WorkingLine>
         ) : model.work === "checkingCode" ? (
@@ -174,7 +185,7 @@ export function InvitationPage({ session, invitation, model: given }: { session:
         <Fact label={t("Invited by")} value={invitation.inviterName} note={invitation.inviterEmail} />
       </Card>
       <div className="stack">
-        {notice && !model.work ? <StatusNote kind="failed" notice={notice} /> : null}
+        {notice && !model.work ? <EntryNote notice={notice} /> : null}
         {model.work === "joining" ? (
           <WorkingLine>{t("Joining")}</WorkingLine>
         ) : model.work === "declining" ? (
@@ -242,7 +253,7 @@ export function NoSalon({ session, creating: startCreating = false }: { session:
             {t("No invitation for this email yet.")}
           </p>
         ) : null}
-        {notice ? <StatusNote kind="failed" notice={notice} /> : null}
+        {notice ? <EntryNote notice={notice} /> : null}
         <LinkButton onClick={() => void session.signOut()}>{t("Sign out")}</LinkButton>
       </div>
     </EntryPage>
@@ -294,7 +305,7 @@ export function CreateSalon({ session, onBack, model: given }: { session: Sessio
             onRaise={() => model.setPlaces(model.places + 1)}
           />
         </div>
-        {notice && !model.isWorking ? <StatusNote kind="failed" notice={notice} /> : null}
+        {notice && !model.isWorking ? <EntryNote notice={notice} /> : null}
         {model.isWorking ? (
           <WorkingLine>{t("Creating the salon")}</WorkingLine>
         ) : (

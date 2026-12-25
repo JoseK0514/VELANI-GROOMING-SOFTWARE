@@ -122,6 +122,28 @@ await walk("phone: nothing is wider than the screen", phone, async (page) => {
   }
 });
 
+await walk("phone: at the largest text the places and the button stay in reach", phone, async (page) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const scene of ["today", "visitCheckedInLong", "visitNotSaved", "paymentsPickupPartSaved", "signInCode"].flatMap((one) => [`${one}?lang=en`, `${one}?lang=es`])) {
+    await page.goto(`${address}/scenes/${scene}`, { waitUntil: "networkidle" });
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await page.waitForTimeout(300);
+    const cut = await page.evaluate(() => {
+      const seen = document.querySelector("dialog[open]") ?? document;
+      const mustShow = [...seen.querySelectorAll(".place, .action-bar .primary")];
+      const hidden = mustShow.filter((one) => {
+        const box = one.getBoundingClientRect();
+        if (box.left < 0 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1 || box.top < 0) return true;
+        const middle = document.elementFromPoint(box.left + box.width / 2, box.bottom - 4);
+        return !one.contains(middle);
+      });
+      const wide = document.documentElement.scrollWidth - innerWidth;
+      return [...hidden.map((one) => one.textContent), ...(wide > 0 ? [`${wide}px too wide`] : [])];
+    });
+    if (cut.length > 0) throw new Error(`${scene}: out of reach: ${cut.join(", ")}`);
+  }
+});
+
 await walk("sign in: a full code turns the button on, and a wrong one says so", desktop, async (page) => {
   await open(page, "signInCode");
   const button = page.getByRole("button", { name: "Sign in" });

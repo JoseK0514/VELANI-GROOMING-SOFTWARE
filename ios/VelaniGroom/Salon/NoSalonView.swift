@@ -15,9 +15,10 @@ struct NoSalonView: View {
 
     var body: some View {
         NavigationStack {
-            EntryPage(title: Text("No salon yet"), text: text, welcomes: session) {
+            EntryPage(title: Text("No salon yet"), text: text, welcomes: session, notice: notice) {
                 if let notice {
                     StatusNote(.failed, notice: notice)
+                        .id(EntryPart.notice)
                 }
                 VStack(spacing: Metrics.space8) {
                     NavigationLink("Create a new salon") {

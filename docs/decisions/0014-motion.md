@@ -59,7 +59,9 @@ the check has closed, and can be pressed at once. In a sheet the line stays for
 `confirmationHold` and leaves with the sheet, and Close or a swipe leaves earlier.
 What was saved reads the same everywhere: a green check, the first sentence in bold
 in the color of the text, any more in the quieter color, all of it starting where the
-words of the page start.
+words of the page start. An error or a warning that has a mark reads the same way: only
+its mark is red or amber. A short note under a field has no mark, so its words keep the
+color.
 Payments, clients, setup and booking keep their own confirmation, and draw this
 check in it.
 

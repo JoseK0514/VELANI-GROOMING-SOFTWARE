@@ -13,10 +13,11 @@ struct SignInView: View {
     }
 
     var body: some View {
-        EntryPage(title: title, text: text) {
+        EntryPage(title: title, text: text, notice: notice) {
             field
             if let notice {
                 StatusNote(.failed, notice: notice)
+                    .id(EntryPart.notice)
             }
             actions
         }
