@@ -119,6 +119,11 @@ struct MoneySheet: View {
                     guard let asks, asks > 0, let need = shown.draft?.missing else { return }
                     withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(need, anchor: .center) }
                 }
+                .onChange(of: shown.done) { _, done in
+                    // Brings what was just saved into view, when the sheet stays open for one more payment.
+                    guard done != nil else { return }
+                    withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(PaymentForm.saved, anchor: .bottom) }
+                }
         }
         .settles(with: Layout(shown))
         .presentationDetents(frame.isShort && !typeSize.isAccessibilitySize ? [.medium, .large] : [.large])
