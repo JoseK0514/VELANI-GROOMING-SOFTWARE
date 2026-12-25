@@ -112,7 +112,8 @@ private struct OpeningSheet: View {
             isReady: draft.isReady,
             tried: $tried,
             plan: model.book.map(draft.plan) ?? [],
-            work: .hours
+            work: .hours,
+            shape: AnyHashable([AnyHashable(draft.hours.week.days.map(\.isOn)), draft.arrival.shape])
         ) {
             WeekEditor(week: draft.hours.week, off: "Closed", tried: tried) { draft.setWeek($0, newId: freshId) }
             ArrivalFields(draft: $draft.arrival, hours: draft.hours.week.hours, tried: tried)
@@ -150,12 +151,15 @@ private struct HoursSheet: View {
             isReady: draft.week.isReady,
             tried: $tried,
             plan: model.book.map(draft.plan) ?? [],
-            work: .hours
+            work: .hours,
+            shape: AnyHashable(draft.week.days.map(\.isOn) + [draft.followers.isEmpty])
         ) {
-            WeekEditor(week: draft.week, off: "Closed", tried: tried) { draft.week = $0 }
-            if !lost.isEmpty {
-                QuietText(String(localized: "Not offered with these hours: \(SetupWords.names(lost))."), tone: .warning)
-            }
+            WeekEditor(
+                week: draft.week,
+                off: "Closed",
+                tried: tried,
+                note: lost.isEmpty ? nil : String(localized: "Not offered with these hours: \(SetupWords.names(lost)).")
+            ) { draft.week = $0 }
             if !draft.followers.isEmpty {
                 EntryCard {
                     SwitchRow(
@@ -163,33 +167,15 @@ private struct HoursSheet: View {
                         isOn: $draft.movesShifts
                     )
                 }
+                .transition(.room)
             }
         }
     }
 }
 
-/// What is wrong with a window, or the days it is offered when that is not all of them.
-private struct WindowNote: View {
-    let window: DropOffWindow
-    let hours: [DayHours]
-    let tried: Bool
-
-    var body: some View {
-        if window.closesAt <= window.opensAt {
-            if tried { Missing(String(localized: "The end must come after the start.")) }
-            // A week that is still being written has no hours to compare with.
-        } else if !hours.isEmpty, let note = SetupWords.windowNote(window, hours) {
-            if window.isOffered(hours) {
-                Text(verbatim: note)
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.secondaryText.color)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Metrics.space4)
-            } else {
-                Missing(note)
-            }
-        }
-    }
+private extension ArrivalDraft {
+    /// Which rows are open.
+    var shape: AnyHashable { AnyHashable([way == .exact ? "" : "windows"] + windows.map(\.id)) }
 }
 
 private struct ArrivalSheet: View {
@@ -213,7 +199,8 @@ private struct ArrivalSheet: View {
             isReady: draft.isReady(location.hours),
             tried: $tried,
             plan: model.book.map(draft.plan) ?? [],
-            work: .arrival
+            work: .arrival,
+            shape: draft.shape
         ) {
             ArrivalFields(draft: $draft, hours: location.hours, tried: tried, isNamed: false)
         }
@@ -236,39 +223,47 @@ private struct ArrivalFields: View {
             }
             if draft.way != .exact {
                 FormGroup(title: draft.isSuggestion ? "Suggested windows" : "Windows") {
-                    RowCard {
-                        ForEach(Array(draft.windows.enumerated()), id: \.element.id) { index, window in
-                            if index > 0 { EntryDivider() }
-                            row(window, String(localized: "Window \(index + 1)"), number: index + 1)
+                    Noted(tried && draft.windows.isEmpty ? String(localized: "Add at least one window.") : nil) {
+                        RowCard {
+                            ForEach(Array(draft.windows.enumerated()), id: \.element.id) { index, window in
+                                if index > 0 { EntryDivider() }
+                                row(window, String(localized: "Window \(index + 1)"), number: index + 1)
+                            }
+                            if !draft.windows.isEmpty { EntryDivider() }
+                            Button { draft.addWindow(newId: freshId) } label: {
+                                Text("Add a window")
+                                    .font(.body)
+                                    .foregroundStyle(Palette.accentText.color)
+                                    .padding(.horizontal, Metrics.space16)
+                                    .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(RowPressStyle())
                         }
-                        if !draft.windows.isEmpty { EntryDivider() }
-                        Button { draft.addWindow(newId: freshId) } label: {
-                            Text("Add a window")
-                                .font(.body)
-                                .foregroundStyle(Palette.accentText.color)
-                                .padding(.horizontal, Metrics.space16)
-                                .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(RowPressStyle())
-                    }
-                    if tried, draft.windows.isEmpty {
-                        Missing(String(localized: "Add at least one window."))
                     }
                 }
-                .transition(.opacity)
+                .transition(.room)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: draft.way)
-        .animation(.easeInOut(duration: 0.2), value: draft.windows.map(\.id))
     }
 
     private var ways: some View {
         PickCard(options: ArrivalWay.allCases.map { ($0, $0.name) }, chosen: draft.way) { draft.way = $0 }
     }
 
+    /// What is wrong with a window, or the days it is offered when that is not all of them.
+    private func note(_ window: DropOffWindow) -> (text: String, tone: LineTone)? {
+        if window.closesAt <= window.opensAt {
+            return tried ? (String(localized: "The end must come after the start."), .bad) : nil
+        }
+        // A week that is still being written has no hours to compare with.
+        guard !hours.isEmpty, let note = SetupWords.windowNote(window, hours) else { return nil }
+        return (note, window.isOffered(hours) ? .quiet : .bad)
+    }
+
     private func row(_ window: DropOffWindow, _ name: String, number: Int) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.space8) {
+        let note = self.note(window)
+        return Noted(note?.text, tone: note?.tone ?? .bad, isInCard: true) {
             HStack(spacing: Metrics.space8) {
                 TimeSpan(name: name, from: window.opensAt, to: window.closesAt) {
                     draft.set(window.id, opensAt: $0)
@@ -286,12 +281,11 @@ private struct ArrivalFields: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove window \(number)")
             }
-            WindowNote(window: window, hours: hours, tried: tried)
         }
         .padding(.leading, Metrics.space16)
         .padding(.trailing, Metrics.space8)
         .padding(.vertical, Metrics.space8)
-        .transition(.opacity)
+        .transition(.room)
     }
 }
 
@@ -347,9 +341,8 @@ private struct AgreementSheet: View {
             }
             NamesCard(en: $draft.nameEn, es: $draft.nameEs, tried: tried)
             LongField(label: "Text in English", prompt: "Write your own text", text: $draft.textEn)
-            LongField(label: "Text in Spanish", prompt: "Write your own text", text: $draft.textEs)
-            if tried, !draft.hasText {
-                Missing(String(localized: "Write the text in both languages."))
+            Noted(tried && !draft.hasText ? String(localized: "Write the text in both languages.") : nil) {
+                LongField(label: "Text in Spanish", prompt: "Write your own text", text: $draft.textEs)
             }
             EntryCard {
                 SwitchRow(title: String(localized: "Required before grooming starts"), isOn: $draft.isRequired)

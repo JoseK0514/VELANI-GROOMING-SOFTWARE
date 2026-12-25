@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { confirmationHold } from "@/core/motion";
 import { copyFirstDay, setSpan, toggleDay, type Week, type WeekDay, weekFaults, weekVaries } from "@/core/setupDrafts";

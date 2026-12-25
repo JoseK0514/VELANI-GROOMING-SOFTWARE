@@ -59,13 +59,12 @@ struct ServiceSheet: View {
             NamesCard(en: $draft.nameEn, es: $draft.nameEs, tried: tried)
             prices
             FormGroup(title: draft.minutesAreAStart ? "Suggested time" : "Time") {
-                EntryCard {
-                    LineField(label: "Bath", text: $draft.bath, unit: String(localized: "min"))
-                    EntryDivider()
-                    LineField(label: "Grooming", text: $draft.finish, unit: String(localized: "min"))
-                }
-                if tried, draft.minutesAreMissing {
-                    Missing(String(localized: "Say how many minutes it takes."))
+                Noted(tried && draft.minutesAreMissing ? String(localized: "Say how many minutes it takes.") : nil) {
+                    EntryCard {
+                        LineField(label: "Bath", text: $draft.bath, unit: String(localized: "min"))
+                        EntryDivider()
+                        LineField(label: "Grooming", text: $draft.finish, unit: String(localized: "min"))
+                    }
                 }
             }
             FormGroup(title: "Kind") {
@@ -87,14 +86,13 @@ struct ServiceSheet: View {
 
     private var prices: some View {
         FormGroup(title: "Price for each size") {
-            EntryCard {
-                ForEach($draft.prices) { $line in
-                    if line.size != PetSize.allCases.first { EntryDivider() }
-                    PriceRow(line: $line, tried: tried)
+            Noted(tried && draft.prices.allSatisfy(\.isEmpty) ? String(localized: "Set the price of at least one size.") : nil) {
+                EntryCard {
+                    ForEach($draft.prices) { $line in
+                        if line.size != PetSize.allCases.first { EntryDivider() }
+                        PriceRow(line: $line, tried: tried)
+                    }
                 }
-            }
-            if tried, !draft.prices.contains(where: { !$0.isEmpty }) {
-                Missing(String(localized: "Set the price of at least one size."))
             }
         }
     }
@@ -105,6 +103,14 @@ private struct PriceRow: View {
     @Binding var line: PriceLine
     let tried: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var fault: String? {
+        line.fault.map {
+            $0 == .endsLower
+                ? String(localized: "The second price must be the higher one.")
+                : String(localized: "Write an amount, such as 45 or 45.50.")
+        }
+    }
 
     var body: some View {
         let size = line.size.name
@@ -117,14 +123,11 @@ private struct PriceRow: View {
                 .foregroundStyle(Palette.text.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
-            layout {
-                MoneyField(label: String(localized: "\(size), from"), prompt: "From", text: $line.from)
-                MoneyField(label: String(localized: "\(size), up to"), prompt: "Up to", text: $line.to)
-            }
-            if tried, let fault = line.fault {
-                Missing(fault == .endsLower
-                    ? String(localized: "The second price must be the higher one.")
-                    : String(localized: "Write an amount, such as 45 or 45.50."))
+            Noted(tried ? fault : nil, isInCard: true) {
+                layout {
+                    MoneyField(label: String(localized: "\(size), from"), prompt: "From", text: $line.from)
+                    MoneyField(label: String(localized: "\(size), up to"), prompt: "Up to", text: $line.to)
+                }
             }
         }
         .padding(.horizontal, Metrics.space16)
@@ -179,9 +182,8 @@ struct ChargeSheet: View {
         ) {
             NamesCard(en: $draft.nameEn, es: $draft.nameEs, tried: tried)
             FormGroup(title: "Amount") {
-                MoneyField(label: String(localized: "Amount"), ground: Palette.card, text: $draft.amount)
-                if tried, !draft.hasAmount {
-                    Missing(String(localized: "Write an amount, such as 45 or 45.50."))
+                Noted(tried && !draft.hasAmount ? String(localized: "Write an amount, such as 45 or 45.50.") : nil) {
+                    MoneyField(label: String(localized: "Amount"), ground: Palette.card, text: $draft.amount)
                 }
             }
         }

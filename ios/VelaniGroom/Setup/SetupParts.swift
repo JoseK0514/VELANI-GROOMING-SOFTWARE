@@ -57,11 +57,11 @@ struct SetupPage<Content: View, Foot: View>: View {
             .padding(.top, Metrics.space8)
             .padding(.bottom, Metrics.space24)
             .frame(maxWidth: .infinity)
-            .animation(.easeInOut(duration: 0.2), value: model.book == nil)
-            .animation(.easeInOut(duration: 0.2), value: overtaken)
-            .animation(.easeInOut(duration: 0.2), value: model.failure)
+            .motion(Motion.swap, value: model.book == nil)
+            .motion(overtaken == nil ? Motion.noticeOut : Motion.noticeIn, value: overtaken)
+            .motion(model.failure == nil ? Motion.noticeOut : Motion.noticeIn, value: model.failure)
         }
-        .showsMissing(after: tries)
+        .showsNotes(after: tries)
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.screen.color)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -91,7 +91,7 @@ struct SetupPage<Content: View, Foot: View>: View {
             .padding(.vertical, Metrics.space8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-            .transition(.opacity)
+            .transition(.arriving)
     }
 
     private func unread(_ failure: APIFailure) -> some View {
@@ -352,13 +352,12 @@ struct NamesCard: View {
 
     var body: some View {
         FormGroup(title: "Name") {
-            EntryCard {
-                NameLine(label: "English", text: $en)
-                EntryDivider()
-                NameLine(label: "Spanish", text: $es)
-            }
-            if tried, en.isBlank || es.isBlank {
-                Missing(String(localized: "Give it a name in both languages."))
+            Noted(tried && (en.isBlank || es.isBlank) ? String(localized: "Give it a name in both languages.") : nil) {
+                EntryCard {
+                    NameLine(label: "English", text: $en)
+                    EntryDivider()
+                    NameLine(label: "Spanish", text: $es)
+                }
             }
         }
     }
@@ -619,18 +618,19 @@ struct WeekEditor: View {
     let off: LocalizedStringKey
     let tried: Bool
     var needsADay = true
+    /// What these days would change for the salon, such as a window that no longer fits.
+    var note: String?
     let onChange: (Week) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
-            RowCard {
-                ForEach(week.days) { day in
-                    if day.weekday != week.days.first?.weekday { EntryDivider() }
-                    row(day)
+            Noted(note ?? (tried && needsADay && !week.hasADay ? String(localized: "Choose at least one day.") : nil), tone: note == nil ? .bad : .warning) {
+                RowCard {
+                    ForEach(week.days) { day in
+                        if day.weekday != week.days.first?.weekday { EntryDivider() }
+                        row(day)
+                    }
                 }
-            }
-            if tried, needsADay, !week.hasADay {
-                Missing(String(localized: "Choose at least one day."))
             }
             TextAction("Use the first day's times every day") {
                 var next = week
@@ -639,7 +639,6 @@ struct WeekEditor: View {
             }
             .disabled(!week.varies)
         }
-        .animation(.easeInOut(duration: 0.2), value: week.days.map(\.isOn))
     }
 
     private func row(_ day: WeekDay) -> some View {
@@ -673,26 +672,25 @@ struct WeekEditor: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(day.isOn ? .isSelected : [])
             if day.isOn {
-                VStack(alignment: .leading, spacing: Metrics.space8) {
-                    ForEach(day.spans) { span in
-                        TimeSpan(name: name, from: span.from, to: span.to) { from in
-                            var next = week
-                            next.set(span.id, from: from)
-                            onChange(next)
-                        } onTo: { to in
-                            var next = week
-                            next.set(span.id, to: to)
-                            onChange(next)
+                Noted(tried && week.faults.contains(day.weekday) ? String(localized: "The end must come after the start.") : nil, isInCard: true) {
+                    VStack(alignment: .leading, spacing: Metrics.space8) {
+                        ForEach(day.spans) { span in
+                            TimeSpan(name: name, from: span.from, to: span.to) { from in
+                                var next = week
+                                next.set(span.id, from: from)
+                                onChange(next)
+                            } onTo: { to in
+                                var next = week
+                                next.set(span.id, to: to)
+                                onChange(next)
+                            }
                         }
-                    }
-                    if tried, week.faults.contains(day.weekday) {
-                        Missing(String(localized: "The end must come after the start."))
                     }
                 }
                 .padding(.leading, 48)
                 .padding(.trailing, Metrics.space16)
                 .padding(.bottom, Metrics.space12)
-                .transition(.opacity)
+                .transition(.room)
             }
         }
     }

@@ -46,7 +46,8 @@ struct GroomerSheet: View {
             tried: $tried,
             plan: model.book.map(draft.plan) ?? [],
             work: .groomer,
-            about: member.name
+            about: member.name,
+            shape: AnyHashable(draft.week.days.map(\.isOn))
         ) {
             LocationPicker(locations: model.locations, chosenId: draft.locationId) { id in
                 guard let next = model.location(id) else { return }
@@ -84,7 +85,8 @@ struct ShiftsSheet: View {
             tried: $tried,
             plan: model.book.map(draft.shiftsPlan) ?? [],
             work: .shifts,
-            about: member.name
+            about: member.name,
+            shape: AnyHashable(draft.week.days.map(\.isOn))
         ) {
             LocationPicker(locations: model.locations, chosenId: draft.locationId) { id in
                 guard let next = model.location(id) else { return }
@@ -130,29 +132,31 @@ private struct RoleSwitches: View {
     let tried: Bool
     /// True for the only owner, who cannot give the role up.
     var keepsOwner = false
+    /// What these roles would mean for the person who sets them.
+    var warning: String?
     @State private var triedOwner = false
+
+    private var note: String? {
+        if tried, !roles.hasOne { return String(localized: "Choose at least one role.") }
+        return triedOwner ? String(localized: "The only owner. Make someone else an owner first.") : nil
+    }
 
     var body: some View {
         FormGroup(title: "Roles") {
-            EntryCard {
-                SwitchRow(title: String(localized: "Groomer"), isOn: $roles.groomer)
-                EntryDivider()
-                SwitchRow(title: String(localized: "Front desk"), isOn: $roles.frontDesk)
-                EntryDivider()
-                SwitchRow(title: String(localized: "Owner"), isOn: Binding {
-                    roles.owner
-                } set: { isOn in
-                    if keepsOwner { triedOwner = true } else { roles.owner = isOn }
-                })
-            }
-            if triedOwner {
-                Missing(String(localized: "The only owner. Make someone else an owner first."))
-            }
-            if tried, !roles.hasOne {
-                Missing(String(localized: "Choose at least one role."))
+            Noted(note ?? warning, tone: note == nil ? .warning : .bad) {
+                EntryCard {
+                    SwitchRow(title: String(localized: "Groomer"), isOn: $roles.groomer)
+                    EntryDivider()
+                    SwitchRow(title: String(localized: "Front desk"), isOn: $roles.frontDesk)
+                    EntryDivider()
+                    SwitchRow(title: String(localized: "Owner"), isOn: Binding {
+                        roles.owner
+                    } set: { isOn in
+                        if keepsOwner { triedOwner = true } else { roles.owner = isOn }
+                    })
+                }
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: triedOwner)
     }
 }
 
@@ -163,13 +167,10 @@ private struct NameField: View {
     let tried: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.space8) {
+        Noted(tried && name.isBlank ? String(localized: "Write their name.") : nil) {
             EntryField(label: "Name", prompt: prompt, text: $name)
                 .textContentType(.name)
                 .textInputAutocapitalization(.words)
-            if tried, name.isBlank {
-                Missing(String(localized: "Write their name."))
-            }
         }
     }
 }
@@ -191,6 +192,11 @@ struct InviteSheet: View {
     private var isInvited: Bool { model.member(draft.id) != nil }
     private var isEmailLeft: Bool { isInvited && plan.allSatisfy { $0.kind == .invitation } }
 
+    private var emailNote: String? {
+        if let mate = model.book.flatMap(draft.emailTaken) { return String(localized: "\(mate.name) already uses this email.") }
+        return Written.isWholeEmail(draft.email) ? nil : String(localized: "Write the whole email address.")
+    }
+
     var body: some View {
         SetupSheetPage(
             model: model,
@@ -202,20 +208,16 @@ struct InviteSheet: View {
             plan: plan,
             work: isEmailLeft ? .invitation : .invite,
             about: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
-            isFixed: isInvited && model.saved?.work != .invite
+            isFixed: isInvited && model.saved?.work != .invite,
+            shape: AnyHashable(draft.roles.groomer)
         ) {
             NameField(name: $draft.name, prompt: "First and last name", tried: tried)
-            VStack(alignment: .leading, spacing: Metrics.space8) {
+            Noted(tried ? emailNote : nil) {
                 EntryField(label: "Email", text: $draft.email)
                     .keyboardType(.emailAddress)
                     .textContentType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                if tried, let mate = model.book.flatMap(draft.emailTaken) {
-                    Missing(String(localized: "\(mate.name) already uses this email."))
-                } else if tried, !Written.isWholeEmail(draft.email) {
-                    Missing(String(localized: "Write the whole email address."))
-                }
             }
             RoleSwitches(roles: $draft.roles, tried: tried)
             if draft.roles.groomer {
@@ -232,10 +234,9 @@ struct InviteSheet: View {
                         }
                     }
                 }
-                .transition(.opacity)
+                .transition(.room)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: draft.roles)
     }
 }
 
@@ -269,19 +270,13 @@ struct RolesSheet: View {
             about: draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         ) {
             NameField(name: $draft.name, tried: tried)
-            VStack(alignment: .leading, spacing: Metrics.space8) {
-                RoleSwitches(
-                    roles: $draft.roles,
-                    tried: tried,
-                    keepsOwner: model.book.map { SetupPlans.isLastOwner(member, $0) } ?? false
-                )
-                if losesOwnRole {
-                    QuietText(String(localized: "You will no longer be able to change these settings."), tone: .warning)
-                        .transition(.opacity)
-                }
-            }
+            RoleSwitches(
+                roles: $draft.roles,
+                tried: tried,
+                keepsOwner: model.book.map { SetupPlans.isLastOwner(member, $0) } ?? false,
+                warning: losesOwnRole ? String(localized: "You will no longer be able to change these settings.") : nil
+            )
         }
-        .animation(.easeInOut(duration: 0.2), value: losesOwnRole)
     }
 }
 
@@ -308,16 +303,13 @@ struct PaySheet: View {
             work: .pay,
             about: member.name
         ) {
-            VStack(alignment: .leading, spacing: Metrics.space8) {
+            Noted(tried && !draft.isReady ? String(localized: "Commission goes from 0 to 100. Limits are whole numbers.") : nil) {
                 EntryCard {
                     LineField(label: "Commission", text: $draft.commission, unit: "%", prompt: "None", isDecimal: true)
                     EntryDivider()
                     LineField(label: "Most pets in a day", text: $draft.perDay, prompt: "No limit")
                     EntryDivider()
                     LineField(label: "Most pets at one time", text: $draft.atOnce, prompt: "No limit")
-                }
-                if tried, !draft.isReady {
-                    Missing(String(localized: "Commission goes from 0 to 100. Limits are whole numbers."))
                 }
             }
         }

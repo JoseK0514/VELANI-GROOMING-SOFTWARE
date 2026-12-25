@@ -15,16 +15,25 @@ const { page, context, api, must, log, base, location, member, finish } = await 
 const picture = async (name) => folder && page.screenshot({ path: `${folder}/setup-${name}.png` });
 const saved = (text) => page.getByRole("status").filter({ hasText: text }).waitFor();
 const dialog = page.getByRole("dialog");
-const today = async () => {
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+// The steps open inside Today, so the page's own way back leads there.
+const back = async () => {
+  await page.locator(".back").getByText("Today", { exact: true }).click();
   await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+};
+const steps = page.getByText("Before your first booking");
+/** What the three steps say, in their order. */
+const stepsSay = async (...done) => {
+  const rows = page.locator(".step-row");
+  await rows.first().waitFor();
+  const are = await rows.evaluateAll((all) => all.map((one) => one.classList.contains("done")));
+  expect(`the steps are ${are}, not ${done}`, are.join() === done.join());
 };
 const expect = (what, is) => {
   if (!is) throw new Error(what);
 };
 
 // ── The three steps ─────────────────────────────────────────────────────────
-await page.getByText("Before your first booking").waitFor();
+await stepsSay(false, false, false);
 await picture("steps");
 
 await page.getByRole("button", { name: "Set your hours" }).click();
@@ -39,7 +48,9 @@ expect("the hours were not saved", place.hours.length === 6);
 expect("the windows were not saved", place.dropOffWindows.length > 0);
 log("ok   one save sets the hours and the windows the owner confirmed");
 
-await today();
+await back();
+await stepsSay(true, false, false);
+await picture("steps-one-done");
 await page.getByRole("button", { name: /^Add services and prices/ }).click();
 await page.getByRole("button", { name: /^Full groom/ }).click();
 await dialog.getByRole("button", { name: "Add service" }).click();
@@ -52,7 +63,8 @@ await dialog.waitFor({ state: "detached" });
 await picture("services");
 log("ok   a service needs a price, and is added with one");
 
-await today();
+await back();
+await stepsSay(true, true, false);
 await page.getByRole("button", { name: /^Say who grooms/ }).click();
 await page.getByRole("button", { name: "I groom" }).click();
 await picture("groomer");
@@ -60,8 +72,14 @@ await dialog.getByRole("button", { name: "Save" }).click();
 await saved("The salon can take bookings now.");
 await picture("ready");
 await dialog.waitFor({ state: "detached" });
-await today();
-expect("the steps are still on Today", !(await page.getByText("Before your first booking").isVisible()));
+await back();
+await stepsSay(true, true, true);
+await picture("steps-all-done");
+await steps.waitFor({ state: "detached" });
+await page.reload();
+await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+await page.waitForLoadState("networkidle");
+expect("the steps came back to Today", !(await steps.isVisible()));
 await picture("today");
 log("ok   one question about the owner finishes the steps, and they leave Today");
 
@@ -114,6 +132,8 @@ await page.getByRole("button", { name: "Change how clients arrive" }).click();
 await dialog.getByRole("button", { name: "Add a window" }).click();
 await dialog.getByLabel(/^Window \d+, from/).last().fill("20:00");
 await dialog.getByLabel(/^Window \d+, until/).last().fill("21:00");
+// Nothing moves under a field while it is being filled in, so the note waits until it is left.
+await dialog.getByRole("radio", { name: "Both" }).focus();
 await dialog.getByText("Outside your opening hours").waitFor();
 await picture("window-outside");
 await dialog.getByRole("button", { name: "Cancel" }).click();

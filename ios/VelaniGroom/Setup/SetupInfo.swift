@@ -80,7 +80,7 @@ enum SetupInfo {
             .init(text: String(localized: "They get an email. They join after signing in with the same address and accepting.")),
             .init(
                 head: String(localized: "To book them right away"),
-                text: String(localized: "You can change this later. They can be booked before they sign in.")
+                text: String(localized: "They can be booked before they sign in.")
             ),
         ] + roleItems)
     }

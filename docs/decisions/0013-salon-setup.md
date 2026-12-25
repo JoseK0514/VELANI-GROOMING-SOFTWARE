@@ -9,7 +9,9 @@ Salon, Hours, Services and prices, Extra charges, Team, Agreements, Rules.
 The owner chose these:
 
 - **Three steps, in any order.** Only an owner sees them, because only an
-  owner can take them. They leave when all three are done.
+  owner can take them. Each opens its page inside Today, and back leads to
+  Today. When the last one is done, all three show as done for a moment and
+  then the list closes. A salon that is ready from the start never sees it.
 - **We suggest services, never prices.** Suggested minutes are marked as
   suggested until someone changes them.
 - **A new salon offers drop-off windows.** Exact times can be offered too or
@@ -21,6 +23,8 @@ The owner chose these:
 
 The app decides these:
 
+- **A price stands on its own line under the name,** then the minutes, on both
+  apps, so a long name never pushes it to another place.
 - **A step is done when the server has what a booking needs,** and not when
   someone opened a page. "Hours" needs a location with hours and, when the
   salon offers windows, at least one window. "Services" needs a main service

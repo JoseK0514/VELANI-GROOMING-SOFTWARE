@@ -287,14 +287,20 @@ extension SetupModel.Work {
     }
 }
 
-extension SetupModel.Saved {
-    /// What the server confirmed.
-    var notice: Notice {
+extension SetupModel.Work {
+    /// What a save says once the server has confirmed it.
+    /// - Parameter opensBookings: It was the last thing a new salon needed.
+    func notice(_ about: String, opensBookings: Bool) -> Notice {
         Notice(
-            head: work == .invitation ? String(localized: "Sent.") : String(localized: "Saved."),
-            detail: opensBookings ? String(localized: "The salon can take bookings now.") : work.saved(about)
+            head: self == .invitation ? String(localized: "Sent.") : String(localized: "Saved."),
+            detail: opensBookings ? String(localized: "The salon can take bookings now.") : saved(about)
         )
     }
+}
+
+extension SetupModel.Saved {
+    /// What the server confirmed.
+    var notice: Notice { work.notice(about, opensBookings: opensBookings) }
 }
 
 extension SetupModel.Trouble {

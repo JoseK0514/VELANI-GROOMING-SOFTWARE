@@ -6,41 +6,38 @@ struct SetupSections: View {
     let salon: Membership
 
     private var model: SetupModel { .shared(session, salon) }
+    private var isOffice: Bool { salon.roles.owner || salon.roles.frontDesk }
 
     var body: some View {
-        if salon.roles.owner || salon.roles.frontDesk {
-            Section("Your salon") {
-                ForEach(SetupPlace.allCases, id: \.self) { place in
-                    NavigationLink {
-                        SetupPlaceView(model: model, place: place)
-                    } label: {
-                        LabeledContent {
-                            if let side = place.side(model) {
-                                Text(verbatim: side)
-                                    .monospacedDigit()
-                            }
+        SetupGroup(title: isOffice ? String(localized: "Your salon") : String(localized: "Your work")) {
+            RowCard {
+                if isOffice {
+                    ForEach(SetupPlace.allCases, id: \.self) { place in
+                        if place != SetupPlace.allCases.first { EntryDivider() }
+                        NavigationLink {
+                            SetupPlaceView(model: model, place: place)
                         } label: {
-                            Text(verbatim: place.title)
+                            SetupRow(title: place.title, side: place.side(model))
                         }
+                        .buttonStyle(RowPressStyle())
                     }
-                    // A modifier on the section would run once for every row.
-                    .task { if place == .salon { await model.load() } }
+                } else {
+                    NavigationLink {
+                        MemberPage(model: model, memberId: salon.memberId)
+                    } label: {
+                        SetupRow(title: String(localized: "Shifts, services and days off"))
+                    }
+                    .buttonStyle(RowPressStyle())
                 }
             }
-            .headerProminence(.increased)
-        } else {
-            Section("Your work") {
-                NavigationLink("Shifts, services and days off") {
-                    MemberPage(model: model, memberId: salon.memberId)
-                }
-            }
-            .headerProminence(.increased)
         }
+        .task { if isOffice { await model.load() } }
     }
 }
 
 /// What a new salon still needs before its first booking, under the title of
-/// Today. It goes away once the server has all of it, and only an owner sees it.
+/// Today. Only an owner sees it. A person who saw the steps unfinished sees the
+/// last one done too, and then they fold away.
 struct SetupSteps<Header: View>: View {
     let session: Session
     let salon: Membership
@@ -48,36 +45,48 @@ struct SetupSteps<Header: View>: View {
     /// step does not close the page it is on.
     @ViewBuilder let header: Header
 
+    /// Whether Today is in front, and not under a page it opened.
+    @State private var isInFront = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var model: SetupModel { .shared(session, salon) }
 
-    private var progress: SetupProgress? {
-        guard let progress = model.progress, !progress.isDone else { return nil }
-        return progress
-    }
-
     var body: some View {
+        let steps = model.steps
         VStack(alignment: .leading, spacing: 0) {
             header
-            if let progress {
+            if let steps {
                 SetupGroup(title: String(localized: "Before your first booking")) {
                     RowCard {
                         ForEach(SetupStep.allCases) { step in
                             if step != SetupStep.allCases.first { EntryDivider() }
-                            NavigationLink(value: step) { StepRow(step: step, gap: progress.gap(step)) }
+                            NavigationLink(value: step) { StepRow(step: step, gap: steps.gap(step)) }
                                 .buttonStyle(RowPressStyle())
                         }
                     }
                 }
                 .padding(.top, Metrics.space24)
-                .transition(.opacity)
+                .transition(.room)
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: progress)
         .navigationDestination(for: SetupStep.self) { step in
             SetupPlaceView(model: model, place: step.place)
         }
+        .onAppear { isInFront = true }
+        .onDisappear { isInFront = false }
         .task(id: salon) {
-            if salon.roles.owner, model.progress?.isDone != true { await model.load() }
+            guard salon.roles.owner, model.progress?.isDone != true else { return }
+            await model.load()
+        }
+        .onChange(of: steps == nil, initial: true) { _, isGone in
+            if !isGone { model.sawSteps() }
+        }
+        // They are all shown done where the person can see it, and what is below then closes up.
+        .task(id: isInFront && steps?.isDone == true) {
+            guard isInFront, steps?.isDone == true else { return }
+            try? await Task.sleep(for: .seconds(Motion.confirmationHold))
+            guard !Task.isCancelled else { return }
+            withAnimation((reduceMotion ? Motion.fade : Motion.row).animation) { model.closeSteps() }
         }
     }
 }
@@ -107,11 +116,10 @@ private struct StepRow: View {
                 Text(verbatim: step.title)
                     .font(.headline)
                     .foregroundStyle(Palette.text.color)
-                if let text = gap?.text {
-                    Text(verbatim: text)
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.secondaryText.color)
-                }
+                // The line stays when the step is done, so the rows keep their places.
+                Text(verbatim: gap?.text ?? String(localized: "Done"))
+                    .font(.subheadline)
+                    .foregroundStyle(gap == nil ? Palette.positive.color : Palette.secondaryText.color)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,6 +130,5 @@ private struct StepRow: View {
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(gap == nil ? Text("Done") : Text(verbatim: ""))
     }
 }

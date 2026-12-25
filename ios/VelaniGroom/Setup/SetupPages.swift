@@ -140,7 +140,7 @@ private struct SalonFormPage: View {
                 work: .salon
             ) {
                 guard form.isReady else {
-                    withAnimation(.easeInOut(duration: 0.2)) { tries += 1 }
+                    tries += 1
                     return
                 }
                 saveOnPage(model) { await model.save(form.plan(model.book ?? book), as: .salon) }
@@ -154,9 +154,8 @@ private struct SalonFormPage: View {
     }
 
     private func field(_ label: LocalizedStringKey, _ text: Binding<String>, isMissing: Bool, _ reason: String) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.space8) {
+        Noted(tried && isMissing ? reason : nil) {
             EntryField(label: label, text: text)
-            if tried, isMissing { Missing(reason) }
         }
     }
 }
@@ -281,8 +280,7 @@ private struct ServicesPage: View {
                         if service.id != services.first?.id { EntryDivider() }
                         EditRow(
                             title: service.name.text(),
-                            lines: [SetupWords.minutes(service)],
-                            side: SetupWords.priceRange(service),
+                            lines: [SetupWords.priceRange(service), SetupWords.minutes(service)],
                             action: model.canEdit ? { sheet = .service(id: service.id) } : nil
                         )
                     }
@@ -341,7 +339,7 @@ private struct ChargesPage: View {
                         if charge.id != charges.first?.id { EntryDivider() }
                         EditRow(
                             title: charge.name.text(),
-                            side: DayWords.money(charge.amountCents),
+                            lines: [DayWords.money(charge.amountCents)],
                             action: model.canEdit ? { sheet = .charge(id: charge.id) } : nil
                         )
                     }
@@ -361,7 +359,7 @@ private struct AgreementsPage: View {
         SetupPage(model: model, title: SetupPlace.agreements.title, info: SetupInfo.agreement, sheet: $sheet) {
             if let book = model.book {
                 if book.agreements.isEmpty {
-                    QuietText(String(localized: "No agreements yet. VELANI supplies no legal text."))
+                    QuietText(String(localized: "No agreements yet"))
                 }
                 group(nil, book.agreements.filter { !$0.isRetired })
                 group(String(localized: "Not in use"), book.agreements.filter(\.isRetired))
@@ -382,8 +380,10 @@ private struct AgreementsPage: View {
                         if agreement.id != agreements.first?.id { EntryDivider() }
                         EditRow(
                             title: agreement.name.text(),
-                            lines: [agreement.isRequired ? String(localized: "Required before grooming starts") : String(localized: "Not required")],
-                            side: String(localized: "Version \(agreement.number)"),
+                            lines: [
+                                agreement.isRequired ? String(localized: "Required before grooming starts") : String(localized: "Not required"),
+                                String(localized: "Version \(agreement.number)")
+                            ],
                             action: model.canEdit ? { sheet = .agreement(id: agreement.id) } : nil
                         )
                     }
@@ -452,7 +452,7 @@ private struct RulesForm: View {
                                 lower: { salon.noShowLimit = limit - 1 },
                                 raise: { salon.noShowLimit = limit + 1 }
                             )
-                            .transition(.opacity)
+                            .transition(.room)
                         }
                     }
                 }
@@ -469,7 +469,7 @@ private struct RulesForm: View {
             }
             .disabled(!model.canEdit)
             .allowsHitTesting(model.working == nil)
-            .animation(.easeInOut(duration: 0.2), value: salon)
+            .motion(Motion.row, value: salon.noShowLimit == nil)
         } foot: {
             SaveBar(
                 title: String(localized: "Save rules"),
@@ -478,7 +478,7 @@ private struct RulesForm: View {
                 work: .rules
             ) {
                 guard salon.keepsAWayToArrive else {
-                    withAnimation(.easeInOut(duration: 0.2)) { tries += 1 }
+                    tries += 1
                     return
                 }
                 saveOnPage(model) { await model.save(model.book.map { SetupPlans.settings(salon, $0) } ?? [], as: .rules) }
@@ -491,20 +491,22 @@ private struct RulesForm: View {
         }
     }
 
+    /// Windows that are on but not set, or, after a try, no way to arrive at all. It is never both.
+    private var note: String? {
+        if needsWindows { return String(localized: "The salon has no windows to offer. Set them in Hours.") }
+        return tries > 0 && !salon.keepsAWayToArrive ? String(localized: "Keep windows, exact times or both.") : nil
+    }
+
     private var bookings: some View {
         SetupGroup(title: String(localized: "Bookings")) {
-            EntryCard {
-                SwitchRow(title: String(localized: "Drop-off windows"), isOn: $salon.offersWindows)
-                EntryDivider()
-                SwitchRow(title: String(localized: "Exact times"), isOn: $salon.offersExactTimes)
-                EntryDivider()
-                SwitchRow(title: String(localized: "Large dogs count double"), isOn: $salon.largeDogsCountDouble)
-            }
-            if tries > 0, !salon.keepsAWayToArrive {
-                Missing(String(localized: "Keep windows, exact times or both."))
-            }
-            if needsWindows {
-                QuietText(String(localized: "The salon has no windows to offer. Set them in Hours."), tone: .warning)
+            Noted(note, tone: needsWindows ? .warning : .bad) {
+                EntryCard {
+                    SwitchRow(title: String(localized: "Drop-off windows"), isOn: $salon.offersWindows)
+                    EntryDivider()
+                    SwitchRow(title: String(localized: "Exact times"), isOn: $salon.offersExactTimes)
+                    EntryDivider()
+                    SwitchRow(title: String(localized: "Large dogs count double"), isOn: $salon.largeDogsCountDouble)
+                }
             }
         }
     }

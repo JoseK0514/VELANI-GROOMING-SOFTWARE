@@ -1,22 +1,22 @@
 # One scene a line. "large" also takes it at the largest text size.
-setupSteps large
+setupSteps large small
 setupStepsSome
-setupMore
+setupMore large small
 setupMoreGroomer
 setupWaiting
 setupNoAnswer
-setupSalon
+setupSalon keyboard=3
 setupHoursNone
-setupOpening
+setupOpening small
 setupHours large
 setupArrival
 setupHoursOutside large
-setupArrivalOutside large
+setupArrivalOutside large small
 setupHoursOvertaken
 setupServicesNone
-setupServices
-setupServiceNew
-setupServiceTried large
+setupServices large
+setupServiceNew keyboard=3
+setupServiceTried large small
 setupServiceInfo
 setupServiceSaving
 setupServiceSaved
@@ -25,18 +25,20 @@ setupOvertaken
 setupCharges
 setupChargeNew
 setupTeamAlone
-setupGroomer
+setupGroomer small
 setupBookable
 setupTeam
-setupMember
+setupMember large
 setupMemberVisits
-setupInvite
+setupMemberLeaving
+setupInvite keyboard small
 setupInvited
 setupInvitationNotSent large
+setupInvitationSending
 setupInvitationSent
 setupRoles
 setupAgreements
-setupAgreement
+setupAgreement keyboard
 setupRules
 setupRulesSaving
 setupRulesSaved large

@@ -94,10 +94,20 @@ struct MemberPage: View {
     let memberId: String
     @State var sheet: SetupSheet? = nil
     @State private var isAsking = false
-    @State private var endingId: String?
+    /// The person was removed here, and the page is on its way back to the team.
+    @State private var hasRemoved = false
     @Environment(\.dismiss) private var dismiss
 
     private var member: TeamMember? { model.member(memberId) }
+
+    /// While the page says that they were removed, it stays as it was.
+    private var isLeaving: Bool { member?.status == .removed && (hasRemoved || model.saved?.work == .removal) }
+
+    /// What went wrong with a save of this page. A form that is open says it itself.
+    private func trouble(_ work: SetupModel.Work) -> SetupModel.Trouble? {
+        guard sheet == nil, let trouble = model.trouble, trouble.work == work, !trouble.isOvertaken else { return nil }
+        return trouble
+    }
 
     var body: some View {
         SetupPage(
@@ -106,16 +116,17 @@ struct MemberPage: View {
             info: member.flatMap { $0.status == .invited ? SetupInfo.invited($0.name, $0.email) : nil },
             sheet: $sheet
         ) {
-            if let book = model.book, let member, member.status != .removed {
-                details(member, book)
-            } else if let saved = model.saved, saved.work == .removal {
-                SavedLine(saved: saved, alignment: .leading)
+            if let book = model.book, let member, member.status != .removed || isLeaving {
+                VStack(alignment: .leading, spacing: Metrics.space24) {
+                    details(member, book)
+                }
+                .allowsHitTesting(!isLeaving)
+                .motion(Motion.row, value: book.timeOff.map(\.id))
+                .motion(model.trouble == nil ? Motion.noticeOut : Motion.noticeIn, value: model.trouble)
             } else {
                 QuietText(String(localized: "This person is not on the team."))
             }
         }
-        // While a form is open it confirms its own save.
-        .confirms(sheet == nil ? model.saved : nil)
         .announces(sheet == nil && model.trouble?.isOvertaken == false ? model.trouble?.notice : nil)
         .confirmationDialog(
             Text("Remove \(member?.name ?? "")?"),
@@ -125,7 +136,10 @@ struct MemberPage: View {
         ) { member in
             Button("Remove", role: .destructive) {
                 // Once it is confirmed and read, there is nothing left to do here.
-                saveOnPage(model) { await model.remove(member) } then: { dismiss() }
+                saveOnPage(model) { await model.remove(member) } then: {
+                    hasRemoved = true
+                    dismiss()
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
@@ -169,46 +183,35 @@ struct MemberPage: View {
             )
         }
         daysOff(member, book)
-        if model.canEdit, !SetupPlans.isLastOwner(member, book) {
+        if model.canEdit, isLeaving || !SetupPlans.isLastOwner(member, book) {
             removal(member)
         }
     }
 
     /// Where an invited person stands, and the email about it, which an owner can send again.
     private func invitation(_ member: TeamMember) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.space8) {
-            QuietText(SetupWords.invitation(member, in: model.zone))
-            if model.working == .invitation {
-                working(.invitation, member)
-            } else if let saved = model.saved, saved.work == .invitation {
-                SavedLine(saved: saved, alignment: .leading)
-                    .padding(.horizontal, Metrics.space4)
-            } else if model.canEdit {
-                TextAction(member.invitationSentAt == nil ? "Send the email" : "Send the email again") {
-                    saveOnPage(model) { await model.save([.invitation(memberId: member.id)], as: .invitation, about: member.name) }
-                }
-                .disabled(model.working != nil)
-            }
-            if let trouble = model.trouble, trouble.work == .invitation, !trouble.isOvertaken, sheet == nil {
+        let stand = SetupWords.invitation(member, in: model.zone)
+        return VStack(alignment: .leading, spacing: Metrics.space8) {
+            // One line says how the invitation stands. What went wrong takes its place.
+            if let trouble = trouble(.invitation) {
                 StatusNote(.failed, notice: trouble.notice)
                     .padding(.horizontal, Metrics.space4)
+                    .transition(.arriving)
+            } else {
+                QuietText(stand)
+                    .id(stand)
                     .transition(.opacity)
             }
+            if model.canEdit {
+                SavePlace(model, isMine: { $0 == .invitation }) {
+                    TextAction(member.invitationSentAt == nil ? "Send the email" : "Send the email again") {
+                        saveOnPage(model) { await model.save([.invitation(memberId: member.id)], as: .invitation, about: member.name) }
+                    }
+                    .disabled(model.working != nil)
+                }
+            }
         }
-        .animation(.easeInOut(duration: 0.2), value: model.trouble)
-    }
-
-    private func working(_ work: SetupModel.Work, _ member: TeamMember) -> some View {
-        HStack(spacing: Metrics.space8) {
-            PawProgress(size: 22)
-            Text(verbatim: work.line(member.name))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.body)
-        .foregroundStyle(Palette.secondaryText.color)
-        .frame(minHeight: Metrics.minimumTarget)
-        .padding(.horizontal, Metrics.space4)
-        .accessibilityElement(children: .combine)
+        .motion(Motion.swap, value: stand)
     }
 
     private func shifts(_ member: TeamMember) -> some View {
@@ -238,31 +241,35 @@ struct MemberPage: View {
         return SetupGroup(title: String(localized: "Days off")) {
             if planned.isEmpty {
                 QuietText(String(localized: "None planned."))
+                    .transition(.room)
             } else {
-                EntryCard {
+                RowCard {
                     ForEach(planned) { timeOff in
-                        if timeOff.id != planned.first?.id { EntryDivider() }
-                        dayOff(timeOff, member)
+                        VStack(spacing: 0) {
+                            if timeOff.id != planned.first?.id { EntryDivider() }
+                            dayOff(timeOff, member)
+                        }
+                        .transition(.room)
                     }
                 }
+                .transition(.room)
             }
-            if let trouble = model.trouble, trouble.work == .timeOffEnded, !trouble.isOvertaken {
+            if let trouble = trouble(.timeOffEnded) {
                 StatusNote(.failed, notice: trouble.notice)
                     .padding(.horizontal, Metrics.space4)
-            }
-            if let saved = model.saved, saved.work == .timeOffEnded {
-                SavedLine(saved: saved, alignment: .leading)
-                    .padding(.horizontal, Metrics.space4)
+                    .transition(.arriving)
             }
             if model.isOffice {
-                TextAction("Add days off") { sheet = .timeOff(memberId: member.id) }
+                SavePlace(model, isMine: { $0 == .timeOffEnded }) {
+                    TextAction("Add days off") { sheet = .timeOff(memberId: member.id) }
+                        .disabled(model.working != nil)
+                }
             }
         }
     }
 
     private func dayOff(_ timeOff: TimeOff, _ member: TeamMember) -> some View {
         let days = SetupWords.daysOff(timeOff)
-        let isEnding = model.working == .timeOffEnded && endingId == timeOff.id
         return HStack(alignment: .center, spacing: Metrics.space12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: days)
@@ -277,13 +284,9 @@ struct MemberPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if model.isOffice {
                 Button {
-                    endingId = timeOff.id
                     saveOnPage(model) { await model.save([.endTimeOff(id: timeOff.id)], as: .timeOffEnded, about: member.name) }
                 } label: {
-                    // The word keeps its place while the paw stands in for it.
                     Text("Remove")
-                        .opacity(isEnding ? 0 : 1)
-                        .overlay { if isEnding { PawProgress(size: 22) } }
                         .frame(minHeight: Metrics.minimumTarget)
                         .contentShape(Rectangle())
                 }
@@ -301,19 +304,16 @@ struct MemberPage: View {
 
     private func removal(_ member: TeamMember) -> some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
-            if model.working == .removal {
-                working(.removal, member)
-            } else {
+            SavePlace(model, isMine: { $0 == .removal }) {
                 TextAction("Remove from the team", isDestructive: true) { isAsking = true }
                     .disabled(model.working != nil)
             }
-            if let trouble = model.trouble, trouble.work == .removal, !trouble.isOvertaken, sheet == nil {
+            if let trouble = trouble(.removal) {
                 StatusNote(trouble.visits == nil ? .failed : .review, notice: trouble.notice)
                     .padding(.horizontal, Metrics.space4)
                     .comesIntoView()
-                    .transition(.opacity)
+                    .transition(.arriving)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: model.trouble)
     }
 }

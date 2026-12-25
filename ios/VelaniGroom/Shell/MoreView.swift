@@ -7,32 +7,62 @@ struct MoreView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section("Your account") {
-                    if let person = session.person {
-                        if !person.name.isEmpty {
-                            FactRow(label: "Name", value: person.name)
-                        }
-                        FactRow(label: "Email", value: person.email)
-                    }
-                    FactRow(label: "Salon", value: salon.businessName)
-                    FactRow(label: "Your role", value: salon.roles.text)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.space24) {
+                    Text("More")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                        .foregroundStyle(Palette.text.color)
+                        .padding(.horizontal, Metrics.space4)
+                        .accessibilityAddTraits(.isHeader)
+                    account
+                    SetupSections(session: session, salon: salon)
+                    waysOut
                 }
-                .headerProminence(.increased)
-
-                SetupSections(session: session, salon: salon)
-
-                if (session.person?.salons.count ?? 0) > 1 {
-                    Section {
-                        Button("Switch salon") { session.leaveSalon() }
-                    }
-                }
-
-                Section {
-                    SignOutButton(session: session)
-                }
+                .frame(maxWidth: 640, alignment: .leading)
+                .padding(.horizontal, Metrics.space16)
+                .padding(.top, Metrics.space8)
+                .padding(.bottom, Metrics.space24)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Palette.screen.color)
+            // Keeps the page from passing behind the clock and the battery.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear
+                    .frame(height: 0)
+                    .background(Palette.screen.color)
             }
             .navigationTitle("More")
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private var account: some View {
+        SetupGroup(title: String(localized: "Your account")) {
+            EntryCard {
+                if let person = session.person {
+                    if !person.name.isEmpty {
+                        EntryRow(label: "Name", value: person.name)
+                        EntryDivider()
+                    }
+                    EntryRow(label: "Email", value: SetupWords.wrapping(person.email))
+                    EntryDivider()
+                }
+                EntryRow(label: "Salon", value: salon.businessName)
+                EntryDivider()
+                EntryRow(label: "Your role", value: salon.roles.text)
+            }
+        }
+    }
+
+    private var waysOut: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if (session.person?.salons.count ?? 0) > 1 {
+                TextAction("Switch salon") { session.leaveSalon() }
+            }
+            SignOutButton(session: session)
+                .frame(minHeight: Metrics.minimumTarget)
+                .padding(.horizontal, Metrics.space4)
         }
     }
 }

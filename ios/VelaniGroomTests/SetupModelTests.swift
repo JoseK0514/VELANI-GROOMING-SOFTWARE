@@ -31,6 +31,56 @@ struct SetupSavingTests {
         #expect(model.saved?.notice.detail == String(localized: "The salon can take bookings now."))
     }
 
+    /// The setup with one step left, and the save that finishes it.
+    private func oneStepLeft() throws -> (model: SetupModel, api: ScriptedSetup, plan: [SetupChange]) {
+        let (model, api, _) = Fx.setup(Fx.changed(Fx.ready) { $0.members = Fx.fresh.members })
+        let book = try #require(model.book)
+        let draft = GroomerDraft(try #require(model.me), book, at: model.locations[0], newId: Fx.ids())
+        return (model, api, draft.plan(book))
+    }
+
+    /// What `mayOpenBookings` says while a save waits for its answer.
+    private func mayOpenBookings(_ model: SetupModel, _ api: ScriptedSetup, _ plan: [SetupChange], _ work: SetupModel.Work) async -> Bool {
+        api.hold()
+        let save = Task { await model.save(plan, as: work) }
+        while model.working == nil { await Task.yield() }
+        defer { save.cancel() }
+        return model.mayOpenBookings
+    }
+
+    @Test("the last step is shown done to someone who saw it unfinished, and then the steps go")
+    func lastStep() async throws {
+        let (model, _, plan) = try oneStepLeft()
+        #expect(model.steps?.isDone == false)
+        model.sawSteps()
+        model.closeSteps()
+        #expect(model.steps?.isDone == false)
+        #expect(await model.save(plan, as: .groomer) == .saved)
+        #expect(model.steps?.isDone == true)
+        model.closeSteps()
+        #expect(model.steps == nil)
+    }
+
+    @Test("a salon that is ready when Today opens never shows the steps")
+    func readyFromTheStart() {
+        let (model, _, _) = Fx.setup(Fx.ready)
+        model.sawSteps()
+        #expect(model.steps == nil)
+    }
+
+    @Test("only the save of the last step may open bookings")
+    func opensBookings() async throws {
+        let (model, api, plan) = try oneStepLeft()
+        #expect(await mayOpenBookings(model, api, plan, .groomer))
+        let other = try oneStepLeft()
+        let salon = try #require(other.model.book?.salon)
+        #expect(await !mayOpenBookings(other.model, other.api, [.salon(salon)], .salon))
+        let (first, held, _) = Fx.setup(Fx.fresh)
+        let book = try #require(first.book)
+        let opening = OpeningDraft(book, at: first.locations[0], newId: Fx.ids("o")).plan(book)
+        #expect(await !mayOpenBookings(first, held, opening, .hours))
+    }
+
     @Test("saved is said only after the server confirms, and once for each save")
     func confirmed() async {
         let (model, _, _) = Fx.setup(Fx.ready)

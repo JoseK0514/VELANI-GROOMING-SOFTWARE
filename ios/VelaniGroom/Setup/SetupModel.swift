@@ -138,6 +138,31 @@ final class SetupModel {
     /// How far a new salon is. Only for an owner, because nobody else can take the steps.
     var progress: SetupProgress? { canEdit ? book.map(SetupProgress.init) : nil }
 
+    /// True while Today still shows the steps to someone who has seen them unfinished.
+    private var showsSteps = false
+
+    /// The steps on Today: while one is missing, and once more when the last one is done.
+    var steps: SetupProgress? { progress.flatMap { !$0.isDone || showsSteps ? $0 : nil } }
+
+    /// Today shows the steps now, so it will also show the last one done.
+    func sawSteps() {
+        if progress?.isDone == false, !showsSteps { showsSteps = true }
+    }
+
+    /// The person has seen every step done, and Today no longer needs them.
+    func closeSteps() {
+        if progress?.isDone == true, showsSteps { showsSteps = false }
+    }
+
+    /// What the salon lacked when the save began.
+    private var missingAtStart: [SetupStep] = []
+
+    /// True when only the step that is being saved is missing, so its last words are known from the start.
+    var mayOpenBookings: Bool {
+        guard let step = working?.step else { return false }
+        return missingAtStart == [step]
+    }
+
     /// The salon's own clock.
     var zone: TimeZone { locations.first?.timeZone ?? .gmt }
 
@@ -212,6 +237,11 @@ final class SetupModel {
     }
 
     private func begin(_ work: Work, _ about: String) {
+        // A groomer who only waits for a service is ready with it.
+        missingAtStart = SetupStep.allCases.filter { step in
+            guard let gap = progress?.gap(step) else { return false }
+            return gap != .waitsForServices
+        }
         working = work
         self.about = about
         trouble = nil
@@ -283,5 +313,17 @@ final class SetupModel {
         guard isOurs else { return }
         // The save itself is confirmed. If this fails, the name and roles follow when the app next starts.
         if let person = try? await session.account.me() { session.update(person) }
+    }
+}
+
+private extension SetupModel.Work {
+    /// The step of a new salon that it can finish.
+    var step: SetupStep? {
+        switch self {
+        case .hours, .arrival: .hours
+        case .service, .serviceBack: .services
+        case .groomer, .shifts, .performs, .invite: .team
+        default: nil
+        }
     }
 }
