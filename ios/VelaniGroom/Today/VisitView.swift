@@ -12,12 +12,21 @@ struct VisitView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let zone: TimeZone
     let staff: [StaffMember]
+    private let changes: VisitChangesView.Start
 
-    init(model: VisitModel, zone: TimeZone, staff: [StaffMember], opening sheet: VisitSheet? = nil) {
+    /// - Parameter changes: For a debug scene: how the changes to the booking start.
+    init(
+        model: VisitModel,
+        zone: TimeZone,
+        staff: [StaffMember],
+        opening sheet: VisitSheet? = nil,
+        changes: VisitChangesView.Start = .init()
+    ) {
         _model = State(initialValue: model)
         _sheet = State(initialValue: sheet)
         self.zone = zone
         self.staff = staff
+        self.changes = changes
     }
 
     var body: some View {
@@ -35,6 +44,7 @@ struct VisitView: View {
                         missing(detail)
                     }
                     booked(visit)
+                    VisitChangesView(visit: model, zone: zone, start: changes)
                 }
                 if let detail = model.detail {
                     if !detail.contacts.isEmpty, detail.visit.status != .ready {
@@ -167,7 +177,6 @@ struct VisitView: View {
 
     private func notYet(_ status: VisitStatus) -> String? {
         switch status {
-        case .scheduled: String(localized: "Cancelling, moving and no-shows are not on the phone yet.")
         case .ready: String(localized: "Pickup and payment are not on the phone yet.")
         default: nil
         }
@@ -269,6 +278,10 @@ struct VisitView: View {
                             ? String(localized: "Owes \(DayWords.money(visit.dueCents))")
                             : String(localized: "Nothing due")
                     )
+                }
+                if TodayModel.serviceDate(at: visit.dropOffFrom, in: zone) != TodayModel.serviceDate(at: model.now(), in: zone) {
+                    EntryDivider()
+                    EntryRow(label: "Day", value: DayWords.dateLine(visit.dropOffFrom, in: zone))
                 }
                 EntryDivider()
                 EntryRow(label: "Drop-off", value: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))

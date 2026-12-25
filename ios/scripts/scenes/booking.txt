@@ -1,1 +1,36 @@
 # One scene a line. "large" also takes it at the largest text size.
+bookingWeek large
+bookingMonth
+bookingEmptyDay
+bookingClosedDay
+bookingGroomer
+bookingNotSetUp
+bookingWaiting
+bookingOffline
+bookingFind
+bookingFindNobody
+bookingPets
+bookingTimes
+bookingTimesWaiting
+bookingSending
+bookingOneRefused large
+bookingNoAnswer
+bookingDeposit
+bookingDone large
+bookingWalkIn
+bookingWalkInHalf
+bookingWalkInDone
+bookingVisit
+bookingConfirming
+bookingConfirmed
+bookingMove
+bookingMoving
+bookingMoved large
+bookingChangeGroomer
+bookingGroomerChanged
+bookingCancel
+bookingCancelled
+bookingNoShow
+bookingNoShowSaved
+bookingLongNames large
+bookingLongNamesMoved large

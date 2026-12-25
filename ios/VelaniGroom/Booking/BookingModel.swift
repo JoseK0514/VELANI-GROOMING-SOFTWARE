@@ -86,7 +86,8 @@ final class BookingModel {
     private(set) var failure: APIFailure?
     private(set) var isLoading = false
 
-    private(set) var search = ""
+    /// What the person typed. The field writes it at once, and `find` looks it up.
+    var search = ""
     private(set) var households: [Household]?
     private(set) var hasMore = false
     private(set) var isSearching = false
@@ -601,6 +602,8 @@ final class BookingModel {
     func isClosed(_ day: String) -> Bool {
         location?.hours.allSatisfy { $0.weekday != BookingDates.weekday(of: day) } ?? false
     }
+
+    var isClosedDay: Bool { day.map { isClosed($0) } ?? false }
 
     private func edit(_ petId: String, _ change: (inout PetBooking) -> Void) {
         guard let index = pets.firstIndex(where: { $0.id == petId }) else { return }

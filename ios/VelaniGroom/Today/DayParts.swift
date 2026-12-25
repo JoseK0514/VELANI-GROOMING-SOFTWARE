@@ -132,7 +132,7 @@ struct DayRow: View {
                         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 }
                 if arriving {
-                    // The time is never cut short. A long groomer name gives way first.
+                    // The time stays on one line. A long groomer name wraps under it.
                     Text(verbatim: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))
                         .font(.subheadline)
                         .monospacedDigit()
@@ -152,7 +152,6 @@ struct DayRow: View {
                     }
                 }
             }
-            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
         }
     }

@@ -13,10 +13,11 @@ struct TodayView: View {
     let session: Session
     let model: TodayModel
 
+    @State private var path: [TodayRoute] = []
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.space24) {
                     header
@@ -78,6 +79,13 @@ struct TodayView: View {
             if let day = model.day {
                 places(day.occupancy)
                     .padding(.top, Metrics.space4)
+            }
+            if let location = model.location {
+                WalkInButton(session: session, salon: model.salon, locationId: location.id) { visit in
+                    model.took(visit)
+                } onOpen: { id in
+                    path = [.visit(id)]
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
