@@ -138,8 +138,8 @@ enum SampleClients {
     private static let bath = TwoNames(en: "Bath and brush", es: "Baño y cepillado")
     private static let nails = TwoNames(en: "Nail trim", es: "Corte de uñas")
 
-    private static func service(_ id: String, _ name: TwoNames, large: (Int, Int), small: (Int, Int)) -> SalonService {
-        SalonService(id: id, name: name, prices: [
+    private static func service(_ id: String, _ name: TwoNames, large: (Int, Int), small: (Int, Int)) -> PricedService {
+        PricedService(id: id, name: name, prices: [
             .init(size: .large, fromCents: large.0, toCents: large.1),
             .init(size: .small, fromCents: small.0, toCents: small.1),
         ])
@@ -151,7 +151,7 @@ enum SampleClients {
         service("scene-nails", nails, large: (1500, 1500), small: (1200, 1200)),
     ]
 
-    static let waiver = SalonAgreement(
+    static let waiver = AgreementToSign(
         id: "scene-waiver",
         name: TwoNames(en: "Grooming agreement", es: "Acuerdo de grooming"),
         isRequired: true,
@@ -162,7 +162,7 @@ enum SampleClients {
         )
     )
 
-    private static let latePickup = SalonAgreement(
+    private static let latePickup = AgreementToSign(
         id: "scene-pickup",
         name: TwoNames(en: "Late pickup policy", es: "Política de recogida tarde"),
         isRequired: false,

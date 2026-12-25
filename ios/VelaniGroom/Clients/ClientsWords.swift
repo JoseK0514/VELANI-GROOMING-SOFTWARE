@@ -13,7 +13,7 @@ extension Species {
 }
 
 extension PetSize {
-    var name: String {
+    var shortName: String {
         switch self {
         case .small: String(localized: "Small")
         case .medium: String(localized: "Medium")
@@ -118,7 +118,7 @@ extension PhotoKind {
 enum ClientWords {
     /// "Dog, large, Goldendoodle", for the line under a pet's name.
     static func petLine(_ species: Species, _ size: PetSize, breed: String? = nil) -> String {
-        [species.name, size.name.lowercased(with: .autoupdatingCurrent), breed].compactMap(\.self).joined(separator: ", ")
+        [species.name, size.shortName.lowercased(with: .autoupdatingCurrent), breed].compactMap(\.self).joined(separator: ", ")
     }
 
     /// The pets a client brings now, or that there are none.
@@ -157,7 +157,7 @@ enum ClientWords {
     }
 
     static func weight(_ grams: Int, locale: Locale = .autoupdatingCurrent) -> String {
-        let pounds = Written.pounds(grams: grams).formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        let pounds = ClientEntry.pounds(grams: grams).formatted(.number.precision(.fractionLength(0...1)).locale(locale))
         return String(localized: "\(pounds) lb")
     }
 

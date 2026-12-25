@@ -33,13 +33,13 @@ final class ClientListModel {
         self.session = session
         self.salon = salon
         self.search = search
-        self.shownSearch = Written.trimmed(search)
+        self.shownSearch = ClientEntry.trimmed(search)
         self.rows = rows
     }
 
     /// Reads the first page for what is in the search field.
     func load() async {
-        let search = Written.trimmed(search)
+        let search = ClientEntry.trimmed(search)
         latest += 1
         let mine = latest
         isLoading = true
@@ -96,7 +96,7 @@ final class ClientListModel {
 
     /// The letter a name is filed under: "Ángel" is under A. A name that starts with anything else goes under "#".
     static func letter(of name: String) -> String {
-        let plain = Written.trimmed(name).folding(options: .diacriticInsensitive, locale: Locale(identifier: "en_US"))
+        let plain = ClientEntry.trimmed(name).folding(options: .diacriticInsensitive, locale: Locale(identifier: "en_US"))
         guard let first = plain.first.map({ String($0).uppercased() }), first.count == 1, ("A"..."Z").contains(first) else { return "#" }
         return first
     }
@@ -153,7 +153,7 @@ final class SalonFacts {
 extension ClientsAPI {
     /// The clients who already have this phone number, as the server's search finds them.
     func samePhone(_ phone: String, of businessId: String) async throws(APIFailure) -> [ClientRow] {
-        try await clients(matching: Written.phoneDigits(phone), after: nil, of: businessId).items
+        try await clients(matching: ClientEntry.phoneDigits(phone), after: nil, of: businessId).items
     }
 
     /// Every visit of a client or a pet, read page by page. The server lists them oldest first and in no other order.

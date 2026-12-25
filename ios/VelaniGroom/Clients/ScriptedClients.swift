@@ -19,8 +19,8 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
         var cards: [String: GroomCard] = [:]
         var notes: [String: [PetNote]] = [:]
         var photos: [String: [PetPhoto]] = [:]
-        var agreements: [SalonAgreement] = []
-        var services: [SalonService] = []
+        var agreements: [AgreementToSign] = []
+        var services: [PricedService] = []
         /// The address each file opens at.
         var addresses: [String: URL] = [:]
         /// How many clients one page of the list holds.
@@ -171,11 +171,11 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
         }
     }
 
-    func agreements(of businessId: String) async throws(APIFailure) -> [SalonAgreement] {
+    func agreements(of businessId: String) async throws(APIFailure) -> [AgreementToSign] {
         try await run(.agreements) { script.agreements }
     }
 
-    func services(of businessId: String) async throws(APIFailure) -> [SalonService] {
+    func services(of businessId: String) async throws(APIFailure) -> [PricedService] {
         try await run(.services) { script.services }
     }
 
@@ -232,7 +232,7 @@ final class ScriptedClients: ClientsAPI, @unchecked Sendable {
             }
             try maybeLose()
             guard let made = byId[client.id] else { return nil }
-            let digits = Written.phoneDigits(client.contact.phone)
+            let digits = ClientEntry.phoneDigits(client.contact.phone)
             let duplicates = byId.values.filter { other in
                 other.id != client.id && other.contacts.contains { $0.phone?.contains(digits) ?? false }
             }

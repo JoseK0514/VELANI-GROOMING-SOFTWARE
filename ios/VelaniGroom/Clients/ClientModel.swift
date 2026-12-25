@@ -9,7 +9,7 @@ final class ClientModel {
     private(set) var failure: APIFailure?
     private(set) var isLoading = false
     private(set) var visits: [DayVisit]?
-    private(set) var agreements: [SalonAgreement]?
+    private(set) var agreements: [AgreementToSign]?
     /// Why the visits or the agreements could not be read, while the client could.
     private(set) var restFailure: APIFailure?
     /// Who signed which agreement on this screen. The server has no list of earlier signatures.
@@ -121,7 +121,7 @@ final class ClientModel {
     // MARK: Changes
 
     func rename(_ name: String) async -> Bool {
-        await change(.savingClient) { .renameClient(clientId: $0.id, version: $0.version, name: Written.trimmed(name)) }
+        await change(.savingClient) { .renameClient(clientId: $0.id, version: $0.version, name: ClientEntry.trimmed(name)) }
     }
 
     func setArchived(_ archived: Bool) async -> Bool {
@@ -163,7 +163,7 @@ final class ClientModel {
     }
 
     func find(_ search: String) async throws(APIFailure) -> [ClientRow] {
-        others(try await session.desk.clients.clients(matching: Written.trimmed(search), after: nil, of: salon.businessId).items)
+        others(try await session.desk.clients.clients(matching: ClientEntry.trimmed(search), after: nil, of: salon.businessId).items)
     }
 
     private func others(_ rows: [ClientRow]) -> [ClientRow] {

@@ -29,7 +29,7 @@ struct PetFactsSheet: View {
         ) {
             ClientsField(label: "Name", kind: .name, text: $draft.name)
             ClientsChoice("Kind of animal", Species.allCases, name: \.name, chosen: draft.species) { draft.species = $0 }
-            ClientsChoice("Size", PetSize.allCases, name: \.name, chosen: draft.size) { draft.size = $0 }
+            ClientsChoice("Size", PetSize.allCases, name: \.shortName, chosen: draft.size) { draft.size = $0 }
             ClientsField(label: "Breed", text: $draft.breed)
             ClientsField(label: "Coat", text: $draft.coat, prompt: String(localized: "Curly, double, long"))
             ClientsField(
@@ -50,7 +50,7 @@ struct PetFactsSheet: View {
                 PickRow(title: String(localized: "The date is a guess"), isChosen: draft.isBirthDateApproximate) { draft.isBirthDateApproximate.toggle() }
             }
             ClientsField(label: "How the client likes it", kind: .lines, text: $draft.preferences, maxLength: 4000)
-            if Written.filled(draft.preferences) != nil {
+            if ClientEntry.filled(draft.preferences) != nil {
                 ClientsLanguage(title: "Written in", chosen: $draft.preferencesLanguage)
             }
             ClientsField(
@@ -96,7 +96,7 @@ struct AddAlertSheet: View {
         ClientsSheet(
             title: String(localized: "Add an alert"),
             action: String(localized: "Add alert"),
-            canAct: code.map { $0 != .other || Written.filled(detail) != nil } ?? false,
+            canAct: code.map { $0 != .other || ClientEntry.filled(detail) != nil } ?? false,
             progress: model.sender.progress(.addingAlert),
             done: done,
             onAct: {
@@ -117,7 +117,7 @@ struct AddAlertSheet: View {
                 prompt: code == .other ? nil : String(localized: "When it happens, what helps"),
                 maxLength: 500
             )
-            if Written.filled(detail) != nil {
+            if ClientEntry.filled(detail) != nil {
                 ClientsLanguage(title: "Written in", chosen: $language)
             }
         }
@@ -166,7 +166,7 @@ struct AddNoteSheet: View {
             title: String(localized: "Add a note"),
             text: String(localized: "A saved note cannot be changed or erased."),
             action: String(localized: "Save the note"),
-            canAct: Written.filled(text) != nil,
+            canAct: ClientEntry.filled(text) != nil,
             progress: model.sender.progress(.savingNote),
             done: done,
             onAct: { if await model.addNote(kind, text: text, language: language) { done = String(localized: "Note saved") } }
@@ -218,7 +218,7 @@ struct PetPricesSheet: View {
 
 private struct PetPriceFields: View {
     @Binding var line: PriceLineDraft
-    let service: SalonService?
+    let service: PricedService?
     let size: PetSize?
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -269,7 +269,7 @@ struct AddDocumentSheet: View {
         ClientsSheet(
             title: String(localized: "Add a document"),
             action: String(localized: "Save the document"),
-            canAct: file.file != nil && !file.isBusy && (kind != .other || Written.filled(label) != nil),
+            canAct: file.file != nil && !file.isBusy && (kind != .other || ClientEntry.filled(label) != nil),
             progress: file.progress(.addingDocument),
             done: done,
             onAct: save
@@ -289,8 +289,8 @@ struct AddDocumentSheet: View {
                 petId: model.petId,
                 document: kind,
                 uploadId: uploadId,
-                label: kind == .other ? Written.filled(label) : nil,
-                expiresOn: Written.date(expiresOn)
+                label: kind == .other ? ClientEntry.filled(label) : nil,
+                expiresOn: ClientEntry.date(expiresOn)
             )
         }
         guard saved else { return }
@@ -315,7 +315,7 @@ struct ReviewDocumentSheet: View {
         _done = State(initialValue: done)
     }
 
-    private var lacksDate: Bool { document.kind == .vaccinationRecord && Written.date(expiresOn) == nil }
+    private var lacksDate: Bool { document.kind == .vaccinationRecord && ClientEntry.date(expiresOn) == nil }
 
     var body: some View {
         ClientsSheet(
@@ -323,7 +323,7 @@ struct ReviewDocumentSheet: View {
             text: document.state.line(expiresOn: document.expiresOn).text,
             action: isRefusing ? String(localized: "Do not accept") : String(localized: "Accept the document"),
             isDestructive: isRefusing,
-            canAct: !isRefusing || Written.filled(reason) != nil,
+            canAct: !isRefusing || ClientEntry.filled(reason) != nil,
             progress: model.sender.progress(.reviewing),
             done: done,
             extra: ClientsExtra(title: isRefusing ? "Back to accepting it" : "Something is wrong with it") {
@@ -360,7 +360,7 @@ struct ReviewDocumentSheet: View {
             if await model.refuseDocument(document.id, reason: reason) { done = String(localized: "Marked as not accepted") }
         } else if lacksDate {
             hasTried = true
-        } else if await model.acceptDocument(document.id, expiresOn: Written.date(expiresOn)) {
+        } else if await model.acceptDocument(document.id, expiresOn: ClientEntry.date(expiresOn)) {
             done = String(localized: "Document accepted")
         }
     }

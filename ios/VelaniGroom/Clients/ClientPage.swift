@@ -5,7 +5,7 @@ enum ClientSheet: Identifiable {
     case contact(ClientContact?)
     case removeContact(ClientContact)
     case consent(ConsentKind)
-    case sign(SalonAgreement)
+    case sign(AgreementToSign)
     case newPet
     case merge
     case archive

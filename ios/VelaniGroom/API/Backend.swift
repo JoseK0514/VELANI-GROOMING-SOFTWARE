@@ -26,7 +26,12 @@ enum Backend {
             // The server writes times with milliseconds.
             configuration: Configuration(dateTranscoder: .iso8601WithFractionalSeconds),
             transport: transport,
-            middlewares: [SessionTokenMiddleware(token: token), RateLimitMiddleware(), ExplicitNullsMiddleware()]
+            middlewares: [
+                SessionTokenMiddleware(token: token),
+                EmptiedFieldsMiddleware(),
+                ExplicitNullsMiddleware(),
+                RateLimitMiddleware(),
+            ]
         )
     }
 }

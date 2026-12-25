@@ -106,13 +106,13 @@ private struct Setup {
 struct ClientsFormsTests {
     @Test("A phone number is kept the way the server wants it")
     func phone() {
-        #expect(Written.phoneNumber("787-555-0142") == "+17875550142")
-        #expect(Written.phoneNumber("(787) 555-0142") == "+17875550142")
-        #expect(Written.phoneNumber("1 787 555 0142") == "+17875550142")
-        #expect(Written.phoneNumber("+34 600 555 010") == "+34600555010")
-        #expect(Written.phoneNumber("555-0142") == nil)
-        #expect(Written.phoneNumber("087 555 0142") == nil)
-        #expect(Written.phoneNumber("") == nil)
+        #expect(ClientEntry.phoneNumber("787-555-0142") == "+17875550142")
+        #expect(ClientEntry.phoneNumber("(787) 555-0142") == "+17875550142")
+        #expect(ClientEntry.phoneNumber("1 787 555 0142") == "+17875550142")
+        #expect(ClientEntry.phoneNumber("+34 600 555 010") == "+34600555010")
+        #expect(ClientEntry.phoneNumber("555-0142") == nil)
+        #expect(ClientEntry.phoneNumber("087 555 0142") == nil)
+        #expect(ClientEntry.phoneNumber("") == nil)
     }
 
     @Test("What was searched starts the form, as a phone number or a name")
@@ -143,14 +143,14 @@ struct ClientsFormsTests {
 
     @Test("Pounds and dollars become grams and cents, and anything else is refused")
     func numbers() {
-        #expect(Written.grams(pounds: "62") == 28_123)
-        #expect(Written.grams(pounds: "7,5") == 3402)
-        #expect(Written.grams(pounds: "heavy") == nil)
-        #expect(Written.grams(pounds: "0") == nil)
-        #expect(Written.cents(dollars: "45") == 4500)
-        #expect(Written.cents(dollars: "$45.5") == 4550)
-        #expect(Written.cents(dollars: "45.505") == nil)
-        #expect(Written.cents(dollars: "-4") == nil)
+        #expect(ClientEntry.grams(pounds: "62") == 28_123)
+        #expect(ClientEntry.grams(pounds: "7,5") == 3402)
+        #expect(ClientEntry.grams(pounds: "heavy") == nil)
+        #expect(ClientEntry.grams(pounds: "0") == nil)
+        #expect(ClientEntry.cents(dollars: "45") == 4500)
+        #expect(ClientEntry.cents(dollars: "$45.5") == 4550)
+        #expect(ClientEntry.cents(dollars: "45.505") == nil)
+        #expect(ClientEntry.cents(dollars: "-4") == nil)
     }
 
     @Test("A weight nobody touched goes back as it was, and an empty field is cleared")

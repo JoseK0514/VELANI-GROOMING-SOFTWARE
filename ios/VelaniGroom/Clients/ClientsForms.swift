@@ -1,7 +1,7 @@
 import Foundation
 
 /// What staff type, turned into what the server keeps.
-enum Written {
+enum ClientEntry {
     /// A phone number the way the server keeps it, such as "+17875550142".
     /// Ten digits are a number in Puerto Rico or the mainland. Any other country
     /// needs its code, after a plus sign. Nil when it is not a number yet.
@@ -128,7 +128,7 @@ struct PetDraft: Equatable, Sendable {
     var size: PetSize?
 
     func pet(id: String) -> NewPet? {
-        guard let name = Written.filled(name), let size else { return nil }
+        guard let name = ClientEntry.filled(name), let size else { return nil }
         return NewPet(id: id, name: name, species: species, size: size)
     }
 }
@@ -148,12 +148,12 @@ struct ClientDraft: Equatable, Sendable {
 
     /// What was typed in the search starts the form: a phone number, or else a name.
     init(search: String) {
-        let text = Written.trimmed(search)
+        let text = ClientEntry.trimmed(search)
         if text.contains(where: \.isNumber) { phone = text } else { name = text }
     }
 
     func client(id: String, contactId: String, petId: String) -> NewClient? {
-        guard let name = Written.filled(name), let phone = Written.phoneNumber(phone), let pet = pet.pet(id: petId) else { return nil }
+        guard let name = ClientEntry.filled(name), let phone = ClientEntry.phoneNumber(phone), let pet = pet.pet(id: petId) else { return nil }
         return NewClient(
             id: id,
             name: name,
@@ -192,19 +192,19 @@ struct ContactDraft: Equatable, Sendable {
     /// The fields that are not right yet. A message needs the phone or the email it goes to.
     var problems: [Field] {
         var problems: [Field] = []
-        if Written.filled(name) == nil { problems.append(.name) }
-        if Written.filled(phone) != nil, Written.phoneNumber(phone) == nil { problems.append(.phone) }
-        if let email = Written.filled(email), !Written.looksLikeEmail(email) { problems.append(.email) }
-        if let channel, Written.filled(channel == .email ? email : phone) == nil { problems.append(.channel) }
+        if ClientEntry.filled(name) == nil { problems.append(.name) }
+        if ClientEntry.filled(phone) != nil, ClientEntry.phoneNumber(phone) == nil { problems.append(.phone) }
+        if let email = ClientEntry.filled(email), !ClientEntry.looksLikeEmail(email) { problems.append(.email) }
+        if let channel, ClientEntry.filled(channel == .email ? email : phone) == nil { problems.append(.channel) }
         return problems
     }
 
     var fields: ContactFields? {
         guard problems.isEmpty else { return nil }
         return ContactFields(
-            name: Written.trimmed(name),
-            phone: Written.phoneNumber(phone),
-            email: Written.filled(email),
+            name: ClientEntry.trimmed(name),
+            phone: ClientEntry.phoneNumber(phone),
+            email: ClientEntry.filled(email),
             channel: channel,
             language: language,
             isPrimary: isPrimary,
@@ -239,7 +239,7 @@ struct PetFactsDraft: Equatable, Sendable {
         size = pet.size
         breed = pet.breed ?? ""
         coat = pet.coat ?? ""
-        pounds = pet.weightGrams.map(Written.poundsText) ?? ""
+        pounds = pet.weightGrams.map(ClientEntry.poundsText) ?? ""
         birthDate = pet.birthDate ?? ""
         isBirthDateApproximate = pet.isBirthDateApproximate
         preferences = pet.preferences ?? ""
@@ -253,35 +253,35 @@ struct PetFactsDraft: Equatable, Sendable {
     /// - Parameter today: The salon's date. No pet is born after it.
     func problems(today: String) -> [Field] {
         var problems: [Field] = []
-        if Written.filled(name) == nil { problems.append(.name) }
-        if Written.filled(pounds) != nil, Written.grams(pounds: pounds) == nil { problems.append(.pounds) }
-        if Written.filled(birthDate) != nil {
-            let day = Written.date(birthDate)
+        if ClientEntry.filled(name) == nil { problems.append(.name) }
+        if ClientEntry.filled(pounds) != nil, ClientEntry.grams(pounds: pounds) == nil { problems.append(.pounds) }
+        if ClientEntry.filled(birthDate) != nil {
+            let day = ClientEntry.date(birthDate)
             if day == nil || birthDate > today { problems.append(.birthDate) }
         }
-        if Written.filled(weeks) != nil, Written.wholeNumber(weeks, in: Self.weekRange) == nil { problems.append(.weeks) }
+        if ClientEntry.filled(weeks) != nil, ClientEntry.wholeNumber(weeks, in: Self.weekRange) == nil { problems.append(.weeks) }
         return problems
     }
 
     func fields(before: PetFacts, today: String) -> PetFields? {
         guard problems(today: today).isEmpty else { return nil }
         // Pounds round. A weight nobody touched goes back exactly as it was.
-        let untouched = before.weightGrams.map(Written.poundsText) == pounds
-        let birthDate = Written.date(birthDate)
-        let preferences = Written.filled(preferences)
+        let untouched = before.weightGrams.map(ClientEntry.poundsText) == pounds
+        let birthDate = ClientEntry.date(birthDate)
+        let preferences = ClientEntry.filled(preferences)
         return PetFields(
-            name: Written.trimmed(name),
+            name: ClientEntry.trimmed(name),
             species: species,
             size: size,
-            breed: Written.filled(breed),
-            coat: Written.filled(coat),
-            weightGrams: untouched ? before.weightGrams : Written.grams(pounds: pounds),
+            breed: ClientEntry.filled(breed),
+            coat: ClientEntry.filled(coat),
+            weightGrams: untouched ? before.weightGrams : ClientEntry.grams(pounds: pounds),
             birthDate: birthDate,
             isBirthDateApproximate: birthDate != nil && isBirthDateApproximate,
             preferences: preferences,
             preferencesLanguage: preferences == nil ? nil : preferencesLanguage,
             preferredGroomerId: preferredGroomerId,
-            intervalWeeks: Written.wholeNumber(weeks, in: Self.weekRange)
+            intervalWeeks: ClientEntry.wholeNumber(weeks, in: Self.weekRange)
         )
     }
 }
@@ -297,16 +297,16 @@ struct PriceLineDraft: Equatable, Identifiable, Sendable {
     private static let minuteRange = 1...1440
 
     var hasProblem: Bool {
-        (Written.filled(dollars) != nil && Written.cents(dollars: dollars) == nil)
-            || (Written.filled(minutes) != nil && Written.wholeNumber(minutes, in: Self.minuteRange) == nil)
+        (ClientEntry.filled(dollars) != nil && ClientEntry.cents(dollars: dollars) == nil)
+            || (ClientEntry.filled(minutes) != nil && ClientEntry.wholeNumber(minutes, in: Self.minuteRange) == nil)
     }
 
-    static func lines(_ services: [SalonService], _ prices: [PetPrice]) -> [PriceLineDraft] {
+    static func lines(_ services: [PricedService], _ prices: [PetPrice]) -> [PriceLineDraft] {
         services.map { service in
             let own = prices.first { $0.serviceId == service.id }
             return PriceLineDraft(
                 serviceId: service.id,
-                dollars: own?.priceCents.map(Written.dollars) ?? "",
+                dollars: own?.priceCents.map(ClientEntry.dollars) ?? "",
                 minutes: own?.minutes.map(String.init) ?? ""
             )
         }
@@ -318,7 +318,7 @@ struct PriceLineDraft: Equatable, Identifiable, Sendable {
         guard !lines.contains(where: \.hasProblem) else { return nil }
         let shown = Set(lines.map(\.serviceId))
         let written = lines
-            .map { PetPrice(serviceId: $0.serviceId, priceCents: Written.cents(dollars: $0.dollars), minutes: Written.wholeNumber($0.minutes, in: minuteRange)) }
+            .map { PetPrice(serviceId: $0.serviceId, priceCents: ClientEntry.cents(dollars: $0.dollars), minutes: ClientEntry.wholeNumber($0.minutes, in: minuteRange)) }
             .filter { $0.priceCents != nil || $0.minutes != nil }
         return before.filter { !shown.contains($0.serviceId) } + written
     }

@@ -4,10 +4,6 @@ enum Species: String, Hashable, Sendable, CaseIterable {
     case dog, cat, other
 }
 
-enum PetSize: String, Hashable, Sendable, CaseIterable {
-    case small, medium, large, extraLarge
-}
-
 enum PetStatus: String, Hashable, Sendable, CaseIterable {
     case active, archived, deceased
 }
@@ -212,7 +208,7 @@ struct GroomCard: Equatable, Sendable {
 }
 
 /// An agreement in the salon's own words, as it reads now.
-struct SalonAgreement: Equatable, Identifiable, Sendable {
+struct AgreementToSign: Equatable, Identifiable, Sendable {
     let id: String
     var name: TwoNames
     var isRequired: Bool
@@ -221,7 +217,7 @@ struct SalonAgreement: Equatable, Identifiable, Sendable {
     var text: TwoNames
 }
 
-struct SalonService: Equatable, Identifiable, Sendable {
+struct PricedService: Equatable, Identifiable, Sendable {
     struct Price: Equatable, Sendable {
         var size: PetSize
         var fromCents: Int
@@ -338,8 +334,8 @@ protocol ClientsAPI: Sendable {
     func client(_ id: String, of businessId: String) async throws(APIFailure) -> ClientDetail
     /// Every visit of a client or a pet, in drop-off order.
     func visits(_ of: VisitsOf, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<DayVisit>
-    func agreements(of businessId: String) async throws(APIFailure) -> [SalonAgreement]
-    func services(of businessId: String) async throws(APIFailure) -> [SalonService]
+    func agreements(of businessId: String) async throws(APIFailure) -> [AgreementToSign]
+    func services(of businessId: String) async throws(APIFailure) -> [PricedService]
     func pet(_ id: String, of businessId: String) async throws(APIFailure) -> PetDetail
     func groomCard(_ petId: String, of businessId: String) async throws(APIFailure) -> GroomCard
     func notes(_ petId: String, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<PetNote>
@@ -359,8 +355,8 @@ struct NoClients: ClientsAPI {
     func clients(matching search: String, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<ClientRow> { throw .notFound }
     func client(_ id: String, of businessId: String) async throws(APIFailure) -> ClientDetail { throw .notFound }
     func visits(_ of: VisitsOf, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<DayVisit> { throw .notFound }
-    func agreements(of businessId: String) async throws(APIFailure) -> [SalonAgreement] { throw .notFound }
-    func services(of businessId: String) async throws(APIFailure) -> [SalonService] { throw .notFound }
+    func agreements(of businessId: String) async throws(APIFailure) -> [AgreementToSign] { throw .notFound }
+    func services(of businessId: String) async throws(APIFailure) -> [PricedService] { throw .notFound }
     func pet(_ id: String, of businessId: String) async throws(APIFailure) -> PetDetail { throw .notFound }
     func groomCard(_ petId: String, of businessId: String) async throws(APIFailure) -> GroomCard { throw .notFound }
     func notes(_ petId: String, after cursor: String?, of businessId: String) async throws(APIFailure) -> ListPage<PetNote> { throw .notFound }

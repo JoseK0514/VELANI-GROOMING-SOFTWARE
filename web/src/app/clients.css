@@ -449,7 +449,7 @@
   color: var(--caution);
   font-weight: 400;
 }
-.price-line {
+.pet-price {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-12);
@@ -458,15 +458,15 @@
   padding: 0;
   border: 0;
 }
-.price-line legend {
+.pet-price legend {
   padding: 0 0 var(--space-8);
   font: var(--headline);
 }
-.price-line .field {
+.pet-price .field {
   flex: 1 1 8rem;
   min-width: 0;
 }
-.price-line > .field-note {
+.pet-price > .field-note {
   flex-basis: 100%;
 }
 .duplicate-mark {

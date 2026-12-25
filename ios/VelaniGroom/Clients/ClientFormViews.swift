@@ -174,6 +174,6 @@ private struct NewPetFields: View {
     var body: some View {
         ClientsField(label: nameLabel, kind: .name, text: $draft.name, focuses: focuses)
         ClientsChoice("Kind of animal", Species.allCases, name: \.name, chosen: draft.species) { draft.species = $0 }
-        ClientsChoice("Size", PetSize.allCases, name: \.name, chosen: draft.size) { draft.size = $0 }
+        ClientsChoice("Size", PetSize.allCases, name: \.shortName, chosen: draft.size) { draft.size = $0 }
     }
 }

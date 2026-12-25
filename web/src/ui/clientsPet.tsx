@@ -594,7 +594,7 @@ function PricesSheet({ model, done: given, onClose }: SheetProps) {
         const usual = service?.prices.find((price) => price.size === size);
         const name = service ? nameIn(service.name, currentLanguage()) : "";
         return (
-          <fieldset className="price-line" key={line.serviceId}>
+          <fieldset className="pet-price" key={line.serviceId}>
             <legend>{name}</legend>
             <ClientField label={t("Price in dollars")} kind="number" value={line.dollars} onChange={(dollars) => change(line.serviceId, { dollars })} maxLength={11} placeholder={usual ? words.price(usual.fromCents, usual.toCents) : undefined} />
             <ClientField label={t("Minutes")} kind="number" value={line.minutes} onChange={(minutes) => change(line.serviceId, { minutes })} maxLength={4} />

@@ -42,7 +42,7 @@ struct LiveClients: ClientsAPI {
         }
     }
 
-    func agreements(of businessId: String) async throws(APIFailure) -> [SalonAgreement] {
+    func agreements(of businessId: String) async throws(APIFailure) -> [AgreementToSign] {
         let output = try await APIFailure.guarding {
             try await client.listAgreements(
                 path: .init(businessId: businessId)
@@ -51,14 +51,14 @@ struct LiveClients: ClientsAPI {
         switch output {
         case .ok(let answer):
             guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
-            return body.items.filter { $0.retiredAt == nil }.map(SalonAgreement.init)
+            return body.items.filter { $0.retiredAt == nil }.map(AgreementToSign.init)
         case .unauthorized: throw .signedOut
         case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
         case .undocumented(let status, _): throw .unexpected(status: status)
         }
     }
 
-    func services(of businessId: String) async throws(APIFailure) -> [SalonService] {
+    func services(of businessId: String) async throws(APIFailure) -> [PricedService] {
         let output = try await APIFailure.guarding {
             try await client.listServices(
                 path: .init(businessId: businessId)
@@ -67,7 +67,7 @@ struct LiveClients: ClientsAPI {
         switch output {
         case .ok(let answer):
             guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
-            return body.items.map(SalonService.init)
+            return body.items.map(PricedService.init)
         case .unauthorized: throw .signedOut
         case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
         case .unprocessableContent(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 422)
@@ -844,7 +844,7 @@ private extension PetPhoto {
     }
 }
 
-private extension SalonAgreement {
+private extension AgreementToSign {
     init(_ agreement: Components.Schemas.Agreement) {
         self.init(
             id: agreement.id,
@@ -856,7 +856,7 @@ private extension SalonAgreement {
     }
 }
 
-private extension SalonService {
+private extension PricedService {
     init(_ service: Components.Schemas.Service) {
         self.init(
             id: service.id,

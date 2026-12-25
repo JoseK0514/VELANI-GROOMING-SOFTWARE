@@ -141,7 +141,7 @@ private struct ClientListView: View {
     let onNew: () -> Void
 
     private var isOffice: Bool { model.salon.isOffice }
-    private var isSearching: Bool { model.isLoading && Written.trimmed(model.search) != model.shownSearch }
+    private var isSearching: Bool { model.isLoading && ClientEntry.trimmed(model.search) != model.shownSearch }
 
     var body: some View {
         ScrollView {
@@ -187,7 +187,7 @@ private struct ClientListView: View {
         .refreshable { await model.load() }
         .task(id: model.search) {
             // The first list is read at once, and a search once the typing rests.
-            if model.rows != nil, Written.trimmed(model.search) != model.shownSearch {
+            if model.rows != nil, ClientEntry.trimmed(model.search) != model.shownSearch {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled else { return }
             }

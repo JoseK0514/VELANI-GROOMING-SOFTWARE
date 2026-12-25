@@ -7,6 +7,7 @@ import type { Failure } from "@/core/failure";
 import { PlainMemory } from "@/core/memory";
 import { ScriptedPayments } from "@/core/paymentsScript";
 import type { SalonDay, VisitDetail } from "@/core/salon";
+import { noSetup } from "@/core/setup";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
 import { type Phase, Session } from "@/core/session";
 import { TodayModel } from "@/core/todayModel";
@@ -32,7 +33,7 @@ export function world(person: Person, phase?: Phase, day: SalonDay = sample.busy
   const memory = new PlainMemory();
   const me = person.salons[0];
   const payments = new ScriptedPayments(salon, me?.memberId ?? "", me?.roles.owner ?? false);
-  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, ...desk }), salon, account, memory };
+  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, setup: noSetup, ...desk }), salon, account, memory };
 }
 
 export interface TodayScene {
@@ -62,7 +63,7 @@ export function today(scene: TodayScene = {}): ReactNode {
     Object.assign(made, { salon: new ScriptedSalon({ locations: [sample.location, sample.secondLocation], staff: sample.staff, day, visits, surcharges: sample.surcharges }) });
   }
   const api = made.salon;
-  const session = scene.twoLocations ? new Session(made.account, api, made.memory, { kind: "signedIn", person: made.account.person }) : made.session;
+  const session = scene.twoLocations ? new Session(made.account, api, made.memory, { kind: "signedIn", person: made.account.person }, made.session.desk) : made.session;
   if (scene.first === "waiting") api.hold();
   else if (scene.first) api.fail(scene.first.kind === "notFound" ? "locations" : "day", scene.first);
   if (scene.stale) api.fail("day", scene.stale);

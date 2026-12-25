@@ -18,7 +18,7 @@ final class NewClientModel {
 
     var draft: ClientDraft {
         didSet {
-            if Written.phoneNumber(draft.phone) != checked { matches = [] }
+            if ClientEntry.phoneNumber(draft.phone) != checked { matches = [] }
         }
     }
 
@@ -50,13 +50,13 @@ final class NewClientModel {
         self.draft = draft
         self.matches = matches
         self.created = created
-        self.checked = matches.isEmpty ? nil : Written.phoneNumber(draft.phone)
+        self.checked = matches.isEmpty ? nil : ClientEntry.phoneNumber(draft.phone)
         self.sender = ClientsSender(session: session, now: now)
     }
 
     /// A number is on the way but not whole yet, or not a number.
     var isPhoneWrong: Bool {
-        Written.filled(draft.phone) != nil && Written.phoneNumber(draft.phone) == nil
+        ClientEntry.filled(draft.phone) != nil && ClientEntry.phoneNumber(draft.phone) == nil
     }
 
     var canSave: Bool { created != nil || wanted != nil }
@@ -66,7 +66,7 @@ final class NewClientModel {
     /// Looks for clients with this phone number. A check that fails says
     /// nothing: the server compares again when the client is saved.
     func checkPhone() async {
-        let phone = Written.phoneNumber(draft.phone)
+        let phone = ClientEntry.phoneNumber(draft.phone)
         guard phone != checked else { return }
         checked = phone
         guard let phone else { return }

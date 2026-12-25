@@ -15,7 +15,7 @@ struct ClientNameSheet: View {
         ClientsSheet(
             title: String(localized: "Change the name"),
             action: String(localized: "Save"),
-            canAct: Written.filled(name).map { $0 != model.client?.name } ?? false,
+            canAct: ClientEntry.filled(name).map { $0 != model.client?.name } ?? false,
             progress: model.sender.progress(.savingClient),
             done: done,
             onAct: { if await model.rename(name) { done = String(localized: "Name saved") } }
@@ -191,7 +191,7 @@ struct MergeSheet: View {
 
     var body: some View {
         let name = model.client?.name ?? ""
-        let text = Written.trimmed(search)
+        let text = ClientEntry.trimmed(search)
         ClientsSheet(
             title: String(localized: "Merge with a duplicate"),
             text: name,
@@ -239,7 +239,7 @@ struct MergeSheet: View {
     }
 
     private func look() async {
-        let text = Written.trimmed(search)
+        let text = ClientEntry.trimmed(search)
         do {
             let found = text.isEmpty ? try await model.duplicates() : try await model.find(text)
             guard !Task.isCancelled else { return }

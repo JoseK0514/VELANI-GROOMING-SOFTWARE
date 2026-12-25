@@ -45,7 +45,11 @@ export type Failure =
   | { kind: "unexpected"; status: number };
 
 export class APIError extends Error {
-  constructor(readonly failure: Failure) {
+  constructor(
+    readonly failure: Failure,
+    /** What the server said about the refusal, for a screen that can act on it. */
+    readonly data?: Record<string, unknown>,
+  ) {
     super(failure.kind);
     this.name = "APIError";
   }

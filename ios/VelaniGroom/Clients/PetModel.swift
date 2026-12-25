@@ -20,7 +20,7 @@ final class PetModel {
     private(set) var client: ClientDetail?
     private(set) var card: GroomCard?
     private(set) var notes: [PetNote]?
-    private(set) var services: [SalonService]?
+    private(set) var services: [PricedService]?
     /// The latest visit that has begun. New photos belong to it. Nil when there is none.
     private(set) var latestVisit: VisitPhotos?
     /// Whether that visit was looked for, so the page can say that there are no photos.
@@ -163,7 +163,7 @@ final class PetModel {
     }
 
     func addAlert(_ code: PetAlert.Code, detail: String, language: AppLanguage) async -> Bool {
-        await change(.addingAlert) { .addAlert(petId: $0.id, code: code, detail: Written.filled(detail), language: language) }
+        await change(.addingAlert) { .addAlert(petId: $0.id, code: code, detail: ClientEntry.filled(detail), language: language) }
     }
 
     func removeAlert(_ alertId: String) async -> Bool {
@@ -175,7 +175,7 @@ final class PetModel {
     }
 
     func addNote(_ note: NoteKind, text: String, language: AppLanguage) async -> Bool {
-        await change(.savingNote) { .addNote(petId: $0.id, note: note, text: Written.trimmed(text), language: language) }
+        await change(.savingNote) { .addNote(petId: $0.id, note: note, text: ClientEntry.trimmed(text), language: language) }
     }
 
     func acceptDocument(_ documentId: String, expiresOn: String?) async -> Bool {
@@ -183,7 +183,7 @@ final class PetModel {
     }
 
     func refuseDocument(_ documentId: String, reason: String) async -> Bool {
-        await change(.reviewing) { _ in .refuseDocument(documentId: documentId, reason: Written.trimmed(reason)) }
+        await change(.reviewing) { _ in .refuseDocument(documentId: documentId, reason: ClientEntry.trimmed(reason)) }
     }
 
     /// A photo or a document was saved. The page reads itself again to show it.

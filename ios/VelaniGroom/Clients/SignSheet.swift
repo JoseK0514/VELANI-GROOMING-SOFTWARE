@@ -3,7 +3,7 @@ import SwiftUI
 /// The client reads the salon's own words in their language, then signs here or on paper.
 struct SignSheet: View {
     let model: ClientModel
-    let agreement: SalonAgreement
+    let agreement: AgreementToSign
     @State private var contactId: String?
     @State private var language: AppLanguage
     @State private var method = SignatureMethod.onDevice
@@ -12,7 +12,7 @@ struct SignSheet: View {
     @State private var strokes: [[CGPoint]] = []
     @State private var done: String?
 
-    init(model: ClientModel, agreement: SalonAgreement, done: String? = nil) {
+    init(model: ClientModel, agreement: AgreementToSign, done: String? = nil) {
         self.model = model
         self.agreement = agreement
         _contactId = State(initialValue: model.primary?.id)
