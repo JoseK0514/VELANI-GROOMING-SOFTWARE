@@ -12,6 +12,7 @@ struct MoneySheet: View {
     @State private var last: Shown?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.moneySheetStartsAtEnd) private var startsAtEnd
 
     struct Shown: Equatable {
         var sheet: PaymentsModel.Sheet
@@ -109,6 +110,7 @@ struct MoneySheet: View {
         let mayRetry = shown.trouble.map { $0.cause != .paymentsChanged } ?? false
         return ScrollViewReader { scroll in
             sheetPage(shown, frame, pet: pet, mayRetry: mayRetry)
+                .defaultScrollAnchor(startsAtEnd ? .bottom : nil)
                 .onChange(of: shown.draft?.asks) { _, asks in
                     // Brings what the press found missing into view.
                     guard let asks, asks > 0, let need = shown.draft?.missing else { return }

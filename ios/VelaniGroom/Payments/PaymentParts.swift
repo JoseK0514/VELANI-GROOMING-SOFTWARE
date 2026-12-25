@@ -95,6 +95,11 @@ struct Settling<Value: Equatable>: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    /// Opens a money sheet at its end, for a picture of what is below the first screen.
+    @Entry var moneySheetStartsAtEnd = false
+}
+
 extension View {
     func settles<Value: Equatable>(with value: Value) -> some View {
         modifier(Settling(value: value))
@@ -159,17 +164,23 @@ struct AmountField: View {
     }
 
     private var value: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 1) {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(verbatim: "$")
                 .foregroundStyle(text.isEmpty ? Palette.secondaryText.color : Palette.text.color)
                 .accessibilityHidden(true)
-            TextField(label, text: $text, prompt: Text(verbatim: prompt).foregroundStyle(Palette.secondaryText.color))
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(Palette.text.color)
-                .fixedSize()
-                .focused($isFocused)
-                .accessibilityHint(Text(verbatim: problem ?? ""))
+            // The field alone stays as wide as its prompt, which leaves a gap after the dollar sign.
+            Text(verbatim: [text, prompt, "0"].first { !$0.isEmpty } ?? "0")
+                .lineLimit(1)
+                .padding(.leading, Metrics.space4)
+                .hidden()
+                .overlay {
+                    TextField(label, text: $text, prompt: Text(verbatim: prompt).foregroundStyle(Palette.secondaryText.color))
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(Palette.text.color)
+                        .focused($isFocused)
+                        .accessibilityHint(Text(verbatim: problem ?? ""))
+                }
         }
         .font(.body)
         .monospacedDigit()

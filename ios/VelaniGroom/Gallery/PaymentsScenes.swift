@@ -314,7 +314,7 @@ enum PaymentsScenes {
 
     /// The same screen at its end, for what does not fit in one picture.
     private static func atEnd(_ screen: AnyView) -> AnyView {
-        AnyView(screen.defaultScrollAnchor(.bottom))
+        AnyView(screen.defaultScrollAnchor(.bottom).environment(\.moneySheetStartsAtEnd, true))
     }
 }
 #endif

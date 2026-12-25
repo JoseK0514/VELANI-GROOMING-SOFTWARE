@@ -159,10 +159,13 @@ struct ActionBar: View {
             if let notice, working == nil {
                 StatusNote(noticeIsReview ? .review : .failed, notice: notice)
                     .padding(.horizontal, Metrics.space4)
+                    // Any larger and a note in the bar covers the page it is about.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             if let done, working == nil {
                 DoneNote(notice: done)
                     .padding(.horizontal, Metrics.space4)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             if let working {
                 WorkingLine(verbatim: working)
