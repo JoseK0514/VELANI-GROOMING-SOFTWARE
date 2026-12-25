@@ -172,7 +172,7 @@ async function walk() {
   await must("appointment", api("POST", `${base}/appointments`, {
     id: appointment, locationId: location.id, petId, serviceIds: [serviceId], groomerId: member.id, serviceDate: today, dropOff: { exactTime: soon },
   }));
-  await must("check in", api("POST", `${base}/appointments/${appointment}/check-in`, {}));
+  await must("check in", api("POST", `${base}/appointments/${appointment}/check-in`, { occurredAt: new Date().toISOString() }));
   await page.reload({ waitUntil: "networkidle" });
   await main.getByRole("button", { name: "Add a photo" }).click();
   await send("before.jpg");
