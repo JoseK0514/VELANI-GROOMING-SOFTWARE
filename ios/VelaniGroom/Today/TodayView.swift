@@ -287,7 +287,7 @@ struct TodayView: View {
                 AttentionRow(item: item, opens: true)
             }
             .buttonStyle(RowPressStyle())
-        } else if item.visits.count > 1 {
+        } else if item.visits.count > 1 || item.kind == .changeToReview {
             NavigationLink(value: TodayRoute.attention(item.kind)) {
                 AttentionRow(item: item, opens: true)
             }
@@ -423,6 +423,8 @@ struct TodayView: View {
                 zone: zone,
                 staff: model.staff
             )
+        case .attention(.changeToReview) where model.salon.isOffice:
+            ReviewView(model: ReviewModel(session: session, salon: model.salon)) { [model] visit in model.took(visit) }
         case .attention(let kind):
             AttentionListView(model: model, kind: kind)
         }

@@ -7,7 +7,7 @@ import SwiftUI
 enum DeskScenes {
     private typealias S = BookingSample
 
-    static let all = counter.merging(lists) { first, _ in first }.merging(otherDays) { first, _ in first }
+    static let all = [lists, otherDays, ReviewScenes.all].reduce(counter) { $0.merging($1) { first, _ in first } }
 
     // MARK: Max at the counter while nobody can take him
 

@@ -339,7 +339,8 @@ extension VisitDetail {
                     from: $0.fromStatus.map(VisitStatus.init),
                     at: $0.occurredAt,
                     actorId: $0.actorId,
-                    correctionReason: $0.correctionReason
+                    correctionReason: $0.correctionReason,
+                    recordedAt: $0.recordedAt
                 )
             },
             acceptedTotalCents: more.priceAcceptances.last?.totalCents,

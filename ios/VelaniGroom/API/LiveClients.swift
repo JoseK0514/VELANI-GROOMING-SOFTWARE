@@ -1011,7 +1011,7 @@ private extension PhotoKind {
     }
 }
 
-private extension ServiceOutcome {
+extension ServiceOutcome {
     init(_ wire: Components.Schemas.ServiceOutcome) {
         switch wire {
         case .complete: self = .complete
