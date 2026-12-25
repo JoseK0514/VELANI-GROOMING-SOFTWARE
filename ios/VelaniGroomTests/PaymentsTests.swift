@@ -1,0 +1,651 @@
+import Foundation
+import Testing
+@testable import VelaniGroom
+
+/// Money on a visit and handing the pet over, against a salon that follows the server's rules.
+@MainActor
+private enum Pay {
+    static let ana = VisitContact(id: "k-1", name: "Ana Rivera", phone: nil, isPrimary: true, mayPickUp: true)
+    static let luis = VisitContact(id: "k-2", name: "Luis Rivera", phone: nil, isPrimary: false, mayPickUp: false)
+    static let staff = [Fixture.kiara, Fixture.sonia, Fixture.deskOnly]
+    static let frontDesk = Membership(businessId: "b-1", businessName: "Salón Patitas", memberId: "m-3", roles: Roles(frontDesk: true))
+    static let utc = TimeZone(identifier: "UTC")!
+    static let sanJuan = TimeZone(identifier: "America/Puerto_Rico")!
+
+    static func after(_ minutes: Int) -> Date { Fixture.morning.addingTimeInterval(Double(minutes) * 60) }
+
+    static func line(_ id: String, _ kind: PaymentKind, _ cents: Int, tipForId: String? = nil, answersId: String? = nil) -> MoneyEntry {
+        MoneyEntry(id: id, kind: kind, cents: cents, method: .cash, reference: nil, tipForId: tipForId, answersId: answersId, byId: "m-3", at: after(10))
+    }
+
+    static func money(_ entries: [MoneyEntry]) -> VisitMoney {
+        VisitMoney(entries: entries, balance: Balance(charge: 5500, entries: entries))
+    }
+
+    static func detail(_ status: VisitStatus = .ready, _ entries: [MoneyEntry] = []) -> VisitDetail {
+        let money = money(entries)
+        var visit = Fixture.visit("a-1", status, dueCents: money.balance.dueCents)
+        visit.isPriceAccepted = true
+        visit.steps = ScriptedSalon.steps(status)
+        return VisitDetail(
+            visit: visit,
+            contacts: [ana, luis],
+            events: [],
+            acceptedTotalCents: 5500,
+            missingAgreements: [],
+            missingDocuments: [],
+            money: money
+        )
+    }
+
+    /// What Today was told.
+    final class Seen: @unchecked Sendable {
+        var visits: [DayVisit] = []
+    }
+
+    struct Setup {
+        let visit: VisitModel
+        let model: PaymentsModel
+        let api: ScriptedPayments
+        let salon: ScriptedSalon
+        let seen: Seen
+
+        /// Opens the pickup and fills it in: paid in full with cash, and Ana takes the pet.
+        @MainActor
+        func openPickup(_ fill: (inout PaymentDraft) -> Void = { _ in }) {
+            model.open(.pickUp, staff: Pay.staff)
+            model.change { draft in
+                draft.choice = draft.dueCents > 0 ? .paid(.cash) : nil
+                draft.taker = .contact("k-1")
+                fill(&draft)
+            }
+        }
+
+        /// The kinds that were sent, in order.
+        var kinds: [String] {
+            api.received.map { one in
+                switch one.what {
+                case .entry(let entry): "\(entry.kind)"
+                case .release: "handOver"
+                }
+            }
+        }
+
+        @MainActor var entries: [String] { model.money.entries.map { "\($0.kind) \($0.cents)" } }
+        @MainActor var states: [PaymentsModel.PlannedPart.State]? { model.stuck?.parts.map(\.state) }
+
+        @MainActor
+        func notice(in zone: TimeZone = Pay.utc) -> Notice? {
+            model.trouble?.notice(dueCents: model.dueCents, pet: "Max", in: zone)
+        }
+    }
+
+    static func setup(_ start: VisitDetail = detail(), as membership: Membership = Fixture.salon) -> Setup {
+        let salon = ScriptedSalon(locations: [Fixture.sanJuan], staff: staff, visits: [start])
+        let api = ScriptedPayments(salon, me: membership.memberId, isOwner: membership.roles.owner)
+        let person = Fixture.person(salons: [membership])
+        let session = Session(
+            account: ScriptedAccount(person: person),
+            salon: salon,
+            desk: Desk(payments: api),
+            tokens: MemoryTokenStore(token: "stored-token"),
+            defaults: Fixture.defaults(),
+            phase: .signedIn(person)
+        )
+        let seen = Seen()
+        let now = after(200)
+        let visit = VisitModel(
+            session: session,
+            salon: membership,
+            visitId: "a-1",
+            detail: start,
+            now: { now },
+            onChange: { seen.visits.append($0) }
+        )
+        return Setup(visit: visit, model: visit.payments, api: api, salon: salon, seen: seen)
+    }
+}
+
+@Suite("Amounts and references")
+@MainActor
+struct PaymentAmountTests {
+    @Test("An amount is read the way people write it")
+    func amounts() {
+        #expect(["55", "55.5", "$1,234.56", " 12,50 ", "1,250", ".75", ""].map { MoneyText.cents($0) } == [5500, 5550, 123_456, 1250, 125_000, 75, 0])
+        for text in ["abc", "5.555", "-5", "1.2.3", ".", "12345678"] {
+            #expect(MoneyText.cents(text) == nil, "\(text)")
+        }
+        #expect([5500, 5, 123_456].map { MoneyText.amount($0) } == ["55.00", "0.05", "1234.56"])
+    }
+
+    @Test("A reference that looks like a card number is refused")
+    func cardNumber() {
+        for text in ["4111111111111111", "4111 1111 1111 1111", "3782-822463-10005", "Visa 4222222222222", "4111.1111.1111.1111"] {
+            #expect(MoneyText.looksLikeCard(text), "\(text)")
+        }
+        for text in ["", "1234", "Visa 1111", "787-555-0142", "ATH 20261224-0915", "123456789012"] {
+            #expect(!MoneyText.looksLikeCard(text), "\(text)")
+        }
+        var draft = PaymentDraft(Pay.detail(), staff: Pay.staff, handsOver: false)
+        draft.choice = .paid(.card)
+        draft.reference = "4111 1111 1111 1111"
+        #expect(draft.need == .reference)
+        draft.reference = "1111"
+        #expect(draft.need == nil)
+        #expect(draft.payment == NewEntry(kind: .payment, cents: 5500, method: .card, reference: "1111"))
+    }
+}
+
+@Suite("The pickup screen")
+@MainActor
+struct PickupScreenTests {
+    @Test("It starts with all that is owed, the pet's groomer for the tip, and nobody chosen")
+    func start() {
+        let draft = PaymentDraft(Pay.detail(.ready, [Pay.line("p-1", .deposit, 2000)]), staff: Pay.staff, handsOver: true)
+        #expect(draft.chargeCents == 5500)
+        #expect(draft.dueCents == 3500)
+        #expect(draft.counted.map(\.id) == ["p-1"])
+        #expect(draft.amount == "35.00")
+        #expect(draft.tipFor == "m-1")
+        #expect(draft.takers.map(\.name) == ["Ana Rivera"])
+        #expect(draft.taker == nil)
+        #expect(draft.need == .method)
+        #expect(draft.needText == "Choose how they paid.")
+    }
+
+    @Test("The button waits for each answer in turn")
+    func needs() {
+        var draft = PaymentDraft(Pay.detail(), staff: Pay.staff, handsOver: true)
+        draft.choice = .paid(.cash)
+        draft.amount = "60"
+        #expect(draft.amountProblem == .moreThanOwed)
+        draft.amount = "0"
+        #expect(draft.amountProblem == .nothing)
+        draft.amount = "55"
+        #expect(draft.need == .taker)
+        draft.tip = "x"
+        #expect(draft.need == .tip)
+        draft.tip = "5"
+        draft.tipFor = nil
+        #expect(draft.need == .tipFor)
+        draft.tipFor = "m-2"
+        draft.taker = .someoneElse
+        #expect(draft.need == .takerName)
+        draft.takerName = "Marta Cruz"
+        #expect(draft.need == .authorizedBy)
+        draft.authorizedBy = "  "
+        #expect(draft.need == .authorizedBy)
+        draft.authorizedBy = "Ana Rivera"
+        #expect(draft.need == nil)
+        #expect(draft.release == NewRelease(name: "Marta Cruz", authorizedBy: "Ana Rivera"))
+        #expect(draft.tipEntry == NewEntry(kind: .tip, cents: 500, method: .cash, tipForId: "m-2"))
+    }
+
+    @Test("A pet can leave with money owed, and the button says how much")
+    func owed() {
+        var draft = PaymentDraft(Pay.detail(), staff: Pay.staff, handsOver: true)
+        draft.taker = .contact("k-1")
+        draft.choice = .paid(.cash)
+        #expect(draft.finishTitle == "Hand over Max")
+        draft.amount = "30"
+        #expect(draft.leftCents == 2500)
+        #expect(draft.finishTitle == "Hand over with $25.00 owed")
+        draft.choice = .later
+        #expect(draft.payment == nil)
+        #expect(draft.finishTitle == "Hand over with $55.00 owed")
+        #expect(draft.need == nil)
+    }
+
+    @Test("A tip with no payment beside it asks how it was paid")
+    func tipAlone() {
+        var draft = PaymentDraft(Pay.detail(.ready, [Pay.line("p-1", .payment, 5500)]), staff: Pay.staff, handsOver: true)
+        draft.taker = .contact("k-1")
+        #expect(draft.need == nil)
+        draft.tip = "8"
+        #expect(draft.need == .tipMethod)
+        draft.tipMethod = .athMovil
+        #expect(draft.tipEntry?.method == .athMovil)
+    }
+
+    @Test("A tip is not offered to a groomer who left the salon")
+    func groomerLeft() {
+        #expect(PaymentDraft(Pay.detail(), staff: [Fixture.sonia], handsOver: true).tipFor == nil)
+    }
+}
+
+@Suite("Finishing a pickup")
+@MainActor
+struct FinishingPickupTests {
+    @Test("The payment, the tip and the pet go in that order, and Today hears of each")
+    func inOrder() async {
+        let s = Pay.setup()
+        s.openPickup { $0.tip = "8" }
+        #expect(await s.model.finish() == .saved)
+        #expect(s.kinds == ["payment", "tip", "handOver"])
+        #expect(s.visit.visit?.status == .completed)
+        #expect(s.visit.visit?.dueCents == 0)
+        #expect(s.model.money.release == Release(name: "Ana Rivera", authorizedBy: nil))
+        #expect(s.model.money.balance.tipCents == 800)
+        #expect(s.seen.visits.map(\.status) == [.ready, .completed])
+        #expect(s.seen.visits.map(\.dueCents) == [0, 0])
+        #expect(s.model.sheet == nil)
+        #expect(s.model.step == nil)
+        #expect(s.model.done?.notice(pet: "Max") == Notice(
+            head: "Max handed over.",
+            detail: "Payment of $55.00 saved. Tip of $8.00 saved. Nothing is owed."
+        ))
+    }
+
+    @Test("Nothing is said to be saved while the server has not answered")
+    func waiting() async {
+        let s = Pay.setup()
+        s.openPickup()
+        s.api.hold()
+        let pending = Task { await s.model.finish() }
+        while s.api.received.isEmpty { await Task.yield() }
+        #expect(s.model.working == .payment)
+        #expect(s.model.done == nil)
+        #expect(s.model.money.entries.isEmpty)
+        // A second press changes nothing.
+        #expect(await s.model.finish() == .notSaved)
+        s.api.letGo()
+        #expect(await pending.value == .saved)
+        #expect(s.kinds == ["payment", "handOver"])
+    }
+
+    @Test("Money that was saved is never sent again when the hand-over fails")
+    func handOverFails() async {
+        let s = Pay.setup()
+        s.openPickup()
+        s.api.fail(.handOver, with: .noAnswer)
+        #expect(await s.model.finish() == .notSaved)
+        #expect(s.states == [.saved, .notConfirmed])
+        #expect(s.entries == ["payment 5500"])
+        #expect(s.seen.visits.last?.dueCents == 0)
+        #expect(s.notice()?.head == "Handover not confirmed.")
+
+        s.api.succeed()
+        #expect(await s.model.retry() == .saved)
+        #expect(s.kinds == ["payment", "handOver", "handOver"])
+        let tries = s.api.received.map(\.attempt)
+        #expect(tries[2] == tries[1])
+        #expect(s.entries == ["payment 5500"])
+        #expect(s.visit.visit?.status == .completed)
+    }
+
+    @Test("A payment that is saved stays when the tip fails, and the rest is finished later")
+    func tipFails() async {
+        let s = Pay.setup()
+        s.openPickup { $0.tip = "8" }
+        s.api.failTips(with: .noAnswer)
+        #expect(await s.model.finish() == .notSaved)
+        #expect(s.states == [.saved, .notConfirmed, .waiting])
+        #expect(s.notice()?.head == "Tip not confirmed.")
+        #expect(s.visit.visit?.status == .ready)
+        s.api.succeed()
+        #expect(await s.model.retry() == .saved)
+        #expect(s.entries == ["payment 5500", "tip 800"])
+        #expect(s.visit.visit?.status == .completed)
+    }
+
+    @Test("A payment whose answer was lost is found on the visit and not recorded twice")
+    func lostPayment() async {
+        let s = Pay.setup()
+        s.openPickup()
+        s.api.loseAnswer(.record)
+        #expect(await s.model.finish() == .notSaved)
+        #expect(s.model.trouble?.isUnconfirmed == true)
+        #expect(s.notice() == Notice(
+            head: "Payment not confirmed.",
+            detail: "The server did not answer. Trying again cannot save it twice."
+        ))
+        #expect(await s.model.retry() == .saved)
+        #expect(s.kinds == ["payment", "handOver"])
+        #expect(s.entries == ["payment 5500"])
+    }
+
+    @Test("A hand-over whose answer was lost is found on the visit")
+    func lostHandOver() async {
+        let s = Pay.setup()
+        s.openPickup()
+        s.api.loseAnswer(.handOver)
+        #expect(await s.model.finish() == .notSaved)
+        await s.model.close()
+        #expect(s.visit.visit?.status == .completed)
+        #expect(s.model.stuck == nil)
+        #expect(s.model.done?.parts.map(\.kind) == [.payment, .handOver])
+    }
+
+    @Test("Going back to the answers never offers saved money again")
+    func backToAnswers() async {
+        let s = Pay.setup()
+        s.openPickup {
+            $0.amount = "30"
+            $0.tip = "8"
+        }
+        s.api.fail(.handOver, with: .noAnswer)
+        #expect(await s.model.finish() == .notSaved)
+        await s.model.edit()
+        #expect(s.model.stuck == nil)
+        let draft = s.model.draft
+        #expect(draft?.dueCents == 2500)
+        #expect(draft?.choice == .later)
+        #expect(draft?.payment == nil)
+        #expect(draft?.tipEntry == nil)
+        #expect(draft?.release?.name == "Ana Rivera")
+        s.api.succeed()
+        #expect(await s.model.finish() == .saved)
+        #expect(s.entries == ["payment 3000", "tip 800"])
+    }
+
+    @Test("A payment that did not arrive can be changed once the visit was read")
+    func changeUnsent() async {
+        let s = Pay.setup()
+        s.openPickup()
+        s.api.fail(.record, with: .noAnswer)
+        #expect(await s.model.finish() == .notSaved)
+        s.salon.fail(.visit, with: .offline)
+        await s.model.edit()
+        #expect(s.model.stuck != nil)
+        s.salon.succeed(.visit)
+        await s.model.edit()
+        #expect(s.model.stuck == nil)
+        #expect(s.model.draft?.choice == .paid(.cash))
+        s.model.change { $0.choice = .paid(.athMovil) }
+        s.api.succeed()
+        #expect(await s.model.finish() == .saved)
+        #expect(s.model.money.entries.map(\.method) == [.athMovil])
+    }
+
+    @Test("With no connection nothing is sent, and the answers stay")
+    func offline() async {
+        let s = Pay.setup()
+        s.openPickup()
+        let draft = s.model.draft
+        s.salon.fail(.visit, with: .offline)
+        #expect(await s.model.finish() == .notSaved)
+        #expect(s.api.received.isEmpty)
+        #expect(s.model.stuck == nil)
+        #expect(s.model.draft == draft)
+        #expect(s.notice() == Notice(head: "Payment not saved.", detail: "The phone has no connection."))
+    }
+
+    @Test("Money someone else recorded first stops the press, and the new balance shows")
+    func paidElsewhere() async {
+        let s = Pay.setup()
+        s.openPickup { $0.tip = "8" }
+        s.api.addFromElsewhere(Pay.line("p-9", .payment, 2000), to: "a-1")
+        #expect(await s.model.finish() == .notSaved)
+        #expect(s.api.received.isEmpty)
+        #expect(s.notice() == Notice(
+            head: "Nothing was saved.",
+            detail: "The payments on this visit changed while this was open. It now owes $35.00."
+        ))
+        #expect(s.model.draft?.dueCents == 3500)
+        #expect(s.model.draft?.choice == nil)
+        #expect(s.model.draft?.tip == "8")
+        #expect(s.model.draft?.taker == .contact("k-1"))
+    }
+
+    @Test("A pet that someone else already handed over is not paid for twice")
+    func alreadyGone() async {
+        let s = Pay.setup()
+        s.openPickup()
+        s.salon.set(Pay.detail(.completed, [Pay.line("p-9", .payment, 5500)]))
+        #expect(await s.model.finish() == .overtaken)
+        #expect(s.api.received.isEmpty)
+        #expect(s.model.sheet == nil)
+        #expect(s.model.trouble?.isPast == true)
+        #expect(s.visit.visit?.status == .completed)
+    }
+
+    @Test("When the pet leaves between the payment and the hand-over, the saved payment is named")
+    func leftMeanwhile() async {
+        let s = Pay.setup()
+        s.openPickup()
+        s.api.fail(.handOver, with: .moved(StatusConflict(status: .completed, byName: "Sonia Rosario", at: Pay.after(200))))
+        #expect(await s.model.finish() == .overtaken)
+        let detail = s.notice(in: Pay.sanJuan)?.detail ?? ""
+        #expect(detail.hasPrefix("Payment of $55.00 saved. Sonia Rosario changed this visit at 12:20"))
+        #expect(detail.hasSuffix("This screen shows where it stands now."))
+        #expect(s.entries == ["payment 5500"])
+    }
+
+    @Test("A role the server refuses is told why")
+    func refusedRole() async {
+        let s = Pay.setup()
+        s.openPickup()
+        s.api.fail(.record, with: .refused(.notAllowed))
+        #expect(await s.model.finish() == .notSaved)
+        #expect(s.model.stuck == nil)
+        #expect(s.notice() == Notice(head: "Payment not saved.", detail: "Your role at this salon does not include this step."))
+    }
+
+    @Test("An old answer about the visit does not hide money that was saved after it")
+    func oldAnswer() async {
+        let late = LateSalon(first: Pay.detail())
+        let person = Fixture.person(salons: [Fixture.salon])
+        let (session, _) = Fixture.session(ScriptedAccount(person: person), salon: late)
+        let visit = VisitModel(session: session, salon: Fixture.salon, visitId: "a-1", detail: Pay.detail())
+        let old = Task { await visit.load() }
+        while !late.isAsked { await Task.yield() }
+        visit.take(Pay.detail(.ready, [Pay.line("p-1", .payment, 5500)]))
+        late.answer()
+        await old.value
+        #expect(visit.payments.money.entries.map(\.id) == ["p-1"])
+    }
+}
+
+/// A salon that keeps its answer about a visit until told to send it.
+private final class LateSalon: SalonAPI, @unchecked Sendable {
+    private let lock = NSLock()
+    private let first: VisitDetail
+    private var asked = false
+    private var isLetGo = false
+
+    init(first: VisitDetail) {
+        self.first = first
+    }
+
+    var isAsked: Bool { lock.withLock { asked } }
+    func answer() { lock.withLock { isLetGo = true } }
+
+    func visit(_ id: String, of businessId: String) async throws(APIFailure) -> VisitDetail {
+        lock.withLock { asked = true }
+        while !lock.withLock({ isLetGo }) { await Task.yield() }
+        return first
+    }
+
+    func locations(of businessId: String) async throws(APIFailure) -> [SalonLocation] { throw .noAnswer }
+    func staff(of businessId: String) async throws(APIFailure) -> [StaffMember] { throw .noAnswer }
+    func day(_ serviceDate: String, at locationId: String, of businessId: String) async throws(APIFailure) -> SalonDay { throw .noAnswer }
+    func surcharges(of businessId: String) async throws(APIFailure) -> [Surcharge] { throw .noAnswer }
+    func apply(_ change: VisitChange, to visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail {
+        throw .noAnswer
+    }
+    func accept(_ price: AcceptedPrice, for visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> Int {
+        throw .noAnswer
+    }
+}
+
+@Suite("Paying in parts")
+@MainActor
+struct PayingInPartsTests {
+    @Test("Another payment saves the first, shows what is left and keeps the other answers")
+    func another() async {
+        let s = Pay.setup()
+        s.openPickup { $0.tip = "8" }
+        #expect(s.model.draft?.canAddAnother == false)
+        s.model.change { $0.amount = "30" }
+        #expect(s.model.draft?.canAddAnother == true)
+        #expect(await s.model.addAnother() == .saved)
+        #expect(s.model.sheet == .pickUp)
+        let second = s.model.draft
+        #expect(second?.dueCents == 2500)
+        #expect(second?.amount == "25.00")
+        #expect(second?.choice == nil)
+        #expect(second?.tip == "8")
+        #expect(second?.taker == .contact("k-1"))
+        s.model.change { $0.choice = .paid(.athMovil) }
+        #expect(await s.model.finish() == .saved)
+        #expect(s.entries == ["payment 3000", "payment 2500", "tip 800"])
+        #expect(s.visit.visit?.dueCents == 0)
+    }
+
+    @Test("A lost answer on the first part is settled before the next one")
+    func lostFirst() async {
+        let s = Pay.setup()
+        s.openPickup { $0.amount = "30" }
+        s.api.loseAnswer(.record)
+        #expect(await s.model.addAnother() == .notSaved)
+        #expect(await s.model.finish() == .notSaved)
+        #expect(await s.model.retry() == .saved)
+        #expect(s.model.sheet == .pickUp)
+        #expect(s.model.draft?.dueCents == 2500)
+        #expect(s.entries == ["payment 3000"])
+    }
+}
+
+@Suite("After pickup and before it")
+@MainActor
+struct AfterPickupTests {
+    @Test("A visit that was picked up owing can still be paid, and stays picked up")
+    func paidLater() async {
+        let s = Pay.setup(Pay.detail(.completed))
+        #expect(s.model.step == .takePayment)
+        s.model.open(.takePayment, staff: Pay.staff)
+        s.model.change {
+            $0.choice = .paid(.check)
+            $0.reference = "1042"
+        }
+        #expect(s.model.draft?.finishTitle == "Record $55.00")
+        #expect(await s.model.finish() == .saved)
+        #expect(s.kinds == ["payment"])
+        #expect(s.visit.visit?.status == .completed)
+        #expect(s.seen.visits.last?.dueCents == 0)
+        #expect(s.model.step == nil)
+        #expect(s.model.quietStep == .addTip)
+    }
+
+    @Test("What is owed can be paid while the pet is still being groomed")
+    func paidEarly() {
+        let grooming = Pay.setup(Pay.detail(.inProgress))
+        #expect(grooming.model.quietStep == .takePayment)
+        #expect(grooming.model.step == nil)
+        var arriving = Pay.detail(.scheduled)
+        arriving.acceptedTotalCents = nil
+        arriving.money = VisitMoney()
+        arriving.visit = Fixture.visit("a-1")
+        #expect(Pay.setup(arriving).model.quietStep == nil)
+    }
+}
+
+@Suite("Corrections")
+@MainActor
+struct CorrectionTests {
+    @Test("An undone entry stays on the visit, marked by who undid it")
+    func undo() async throws {
+        let s = Pay.setup(Pay.detail(.ready, [Pay.line("p-1", .payment, 5500)]))
+        s.model.open(.entry("p-1"), staff: Pay.staff)
+        let entry = try #require(s.model.entry)
+        #expect(await s.model.undo(entry) == .saved)
+        #expect(s.model.money.entries.map(\.kind) == [.payment, .reversal])
+        #expect(s.model.money.undo(of: entry)?.byId == "m-1")
+        #expect(s.visit.visit?.dueCents == 5500)
+        #expect(s.model.undoRule(entry) == .no)
+        #expect(s.model.done?.notice(pet: "Max") == Notice(head: "Entry of $55.00 undone.", detail: "$55.00 still owed."))
+    }
+
+    @Test("Only the owner records a refund, and never more than what came in")
+    func refund() async throws {
+        let paid = Pay.detail(.completed, [Pay.line("p-1", .payment, 5500)])
+        let entry = try #require(paid.money?.entries.first)
+        #expect(Pay.setup(paid, as: Pay.frontDesk).model.refundableCents(entry) == 0)
+        let s = Pay.setup(paid)
+        s.model.open(.refund("p-1"), staff: Pay.staff)
+        #expect(s.model.refund?.amount == "55.00")
+        s.model.changeRefund { $0.amount = "60" }
+        #expect(s.model.refund?.problem == .moreThanOwed)
+        s.model.changeRefund { $0.amount = "15" }
+        #expect(await s.model.giveRefund() == .saved)
+        #expect(s.entries == ["payment 5500", "refund 1500"])
+        #expect(s.model.money.refundable(entry) == 4000)
+        // The server counts returned money as owed again.
+        #expect(s.visit.visit?.dueCents == 1500)
+    }
+
+    @Test("A refund is undone before the payment it came from, and only by the owner")
+    func refundFirst() {
+        let entries = [
+            Pay.line("p-1", .payment, 5500),
+            Pay.line("r-1", .refund, 1500, answersId: "p-1"),
+            Pay.line("t-1", .tip, 500, tipForId: "m-1"),
+        ]
+        let money = Pay.money(entries)
+        #expect(entries.map { money.undoRule($0, isOwner: true) } == [.refundFirst, .yes, .yes])
+        #expect(entries.map { money.undoRule($0, isOwner: false) } == [.refundFirst, .no, .yes])
+        let after = Pay.money(entries + [Pay.line("x-1", .reversal, 1500, answersId: "r-1")])
+        #expect(after.undoRule(entries[0], isOwner: false) == .yes)
+    }
+}
+
+@Suite("Payment calls")
+struct LivePaymentsTests {
+    private static let attempt = Attempt(key: "0b7f6c1e-2d4a-4a57-9f0e-6f0f3a2f1c11", at: Date(timeIntervalSince1970: 1_798_117_500))
+
+    private func payments(_ answer: StubTransport.Answer) -> (LivePayments, StubTransport) {
+        let transport = StubTransport(answer)
+        return (LivePayments(client: Backend.client(token: { "token-123" }, transport: transport)), transport)
+    }
+
+    @Test("An entry is sent under the id of its try, and comes back with the balance")
+    func record() async throws {
+        let answer = #"""
+        {"payment":{"id":"0b7f6c1e-2d4a-4a57-9f0e-6f0f3a2f1c11","appointmentId":"a-1","kind":"tip","amountCents":800,"method":"ath_movil",
+           "reference":"A77","tipForId":"m-1","answersId":null,"note":null,"recordedBy":"m-3",
+           "receivedAt":"2026-12-24T13:05:00.000Z","recordedAt":"2026-12-24T13:05:01.000Z"},
+         "balance":{"chargeCents":5500,"paidCents":5500,"tipCents":800,"refundedCents":0,"dueCents":0,"paymentStatus":"paid"}}
+        """#
+        let (payments, transport) = payments(.json(201, answer))
+        let tip = NewEntry(kind: .tip, cents: 800, method: .athMovil, reference: "A77", tipForId: "m-1")
+        let saved = try await payments.record(tip, on: "a-1", of: "b-1", attempt: Self.attempt)
+
+        let sent = await transport.sent.last
+        #expect(sent?.request.path == "/api/v1/businesses/b-1/appointments/a-1/payments")
+        #expect(sent?.request.headerFields[.init("Idempotency-Key")!] == Self.attempt.key)
+        let body = try #require(sent?.json)
+        #expect(Set(body.keys) == ["id", "kind", "amountCents", "method", "reference", "tipForId", "receivedAt"])
+        #expect(body["id"] as? String == Self.attempt.key)
+        #expect(body["kind"] as? String == "tip")
+        #expect(body["amountCents"] as? Int == 800)
+        #expect(body["method"] as? String == "ath_movil")
+        #expect(body["receivedAt"] as? String == "2026-12-24T13:05:00.000Z")
+        #expect(saved.entry == MoneyEntry(
+            id: Self.attempt.key, kind: .tip, cents: 800, method: .athMovil, reference: "A77", tipForId: "m-1", answersId: nil,
+            byId: "m-3", at: Self.attempt.at
+        ))
+        #expect(saved.balance.dueCents == 0)
+    }
+
+    @Test("Someone who is not listed is sent with who authorized it")
+    func handOver() async throws {
+        let refusal = #"{"code":"invalid_transition","status":409,"data":{"currentStatus":"completed","changedBy":null,"changedAt":null,"flagged":false}}"#
+        let (payments, transport) = payments(.json(409, refusal, type: "application/problem+json"))
+        var failure: APIFailure?
+        do {
+            _ = try await payments.handOver(
+                NewRelease(name: "Marta Cruz", authorizedBy: "Ana Rivera"), visit: "a-1", of: "b-1", attempt: Self.attempt
+            )
+        } catch {
+            failure = error
+        }
+        #expect(failure == .moved(StatusConflict(status: .completed, byName: nil, at: nil)))
+        let sent = await transport.sent.last
+        #expect(sent?.request.path == "/api/v1/businesses/b-1/appointments/a-1/pickup")
+        let body = try #require(sent?.json)
+        #expect(Set(body.keys) == ["occurredAt", "releasedToName", "releaseAuthorizedBy"])
+        #expect(body["releasedToName"] as? String == "Marta Cruz")
+        #expect(body["releaseAuthorizedBy"] as? String == "Ana Rivera")
+        #expect(body["occurredAt"] as? String == "2026-12-24T13:05:00.000Z")
+    }
+}

@@ -49,6 +49,10 @@ final class VisitModel {
     private(set) var surchargesFailure: APIFailure?
     /// How many steps the server has confirmed from this screen.
     private(set) var saves = 0
+    /// The money on this visit, and handing the pet over.
+    @ObservationIgnored private(set) var payments: PaymentsModel!
+    /// How many times another part of the screen brought a newer visit.
+    @ObservationIgnored private var taken = 0
 
     let visitId: String
     let salon: Membership
@@ -75,6 +79,7 @@ final class VisitModel {
         working: Work? = nil,
         trouble: Trouble? = nil,
         surcharges: [Surcharge]? = nil,
+        payments: PaymentsModel.Start = PaymentsModel.Start(),
         now: @escaping () -> Date = Date.init,
         onChange: @escaping (DayVisit) -> Void = { _ in }
     ) {
@@ -89,6 +94,7 @@ final class VisitModel {
         self.surcharges = surcharges
         self.now = now
         self.onChange = onChange
+        self.payments = PaymentsModel(session: session, salon: salon, visit: self, start: payments, now: now)
     }
 
     func load() async {
@@ -96,8 +102,10 @@ final class VisitModel {
         isLoading = true
         defer { isLoading = false }
         do {
+            let before = taken
             let fresh = try await session.salon.visit(visitId, of: salon.businessId)
-            show(fresh)
+            // An answer that left before newer money was saved would hide that money.
+            if before == taken { show(fresh) }
             failure = nil
         } catch {
             if error == .signedOut {
@@ -197,6 +205,13 @@ final class VisitModel {
                 return .notSaved
             }
         }
+    }
+
+    /// Shows a visit that the payments part read or changed, and tells Today.
+    func take(_ fresh: VisitDetail) {
+        taken += 1
+        failure = nil
+        show(fresh)
     }
 
     private func show(_ fresh: VisitDetail) {

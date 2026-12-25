@@ -77,10 +77,11 @@ a real iPhone.
 
 ## Not here yet
 
-Pickup, payment, cancelling, moving and no-shows, Calendar, Clients, settings
-and working offline. A visit goes from arrival to ready on the phone; the
-decisions behind that are in `docs/decisions/0008-iphone-visit-steps.md`. No
-step has been sent to the staging server from a phone.
+Cancelling, moving and no-shows, Calendar, Clients, settings and working
+offline. A visit goes from arrival to pickup on the phone; the decisions
+behind that are in `docs/decisions/0008-iphone-visit-steps.md` and
+`docs/decisions/0010-pickup-and-payment.md`. No step and no payment has been
+sent to the staging server from a phone.
 
 Today has not been run against the staging server from a phone. The
 decisions behind it are in `docs/decisions/0007-iphone-today.md`.
