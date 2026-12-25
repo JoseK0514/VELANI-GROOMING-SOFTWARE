@@ -100,7 +100,7 @@ struct VisitChangesView: View {
         case .move:
             MoveSheet(model: model, visit: shown, zone: zone) { settle { await model.move() } }
         case .reassign:
-            GroomerSheet(model: model, visit: shown, zone: zone) { id in settle { await model.reassign(to: id) } }
+            ReassignSheet(model: model, visit: shown, zone: zone) { id in settle { await model.reassign(to: id) } }
         case .cancel:
             CancelSheet(model: model, visit: shown, zone: zone) { reason in settle { await model.cancel(reason: reason) } }
         case .noShow:
@@ -182,7 +182,7 @@ private struct MoveSheet: View {
     }
 }
 
-private struct GroomerSheet: View {
+private struct ReassignSheet: View {
     let model: ChangesModel
     let visit: DayVisit
     let zone: TimeZone
