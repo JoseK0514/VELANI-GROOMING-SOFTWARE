@@ -49,12 +49,6 @@
 .group-note.warning {
   color: var(--caution);
 }
-.pick-text small {
-  display: block;
-  margin-top: 2px;
-  font: var(--foot);
-  color: var(--secondary);
-}
 .row-act {
   flex: none;
   position: relative;
@@ -106,12 +100,6 @@
 }
 .save-place > * {
   grid-area: 1 / 1;
-}
-.save-hint {
-  min-height: 1.4em;
-  padding: 0 var(--space-4);
-  font: var(--sub);
-  color: var(--secondary);
 }
 .save-state {
   display: flex;
@@ -333,6 +321,51 @@
   width: 100%;
   min-height: var(--control);
 }
+/* A label with its value on the same line. A long value wraps under its own start. */
+.line-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--control);
+  padding: 0 var(--space-16);
+}
+.line-field > span:first-child {
+  flex: 0 0 5rem;
+  color: var(--secondary);
+}
+.line-field.short > span:first-child {
+  flex: 1 1 auto;
+  color: inherit;
+}
+.line-field textarea,
+.line-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--target);
+  padding: calc((var(--target) - 1.35em) / 2) 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: var(--body);
+  resize: none;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+}
+.line-field.short input {
+  flex: 0 0 5.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.line-field ::placeholder {
+  color: var(--secondary);
+}
+.line-field:focus-within {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+
 .pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));

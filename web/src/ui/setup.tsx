@@ -6,13 +6,15 @@ import { nameIn } from "@/core/salon";
 import type { TeamMember } from "@/core/setup";
 import { chargeIdeas, chargeIdeasLeft, groomersOf, ideasLeft, isLastOwner, rulesAreReady, salonForm, salonFormIsReady, salonFormPlan, servicesInUse, settingsPlan } from "@/core/setupDrafts";
 import { type SetupModel, type SetupStart, setupOf } from "@/core/setupModel";
-import { setupProgress, type SetupStep } from "@/core/setupProgress";
+import { type SetupGap, setupProgress, type SetupStep } from "@/core/setupProgress";
 import * as words from "@/core/setupWords";
 import { currentLanguage, t } from "@/core/words";
 import { ChosenIcon, NotChosenIcon } from "./icons";
+import type { ScreenInfo } from "./info";
 import { AmountStepper, Arrow, Ask, Card, Fact, Field, GroupTitle, LinkButton, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
 import type { PlaceProps } from "./place";
-import { LocationPicker, SaveBar, SavedLine, saveOnPage, SetupPage, SetupRow, SwitchRow } from "./setupParts";
+import { agreementInfo, invitedInfo, rulesInfo } from "./setupInfo";
+import { LocationPicker, Missing, SaveBar, SavedLine, saveOnPage, SetupPage, SetupRow, showMissing, SwitchRow } from "./setupParts";
 import { OpenSheet, type SetupSheetName } from "./setupSheets";
 
 /** The salon's setup: its rows in More, its pages, and the short list on Today for a new salon. */
@@ -117,7 +119,7 @@ export function SetupSteps({ session, salon, router }: Omit<PlaceProps, "memory"
                 {gap ? <NotChosenIcon /> : <ChosenIcon />}
                 <span className="row-main">
                   <strong>{words.stepTitle(step)}</strong>
-                  <span className={gap ? "quiet" : "good"}>{gap ? words.gapText(gap) : t("Done")}</span>
+                  {gap ? <StepGap gap={gap} /> : <span className="hidden-words">{t("Done")}</span>}
                 </span>
                 <Arrow />
               </button>
@@ -127,6 +129,12 @@ export function SetupSteps({ session, salon, router }: Omit<PlaceProps, "memory"
       </section>
     </div>
   );
+}
+
+/** What a step still lacks after part of it is done. A step nobody started needs no line: its title says it. */
+function StepGap({ gap }: { gap: SetupGap }) {
+  const text = words.gapText(gap);
+  return text ? <span className="quiet">{text}</span> : null;
 }
 
 // ── The pages ───────────────────────────────────────────────────────────────
@@ -206,14 +214,11 @@ const NotHere = ({ back }: PageProps) => (
   </div>
 );
 
-const Page = ({ title, props, foot, children }: { title: string; props: PageProps; foot?: ReactNode; children: ReactNode }) => (
-  <SetupPage title={title} back={t("More")} onBack={props.back} model={props.model} isSheetOpen={props.isSheetOpen} foot={foot}>
+const Page = ({ title, info, props, foot, children }: { title: string; info?: ScreenInfo; props: PageProps; foot?: ReactNode; children: ReactNode }) => (
+  <SetupPage title={title} info={info} back={t("More")} onBack={props.back} model={props.model} isSheetOpen={props.isSheetOpen} foot={foot}>
     {children}
   </SetupPage>
 );
-
-/** Why there is nothing to press here. */
-const OwnersOnly = ({ model }: { model: SetupModel }) => (model.canEdit ? null : <p className="group-note">{t("An owner can change this.")}</p>);
 
 function SalonPage(props: PageProps) {
   const { model } = props;
@@ -229,6 +234,7 @@ function SalonForm({ title, ...props }: PageProps & { title: string }) {
   const book = model.book!;
   const location = model.locations.find((one) => one.id === props.locationId)!;
   const [form, setForm] = useState(() => salonForm(book, location));
+  const [tried, setTried] = useState(false);
   const zone = <Fact label={t("Time zone")} value={words.zoneText(location.timeZone)} />;
   if (!model.canEdit) {
     return (
@@ -241,7 +247,6 @@ function SalonForm({ title, ...props }: PageProps & { title: string }) {
           <Fact label={t("Pets at one time")} value={String(location.places)} />
           {zone}
         </Card>
-        <OwnersOnly model={model} />
       </Page>
     );
   }
@@ -256,21 +261,25 @@ function SalonForm({ title, ...props }: PageProps & { title: string }) {
           title={t("Save")}
           model={model}
           work="salon"
-          enabled={isChanged && salonFormIsReady(form)}
-          hint={phoneIsOff ? t("Write a phone number with its area code.") : ""}
-          onAct={() => void saveOnPage(model, () => model.save(salonFormPlan(form, model.book ?? book), "salon"))}
+          enabled={isChanged || !salonFormIsReady(form)}
+          onAct={() => {
+            if (salonFormIsReady(form)) return void saveOnPage(model, () => model.save(salonFormPlan(form, model.book ?? book), "salon"));
+            setTried(true);
+            showMissing();
+          }}
         />
       }
     >
       <LocationPicker locations={model.locations} chosen={location} onChoose={props.onLocation} />
       <Field label={t("Salon name")} value={form.salonName} onChange={(salonName) => setForm({ ...form, salonName })} maxLength={120} />
+      {tried && form.salonName.trim() === "" ? <Missing>{t("Write the salon's name.")}</Missing> : null}
       {form.namesFollow ? null : <Field label={t("Location name")} value={form.locationName} onChange={(locationName) => setForm({ ...form, locationName })} maxLength={120} />}
       <Field label={t("Address")} value={form.address} onChange={(address) => setForm({ ...form, address })} autoComplete="street-address" maxLength={500} />
       <Field label={t("Phone")} value={form.phone} onChange={(phone) => setForm({ ...form, phone })} autoComplete="tel" maxLength={24} />
+      {tried && phoneIsOff ? <Missing>{t("Write a phone number with its area code.")}</Missing> : null}
       <Card>
         <AmountStepper
           title={t("Pets at one time")}
-          note={t("How many pets the salon can hold at once.")}
           value={String(form.places)}
           canLower={form.places > 1}
           canRaise={form.places < 1000}
@@ -295,8 +304,8 @@ function HoursPage(props: PageProps) {
       <Page title={title} props={props}>
         {picker}
         <div className="group">
-          <p className="group-note">{t("Clients can book once the salon has its hours.")}</p>
-          {model.canEdit ? <PrimaryButton onClick={() => open({ kind: "opening" })}>{t("Set your hours")}</PrimaryButton> : <OwnersOnly model={model} />}
+          <p className="group-note">{t("No hours yet")}</p>
+          {model.canEdit ? <PrimaryButton onClick={() => open({ kind: "opening" })}>{t("Set your hours")}</PrimaryButton> : null}
         </div>
       </Page>
     );
@@ -329,7 +338,6 @@ function HoursPage(props: PageProps) {
         </ul>
         {model.canEdit ? <LinkButton onClick={() => open({ kind: "arrival" })}>{t("Change how clients arrive")}</LinkButton> : null}
       </section>
-      <OwnersOnly model={model} />
     </Page>
   );
 }
@@ -367,7 +375,6 @@ function ServicesPage(props: PageProps) {
       {model.canEdit ? (
         <section className="group">
           <GroupTitle title={groups.length === 0 ? t("What do you offer?") : t("Add another")} />
-          <p className="group-note">{t("Pick one and set your prices. Nothing is added until you save it.")}</p>
           <ul className="card">
             {ideas.map((idea) => (
               <li key={idea.name.en}>
@@ -379,12 +386,9 @@ function ServicesPage(props: PageProps) {
             </li>
           </ul>
         </section>
-      ) : (
-        <>
-          {groups.length === 0 ? <p className="group-note">{t("The salon has no services yet.")}</p> : null}
-          <OwnersOnly model={model} />
-        </>
-      )}
+      ) : groups.length === 0 ? (
+        <p className="group-note">{t("The salon has no services yet.")}</p>
+      ) : null}
     </Page>
   );
 }
@@ -400,7 +404,6 @@ function ChargesPage(props: PageProps) {
   ].filter((group) => group.charges.length > 0);
   return (
     <Page title={pageTitle("charges")} props={props}>
-      <p className="group-note">{t("For work a visit needs on top of its services, such as matting.")}</p>
       {groups.map((group) => (
         <section className="group" key={group.title}>
           {group.title ? <GroupTitle title={group.title} /> : null}
@@ -427,9 +430,9 @@ function ChargesPage(props: PageProps) {
             </li>
           </ul>
         </section>
-      ) : (
-        <OwnersOnly model={model} />
-      )}
+      ) : groups.length === 0 ? (
+        <p className="group-note">{t("The salon has no extra charges.")}</p>
+      ) : null}
     </Page>
   );
 }
@@ -455,7 +458,6 @@ function TeamPage(props: PageProps) {
       {asksWhoGrooms ? (
         <section className="group">
           <GroupTitle title={t("Who grooms here?")} />
-          <p className="group-note">{t("A booking needs someone who grooms, the days they work and the services they do.")}</p>
           <PrimaryButton onClick={() => open({ kind: "groomer", memberId: me.id })}>{t("I groom")}</PrimaryButton>
         </section>
       ) : null}
@@ -484,7 +486,6 @@ function TeamPage(props: PageProps) {
         </ul>
         {model.canEdit ? <LinkButton onClick={() => open({ kind: "invite" })}>{t("Invite someone")}</LinkButton> : null}
       </section>
-      <OwnersOnly model={model} />
     </Page>
   );
 }
@@ -496,8 +497,8 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
   const isOffice = salon.roles.owner || salon.roles.frontDesk;
   const back = () => router.go(isOffice ? { place: "more", rest: ["team"] } : { place: "more" });
   const member = book?.members.find((one) => one.id === memberId);
-  const frame = (title: string, children: ReactNode) => (
-    <SetupPage title={title} back={isOffice ? t("Team") : t("More")} onBack={back} model={model} isSheetOpen={props.isSheetOpen}>
+  const frame = (title: string, children: ReactNode, info?: ScreenInfo) => (
+    <SetupPage title={title} info={info} back={isOffice ? t("Team") : t("More")} onBack={back} model={model} isSheetOpen={props.isSheetOpen}>
       {children}
     </SetupPage>
   );
@@ -524,7 +525,7 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
   return frame(
     member.name,
     <>
-      {member.status === "invited" ? <p className="group-note">{t("%@ joins after signing in with %@ and accepting.", member.name, member.email)}</p> : null}
+      {member.status === "invited" ? <p className="group-note">{t("Invited, has not joined yet")}</p> : null}
       <ul className="card">
         <li>
           <SetupRow title={t("Name and roles")} lines={[rolesText(member.roles), member.email]} onOpen={edit({ kind: "roles", memberId })} />
@@ -556,9 +557,7 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
       </section>
       {model.canEdit ? (
         <section className="group">
-          {isLastOwner(member, book) ? (
-            <p className="group-note">{t("The only owner cannot be removed.")}</p>
-          ) : model.working === "removal" ? (
+          {isLastOwner(member, book) ? null : model.working === "removal" ? (
             <p className="save-state working-in start" role="status">
               <Paw />
               <span>{words.setupWorkLine("removal", member.name)}</span>
@@ -589,6 +588,7 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
         />
       ) : null}
     </>,
+    member.status === "invited" ? invitedInfo(member.name, member.email) : undefined,
   );
 }
 
@@ -654,8 +654,8 @@ function AgreementsPage(props: PageProps) {
     { title: t("Not in use"), agreements: book.agreements.filter((one) => one.isRetired) },
   ].filter((group) => group.agreements.length > 0);
   return (
-    <Page title={pageTitle("agreements")} props={props}>
-      <p className="group-note">{t("What clients sign, in your own words and in both languages. VELANI supplies no legal text. If you need advice, ask a lawyer.")}</p>
+    <Page title={pageTitle("agreements")} info={agreementInfo()} props={props}>
+      {groups.length === 0 ? <p className="group-note">{t("No agreements yet. VELANI supplies no legal text.")}</p> : null}
       {groups.map((group) => (
         <section className="group" key={group.title}>
           {group.title ? <GroupTitle title={group.title} /> : null}
@@ -673,7 +673,7 @@ function AgreementsPage(props: PageProps) {
           </ul>
         </section>
       ))}
-      {model.canEdit ? <PrimaryButton onClick={() => open({ kind: "agreement" })}>{t("Add agreement")}</PrimaryButton> : <OwnersOnly model={model} />}
+      {model.canEdit ? <PrimaryButton onClick={() => open({ kind: "agreement" })}>{t("Add agreement")}</PrimaryButton> : null}
     </Page>
   );
 }
@@ -691,9 +691,11 @@ function RulesForm(props: PageProps) {
   const off = !model.canEdit;
   const needsWindows = salon.offersWindows && !model.locations.some((location) => location.windows.length > 0);
   const ready = rulesAreReady(salon);
+  const [tried, setTried] = useState(false);
   return (
     <Page
       title={pageTitle("rules")}
+      info={rulesInfo(model.canEdit)}
       props={props}
       foot={
         off ? undefined : (
@@ -701,21 +703,24 @@ function RulesForm(props: PageProps) {
             title={t("Save rules")}
             model={model}
             work="rules"
-            enabled={ready && settingsPlan(salon, book).length > 0}
-            hint={ready ? "" : t("Keep windows, exact times or both.")}
-            onAct={() => void saveOnPage(model, () => model.save(settingsPlan(salon, model.book ?? book), "rules"))}
+            enabled={settingsPlan(salon, book).length > 0}
+            onAct={() => {
+              if (ready) return void saveOnPage(model, () => model.save(settingsPlan(salon, model.book ?? book), "rules"));
+              setTried(true);
+              showMissing();
+            }}
           />
         )
       }
     >
-      <OwnersOnly model={model} />
       <section className="group">
         <GroupTitle title={t("Bookings")} />
         <Card>
-          <SwitchRow title={t("Drop-off windows")} note={t("Clients come at any time inside a window.")} disabled={off} isOn={salon.offersWindows} onToggle={() => setSalon({ ...salon, offersWindows: !salon.offersWindows })} />
-          <SwitchRow title={t("Exact times")} note={t("Clients come at one time, on the hour or half hour.")} disabled={off} isOn={salon.offersExactTimes} onToggle={() => setSalon({ ...salon, offersExactTimes: !salon.offersExactTimes })} />
-          <SwitchRow title={t("Large dogs count double")} note={t("Each dog over 50 lb takes two places in the salon.")} disabled={off} isOn={salon.largeDogsCountDouble} onToggle={() => setSalon({ ...salon, largeDogsCountDouble: !salon.largeDogsCountDouble })} />
+          <SwitchRow title={t("Drop-off windows")} disabled={off} isOn={salon.offersWindows} onToggle={() => setSalon({ ...salon, offersWindows: !salon.offersWindows })} />
+          <SwitchRow title={t("Exact times")} disabled={off} isOn={salon.offersExactTimes} onToggle={() => setSalon({ ...salon, offersExactTimes: !salon.offersExactTimes })} />
+          <SwitchRow title={t("Large dogs count double")} disabled={off} isOn={salon.largeDogsCountDouble} onToggle={() => setSalon({ ...salon, largeDogsCountDouble: !salon.largeDogsCountDouble })} />
         </Card>
+        {tried && !ready ? <Missing>{t("Keep windows, exact times or both.")}</Missing> : null}
         {needsWindows ? <p className="group-note warning">{t("The salon has no windows yet. Set them in Hours.")}</p> : null}
       </section>
       <section className="group">
@@ -723,7 +728,6 @@ function RulesForm(props: PageProps) {
         <Card>
           <SwitchRow
             title={t("Limit after missed visits")}
-            note={t("Past the limit, the front desk takes a deposit before booking the client again.")}
             disabled={off}
             isOn={salon.noShowLimit !== undefined}
             onToggle={() => setSalon({ ...salon, noShowLimit: salon.noShowLimit === undefined ? (book.salon.noShowLimit ?? 2) : undefined })}
@@ -743,14 +747,14 @@ function RulesForm(props: PageProps) {
       <section className="group">
         <GroupTitle title={t("Before grooming")} />
         <Card>
-          <SwitchRow title={t("Vaccination record required")} note={t("Grooming cannot start until the pet has a current record.")} disabled={off} isOn={salon.requiresVaccinationRecord} onToggle={() => setSalon({ ...salon, requiresVaccinationRecord: !salon.requiresVaccinationRecord })} />
+          <SwitchRow title={t("Vaccination record required")} disabled={off} isOn={salon.requiresVaccinationRecord} onToggle={() => setSalon({ ...salon, requiresVaccinationRecord: !salon.requiresVaccinationRecord })} />
         </Card>
       </section>
       <section className="group">
         <GroupTitle title={t("Commission and tips")} />
         <Card>
-          <SwitchRow title={t("Commission after discounts")} note={t("Commission is a share of what the client pays, after any discount.")} disabled={off} isOn={salon.commissionAfterDiscounts} onToggle={() => setSalon({ ...salon, commissionAfterDiscounts: !salon.commissionAfterDiscounts })} />
-          <SwitchRow title={t("Tips go to the groomer")} note={t("The whole tip belongs to the person who groomed.")} disabled={off} isOn={salon.tipsGoToGroomer} onToggle={() => setSalon({ ...salon, tipsGoToGroomer: !salon.tipsGoToGroomer })} />
+          <SwitchRow title={t("Commission after discounts")} disabled={off} isOn={salon.commissionAfterDiscounts} onToggle={() => setSalon({ ...salon, commissionAfterDiscounts: !salon.commissionAfterDiscounts })} />
+          <SwitchRow title={t("Tips go to the groomer")} disabled={off} isOn={salon.tipsGoToGroomer} onToggle={() => setSalon({ ...salon, tipsGoToGroomer: !salon.tipsGoToGroomer })} />
         </Card>
       </section>
     </Page>

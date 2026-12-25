@@ -145,16 +145,6 @@
         }
       }
     },
-    "%@ joins after signing in with that email and accepting." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ entra al iniciar sesión con ese correo y aceptar."
-          }
-        }
-      }
-    },
     "%@ returns to Arriving. The check-in stays in the history." : {
       "localizations" : {
         "es" : {
@@ -245,12 +235,12 @@
         }
       }
     },
-    "A booking needs someone who grooms, the days they work and the services they do." : {
+    "A new text" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una cita necesita a alguien que haga grooming, los días que trabaja y los servicios que hace."
+            "value" : "Un texto nuevo"
           }
         }
       }
@@ -271,6 +261,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Falta un documento requerido."
+          }
+        }
+      }
+    },
+    "About agreements" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre los acuerdos"
+          }
+        }
+      }
+    },
+    "About arrivals" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre las llegadas"
+          }
+        }
+      }
+    },
+    "About days off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre los días libres"
+          }
+        }
+      }
+    },
+    "About extra charges" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre los cargos adicionales"
+          }
+        }
+      }
+    },
+    "About hours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre el horario"
+          }
+        }
+      }
+    },
+    "About inviting" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre las invitaciones"
+          }
+        }
+      }
+    },
+    "About roles" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre las funciones"
+          }
+        }
+      }
+    },
+    "About services" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre los servicios"
+          }
+        }
+      }
+    },
+    "About shifts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre los turnos"
+          }
+        }
+      }
+    },
+    "About the rules" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre las reglas"
           }
         }
       }
@@ -335,6 +425,16 @@
         }
       }
     },
+    "Add at least one window." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añada al menos una ventana."
+          }
+        }
+      }
+    },
     "Add days off" : {
       "localizations" : {
         "es" : {
@@ -371,6 +471,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir servicio"
+          }
+        }
+      }
+    },
+    "Add services and prices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir servicios y precios"
           }
         }
       }
@@ -525,12 +635,12 @@
         }
       }
     },
-    "Bath, minutes" : {
+    "Bath" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Baño, minutos"
+            "value" : "Baño"
           }
         }
       }
@@ -755,22 +865,22 @@
         }
       }
     },
-    "Change shifts too" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar también los turnos"
-          }
-        }
-      }
-    },
     "Change the price" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar el precio"
+          }
+        }
+      }
+    },
+    "Change the shifts of %@ too" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar también los turnos de %@"
           }
         }
       }
@@ -925,6 +1035,16 @@
         }
       }
     },
+    "Choose at least one day." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija al menos un día."
+          }
+        }
+      }
+    },
     "Choose at least one role." : {
       "localizations" : {
         "es" : {
@@ -995,16 +1115,6 @@
         }
       }
     },
-    "Clients can book once the salon has its hours." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se pueden dar citas cuando el salón tenga su horario."
-          }
-        }
-      }
-    },
     "Clients can sign %@ now." : {
       "localizations" : {
         "es" : {
@@ -1045,6 +1155,16 @@
         }
       }
     },
+    "Close" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        }
+      }
+    },
     "Closed" : {
       "localizations" : {
         "es" : {
@@ -1061,6 +1181,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Código"
+          }
+        }
+      }
+    },
+    "Commission" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comisión"
           }
         }
       }
@@ -1111,16 +1241,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La comisión es una parte de lo que paga el cliente, después de cualquier descuento."
-          }
-        }
-      }
-    },
-    "Commission, %" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comisión, %"
           }
         }
       }
@@ -1355,6 +1475,16 @@
         }
       }
     },
+    "English" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inglés"
+          }
+        }
+      }
+    },
     "Enter your code" : {
       "localizations" : {
         "es" : {
@@ -1455,12 +1585,12 @@
         }
       }
     },
-    "For work a visit needs on top of its services, such as matting." : {
+    "From" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para trabajo que una visita necesita además de sus servicios, como nudos."
+            "value" : "Desde"
           }
         }
       }
@@ -1535,6 +1665,16 @@
         }
       }
     },
+    "Grooming" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grooming"
+          }
+        }
+      }
+    },
     "Grooming cannot start until the client signs it." : {
       "localizations" : {
         "es" : {
@@ -1595,16 +1735,6 @@
         }
       }
     },
-    "Grooming, minutes" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grooming, minutos"
-          }
-        }
-      }
-    },
     "Handle with care" : {
       "localizations" : {
         "es" : {
@@ -1651,16 +1781,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cómo llegan los clientes"
-          }
-        }
-      }
-    },
-    "How many pets the salon can hold at once." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuántas mascotas caben en el salón a la vez."
           }
         }
       }
@@ -1761,6 +1881,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invita"
+          }
+        }
+      }
+    },
+    "Invited, has not joined yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene una invitación y todavía no ha entrado"
           }
         }
       }
@@ -1881,16 +2011,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Última lectura: %@"
-          }
-        }
-      }
-    },
-    "Leave a line empty when there is none." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deje una línea vacía cuando no haya."
           }
         }
       }
@@ -2065,6 +2185,16 @@
         }
       }
     },
+    "Minutes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutos"
+          }
+        }
+      }
+    },
     "Missed visits" : {
       "localizations" : {
         "es" : {
@@ -2165,26 +2295,6 @@
         }
       }
     },
-    "Name in English" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombre en inglés"
-          }
-        }
-      }
-    },
-    "Name in Spanish" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombre en español"
-          }
-        }
-      }
-    },
     "Needs attention" : {
       "localizations" : {
         "es" : {
@@ -2261,6 +2371,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Servicio nuevo"
+          }
+        }
+      }
+    },
+    "No agreements yet. VELANI supplies no legal text." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay acuerdos. VELANI no provee texto legal."
           }
         }
       }
@@ -2345,12 +2465,32 @@
         }
       }
     },
+    "No hours yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin horario todavía"
+          }
+        }
+      }
+    },
     "No invitation for this email yet." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todavía no hay invitación para este correo."
+          }
+        }
+      }
+    },
+    "No limit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin límite"
           }
         }
       }
@@ -2431,6 +2571,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ausencias"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna"
           }
         }
       }
@@ -2655,12 +2805,12 @@
         }
       }
     },
-    "Note, optional" : {
+    "Note" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nota, opcional"
+            "value" : "Nota"
           }
         }
       }
@@ -2685,16 +2835,6 @@
         }
       }
     },
-    "Now on the salon's hours: %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ahora con el horario del salón: %@"
-          }
-        }
-      }
-    },
     "OK" : {
       "localizations" : {
         "es" : {
@@ -2715,16 +2855,6 @@
         }
       }
     },
-    "Only these can be booked with them." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo estos se le pueden asignar en una cita."
-          }
-        }
-      }
-    },
     "Opening VELANI" : {
       "localizations" : {
         "es" : {
@@ -2741,6 +2871,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Horario del salón"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional"
           }
         }
       }
@@ -2855,26 +2995,6 @@
         }
       }
     },
-    "Pick one and set your prices. Nothing is added until you save it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elija uno y ponga sus precios. Nada se añade hasta que lo guarde."
-          }
-        }
-      }
-    },
-    "Pick what you offer and set your prices." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elija lo que ofrece y ponga sus precios."
-          }
-        }
-      }
-    },
     "Picked up" : {
       "localizations" : {
         "es" : {
@@ -2985,6 +3105,16 @@
         }
       }
     },
+    "Prices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precios"
+          }
+        }
+      }
+    },
     "Publish the new text" : {
       "localizations" : {
         "es" : {
@@ -3091,16 +3221,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitando a %@"
-          }
-        }
-      }
-    },
-    "Required" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obligatorio"
           }
         }
       }
@@ -3335,22 +3455,12 @@
         }
       }
     },
-    "Say when you open and how clients arrive." : {
+    "Say who grooms" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diga cuándo abre y cómo llegan los clientes."
-          }
-        }
-      }
-    },
-    "Say who grooms, even if it is only you." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diga quién hace grooming, aunque sea solo usted."
+            "value" : "Decir quién hace grooming"
           }
         }
       }
@@ -3555,16 +3665,6 @@
         }
       }
     },
-    "Signed copies are kept." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las copias firmadas se conservan."
-          }
-        }
-      }
-    },
     "Signing in needs a connection." : {
       "localizations" : {
         "es" : {
@@ -3595,12 +3695,12 @@
         }
       }
     },
-    "Some windows fall outside the hours on %@. Clients could still book them." : {
+    "Some windows fall outside the hours on %@." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Algunas ventanas quedan fuera del horario del %@. Aun así se podrían dar citas en ellas."
+            "value" : "Algunas ventanas quedan fuera del horario: %@."
           }
         }
       }
@@ -3621,6 +3721,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otra persona cambió esta visita primero. Esta pantalla muestra cómo está ahora."
+          }
+        }
+      }
+    },
+    "Spanish" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Español"
           }
         }
       }
@@ -3681,6 +3791,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dejar de usarlo"
+          }
+        }
+      }
+    },
+    "Suggested time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo sugerido"
           }
         }
       }
@@ -3815,6 +3935,16 @@
         }
       }
     },
+    "The app sends no email. Ask %@ to sign in and accept." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no envía un correo. Pídale a %@ que inicie sesión y acepte."
+          }
+        }
+      }
+    },
     "The calendar uses these to plan the day." : {
       "localizations" : {
         "es" : {
@@ -3831,16 +3961,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El final debe ser después del comienzo."
-          }
-        }
-      }
-    },
-    "The only owner cannot be removed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se puede quitar al único dueño."
           }
         }
       }
@@ -3895,22 +4015,22 @@
         }
       }
     },
+    "The salon has no extra charges." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El salón no tiene cargos adicionales."
+          }
+        }
+      }
+    },
     "The salon has no services yet." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El salón todavía no tiene servicios."
-          }
-        }
-      }
-    },
-    "The salon has no services yet. A new service is given to every groomer." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El salón todavía no tiene servicios. Cada servicio nuevo se le asigna a todos los groomers."
           }
         }
       }
@@ -4045,26 +4165,6 @@
         }
       }
     },
-    "The words are yours. VELANI does not write or check legal text." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las palabras son suyas. VELANI no escribe ni revisa textos legales."
-          }
-        }
-      }
-    },
-    "Their share of the services they do." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Su parte de los servicios que hace."
-          }
-        }
-      }
-    },
     "These are the salon's details now." : {
       "localizations" : {
         "es" : {
@@ -4081,26 +4181,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este es el horario del salón ahora."
-          }
-        }
-      }
-    },
-    "These are the salon's hours. Change them if they differ." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este es el horario del salón. Cámbielo si es distinto."
-          }
-        }
-      }
-    },
-    "These hours are only a start. Change them to yours." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este horario es solo un comienzo. Cámbielo por el suyo."
           }
         }
       }
@@ -4231,6 +4311,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta visita ya no está en su lista."
+          }
+        }
+      }
+    },
+    "Time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo"
           }
         }
       }
@@ -4391,6 +4481,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anulando la llegada"
+          }
+        }
+      }
+    },
+    "Up to" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta"
           }
         }
       }
@@ -4665,12 +4765,62 @@
         }
       }
     },
+    "Write the salon's name." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba el nombre del salón."
+          }
+        }
+      }
+    },
+    "Write the text in both languages." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba el texto en los dos idiomas."
+          }
+        }
+      }
+    },
+    "Write the whole email address." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba el correo completo."
+          }
+        }
+      }
+    },
+    "Write their name." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba su nombre."
+          }
+        }
+      }
+    },
     "Write your own" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribir el suyo"
+          }
+        }
+      }
+    },
+    "Write your own text" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escriba su propio texto"
           }
         }
       }
@@ -4731,16 +4881,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puede cambiarlo después. Se le pueden dar citas antes de que inicie sesión."
-          }
-        }
-      }
-    },
-    "You choose with each client." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usted elige con cada cliente."
           }
         }
       }
@@ -4845,22 +4985,22 @@
         }
       }
     },
+    "min" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "min"
+          }
+        }
+      }
+    },
     "name@salon.com" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "nombre@salon.com"
-          }
-        }
-      }
-    },
-    "optional" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "opcional"
           }
         }
       }

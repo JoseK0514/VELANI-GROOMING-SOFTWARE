@@ -7,6 +7,7 @@ import type { SetupChange, SetupLocation } from "@/core/setup";
 import type { SetupModel, SetupOutcome, SetupWork } from "@/core/setupModel";
 import { dayName, isSetupOvertaken, savedNotice, setupNotice, setupWorkLine } from "@/core/setupWords";
 import { t } from "@/core/words";
+import { InfoButton, type ScreenInfo } from "./info";
 import { ChosenIcon, NoAnswerIcon, NoConnectionIcon, NotChosenIcon } from "./icons";
 import { Arrow, LinkButton, Paw, PrimaryButton, StatusNote } from "./parts";
 
@@ -31,7 +32,6 @@ export function SaveBar({
   title,
   model,
   enabled,
-  hint,
   work,
   submit = false,
   onAct,
@@ -39,8 +39,6 @@ export function SaveBar({
   title: string;
   model: SetupModel;
   enabled: boolean;
-  /** What is missing while the button is off. The line keeps its place when it is empty. */
-  hint?: string;
   /** The save this bar is for. Without it, the bar speaks for whatever is being saved. */
   work?: SetupWork;
   /** Inside a form, where Enter saves too. */
@@ -57,8 +55,6 @@ export function SaveBar({
         <div className="enters">
           <StatusNote kind={isSetupOvertaken(trouble) ? "review" : "failed"} notice={setupNotice(trouble)} />
         </div>
-      ) : hint !== undefined ? (
-        <p className="save-hint">{working || saved ? "" : hint}</p>
       ) : null}
       <div className="save-place">
         {working ? (
@@ -103,10 +99,21 @@ export async function saveOnPage(model: SetupModel, save: () => Promise<SetupOut
   }, confirmedFor);
 }
 
+/** What is still missing or wrong, beside what it is about. It shows after the person tried to save. */
+export const Missing = ({ children }: { children: ReactNode }) => (
+  <p className="field-note bad enters" role="alert">
+    {children}
+  </p>
+);
+
+/** Brings the first thing that is missing into view, once it is drawn. */
+export function showMissing(within: ParentNode | null = document): void {
+  requestAnimationFrame(() => within?.querySelector(".field-note.bad")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+}
+
 /** Another thing a form can save, such as no longer offering a service. */
 export interface SecondSave {
   title: string;
-  note?: string;
   isDestructive: boolean;
   save: () => Promise<SetupOutcome>;
 }
@@ -118,10 +125,10 @@ export interface SecondSave {
  */
 export function SetupSheet({
   title,
-  text,
+  info,
   action,
-  enabled,
-  hint,
+  isReady,
+  onMissing,
   model,
   plan,
   work,
@@ -131,11 +138,12 @@ export function SetupSheet({
   children,
 }: {
   title: string;
-  text?: string;
+  info?: ScreenInfo;
   action: string;
   /** Whether the form is filled in well enough to send. */
-  enabled: boolean;
-  hint?: string;
+  isReady: boolean;
+  /** The person tried to save before it was. The form shows what is missing. */
+  onMissing?: () => void;
   model: SetupModel;
   /** What saving would change. The button stays off while that is nothing. */
   plan: SetupChange[];
@@ -162,7 +170,7 @@ export function SetupSheet({
   }, []);
   const save = () => model.save(plan, work, about);
   // After a save that stopped, the rest may turn out to be saved too. Pressing again asks the server.
-  const canSave = enabled && (plan.length > 0 || model.trouble !== undefined);
+  const canSave = plan.length > 0 || model.trouble !== undefined;
   const isBusy = model.working !== undefined || model.saved !== undefined;
   const leave = () => {
     setLeaving(true);
@@ -206,13 +214,17 @@ export function SetupSheet({
         method="dialog"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSave) run(save);
+          if (!isReady) {
+            onMissing?.();
+            showMissing(event.currentTarget);
+          } else if (canSave) run(save);
         }}
       >
         <div className="sheet-head">
           <LinkButton onClick={cancel} disabled={isBusy}>
             {t("Cancel")}
           </LinkButton>
+          {info ? <InfoButton info={info} /> : null}
         </div>
         <div className="sheet-body">
           <fieldset disabled={isBusy}>
@@ -220,20 +232,16 @@ export function SetupSheet({
               <h2 className="sheet-title" id={heading} tabIndex={-1}>
                 {title}
               </h2>
-              {text ? <p>{text}</p> : null}
             </div>
             {children}
             {second ? (
-              <div>
-                <LinkButton destructive={second.isDestructive} onClick={() => run(second.save)}>
-                  {second.title}
-                </LinkButton>
-                {second.note ? <p className="group-note">{second.note}</p> : null}
-              </div>
+              <LinkButton destructive={second.isDestructive} onClick={() => run(second.save)}>
+                {second.title}
+              </LinkButton>
             ) : null}
           </fieldset>
         </div>
-        <SaveBar title={action} model={model} enabled={canSave} hint={hint} submit />
+        <SaveBar title={action} model={model} enabled={canSave || !isReady} submit />
       </form>
     </dialog>
   );
@@ -242,6 +250,7 @@ export function SetupSheet({
 /** One setup page: the way back, its title, and what it shows once the setup is read. */
 export function SetupPage({
   title,
+  info,
   back,
   onBack,
   model,
@@ -250,6 +259,7 @@ export function SetupPage({
   children,
 }: {
   title: string;
+  info?: ScreenInfo;
   back: string;
   onBack: () => void;
   model: SetupModel;
@@ -268,7 +278,14 @@ export function SetupPage({
             <Arrow />
             {back}
           </LinkButton>
-          <h1>{title}</h1>
+          {info ? (
+            <div className="title-line">
+              <h1>{title}</h1>
+              <InfoButton info={info} />
+            </div>
+          ) : (
+            <h1>{title}</h1>
+          )}
         </header>
         {model.book && model.failure ? <Stale model={model} /> : null}
         {!foot && !isSheetOpen && trouble && isSetupOvertaken(trouble) ? (
@@ -352,47 +369,11 @@ export function SetupRow({ title, lines = [], side, tone, onOpen }: { title: str
   );
 }
 
-/** A choice among a few where each one needs a sentence. */
-export function NotedPick<T extends string>({
-  label,
-  options,
-  chosen,
-  onChoose,
-}: {
-  label: string;
-  options: { id: T; title: string; note: string }[];
-  chosen: T;
-  onChoose: (id: T) => void;
-}) {
-  const name = useId();
+/** Something that is on or off. */
+export function SwitchRow({ title, isOn, onToggle, disabled = false }: { title: string; isOn: boolean; onToggle: () => void; disabled?: boolean }) {
   return (
-    <fieldset className="group plain">
-      <legend className="field-label group-note">{label}</legend>
-      <div className="card">
-        {options.map((option) => (
-          <label className="pick" key={option.id}>
-            <input className="hidden-words" type="radio" name={name} checked={option.id === chosen} onChange={() => onChoose(option.id)} />
-            {option.id === chosen ? <ChosenIcon /> : <NotChosenIcon />}
-            <span className="pick-text">
-              {option.title}
-              <small>{option.note}</small>
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-/** Something that is on or off, with the sentence that says what it changes. */
-export function SwitchRow({ title, note, isOn, onToggle, disabled = false }: { title: string; note?: string; isOn: boolean; onToggle: () => void; disabled?: boolean }) {
-  const id = useId();
-  return (
-    <button type="button" role="switch" aria-checked={isOn} aria-describedby={note ? `${id}-note` : undefined} aria-labelledby={id} className="pick" disabled={disabled} onClick={onToggle}>
-      <span className="pick-text">
-        <span id={id}>{title}</span>
-        {note ? <small id={`${id}-note`}>{note}</small> : null}
-      </span>
+    <button type="button" role="switch" aria-checked={isOn} className="pick" disabled={disabled} onClick={onToggle}>
+      <span className="pick-text">{title}</span>
       <span className="switch" aria-hidden="true" />
     </button>
   );
@@ -414,7 +395,7 @@ export function TimeSpan({ name, from, to, onChange }: { name: string; from: str
 }
 
 /** The seven days, each on or off with its times. */
-export function WeekEditor({ week, off, onChange }: { week: Week; /** What a day that is off is called. */ off: string; onChange: (week: Week) => void }) {
+export function WeekEditor({ week, off, tried, onChange }: { week: Week; /** What a day that is off is called. */ off: string; tried: boolean; onChange: (week: Week) => void }) {
   const faults = weekFaults(week);
   return (
     <div className="group">
@@ -434,7 +415,7 @@ export function WeekEditor({ week, off, onChange }: { week: Week; /** What a day
             ) : (
               <span className="week-times quiet">{off}</span>
             )}
-            {faults.includes(day.weekday) ? <p className="field-note bad">{t("The end must come after the start.")}</p> : null}
+            {tried && faults.includes(day.weekday) ? <Missing>{t("The end must come after the start.")}</Missing> : null}
           </li>
         ))}
       </ul>
@@ -461,20 +442,57 @@ export function LocationPicker({ locations, chosen, onChoose }: { locations: Set
   );
 }
 
+/** What it is called in both languages. Each name stays on the line of its language, and a long one wraps. */
+export function NamesCard({ en, es, onChange, tried }: { en: string; es: string; onChange: (set: { nameEn?: string; nameEs?: string }) => void; tried: boolean }) {
+  const line = (label: string, lang: string, value: string, set: (text: string) => void) => (
+    <label className="line-field">
+      <span>{label}</span>
+      <textarea
+        rows={1}
+        lang={lang}
+        value={value}
+        maxLength={120}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          event.currentTarget.form?.requestSubmit();
+        }}
+        onChange={(event) => set(event.target.value.replaceAll("\n", " "))}
+      />
+    </label>
+  );
+  return (
+    <fieldset className="group plain">
+      <legend className="field-label group-note">{t("Name")}</legend>
+      <div className="card">
+        {line(t("English"), "en", en, (nameEn) => onChange({ nameEn }))}
+        {line(t("Spanish"), "es", es, (nameEs) => onChange({ nameEs }))}
+      </div>
+      {tried && (en.trim() === "" || es.trim() === "") ? <Missing>{t("Give it a name in both languages.")}</Missing> : null}
+    </fieldset>
+  );
+}
+
+/** A short value on the line of its label, with its unit, such as minutes. */
+export function LineField({ label, value, unit, placeholder, inputMode = "numeric", maxLength = 4, onChange }: { label: string; value: string; unit?: string; placeholder?: string; inputMode?: "numeric" | "decimal"; maxLength?: number; onChange: (text: string) => void }) {
+  return (
+    <label className="line-field short">
+      <span>{label}</span>
+      <input type="text" inputMode={inputMode} autoComplete="off" value={value} placeholder={placeholder} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} />
+      {unit ? <span className="quiet">{unit}</span> : null}
+    </label>
+  );
+}
+
 /** Longer writing, such as the text of an agreement. It grows with what is in it. */
-export function LongField({ label, value, onChange, note, lang }: { label: string; value: string; onChange: (text: string) => void; note?: string; lang: string }) {
+export function LongField({ label, value, onChange, placeholder, lang }: { label: string; value: string; onChange: (text: string) => void; placeholder?: string; lang: string }) {
   const id = useId();
   return (
     <div className="field">
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
-      <textarea id={id} lang={lang} value={value} rows={6} maxLength={20_000} aria-describedby={note ? `${id}-note` : undefined} onChange={(event) => onChange(event.target.value)} />
-      {note ? (
-        <p className="field-note" id={`${id}-note`}>
-          {note}
-        </p>
-      ) : null}
+      <textarea id={id} lang={lang} value={value} rows={6} maxLength={20_000} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
     </div>
   );
 }

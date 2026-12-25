@@ -510,9 +510,13 @@ export type ServiceGap = "names" | "price" | "minutes";
 export function serviceGap(draft: ServiceDraft): ServiceGap | undefined {
   if (draft.nameEn.trim() === "" || draft.nameEs.trim() === "") return "names";
   if (draft.prices.some((line) => priceFault(line) !== undefined) || pricesFrom(draft.prices).length === 0) return "price";
+  return minutesAreMissing(draft) ? "minutes" : undefined;
+}
+
+export function minutesAreMissing(draft: ServiceDraft): boolean {
   const bath = minutesFrom(draft.bath);
   const finish = minutesFrom(draft.finish);
-  return bath === undefined || finish === undefined || bath + finish === 0 ? "minutes" : undefined;
+  return bath === undefined || finish === undefined || bath + finish === 0;
 }
 
 export function servicePlan(draft: ServiceDraft, book: SetupBook): SetupChange[] {
@@ -741,6 +745,8 @@ export const inviteDraft = (location: SetupLocation, newId: NewId): InviteDraft 
   week: hoursWeek(location, newId),
 });
 
+export const emailIsWhole = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+
 const plainEmail = (text: string): string => text.trim().toLowerCase();
 
 /** The person on the team who already has this email. Someone who was removed can be invited again. */
@@ -753,7 +759,7 @@ export function inviteIsReady(draft: InviteDraft, book: SetupBook): boolean {
   const mate = teammateWith(draft.email, book);
   return (
     draft.name.trim() !== "" &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(draft.email.trim()) &&
+    emailIsWhole(draft.email) &&
     hasARole(draft.roles) &&
     // The invitation itself may be saved already, with the shifts still to go.
     (mate === undefined || mate.id === draft.id)

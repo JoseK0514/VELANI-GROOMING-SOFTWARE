@@ -10,7 +10,8 @@ import * as setupWords from "@/core/setupWords";
 import { currentLanguage, t } from "@/core/words";
 import { MinusIcon } from "./icons";
 import { Card, CheckRow, Field, PickGroup } from "./parts";
-import { LocationPicker, LongField, NotedPick, type SecondSave, SetupSheet, SwitchRow, TimeSpan, WeekEditor } from "./setupParts";
+import * as info from "./setupInfo";
+import { LineField, LocationPicker, LongField, Missing, NamesCard, type SecondSave, SetupSheet, SwitchRow, TimeSpan, WeekEditor } from "./setupParts";
 
 /** The form that is open over a setup page. */
 export type SetupSheetName =
@@ -71,19 +72,22 @@ function OpeningSheet({ model, location, onClose }: SheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.openingDraft(book, location, newId));
   const { hours, arrival } = draft;
+  const [tried, setTried] = useState(false);
   return (
     <SetupSheet
       model={model}
       title={t("When are you open?")}
-      text={t("These hours are only a start. Change them to yours.")}
+      info={info.arrivalInfo()}
       action={t("Save hours")}
-      enabled={drafts.weekIsReady(hours.week) && drafts.arrivalIsReady(arrival)}
+      isReady={drafts.weekIsReady(hours.week) && drafts.arrivalIsReady(arrival)}
+      onMissing={() => setTried(true)}
       plan={drafts.openingPlan(draft, book)}
       work="hours"
       onClose={onClose}
     >
-      <WeekEditor week={hours.week} off={t("Closed")} onChange={(week) => setDraft(drafts.openingWithWeek(draft, week, newId))} />
-      <ArrivalFields draft={arrival} hours={drafts.hoursOf(hours.week)} onChange={(next) => setDraft({ ...draft, arrival: next })} />
+      <WeekEditor week={hours.week} off={t("Closed")} tried={tried} onChange={(week) => setDraft(drafts.openingWithWeek(draft, week, newId))} />
+      {tried && !hours.week.some((day) => day.isOn) ? <Missing>{t("Choose at least one day.")}</Missing> : null}
+      <ArrivalFields draft={arrival} hours={drafts.hoursOf(hours.week)} tried={tried} onChange={(next) => setDraft({ ...draft, arrival: next })} />
     </SetupSheet>
   );
 }
@@ -91,25 +95,27 @@ function OpeningSheet({ model, location, onClose }: SheetProps) {
 function HoursSheet({ model, location, onClose }: SheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.hoursDraft(book, location, newId));
+  const [tried, setTried] = useState(false);
   const missed = book.salon.offersWindows ? drafts.daysWindowsMiss(location.windows, drafts.hoursOf(draft.week)) : [];
   return (
     <SetupSheet
       model={model}
       title={t("Opening hours")}
-      text={t("Appointments that are booked stay as they are.")}
+      info={info.hoursInfo()}
       action={t("Save hours")}
-      enabled={drafts.weekIsReady(draft.week)}
+      isReady={drafts.weekIsReady(draft.week)}
+      onMissing={() => setTried(true)}
       plan={drafts.hoursPlan(draft, book)}
       work="hours"
       onClose={onClose}
     >
-      <WeekEditor week={draft.week} off={t("Closed")} onChange={(week) => setDraft({ ...draft, week })} />
+      <WeekEditor week={draft.week} off={t("Closed")} tried={tried} onChange={(week) => setDraft({ ...draft, week })} />
+      {tried && !draft.week.some((day) => day.isOn) ? <Missing>{t("Choose at least one day.")}</Missing> : null}
       {missed.length > 0 ? <MissedDays days={missed} /> : null}
       {draft.followers.length > 0 ? (
         <Card>
           <SwitchRow
-            title={t("Change shifts too")}
-            note={t("Now on the salon's hours: %@", setupWords.namesText(draft.followers.map((one) => one.name)))}
+            title={t("Change the shifts of %@ too", setupWords.namesText(draft.followers.map((one) => one.name)))}
             isOn={draft.movesShifts}
             onToggle={() => setDraft({ ...draft, movesShifts: !draft.movesShifts })}
           />
@@ -120,40 +126,42 @@ function HoursSheet({ model, location, onClose }: SheetProps) {
 }
 
 const MissedDays = ({ days }: { days: number[] }) => (
-  <p className="group-note warning">{t("Some windows fall outside the hours on %@. Clients could still book them.", setupWords.daysText(days))}</p>
+  <p className="group-note warning">{t("Some windows fall outside the hours on %@.", setupWords.daysText(days))}</p>
 );
 
 function ArrivalSheet({ model, location, onClose }: SheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.arrivalDraft(book, location, newId));
+  const [tried, setTried] = useState(false);
   return (
     <SetupSheet
       model={model}
       title={t("How clients arrive")}
-      text={t("Appointments that are booked stay as they are.")}
+      info={info.arrivalInfo()}
       action={t("Save")}
-      enabled={drafts.arrivalIsReady(draft)}
+      isReady={drafts.arrivalIsReady(draft)}
+      onMissing={() => setTried(true)}
       plan={drafts.arrivalPlan(draft, book)}
       work="arrival"
       onClose={onClose}
     >
-      <ArrivalFields draft={draft} hours={location.hours} onChange={setDraft} />
+      <ArrivalFields draft={draft} hours={location.hours} tried={tried} onChange={setDraft} />
     </SetupSheet>
   );
 }
 
-function ArrivalFields({ draft, hours, onChange }: { draft: drafts.ArrivalDraft; hours: SetupLocation["hours"]; onChange: (draft: drafts.ArrivalDraft) => void }) {
+function ArrivalFields({ draft, hours, tried, onChange }: { draft: drafts.ArrivalDraft; hours: SetupLocation["hours"]; tried: boolean; onChange: (draft: drafts.ArrivalDraft) => void }) {
   const missed = drafts.daysWindowsMiss(draft.windows, hours);
   return (
     <>
-      <NotedPick
+      <PickGroup
         label={t("How clients arrive")}
         chosen={draft.way}
         onChoose={(way) => onChange({ ...draft, way })}
         options={[
-          { id: "windows", title: t("Drop-off windows"), note: t("Clients come at any time inside a window.") },
-          { id: "exact", title: t("Exact times"), note: t("Clients come at one time, on the hour or half hour.") },
-          { id: "both", title: t("Both"), note: t("You choose with each client.") },
+          { id: "windows", title: t("Drop-off windows") },
+          { id: "exact", title: t("Exact times") },
+          { id: "both", title: t("Both") },
         ]}
       />
       {draft.way !== "exact" ? (
@@ -190,7 +198,7 @@ function ArrivalFields({ draft, hours, onChange }: { draft: drafts.ArrivalDraft;
                 >
                   <MinusIcon />
                 </button>
-                {window.closesAt <= window.opensAt ? <p className="field-note bad">{t("The end must come after the start.")}</p> : null}
+                {tried && window.closesAt <= window.opensAt ? <Missing>{t("The end must come after the start.")}</Missing> : null}
               </li>
             ))}
             <li>
@@ -199,7 +207,7 @@ function ArrivalFields({ draft, hours, onChange }: { draft: drafts.ArrivalDraft;
               </button>
             </li>
           </ul>
-          <p className="group-note">{t("The same windows are offered every day you open.")}</p>
+          {tried && draft.windows.length === 0 ? <Missing>{t("Add at least one window.")}</Missing> : null}
           {missed.length > 0 ? <MissedDays days={missed} /> : null}
         </div>
       ) : null}
@@ -209,23 +217,16 @@ function ArrivalFields({ draft, hours, onChange }: { draft: drafts.ArrivalDraft;
 
 // ── Services and extra charges ──────────────────────────────────────────────
 
-const Names = ({ en, es, onChange, focus = false }: { en: string; es: string; onChange: (set: { nameEn?: string; nameEs?: string }) => void; focus?: boolean }) => (
-  <>
-    <Field label={t("Name in English")} value={en} onChange={(nameEn) => onChange({ nameEn })} maxLength={120} focus={focus} />
-    <Field label={t("Name in Spanish")} value={es} onChange={(nameEs) => onChange({ nameEs })} maxLength={120} />
-  </>
-);
-
 function ServiceSheet({ model, onClose, id, idea }: SheetProps & { id?: string; idea?: drafts.ServiceIdea }) {
   const book = model.book!;
   const [service] = useState(() => book.services.find((one) => one.id === id));
   const [draft, setDraft] = useState(() => (service ? drafts.serviceDraft(service, book) : drafts.newServiceDraft(book, idea, newId)));
+  const [tried, setTried] = useState(false);
   const gap = drafts.serviceGap(draft);
   const groomers = drafts.groomersOf(book);
   const name = nameIn({ en: draft.nameEn.trim(), es: draft.nameEs.trim() }, currentLanguage());
   const second: SecondSave | undefined = service && {
     title: service.isRetired ? t("Offer it again") : t("Stop offering it"),
-    note: service.isRetired ? undefined : t("Past and booked visits keep it. You can bring it back."),
     isDestructive: !service.isRetired,
     save: () => {
       const now = model.book?.services.find((one) => one.id === service.id) ?? service;
@@ -238,15 +239,17 @@ function ServiceSheet({ model, onClose, id, idea }: SheetProps & { id?: string; 
     <SetupSheet
       model={model}
       title={service ? nameIn(service.name, currentLanguage()) : idea ? nameIn(idea.name, currentLanguage()) : t("New service")}
+      info={info.serviceInfo(service === undefined)}
       action={service ? t("Save") : t("Add service")}
-      enabled={gap === undefined}
-      hint={gap ? setupWords.serviceGapText(gap) : ""}
+      isReady={gap === undefined}
+      onMissing={() => setTried(true)}
       plan={drafts.servicePlan(draft, book)}
       work="service"
       about={name}
       second={second}
       onClose={onClose}
     >
+      <NamesCard en={draft.nameEn} es={draft.nameEs} tried={tried} onChange={(set) => setDraft({ ...draft, ...set })} />
       <div className="group">
         <h3 className="field-label group-note">{t("Price for each size")}</h3>
         <ul className="card">
@@ -257,27 +260,25 @@ function ServiceSheet({ model, onClose, id, idea }: SheetProps & { id?: string; 
               <li className="price-line" key={line.size}>
                 <span className="price-size">{size}</span>
                 <span className="price-fields">
-                  <Money label={t("%@, from", size)} value={line.from} onChange={(from) => setPrice(line.size, { from })} />
+                  <Money label={t("%@, from", size)} value={line.from} onChange={(from) => setPrice(line.size, { from })} placeholder={t("From")} />
                   <span className="quiet" aria-hidden="true">–</span>
-                  <Money label={t("%@, up to", size)} value={line.to} onChange={(to) => setPrice(line.size, { to })} placeholder={t("optional")} />
+                  <Money label={t("%@, up to", size)} value={line.to} onChange={(to) => setPrice(line.size, { to })} placeholder={t("Up to")} />
                 </span>
-                {fault ? (
-                  <p className="field-note bad">{fault === "endsLower" ? t("The second price must be the higher one.") : t("Write an amount, such as 45 or 45.50.")}</p>
-                ) : null}
+                {tried && fault ? <Missing>{fault === "endsLower" ? t("The second price must be the higher one.") : t("Write an amount, such as 45 or 45.50.")}</Missing> : null}
               </li>
             );
           })}
         </ul>
-        <p className="group-note">{t("Leave a size empty when you do not offer it. Write a second price when it depends on the coat.")}</p>
+        {tried && draft.prices.every((line) => line.from.trim() === "" && line.to.trim() === "") ? <Missing>{setupWords.serviceGapText("price")}</Missing> : null}
       </div>
       <div className="group">
-        <div className="pair">
-          <Field label={t("Bath, minutes")} inputMode="numeric" value={draft.bath} onChange={(bath) => setDraft({ ...draft, bath, minutesAreAStart: false })} maxLength={4} />
-          <Field label={t("Grooming, minutes")} inputMode="numeric" value={draft.finish} onChange={(finish) => setDraft({ ...draft, finish, minutesAreAStart: false })} maxLength={4} />
-        </div>
-        <p className="group-note">{draft.minutesAreAStart ? t("These minutes are a start. Change them to how long you take.") : t("The calendar uses these to plan the day.")}</p>
+        <h3 className="field-label group-note">{draft.minutesAreAStart ? t("Suggested time") : t("Time")}</h3>
+        <Card>
+          <LineField label={t("Bath")} unit={t("min")} value={draft.bath} onChange={(bath) => setDraft({ ...draft, bath, minutesAreAStart: false })} />
+          <LineField label={t("Grooming")} unit={t("min")} value={draft.finish} onChange={(finish) => setDraft({ ...draft, finish, minutesAreAStart: false })} />
+        </Card>
+        {tried && drafts.minutesAreMissing(draft) ? <Missing>{setupWords.serviceGapText("minutes")}</Missing> : null}
       </div>
-      <Names en={draft.nameEn} es={draft.nameEs} onChange={(set) => setDraft({ ...draft, ...set })} />
       <PickGroup
         label={t("Kind")}
         chosen={draft.kind}
@@ -323,10 +324,10 @@ function ChargeSheet({ model, onClose, id, idea }: SheetProps & { id?: string; i
   const [draft, setDraft] = useState(() =>
     charge ? drafts.chargeDraft(charge) : drafts.newChargeDraft(idea === undefined ? undefined : drafts.chargeIdeas[idea], newId),
   );
+  const [tried, setTried] = useState(false);
   const name = nameIn({ en: draft.nameEn.trim(), es: draft.nameEs.trim() }, currentLanguage());
   const second: SecondSave | undefined = charge && {
     title: charge.isRetired ? t("Offer it again") : t("Stop offering it"),
-    note: charge.isRetired ? undefined : t("Past and booked visits keep it. You can bring it back."),
     isDestructive: !charge.isRetired,
     save: () => {
       const now = model.book?.charges.find((one) => one.id === charge.id) ?? charge;
@@ -337,20 +338,22 @@ function ChargeSheet({ model, onClose, id, idea }: SheetProps & { id?: string; i
     <SetupSheet
       model={model}
       title={charge ? nameIn(charge.name, currentLanguage()) : name || t("New extra charge")}
-      text={t("You add it to a visit's price when it is needed. It is never added by itself.")}
+      info={info.chargeInfo(charge === undefined)}
       action={charge ? t("Save") : t("Add extra charge")}
-      enabled={drafts.chargeIsReady(draft)}
+      isReady={drafts.chargeIsReady(draft)}
+      onMissing={() => setTried(true)}
       plan={drafts.chargePlan(draft, book)}
       work="charge"
       about={name}
       second={second}
       onClose={onClose}
     >
+      <NamesCard en={draft.nameEn} es={draft.nameEs} tried={tried} onChange={(set) => setDraft({ ...draft, ...set })} />
       <div className="field">
         <span className="field-label">{t("Amount")}</span>
         <Money label={t("Amount")} value={draft.amount} onChange={(amount) => setDraft({ ...draft, amount })} />
+        {tried && !((drafts.centsFrom(draft.amount) ?? 0) > 0) ? <Missing>{t("Write an amount, such as 45 or 45.50.")}</Missing> : null}
       </div>
-      <Names en={draft.nameEn} es={draft.nameEs} onChange={(set) => setDraft({ ...draft, ...set })} />
     </SetupSheet>
   );
 }
@@ -361,11 +364,11 @@ function AgreementSheet({ model, onClose, id }: SheetProps & { id?: string }) {
   const book = model.book!;
   const [agreement] = useState(() => book.agreements.find((one) => one.id === id));
   const [draft, setDraft] = useState(() => (agreement ? drafts.agreementDraft(agreement, newId) : drafts.newAgreementDraft(newId)));
+  const [tried, setTried] = useState(false);
   const isNewText = agreement !== undefined && drafts.publishesText(draft, book);
   const name = nameIn({ en: draft.nameEn.trim(), es: draft.nameEs.trim() }, currentLanguage());
   const second: SecondSave | undefined = agreement && {
     title: agreement.isRetired ? t("Use it again") : t("Stop using it"),
-    note: agreement.isRetired ? undefined : t("Signed copies are kept."),
     isDestructive: !agreement.isRetired,
     save: () => {
       const now = model.book?.agreements.find((one) => one.id === agreement.id) ?? agreement;
@@ -377,10 +380,10 @@ function AgreementSheet({ model, onClose, id }: SheetProps & { id?: string }) {
     <SetupSheet
       model={model}
       title={agreement ? nameIn(agreement.name, currentLanguage()) : t("New agreement")}
-      text={t("The words are yours. VELANI does not write or check legal text.")}
+      info={info.agreementInfo()}
       action={!agreement ? t("Add agreement") : isNewText ? t("Publish the new text") : t("Save")}
-      enabled={drafts.agreementIsReady(draft)}
-      hint={isNewText ? t("Clients sign the new text from now on. Signed copies keep theirs.") : ""}
+      isReady={drafts.agreementIsReady(draft)}
+      onMissing={() => setTried(true)}
       plan={drafts.agreementPlan(draft, book)}
       work="agreement"
       about={name}
@@ -395,13 +398,13 @@ function AgreementSheet({ model, onClose, id }: SheetProps & { id?: string }) {
               options={agreementKinds.map((kind) => ({ id: kind, title: kindName[kind] }))}
             />
           )}
-          <Names en={draft.nameEn} es={draft.nameEs} onChange={(set) => setDraft({ ...draft, ...set })} />
-          <LongField label={t("Text in English")} lang="en" value={draft.textEn} onChange={(textEn) => setDraft({ ...draft, textEn })} />
-          <LongField label={t("Text in Spanish")} lang="es" value={draft.textEs} onChange={(textEs) => setDraft({ ...draft, textEs })} />
+          <NamesCard en={draft.nameEn} es={draft.nameEs} tried={tried} onChange={(set) => setDraft({ ...draft, ...set })} />
+          <LongField label={t("Text in English")} lang="en" placeholder={t("Write your own text")} value={draft.textEn} onChange={(textEn) => setDraft({ ...draft, textEn })} />
+          <LongField label={t("Text in Spanish")} lang="es" placeholder={t("Write your own text")} value={draft.textEs} onChange={(textEs) => setDraft({ ...draft, textEs })} />
+          {tried && (draft.textEn.trim() === "" || draft.textEs.trim() === "") ? <Missing>{t("Write the text in both languages.")}</Missing> : null}
           <Card>
             <SwitchRow
-              title={t("Required")}
-              note={t("Grooming cannot start until the client signs it.")}
+              title={t("Required before grooming starts")}
               isOn={draft.isRequired}
               onToggle={() => setDraft({ ...draft, isRequired: !draft.isRequired })}
             />
@@ -420,7 +423,7 @@ const ServiceTicks = ({ model, chosen, onChange }: { model: SetupModel; chosen: 
     <div className="group">
       <h3 className="field-label group-note">{t("Services")}</h3>
       {services.length === 0 ? (
-        <p className="group-note">{t("The salon has no services yet. A new service is given to every groomer.")}</p>
+        <p className="group-note">{t("No services yet")}</p>
       ) : (
         <Card>
           {services.map((service) => (
@@ -441,14 +444,15 @@ const ServiceTicks = ({ model, chosen, onChange }: { model: SetupModel; chosen: 
 function GroomerSheet({ model, member, location, onLocation, onClose }: MemberSheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.groomerDraft(member, book, location, newId));
+  const [tried, setTried] = useState(false);
   const isMe = member.id === model.salon.memberId;
   return (
     <SetupSheet
       model={model}
       title={isMe ? t("When do you groom?") : t("When does %@ groom?", member.name)}
-      text={location.hours.length > 0 ? t("These are the salon's hours. Change them if they differ.") : t("These hours are only a start. Change them to yours.")}
       action={t("Save")}
-      enabled={drafts.weekIsReady(draft.week)}
+      isReady={drafts.weekIsReady(draft.week)}
+      onMissing={() => setTried(true)}
       plan={drafts.groomerPlan(draft, book)}
       work="groomer"
       about={member.name}
@@ -464,7 +468,8 @@ function GroomerSheet({ model, member, location, onLocation, onClose }: MemberSh
           setDraft({ ...drafts.groomerDraft(member, book, next, newId), serviceIds: draft.serviceIds });
         }}
       />
-      <WeekEditor week={draft.week} off={t("Day off")} onChange={(week) => setDraft({ ...draft, week })} />
+      <WeekEditor week={draft.week} off={t("Day off")} tried={tried} onChange={(week) => setDraft({ ...draft, week })} />
+      {tried && !draft.week.some((day) => day.isOn) ? <Missing>{t("Choose at least one day.")}</Missing> : null}
       <ServiceTicks model={model} chosen={draft.serviceIds} onChange={(serviceIds) => setDraft({ ...draft, serviceIds })} />
     </SetupSheet>
   );
@@ -473,14 +478,15 @@ function GroomerSheet({ model, member, location, onLocation, onClose }: MemberSh
 function ShiftsSheet({ model, member, location, onLocation, onClose }: MemberSheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.groomerDraft(member, book, location, newId));
-  const hasNone = !member.shifts.some((shift) => shift.locationId === draft.locationId);
+  const [tried, setTried] = useState(false);
   return (
     <SetupSheet
       model={model}
       title={t("Shifts")}
-      text={hasNone ? t("These are the salon's hours. Change them if they differ.") : t("Appointments that are booked stay as they are.")}
+      info={info.shiftsInfo()}
       action={t("Save shifts")}
-      enabled={drafts.weekFaults(draft.week).length === 0}
+      isReady={drafts.weekFaults(draft.week).length === 0}
+      onMissing={() => setTried(true)}
       plan={drafts.shiftsPlan(draft, book)}
       work="shifts"
       about={member.name}
@@ -496,7 +502,7 @@ function ShiftsSheet({ model, member, location, onLocation, onClose }: MemberShe
           setDraft(drafts.groomerDraft(member, book, next, newId));
         }}
       />
-      <WeekEditor week={draft.week} off={t("Day off")} onChange={(week) => setDraft({ ...draft, week })} />
+      <WeekEditor week={draft.week} off={t("Day off")} tried={tried} onChange={(week) => setDraft({ ...draft, week })} />
     </SetupSheet>
   );
 }
@@ -508,9 +514,8 @@ function PerformsSheet({ model, member, location, onClose }: MemberSheetProps) {
     <SetupSheet
       model={model}
       title={t("Services %@ does", member.name)}
-      text={t("Only these can be booked with them.")}
       action={t("Save")}
-      enabled
+      isReady
       plan={drafts.performsPlan(draft, book)}
       work="performs"
       about={member.name}
@@ -521,26 +526,18 @@ function PerformsSheet({ model, member, location, onClose }: MemberSheetProps) {
   );
 }
 
-function RoleSwitches({ roles, onChange, keepsOwner = false }: { roles: TeamMember["roles"]; onChange: (roles: TeamMember["roles"]) => void; keepsOwner?: boolean }) {
+function RoleSwitches({ roles, tried, onChange, keepsOwner = false }: { roles: TeamMember["roles"]; tried: boolean; onChange: (roles: TeamMember["roles"]) => void; keepsOwner?: boolean }) {
+  const [triedOwner, setTriedOwner] = useState(false);
   return (
     <div className="group">
       <h3 className="field-label group-note">{t("Roles")}</h3>
       <Card>
-        <SwitchRow title={t("Groomer")} note={t("Can be booked. Sees and works on their own visits.")} isOn={roles.groomer} onToggle={() => onChange({ ...roles, groomer: !roles.groomer })} />
-        <SwitchRow
-          title={t("Front desk")}
-          note={t("Books, checks in and charges for everyone.")}
-          isOn={roles.frontDesk}
-          onToggle={() => onChange({ ...roles, frontDesk: !roles.frontDesk })}
-        />
-        <SwitchRow
-          title={t("Owner")}
-          note={keepsOwner ? t("The only owner. Make someone else an owner first.") : t("Can do everything, including these settings.")}
-          isOn={roles.owner}
-          disabled={keepsOwner}
-          onToggle={() => onChange({ ...roles, owner: !roles.owner })}
-        />
+        <SwitchRow title={t("Groomer")} isOn={roles.groomer} onToggle={() => onChange({ ...roles, groomer: !roles.groomer })} />
+        <SwitchRow title={t("Front desk")} isOn={roles.frontDesk} onToggle={() => onChange({ ...roles, frontDesk: !roles.frontDesk })} />
+        <SwitchRow title={t("Owner")} isOn={roles.owner} onToggle={() => (keepsOwner ? setTriedOwner(true) : onChange({ ...roles, owner: !roles.owner }))} />
       </Card>
+      {triedOwner ? <Missing>{t("The only owner. Make someone else an owner first.")}</Missing> : null}
+      {tried && !drafts.hasARole(roles) ? <Missing>{t("Choose at least one role.")}</Missing> : null}
     </div>
   );
 }
@@ -548,24 +545,27 @@ function RoleSwitches({ roles, onChange, keepsOwner = false }: { roles: TeamMemb
 function InviteSheet({ model, location, onClose }: SheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.inviteDraft(location, newId));
+  const [tried, setTried] = useState(false);
   const mate = draft.email.trim() === "" ? undefined : drafts.teammateWith(draft.email, book);
   const isTaken = mate !== undefined && mate.id !== draft.id;
   return (
     <SetupSheet
       model={model}
       title={t("Invite someone")}
-      text={t("The app sends no email yet. Tell them to sign in with this email and accept.")}
+      info={info.inviteInfo()}
       action={t("Invite")}
-      enabled={drafts.inviteIsReady(draft, book)}
-      hint={isTaken ? t("%@ already uses this email.", mate.name) : drafts.hasARole(draft.roles) ? "" : t("Choose at least one role.")}
+      isReady={drafts.inviteIsReady(draft, book)}
+      onMissing={() => setTried(true)}
       plan={drafts.invitePlan(draft, book)}
       work="invite"
       about={draft.name.trim()}
       onClose={onClose}
     >
       <Field label={t("Name")} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} placeholder={t("First and last name")} maxLength={120} />
+      {tried && draft.name.trim() === "" ? <Missing>{t("Write their name.")}</Missing> : null}
       <Field label={t("Email")} type="email" inputMode="email" value={draft.email} onChange={(email) => setDraft({ ...draft, email })} />
-      <RoleSwitches roles={draft.roles} onChange={(roles) => setDraft({ ...draft, roles })} />
+      {tried && isTaken ? <Missing>{t("%@ already uses this email.", mate.name)}</Missing> : tried && !drafts.emailIsWhole(draft.email) ? <Missing>{t("Write the whole email address.")}</Missing> : null}
+      <RoleSwitches roles={draft.roles} tried={tried} onChange={(roles) => setDraft({ ...draft, roles })} />
       {draft.roles.groomer ? (
         <div className="group enters">
           <h3 className="field-label group-note">{t("To book them right away")}</h3>
@@ -575,7 +575,6 @@ function InviteSheet({ model, location, onClose }: SheetProps) {
             ) : null}
             <CheckRow title={t("Does every service")} checked={draft.doesEveryService} onToggle={() => setDraft({ ...draft, doesEveryService: !draft.doesEveryService })} />
           </Card>
-          <p className="group-note">{t("You can change this later. They can be booked before they sign in.")}</p>
         </div>
       ) : null}
     </SetupSheet>
@@ -585,22 +584,26 @@ function InviteSheet({ model, location, onClose }: SheetProps) {
 function RolesSheet({ model, member, onClose }: MemberSheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.rolesDraft(member));
+  const [tried, setTried] = useState(false);
   const keepsOwner = drafts.isLastOwner(member, book);
   const isMe = member.id === model.salon.memberId;
   return (
     <SetupSheet
       model={model}
       title={t("Name and roles")}
+      info={info.rolesInfo()}
       action={t("Save")}
-      enabled={drafts.rolesAreReady(draft)}
-      hint={!drafts.hasARole(draft.roles) ? t("Choose at least one role.") : isMe && member.roles.owner && !draft.roles.owner ? t("You will no longer be able to change these settings.") : ""}
+      isReady={drafts.rolesAreReady(draft)}
+      onMissing={() => setTried(true)}
       plan={drafts.rolesPlan(draft, book)}
       work="roles"
       about={draft.name.trim()}
       onClose={onClose}
     >
       <Field label={t("Name")} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} maxLength={120} />
-      <RoleSwitches roles={draft.roles} keepsOwner={keepsOwner} onChange={(roles) => setDraft({ ...draft, roles })} />
+      {tried && draft.name.trim() === "" ? <Missing>{t("Write their name.")}</Missing> : null}
+      <RoleSwitches roles={draft.roles} tried={tried} keepsOwner={keepsOwner} onChange={(roles) => setDraft({ ...draft, roles })} />
+      {isMe && member.roles.owner && !draft.roles.owner ? <p className="group-note warning enters">{t("You will no longer be able to change these settings.")}</p> : null}
     </SetupSheet>
   );
 }
@@ -608,22 +611,27 @@ function RolesSheet({ model, member, onClose }: MemberSheetProps) {
 function PaySheet({ model, member, onClose }: MemberSheetProps) {
   const book = model.book!;
   const [draft, setDraft] = useState(() => drafts.payDraft(member));
+  const [tried, setTried] = useState(false);
   return (
     <SetupSheet
       model={model}
       title={t("Commission and limits")}
-      text={t("Leave a line empty when there is none.")}
       action={t("Save")}
-      enabled={drafts.payIsReady(draft)}
-      hint={drafts.payIsReady(draft) ? "" : t("Commission goes from 0 to 100. Limits are whole numbers.")}
+      isReady={drafts.payIsReady(draft)}
+      onMissing={() => setTried(true)}
       plan={drafts.payPlan(draft, book)}
       work="pay"
       about={member.name}
       onClose={onClose}
     >
-      <Field label={t("Commission, %")} inputMode="text" value={draft.commission} onChange={(commission) => setDraft({ ...draft, commission })} note={t("Their share of the services they do.")} maxLength={6} />
-      <Field label={t("Most pets in a day")} inputMode="numeric" value={draft.perDay} onChange={(perDay) => setDraft({ ...draft, perDay })} maxLength={4} />
-      <Field label={t("Most pets at one time")} inputMode="numeric" value={draft.atOnce} onChange={(atOnce) => setDraft({ ...draft, atOnce })} maxLength={4} />
+      <div className="group">
+        <Card>
+          <LineField label={t("Commission")} unit="%" placeholder={t("None")} inputMode="decimal" maxLength={6} value={draft.commission} onChange={(commission) => setDraft({ ...draft, commission })} />
+          <LineField label={t("Most pets in a day")} placeholder={t("No limit")} value={draft.perDay} onChange={(perDay) => setDraft({ ...draft, perDay })} />
+          <LineField label={t("Most pets at one time")} placeholder={t("No limit")} value={draft.atOnce} onChange={(atOnce) => setDraft({ ...draft, atOnce })} />
+        </Card>
+        {tried && !drafts.payIsReady(draft) ? <Missing>{t("Commission goes from 0 to 100. Limits are whole numbers.")}</Missing> : null}
+      </div>
     </SetupSheet>
   );
 }
@@ -635,9 +643,9 @@ function TimeOffSheet({ model, member, onClose }: MemberSheetProps) {
     <SetupSheet
       model={model}
       title={t("Days off")}
-      text={t("No new bookings with %@ on these days. Appointments already booked are not moved.", member.name)}
+      info={info.timeOffInfo(member.name)}
       action={t("Add days off")}
-      enabled={drafts.timeOffIsReady(draft)}
+      isReady={drafts.timeOffIsReady(draft)}
       plan={drafts.timeOffPlan(draft, book)}
       work="timeOff"
       about={member.name}
@@ -647,7 +655,7 @@ function TimeOffSheet({ model, member, onClose }: MemberSheetProps) {
         <DayField label={t("First day")} value={draft.firstDay} least={model.today} onChange={(day) => setDraft(drafts.startOn(draft, day))} />
         <DayField label={t("Last day")} value={draft.lastDay} least={draft.firstDay} onChange={(lastDay) => setDraft({ ...draft, lastDay })} />
       </div>
-      <Field label={t("Note, optional")} value={draft.note} onChange={(note) => setDraft({ ...draft, note })} maxLength={500} />
+      <Field label={t("Note")} placeholder={t("Optional")} value={draft.note} onChange={(note) => setDraft({ ...draft, note })} maxLength={500} />
     </SetupSheet>
   );
 }

@@ -90,24 +90,23 @@ export const servicesText = (member: TeamMember, services: SalonService[]): stri
 export function stepTitle(step: SetupStep): string {
   switch (step) {
     case "hours":
-      return t("Hours");
+      return t("Set your hours");
     case "services":
-      return t("Services and prices");
+      return t("Add services and prices");
     case "team":
-      return t("Team");
+      return t("Say who grooms");
   }
 }
 
-export function gapText(gap: SetupGap): string {
+/** What is left of a step that was started. Nothing for a step whose title already says it all. */
+export function gapText(gap: SetupGap): string | undefined {
   switch (gap) {
     case "noHours":
-      return t("Say when you open and how clients arrive.");
+    case "noServices":
+    case "noGroomer":
+      return undefined;
     case "noWindows":
       return t("Choose how clients arrive.");
-    case "noServices":
-      return t("Pick what you offer and set your prices.");
-    case "noGroomer":
-      return t("Say who grooms, even if it is only you.");
     case "noShifts":
       return t("No groomer works while the salon is open.");
     case "noServicesDone":
@@ -199,7 +198,7 @@ function savedText(work: SetupWork, about: string): string {
     case "chargeBack":
       return t("%@ is offered again.", about);
     case "invite":
-      return t("%@ joins after signing in with that email and accepting.", about);
+      return t("The app sends no email. Ask %@ to sign in and accept.", about);
     case "groomer":
       return t("%@ can take pets once the salon is ready.", about);
     case "roles":
