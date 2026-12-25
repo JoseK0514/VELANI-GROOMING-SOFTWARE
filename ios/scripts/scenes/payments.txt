@@ -1,1 +1,40 @@
 # One scene a line. "large" also takes it at the largest text size.
+paymentsReady
+paymentsPickup
+paymentsPickupMissing
+paymentsPickupFilled large
+paymentsPickupEnd large
+paymentsPickupOwes
+paymentsPickupOwesEnd
+paymentsPickupLater
+paymentsPickupSomeoneElse
+paymentsPickupSomeoneElseEnd
+paymentsPickupCardNumber
+paymentsPickupSplit
+paymentsPickupSaving
+paymentsPickupOffline
+paymentsPickupRefused
+paymentsPickupChanged
+paymentsPickupNotConfirmed
+paymentsPickupPartSaved large
+paymentsPickupRetrying
+paymentsPickupDone large
+paymentsPickupOvertaken
+paymentsOwesAfter
+paymentsTake
+paymentsTakeSaving
+paymentsTakeDone
+paymentsAddTip
+paymentsUndone
+paymentsUndoneEnd
+paymentsEntry
+paymentsEntryRefunded
+paymentsUndoSaving
+paymentsUndoDone
+paymentsRefund
+paymentsRefundSaving
+paymentsRefundDone
+paymentsLongNames
+paymentsLongNamesEnd large
+paymentsLongNamesPickup large
+paymentsLongNamesPickupEnd

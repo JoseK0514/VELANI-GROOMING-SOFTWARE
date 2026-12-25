@@ -1,6 +1,7 @@
 import type { components } from "@/api/schema";
 import type { StatusConflict, VisitStatus } from "./failure";
 import { call } from "./http";
+import { moneyFrom, type VisitMoney } from "./paymentsMoney";
 import type { Language } from "./words";
 
 export type { StatusConflict, VisitStatus };
@@ -169,6 +170,8 @@ export interface VisitDetail {
   cancellationReason?: string;
   /** What was booked, each with the range quoted for this pet. */
   services: BookedService[];
+  /** What was paid so far, and who took the pet. */
+  money?: VisitMoney;
 }
 
 /** How the grooming ended. */
@@ -312,6 +315,7 @@ export function detailFrom(appointment: Schemas["Appointment"]): VisitDetail {
       fromCents: service.quotedFromCents,
       toCents: service.quotedToCents,
     })),
+    money: moneyFrom(appointment),
   };
 }
 
