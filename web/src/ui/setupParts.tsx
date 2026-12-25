@@ -60,7 +60,9 @@ export function SaveBar({
   onAct?: () => void;
 }) {
   const mine = (one: SetupWork) => work === undefined || one === work;
-  const trouble = model.trouble && !model.working && mine(model.trouble.work) ? model.trouble : undefined;
+  const given = model.trouble && !model.working && mine(model.trouble.work) ? model.trouble : undefined;
+  // A sheet that leaves for someone else's change says nothing on its way out. The page under it does.
+  const trouble = given && work === undefined && isSetupOvertaken(given) ? undefined : given;
   return (
     <div className="action-bar save-bar">
       <Rooms quick>{trouble ? <StatusNote key="trouble" kind={isSetupOvertaken(trouble) ? "review" : "failed"} notice={setupNotice(trouble)} /> : null}</Rooms>

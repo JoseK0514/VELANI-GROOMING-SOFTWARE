@@ -205,6 +205,16 @@
   .week-day:has(.time-span) > .week-name {
     flex-basis: 100%;
   }
+  .week-day > .week-times:has(.time-span) {
+    align-items: flex-start;
+    margin-left: 0;
+  }
+}
+/* They start under the name when the text is small enough for it. */
+@container (15rem < width <= 20rem) {
+  .week-day > .week-times:has(.time-span) {
+    margin-left: 1.875rem;
+  }
 }
 .week-name {
   display: flex;

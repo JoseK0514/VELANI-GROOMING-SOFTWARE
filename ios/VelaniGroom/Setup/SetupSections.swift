@@ -116,10 +116,11 @@ private struct StepRow: View {
                 Text(verbatim: step.title)
                     .font(.headline)
                     .foregroundStyle(Palette.text.color)
-                // The line stays when the step is done, so the rows keep their places.
-                Text(verbatim: gap?.text ?? String(localized: "Done"))
-                    .font(.subheadline)
-                    .foregroundStyle(gap == nil ? Palette.positive.color : Palette.secondaryText.color)
+                if let text = gap?.text {
+                    Text(verbatim: text)
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.secondaryText.color)
+                }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,5 +131,6 @@ private struct StepRow: View {
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityValue(gap == nil ? Text("Done") : Text(verbatim: ""))
     }
 }

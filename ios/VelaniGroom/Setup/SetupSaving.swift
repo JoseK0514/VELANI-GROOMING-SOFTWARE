@@ -258,8 +258,9 @@ struct SaveBar: View {
     @Environment(\.displayScale) private var displayScale
 
     private var trouble: SetupModel.Trouble? {
-        guard model.working == nil, let trouble = model.trouble, work == nil || trouble.work == work else { return nil }
-        return trouble
+        guard model.working == nil, let trouble = model.trouble else { return nil }
+        // A sheet that leaves for someone else's change says nothing on its way out. The page under it does.
+        return work == nil ? (trouble.isOvertaken ? nil : trouble) : (trouble.work == work ? trouble : nil)
     }
 
     var body: some View {
