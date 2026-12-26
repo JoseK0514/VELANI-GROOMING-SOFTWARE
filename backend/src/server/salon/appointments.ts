@@ -218,7 +218,7 @@ async function related(tx: Transaction, businessId: string, records: Appointment
   const petIds = [...new Set(records.map((record) => record.petId))];
   const staffIds = [...new Set(records.flatMap((record) => [record.groomerId, ...(record.batherId ? [record.batherId] : [])]))];
   const pets = await tx
-    .select({ id: s.pets.id, name: s.pets.name, species: s.pets.species, size: s.pets.size })
+    .select({ id: s.pets.id, name: s.pets.name, species: s.pets.species, size: s.pets.size, breed: s.pets.breed })
     .from(s.pets)
     .where(and(eq(s.pets.businessId, businessId), among(s.pets.id, petIds)));
   const alerts = await tx
@@ -226,6 +226,12 @@ async function related(tx: Transaction, businessId: string, records: Appointment
     .from(s.petAlerts)
     .where(and(eq(s.petAlerts.businessId, businessId), among(s.petAlerts.petId, petIds), sql`${s.petAlerts.removedAt} is null`))
     .orderBy(asc(s.petAlerts.createdAt), asc(s.petAlerts.id));
+  // One photo to know each pet by: made for the customer before one of its condition, and the newest of those.
+  const faces = await tx
+    .selectDistinctOn([s.photos.petId], { petId: s.photos.petId, id: s.photos.id })
+    .from(s.photos)
+    .where(and(eq(s.photos.businessId, businessId), among(s.photos.petId, petIds)))
+    .orderBy(s.photos.petId, desc(sql`${s.photos.kind} = 'report_card'`), desc(s.photos.takenAt), desc(s.photos.id));
   const customers = await tx
     .select({ id: s.customers.id, name: s.customers.name })
     .from(s.customers)
@@ -265,13 +271,14 @@ async function related(tx: Transaction, businessId: string, records: Appointment
     .select({ locationId: s.locations.id, day: sql<string>`to_char(now() at time zone ${s.locations.timeZone}, 'YYYY-MM-DD')` })
     .from(s.locations)
     .where(and(eq(s.locations.businessId, businessId), among(s.locations.id, [...new Set(records.map((record) => record.locationId))])));
-  return { pets, alerts, customers, staff, services, acceptances, payments, latest, today, now: await clockNow(tx) };
+  return { pets, faces, alerts, customers, staff, services, acceptances, payments, latest, today, now: await clockNow(tx) };
 }
 
 type Related = Awaited<ReturnType<typeof related>>;
 
 function shownRow(record: AppointmentRecord, caller: Caller, all: Related): AppointmentRow {
-  const pet = all.pets.find((entry) => entry.id === record.petId)!;
+  const { breed, ...pet } = all.pets.find((entry) => entry.id === record.petId)!;
+  const face = all.faces.find((photo) => photo.petId === record.petId);
   const name = (id: string) => ({ id, name: all.staff.find((member) => member.id === id)!.name });
   const acceptances = all.acceptances.filter((acceptance) => acceptance.appointmentId === record.id);
   const balance = balanceOf(
@@ -291,6 +298,8 @@ function shownRow(record: AppointmentRecord, caller: Caller, all: Related): Appo
     expectedPickupAt: record.expectedPickupAt.toISOString(),
     pet: {
       ...pet,
+      ...(breed ? { breed } : {}),
+      ...(face ? { photoId: face.id } : {}),
       alerts: all.alerts
         .filter((alert) => alert.petId === pet.id)
         .map((alert) => ({
@@ -482,6 +491,32 @@ export const shownPayment = (payment: PaymentRecord): Appointment["payments"][nu
   recordedAt: payment.recordedAt.toISOString(),
 });
 
+/** How the pet likes to be groomed, and when that text took its present form. */
+async function groomPreferenceOf(tx: Transaction, businessId: string, petId: string): Promise<Appointment["groomPreference"]> {
+  const [pet] = await tx.select().from(s.pets).where(and(eq(s.pets.businessId, businessId), eq(s.pets.id, petId)));
+  if (!pet?.preferences || !pet.preferencesLanguage) return undefined;
+  // The history of the pet says when the text changed. A text it never changed came with the pet.
+  const [written] = await tx
+    .select({ at: s.auditLog.occurredAt })
+    .from(s.auditLog)
+    .where(
+      and(
+        eq(s.auditLog.businessId, businessId),
+        eq(s.auditLog.entity, "pet"),
+        eq(s.auditLog.entityId, petId),
+        sql`${s.auditLog.changes} ? 'preferences'`,
+      ),
+    )
+    .orderBy(desc(s.auditLog.occurredAt), desc(s.auditLog.id))
+    .limit(1);
+  return {
+    text: pet.preferences,
+    language: pet.preferencesLanguage,
+    translation: pet.preferencesTranslation,
+    writtenAt: (written?.at ?? pet.createdAt).toISOString(),
+  };
+}
+
 // ── One appointment in full ─────────────────────────────────────────────────
 
 export async function shownAppointment(
@@ -544,6 +579,7 @@ export async function shownAppointment(
   const notes = await tx.select().from(s.notes).where(and(eq(s.notes.businessId, businessId), eq(s.notes.appointmentId, record.id))).orderBy(asc(s.notes.writtenAt), asc(s.notes.id));
   const photos = await tx.select().from(s.photos).where(and(eq(s.photos.businessId, businessId), eq(s.photos.appointmentId, record.id))).orderBy(asc(s.photos.takenAt), asc(s.photos.id));
 
+  const groomPreference = await groomPreferenceOf(tx, businessId, record.petId);
   const requirements = await requirementsOf(tx, businessId, record, all.acceptances.length > 0);
   const row = shownRow(record, caller, all);
   const iso = (value: Date | null) => value?.toISOString() ?? null;
@@ -552,6 +588,7 @@ export async function shownAppointment(
     ...row,
     groupId: record.groupId,
     depositRequiredCents: record.depositRequiredCents,
+    ...(groomPreference ? { groomPreference } : {}),
     contacts: contacts.map(shownContact),
     services: all.services.map((service) => ({
       serviceId: service.serviceId,

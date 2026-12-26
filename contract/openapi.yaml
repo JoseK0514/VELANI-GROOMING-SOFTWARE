@@ -3885,6 +3885,16 @@ components:
           $ref: "#/components/schemas/Species"
         size:
           $ref: "#/components/schemas/PetSize"
+        breed:
+          type: string
+          description: Not there when nobody wrote one.
+        photoId:
+          type: string
+          format: uuid
+          description: "A photo to recognise the pet by: the newest one made for the
+            customer, or else the newest there is. Not there when the pet has
+            none. Its file is fetched through a short-lived address, as every
+            photo's is."
         alerts:
           type: array
           items:
@@ -4036,6 +4046,8 @@ components:
               type: integer
               minimum: 0
               maximum: 2000000000
+            groomPreference:
+              $ref: "#/components/schemas/GroomPreference"
             contacts:
               type: array
               items:
@@ -4123,6 +4135,27 @@ components:
             - payments
             - balance
             - requirements
+    GroomPreference:
+      type: object
+      properties:
+        text:
+          type: string
+        language:
+          $ref: "#/components/schemas/Language"
+        translation:
+          type:
+            - string
+            - "null"
+        writtenAt:
+          type: string
+          format: date-time
+          description: When this text was last changed.
+      required:
+        - text
+        - language
+        - translation
+        - writtenAt
+      description: Not there when the pet's card says nothing about how to groom it.
     AppointmentService:
       type: object
       properties:
