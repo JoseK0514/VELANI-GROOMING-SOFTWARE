@@ -21,6 +21,10 @@ export class AccountModel extends AccountErrands<AccountWork> {
   password = "";
   /** The emergency code, on screen once. It is gone when its dialog closes. */
   recoveryCode: string | undefined;
+  /** The password that was just saved ended the emergency code the person had. */
+  endedCode = false;
+  /** Whether there was a code before a new password. A lost answer leaves this open for the next try. */
+  private hadCode = false;
   /** Counts the times a field was emptied for another try. */
   cleared = 0;
 
@@ -65,11 +69,14 @@ export class AccountModel extends AccountErrands<AccountWork> {
     this.isCodeSent = false;
     this.password = "";
     this.recoveryCode = undefined;
+    this.endedCode = false;
     this.settle();
     this.changed();
   }
 
   get canSaveName(): boolean {
+    // A PIN opens the day. The person's name stays with their own sign-in.
+    if (this.session.person?.session.isStaff) return false;
     const name = this.name.trim();
     return name.length > 1 && name !== this.session.person?.name;
   }
@@ -94,9 +101,21 @@ export class AccountModel extends AccountErrands<AccountWork> {
 
   async savePassword(): Promise<boolean> {
     if (!this.canSavePassword) return false;
-    const done = await this.run("savingPassword", () => this.session.account.setPassword(this.password));
-    if (!done) return false;
+    this.endedCode = false;
+    const done = await this.run("savingPassword", async () => {
+      // What the account had is read first when nothing on the page said it yet.
+      const before = this.security ?? (await this.session.account.security().catch(() => undefined));
+      this.hadCode ||= before?.recoveryCodeAt !== undefined;
+      return this.session.account.setPassword(this.password);
+    });
+    if (!done) {
+      // Whether it arrived shows in what the account has now.
+      if (this.mayBeDone("savingPassword")) await this.load();
+      return false;
+    }
     this.security = done.answer;
+    this.endedCode = this.hadCode && done.answer.recoveryCodeAt === undefined;
+    this.hadCode = false;
     this.password = "";
     this.changed();
     return true;
@@ -106,6 +125,7 @@ export class AccountModel extends AccountErrands<AccountWork> {
     const done = await this.run("makingCode", () => this.session.account.createRecoveryCode());
     if (!done) return false;
     this.recoveryCode = done.answer.code;
+    this.endedCode = false;
     this.security = { hasPassword: this.security?.hasPassword ?? false, recoveryCodeAt: done.answer.at };
     this.changed();
     return true;

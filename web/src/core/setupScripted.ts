@@ -25,7 +25,7 @@ export class ScriptedSetup implements SetupAPI {
   /** @param account Whose name and roles follow the changes, the way the server's answer to "who am I" does. */
   constructor(
     public book_: SetupBook,
-    private readonly account?: { person: Person },
+    private readonly account?: { person: Person; asksIdentity?: boolean },
   ) {}
 
   /** Makes every later call of this kind fail, until `succeed` undoes it. */
@@ -55,6 +55,7 @@ export class ScriptedSetup implements SetupAPI {
 
   async apply(change: SetupChange, _businessId: string, attempt: Attempt): Promise<number | undefined> {
     await this.reach(change.kind);
+    this.allow(change.kind !== "timeOff" && change.kind !== "endTimeOff", ownerChange(change, this.book_));
     this.received.push({ change, key: attempt.key });
     if (!this.answered.has(attempt.key)) {
       this.book_ = applied(change, this.book_);
@@ -68,6 +69,7 @@ export class ScriptedSetup implements SetupAPI {
 
   async remove(memberId: string, _businessId: string, attempt: Attempt): Promise<ComingVisits | undefined> {
     await this.reach("remove");
+    this.allow(true, this.book_.members.find((one) => one.id === memberId)?.roles.owner === true);
     const visits = this.visits.get(memberId);
     if (visits) return visits;
     if (!this.answered.has(attempt.key)) {
@@ -89,6 +91,12 @@ export class ScriptedSetup implements SetupAPI {
     if (failure) throw fail(failure);
   }
 
+  /** A PIN runs the day only, and an owner is changed only by somebody who just proved who they are. */
+  private allow(isPersonal: boolean, isAboutOwner: boolean): void {
+    if (isPersonal && this.account?.person.session.isStaff) throw fail({ kind: "refused", reason: "personalNeeded" });
+    if (isAboutOwner && this.account?.asksIdentity) throw fail({ kind: "account", reason: "identityNeeded" });
+  }
+
   private answer(call: SetupCall): void {
     if (this.lost !== call) return;
     this.lost = undefined;
@@ -104,6 +112,14 @@ export class ScriptedSetup implements SetupAPI {
     });
     account.person = { ...account.person, salons };
   }
+}
+
+/** Whether the change invites an owner, emails their invitation, or gives or takes the role. */
+function ownerChange(change: SetupChange, book: SetupBook): boolean {
+  const isOwner = (id: string) => book.members.find((one) => one.id === id)?.roles.owner === true;
+  if (change.kind === "invite") return change.member.roles.owner;
+  if (change.kind === "invitation") return isOwner(change.memberId);
+  return change.kind === "member" && change.member.roles.owner !== isOwner(change.member.id);
 }
 
 const invalid = (field: string) => fail({ kind: "invalid", fields: [field] });

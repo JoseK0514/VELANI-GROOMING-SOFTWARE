@@ -50,7 +50,11 @@ export type SignInNote =
   | "notShared";
 
 const chosenSalonKey = "chosenSalonId";
-/** Somebody left and the server was not told. It is told before anything else happens here. */
+/**
+ * Somebody left and the server was not told. "yes": nobody came after them, so
+ * it is told before anything else happens here. "behind": the next person is
+ * signed in already, and it is told without disturbing them.
+ */
 const leavingKey = "device.leaving";
 /** This is a device the staff share. What opens it stays in a cookie the page cannot read. */
 const sharedKey = "device.shared";
@@ -81,6 +85,10 @@ export class Session extends Model {
   private arrival: Arrival | undefined;
   /** The salon whose shared device sent the person to sign in with their email, to make a PIN. */
   private pinSalonId: string | undefined;
+  /** Coming back into the account ended the PIN they had here. Only a shared device knows that there was one. */
+  lostPin = false;
+  /** The names this device showed before somebody went to sign in with their email. */
+  private names: SharedPlace | undefined;
   private leaving: Promise<boolean> | undefined;
   private chosenSalonId: string | undefined;
   private readonly onLeft = new Set<() => void>();
@@ -142,7 +150,8 @@ export class Session extends Model {
     if (this.phase.kind !== "starting" && this.phase.kind !== "unreachable") return;
     this.phase = { kind: "starting" };
     this.changed();
-    if (this.memory.read(leavingKey) && !(await this.tellServer())) {
+    if (this.memory.read(leavingKey) === "behind") void this.endLeft();
+    else if (this.memory.read(leavingKey) && !(await this.tellServer())) {
       this.phase = { kind: "unreachable", failure: this.untold ?? { kind: "noAnswer" }, isLeaving: true };
       this.changed();
       return;
@@ -162,12 +171,18 @@ export class Session extends Model {
   }
 
   signedIn(person: Person, arrival?: Arrival): void {
-    this.memory.forget(leavingKey);
+    if (this.memory.read(leavingKey)) {
+      this.memory.write(leavingKey, "behind");
+      void this.endLeft();
+    }
     this.declined = undefined;
     this.note = undefined;
     this.closedName = undefined;
     const isOld = arrival === "offerPassword" && (this.isShared || this.memory.read(offeredKey(person.id)) !== undefined);
     this.arrival = isOld ? undefined : arrival;
+    const cameBack = arrival === "passwordChanged" || arrival === "recovered";
+    this.lostPin = cameBack && this.names !== undefined && this.names.staff.some((one) => one.hasPin && person.salons.some((salon) => salon.memberId === one.memberId));
+    this.names = undefined;
     if (person.session.isStaff) this.memory.write(sharedKey, "yes");
     if (this.isShared) this.touched();
     this.phase = { kind: "signedIn", person };
@@ -181,6 +196,7 @@ export class Session extends Model {
     if (this.arrival === "offerPassword" && this.person) this.memory.write(offeredKey(this.person.id), "yes");
     this.arrival = this.arrival !== "makePin" && this.pinSalon ? "makePin" : undefined;
     if (!this.arrival) this.pinSalonId = undefined;
+    this.lostPin = false;
     this.changed();
   }
 
@@ -294,8 +310,15 @@ export class Session extends Model {
   openSignIn(toMakePin: boolean): void {
     if (this.phase.kind !== "choosing") return;
     this.pinSalonId = toMakePin ? this.phase.place.businessId : undefined;
+    this.names = this.phase.place;
     this.phase = { kind: "signedOut" };
     this.changed();
+  }
+
+  /** From what a PIN may not do to the sign-in that may. The PIN's session ends first, as when anybody leaves. */
+  async signInWithOwnEmail(): Promise<void> {
+    await this.switchPerson();
+    this.openSignIn(false);
   }
 
   /** Back from the sign-in page to the names. */
@@ -318,9 +341,12 @@ export class Session extends Model {
     }
   }
 
-  /** The connection is back: the server hears about whoever left without one. */
+  /** The server hears about whoever left without it: when the connection is back, and now and then in case the server was the one that was away. */
   async settleLeaving(): Promise<void> {
-    if (this.phase.kind !== "signedOut" || !this.memory.read(leavingKey)) return;
+    const left = this.memory.read(leavingKey);
+    if (!left || this.leaving) return;
+    if (left === "behind") return this.endLeft();
+    if (this.phase.kind !== "signedOut" && this.phase.kind !== "choosing") return;
     if (!(await this.tellServer()) || this.note !== "notTold") return;
     this.note = undefined;
     this.changed();
@@ -353,6 +379,16 @@ export class Session extends Model {
     this.memory.write(leavingKey, "yes");
     this.leaving = this.endSession().finally(() => (this.leaving = undefined));
     return this.leaving;
+  }
+
+  /** Tells the server about whoever left before the person who is here now. */
+  private async endLeft(): Promise<void> {
+    try {
+      await this.account.endLeft();
+    } catch {
+      return;
+    }
+    if (this.memory.read(leavingKey) === "behind") this.memory.forget(leavingKey);
   }
 
   private async endSession(): Promise<boolean> {
@@ -405,6 +441,8 @@ export class Session extends Model {
     this.note = undefined;
     this.arrival = undefined;
     this.pinSalonId = undefined;
+    this.lostPin = false;
+    this.names = undefined;
     this.chosenSalonId = undefined;
     this.phase = phase;
     // Whoever opens an address before signing in still gets there.

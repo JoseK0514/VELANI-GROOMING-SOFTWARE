@@ -5,7 +5,7 @@ import type { Session } from "./session";
 import { codeDigits, type SignInProblem, SignInModel, signInProblem } from "./signInModel";
 
 /** The person closed "Confirm it's you" without confirming. Nothing was sent, and nothing went wrong. */
-class NotConfirmed extends Error {}
+export class NotConfirmed extends Error {}
 
 export type IdentityWork = "sendingCode" | "checking";
 

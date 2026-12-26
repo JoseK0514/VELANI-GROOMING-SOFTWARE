@@ -64,7 +64,8 @@ for walk in ${WALKS:-walk $(cd "$here/features" 2>/dev/null && ls *.mjs 2>/dev/n
   file="$here/walk.mjs"
   [ "$walk" = walk ] || file="$here/features/$walk.mjs"
   echo "== $walk"
-  CAPTURE_FILE="$work/mail.json" node "$file" "http://localhost:$web_port" "${1:-}" || {
+  # The account walk stops the API for a while, to sign out while it is away.
+  API_GROUP="$api_pid" CAPTURE_FILE="$work/mail.json" node "$file" "http://localhost:$web_port" "${1:-}" || {
     echo "The server's log:"; tail -n 20 "$work/api.log"; exit 1
   }
 done

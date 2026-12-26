@@ -90,12 +90,15 @@ export default function App() {
     window.addEventListener("storage", elsewhere);
     window.addEventListener("popstate", moved);
     window.addEventListener("online", isBack);
+    // The server can be away while there is a connection, and nothing says when it is back.
+    const soon = window.setInterval(isBack, 30_000);
     // Whoever leaves takes the pages they had open with them, also from the back button.
     const left = session.onLeaving(() => router.reset());
     const closed = onSalonClosed(() => void session.salonClosed());
     void session.start();
     return () => {
       window.clearTimeout(again);
+      window.clearInterval(soon);
       window.removeEventListener("storage", elsewhere);
       window.removeEventListener("popstate", moved);
       window.removeEventListener("online", isBack);

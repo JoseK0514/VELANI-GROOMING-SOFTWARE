@@ -1,4 +1,5 @@
 import type { Membership } from "./account";
+import { IdentityGate, NotConfirmed } from "./accountErrands";
 import { serviceDate } from "./dayWords";
 import { type Failure, failureOf } from "./failure";
 import { newId } from "./http";
@@ -73,6 +74,9 @@ export interface SetupTrouble {
   visits?: ComingVisits;
 }
 
+/** Why a save stopped. Closing "Confirm it is you" halfway leaves the rest unsaved for that reason. */
+const reasonOf = (error: unknown): Failure => (error instanceof NotConfirmed ? { kind: "account", reason: "identityNeeded" } : failureOf(error));
+
 /** What the server confirmed last, for the screen to say so. */
 export interface SetupSaved {
   work: SetupWork;
@@ -107,7 +111,9 @@ export class SetupModel extends Model {
   book: SetupBook | undefined;
   failure: Failure | undefined;
   isLoading = false;
-  working: SetupWork | undefined;
+  /** Asks who it is when a change is about an owner. */
+  readonly gate: IdentityGate;
+  private running: SetupWork | undefined;
   /** Who or what the latest save is about, such as a service's name. */
   about = "";
   trouble: SetupTrouble | undefined;
@@ -125,7 +131,9 @@ export class SetupModel extends Model {
     super();
     this.book = start.book;
     this.failure = start.failure;
-    this.working = start.working;
+    this.running = start.working;
+    this.gate = new IdentityGate(session);
+    this.gate.subscribe(() => this.changed());
     this.about = start.about ?? "";
     this.trouble = start.trouble;
     this.saved = start.saved;
@@ -137,9 +145,28 @@ export class SetupModel extends Model {
     return this.session.person?.salons.find((salon) => salon.businessId === this.given.businessId) ?? this.given;
   }
 
-  /** Only an owner changes what the salon has set up. */
+  /** What is on its way to the server. Nothing is while the person is asked who they are. */
+  get working(): SetupWork | undefined {
+    return this.gate.isOpen ? undefined : this.running;
+  }
+
+  /** Only an owner changes what the salon has set up, and only with their own sign-in. */
   get canEdit(): boolean {
-    return this.salon.roles.owner;
+    return this.salon.roles.owner && !this.isByPin;
+  }
+
+  /** An owner a PIN let in reads the setup. The page says why nothing on it opens, and offers their own sign-in. */
+  get needsOwnSignIn(): boolean {
+    return this.salon.roles.owner && this.isByPin;
+  }
+
+  private get isByPin(): boolean {
+    return this.session.person?.session.isStaff === true;
+  }
+
+  /** Ends the session the PIN opened, and opens the sign-in with an email. */
+  signInWithOwnEmail(): Promise<void> {
+    return this.session.signInWithOwnEmail();
   }
 
   /** Owners and front desk keep everyone's days off. */
@@ -160,7 +187,6 @@ export class SetupModel extends Model {
     return this.book?.members.find((member) => member.id === this.salon.memberId);
   }
 
-  /** How far a new salon is. Only for an owner, because nobody else can take the steps. */
   /** Whether what a form is about is still in the salon. */
   has(form: { kind: string; id?: string; memberId?: string }): boolean {
     if (!this.book) return false;
@@ -170,6 +196,7 @@ export class SetupModel extends Model {
     return list.some((one) => one.id === form.id);
   }
 
+  /** How far a new salon is. Only for an owner, because nobody else can take the steps. */
   get progress(): SetupProgress | undefined {
     return this.book && this.canEdit ? setupProgress(this.book) : undefined;
   }
@@ -224,7 +251,7 @@ export class SetupModel extends Model {
   /** @param about Who or what it is about, for the words once it is saved. */
   async save(changes: SetupChange[], work: SetupWork, about = ""): Promise<SetupOutcome> {
     // A second press while the first is on its way does nothing.
-    if (this.working !== undefined) return "notSaved";
+    if (this.running !== undefined) return "notSaved";
     this.begin(work, about);
     const wasReady = this.progress?.isDone;
     let confirmed = 0;
@@ -235,7 +262,8 @@ export class SetupModel extends Model {
         const holder = holderOf(planned);
         const version = holder === undefined ? undefined : versions.get(holder);
         const change = version !== undefined && "version" in planned ? { ...planned, version } : planned;
-        const after = await this.session.desk.setup.apply(change, this.given.businessId, this.attempt(JSON.stringify(change)));
+        const attempt = this.attempt(JSON.stringify(change));
+        const after = await this.gate.run(() => this.session.desk.setup.apply(change, this.given.businessId, attempt));
         if (holder !== undefined && after !== undefined) versions.set(holder, after);
         confirmed += 1;
       }
@@ -248,19 +276,21 @@ export class SetupModel extends Model {
     } catch (error) {
       // The email goes out last. When only it fails, the person is invited all the same.
       const isEmail = changes[confirmed]?.kind === "invitation";
-      return await this.stopped(failureOf(error), isEmail ? "invitation" : work, confirmed > 0);
+      if (error instanceof NotConfirmed && confirmed === 0) return "notSaved";
+      return await this.stopped(reasonOf(error), isEmail ? "invitation" : work, confirmed > 0);
     } finally {
-      this.working = undefined;
+      this.running = undefined;
       this.changed();
     }
   }
 
   /** Takes a person off the team, unless visits still name them. */
   async remove(member: TeamMember): Promise<SetupOutcome> {
-    if (this.working !== undefined) return "notSaved";
+    if (this.running !== undefined) return "notSaved";
     this.begin("removal", member.name);
     try {
-      const visits = await this.session.desk.setup.remove(member.id, this.given.businessId, this.attempt(`remove ${member.id}`));
+      const attempt = this.attempt(`remove ${member.id}`);
+      const visits = await this.gate.run(() => this.session.desk.setup.remove(member.id, this.given.businessId, attempt));
       this.unsent.clear();
       if (visits) {
         this.trouble = { work: "removal", failure: undefined, isPartly: false, visits };
@@ -270,9 +300,10 @@ export class SetupModel extends Model {
       this.confirm("removal", false);
       return "saved";
     } catch (error) {
+      if (error instanceof NotConfirmed) return "notSaved";
       return await this.stopped(failureOf(error), "removal", false);
     } finally {
-      this.working = undefined;
+      this.running = undefined;
       this.changed();
     }
   }
@@ -286,7 +317,7 @@ export class SetupModel extends Model {
   }
 
   private begin(work: SetupWork, about: string): void {
-    this.working = work;
+    this.running = work;
     // A groomer who only waits for a service is ready with it.
     this.missingAtStart = this.progress?.gaps.filter((one) => one.gap !== undefined && one.gap !== "waitsForServices").map((one) => one.step) ?? [];
     this.about = about;

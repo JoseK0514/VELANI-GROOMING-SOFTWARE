@@ -98,6 +98,8 @@ export interface AccountAPI extends AccessAPI {
   leaveSalon(businessId: string): Promise<Person>;
   reopenSalon(businessId: string): Promise<Person>;
   signOut(): Promise<void>;
+  /** Ends only the sessions of whoever left this browser and the server was not told about. Whoever is signed in stays. */
+  endLeft(): Promise<void>;
 }
 
 type Me = components["schemas"]["Me"];
@@ -185,5 +187,8 @@ export const liveAccount: AccountAPI = {
   },
   async signOut() {
     await call("DELETE", "/auth/sessions/current");
+  },
+  async endLeft() {
+    await call("DELETE", "/auth/sessions/leaving");
   },
 };

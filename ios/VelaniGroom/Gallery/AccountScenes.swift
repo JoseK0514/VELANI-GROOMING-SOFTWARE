@@ -35,7 +35,16 @@ enum AccountScenes {
         "accountNoLongerShared": { AnyView(SignInView(session: made(phase: .signedOut, note: .notShared))) },
         "accountPasswordChanged": { AnyView(PasswordChangedView(session: made())) },
         "accountRecovered": { AnyView(RecoveredView(session: made())) },
+        "accountPasswordChangedPin": { AnyView(PasswordChangedView(session: cameBack(.passwordChanged))) },
+        "accountRecoveredPin": { AnyView(RecoveredView(session: cameBack(.recovered))) },
         "accountOffer": { AnyView(OfferPasswordView(session: made())) },
+        "accountOfferWithCode": {
+            let session = made()
+            return AnyView(OfferPasswordView(session: session, model: AccountModel(
+                session: session,
+                security: Security(hasPassword: false, recoveryCodeAt: security.recoveryCodeAt)
+            )))
+        },
         "accountJoiningSlowly": {
             let session = made(DebugScene.person(invitations: [DebugScene.sampleInvitation]))
             return AnyView(InvitationView(
@@ -103,6 +112,10 @@ enum AccountScenes {
         "accountPasswordSaved": {
             sheet(.password, saved: .savingPassword) { AccountModel(session: $0, security: security) }
         },
+        "accountPasswordFirst": {
+            sheet(.password) { AccountModel(session: $0, security: Security(hasPassword: false, recoveryCodeAt: security.recoveryCodeAt)) }
+        },
+        "accountNewCode": { sheet(.newCode) { AccountModel(session: $0, security: Security(hasPassword: true)) } },
         "accountCodeMake": { sheet(.code) { AccountModel(session: $0, security: Security(hasPassword: true)) } },
         "accountCodeShown": {
             sheet(.code) { AccountModel(session: $0, security: security, recoveryCode: "K7QM2-9XTRB-4HWDN-P6VCA") }
@@ -368,6 +381,17 @@ enum AccountScenes {
 
     private static func ago(days: Double) -> Date {
         .now.addingTimeInterval(-days * 24 * 60 * 60)
+    }
+
+    /// Somebody who had a PIN here lost their way in, and came back with a new password or the emergency code.
+    private static func cameBack(_ arrival: Session.Arrival) -> Session {
+        let person = DebugScene.person(salons: [DebugScene.ownerSalon])
+        var names = place
+        names.staff = [StaffName(memberId: DebugScene.ownerSalon.memberId, name: person.name, hasPin: true)]
+        let session = made(person, phase: .choosing(names), isShared: true)
+        session.openSignIn(toMakePin: false)
+        session.signedIn(SignedIn(token: "scene-token", person: person), arrival: arrival)
+        return session
     }
 
     private static func made(

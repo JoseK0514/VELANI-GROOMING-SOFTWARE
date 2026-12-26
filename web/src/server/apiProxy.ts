@@ -9,6 +9,10 @@
  *
  * A device the salon's staff share has a second cookie, kept the same way. It
  * opens the list of names and nothing else, and it stays when someone signs out.
+ *
+ * Someone who signs out loses their cookie at once. If the API could not be
+ * told, their token waits in a third cookie that is used only to tell it, and
+ * the page hears that it is not done yet.
  */
 
 export interface ProxyConfig {
@@ -27,10 +31,16 @@ const sessionSeconds = 30 * day;
 const deviceSeconds = 90 * day;
 const maxBodyBytes = 1_000_000;
 const patienceMs = 25_000;
+/** Whoever signs in next waits for the end of the last session, so it is given less time. */
+const farewellMs = 8_000;
+/** So the cookie stays within what a browser takes. */
+const mostLeaving = 20;
 
 export const cookieName = (secure: boolean): string => (secure ? "__Host-velani_session" : "velani_session");
 
 const deviceCookieName = (secure: boolean): string => (secure ? "__Host-pombop_device" : "pombop_device");
+
+const leavingCookieName = (secure: boolean): string => (secure ? "__Host-pombop_leaving" : "pombop_leaving");
 
 /** `seconds` left out makes a cookie that ends with the browser. */
 function cookie(config: ProxyConfig, name: string, value: string, seconds?: number): string {
@@ -71,6 +81,15 @@ function readCookie(request: Request, name: string): string | undefined {
     }
   }
   return undefined;
+}
+
+/** The sessions that ended in this browser and that the API was not told about yet. */
+const readLeaving = (request: Request, config: ProxyConfig): string[] =>
+  (readCookie(request, leavingCookieName(config.secure)) ?? "").split(" ").filter((token) => token !== "");
+
+function leavingCookie(config: ProxyConfig, tokens: string[]): string {
+  const waiting = [...new Set(tokens)].slice(-mostLeaving);
+  return cookie(config, leavingCookieName(config.secure), waiting.join(" "), waiting.length > 0 ? sessionSeconds : 0);
 }
 
 interface Device {
@@ -155,7 +174,14 @@ export async function forward(
   }
 
   const route = path.join("/");
-  const signingOut = method === "DELETE" && route === "auth/sessions/current";
+  const leaving = readLeaving(request, config);
+  if (method === "DELETE" && route === "auth/sessions/current") {
+    const ended = await endSessions(leaving, token, headers, config, send);
+    ended.headers.append("set-cookie", noSession(config));
+    return ended;
+  }
+  // Only this server knows this address: whoever is signed in now stays.
+  if (method === "DELETE" && route === "auth/sessions/leaving") return endSessions(leaving, undefined, headers, config, send);
   const target = `${config.apiOrigin}/api/v1/${route}${new URL(request.url).search}`;
 
   let answer: Response;
@@ -169,8 +195,6 @@ export async function forward(
       signal: AbortSignal.timeout(patienceMs),
     });
   } catch {
-    // Signing out drops the cookie whether or not the API heard about it.
-    if (signingOut) return new Response(null, { status: 204, headers: { "set-cookie": noSession(config) } });
     return problem(502, "service_unavailable");
   }
 
@@ -178,11 +202,6 @@ export async function forward(
   for (const name of passedBack) {
     const value = answer.headers.get(name);
     if (value) back.set(name, value);
-  }
-
-  if (signingOut) {
-    back.set("set-cookie", noSession(config));
-    return new Response(null, { status: 204, headers: back });
   }
 
   /** An answer without its secret. */
@@ -196,6 +215,8 @@ export async function forward(
     const signedIn = await objectIn(answer);
     if (typeof signedIn?.token !== "string" || !signedIn.token) return problem(502, "service_unavailable");
     back.append("set-cookie", cookieFor(config, signedIn.token, signedIn.me));
+    // The session this one takes the place of would be out of reach, so it waits to be ended.
+    if (token && token !== signedIn.token) back.append("set-cookie", leavingCookie(config, [...leaving, token]));
     // Someone opening the salon is a use of the shared device, so its cookie lasts as long as the API keeps it.
     if (route.startsWith("shared-device/") && device) back.append("set-cookie", deviceCookie(config, device));
     return pass({ me: signedIn.me });
@@ -244,6 +265,41 @@ export async function forward(
 
   const empty = answer.status === 204 || answer.status === 304 || method === "HEAD";
   return new Response(empty ? null : answer.body, { status: answer.status, headers: back });
+}
+
+/**
+ * Ends these sessions on the API. The ones it did not hear about wait in their
+ * cookie for the next try, and the answer says what went wrong.
+ */
+async function endSessions(leaving: string[], current: string | undefined, shared: Headers, config: ProxyConfig, send: typeof fetch): Promise<Response> {
+  const tries = await Promise.all(
+    [...new Set(current ? [...leaving, current] : leaving)].map(async (token) => {
+      const headers = new Headers(shared);
+      headers.set("authorization", `Bearer ${token}`);
+      try {
+        const answer = await send(`${config.apiOrigin}/api/v1/auth/sessions/current`, {
+          method: "DELETE",
+          headers,
+          redirect: "manual",
+          cache: "no-store",
+          signal: AbortSignal.timeout(farewellMs),
+        });
+        // A session the API does not know is over already.
+        return { token, answer, isOver: answer.ok || answer.status === 401 };
+      } catch {
+        return { token, isOver: false };
+      }
+    }),
+  );
+  const waiting = tries.filter((one) => !one.isOver);
+  const headers = new Headers({ "cache-control": "no-store" });
+  if (waiting.length > 0 || leaving.length > 0) headers.append("set-cookie", leavingCookie(config, waiting.map((one) => one.token)));
+  const [first] = waiting;
+  if (!first) return new Response(null, { status: 204, headers });
+  const wait = first.answer?.headers.get("retry-after");
+  if (wait) headers.set("retry-after", wait);
+  if (first.answer?.status === 429) return problem(429, "rate_limited", headers);
+  return problem(first.answer && first.answer.status >= 500 ? first.answer.status : 502, "service_unavailable", headers);
 }
 
 async function objectIn(answer: Response): Promise<Record<string, unknown> | undefined> {

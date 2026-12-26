@@ -14,7 +14,7 @@ struct TeamPage: View {
     }
 
     var body: some View {
-        SetupPage(model: model, title: SetupPlace.team.title, sheet: $sheet) {
+        SetupPage(model: model, title: SetupPlace.team.title, isTeam: true, sheet: $sheet) {
             if let book = model.book {
                 if let me = soloist(book) {
                     SetupGroup(title: String(localized: "Who grooms here?")) {
@@ -114,6 +114,7 @@ struct MemberPage: View {
             model: model,
             title: model.isOffice ? SetupPlace.team.title : String(localized: "Your work"),
             info: member.flatMap { $0.status == .invited ? SetupInfo.invited($0.name, $0.email) : nil },
+            isTeam: true,
             sheet: $sheet
         ) {
             if let book = model.book, let member, member.status != .removed || isLeaving {
@@ -128,6 +129,8 @@ struct MemberPage: View {
             }
         }
         .announces(sheet == nil && model.trouble?.isOvertaken == false ? model.trouble?.notice : nil)
+        // A form that is open asks for itself.
+        .confirmsIdentity(model.gate, isOn: sheet == nil)
         .confirmationDialog(
             Text("Remove \(member?.name ?? "")?"),
             isPresented: $isAsking,

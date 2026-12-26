@@ -5,7 +5,8 @@ import type { Membership } from "@/core/account";
 import { nameIn, type SalonDay } from "@/core/salon";
 import type { ExtraCharge, SalonAgreement, SalonService, SetupBook, Shift, TeamMember } from "@/core/setup";
 import { serviceIdeas } from "@/core/setupDrafts";
-import type { SetupStart } from "@/core/setupModel";
+import type { IdentityGate } from "@/core/accountErrands";
+import { type SetupStart, setupOf } from "@/core/setupModel";
 import { ScriptedSetup } from "@/core/setupScripted";
 import { TodayModel } from "@/core/todayModel";
 import { currentLanguage } from "@/core/words";
@@ -168,15 +169,22 @@ interface SetupScene {
   sheet?: SetupSheetName;
   /** The setup has not been read, and never answers or does not answer. */
   first?: "waiting" | "noAnswer";
+  /** A PIN opened the salon on a shared device. */
+  byPin?: boolean;
+  /** "Confirm it is you" is open over the page. */
+  gate?: Partial<IdentityGate>;
 }
 
 /** One setup page, with nothing left to read, so the picture is the state itself. */
-function page(path: string, { book = working, as = sample.owner, start = {}, sheet, first }: SetupScene = {}): ReactNode {
+function page(path: string, { book = working, as = sample.owner, start = {}, sheet, first, byPin, gate }: SetupScene = {}): ReactNode {
   const setup = new ScriptedSetup(book);
-  const made = world(sample.person({ salons: [as] }), undefined, sample.busyDay, sample.everyVisit, { setup });
+  const person = sample.person({ salons: [as], ...(byPin ? { email: "", session: { id: "staff-session", isStaff: true, businessId: as.businessId } } : {}) });
+  const made = world(person, undefined, sample.busyDay, sample.everyVisit, { setup });
+  if (byPin) made.session.memory.write("device.shared", "yes");
   if (first === "waiting") setup.hold();
   if (first === "noAnswer") setup.fail("book", { kind: "noAnswer" });
   const router = new Router(`/more/${path}`);
+  if (gate) Object.assign(setupOf(made.session, as, { now: sample.now, book, ...start }).gate, { isOpen: true, hasPassword: true, ...gate });
   return (
     <Shell session={made.session} salon={as} router={router} memory={made.memory}>
       <Setup session={made.session} salon={as} router={router} memory={made.memory} start={{ now: sample.now, ...(first ? {} : { book }), ...start }} opening={sheet} />
@@ -238,6 +246,12 @@ export const setupScenes: Record<string, () => ReactNode> = {
   setupMemberVisits: () =>
     page(`team/${sample.kiara.id}`, { start: { about: sample.kiara.name, trouble: { work: "removal", failure: undefined, isPartly: false, visits: { count: 3, nextDay: "2026-12-28" } } } }),
   setupMemberLeaving: () => page(`team/${sample.kiara.id}`, { start: { about: sample.kiara.name, working: "removal" } }),
+  setupTeamByPin: () => page("team", { byPin: true }),
+  setupMemberByPin: () => page(`team/${sample.kiara.id}`, { byPin: true }),
+  setupServicesByPin: () => page("services", { byPin: true }),
+  setupRulesByPin: () => page("rules", { byPin: true }),
+  setupSalonByPin: () => page("salon", { byPin: true }),
+  setupRemoveOwner: () => page(`team/${sample.sonia.id}`, { gate: { way: "password" }, start: { about: sample.sonia.name, working: "removal" } }),
   setupInvite: () => page("team", { sheet: { kind: "invite" } }),
   setupInvited: () => page(`team/${luis}`),
   setupInvitationNotSent: () =>

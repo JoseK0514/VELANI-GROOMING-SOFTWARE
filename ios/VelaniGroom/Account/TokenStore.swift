@@ -4,7 +4,8 @@ import Security
 #endif
 
 /// Where a token lives between launches: the one of the session, the ones the
-/// server has yet to hear are over, and the one that opens a shared phone.
+/// server has yet to hear are over, and the one that opens a shared phone. The
+/// lock on the session is kept the same way.
 protocol TokenStore: Sendable {
     func read() -> String?
     func save(_ token: String)
@@ -21,6 +22,7 @@ struct KeychainTokenStore: TokenStore {
     static let session = "com.velanigroom.session"
     static let leaving = "com.velanigroom.leaving"
     static let device = "com.velanigroom.device"
+    static let lock = "com.velanigroom.lock"
 
     private var item: [String: Any] {
         [

@@ -1,5 +1,10 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { liveAccount } from "@/core/account";
+import { PlainMemory } from "@/core/memory";
+import { ScriptedSalon } from "@/core/scripted";
+import { Session } from "@/core/session";
 import { cookieName, forward, type ProxyConfig } from "@/server/apiProxy";
+import * as fx from "./fixtures";
 
 const config: ProxyConfig = { apiOrigin: "https://api.example", proxySecret: "s".repeat(40), secure: true };
 const site = "https://app.example";
@@ -112,19 +117,117 @@ describe("The web server between the page and the API", () => {
     expect((await forward(sameSite, ["businesses"], config, send)).status).toBe(200);
   });
 
-  test("Signing out drops the cookie even when the API cannot be reached", async () => {
-    const down = api(() => {
-      throw new TypeError("fetch failed");
-    });
-    const offline = await forward(ask("DELETE", "auth/sessions/current", { cookie: session }), ["auth", "sessions", "current"], config, down.send);
-    expect(offline.status).toBe(204);
-    expect(offline.headers.get("set-cookie")).toContain("Max-Age=0");
+  test("Signing out ends the session on the API and drops the cookie", async () => {
+    const up = api(() => new Response(null, { status: 204 }));
+    const online = await go("DELETE", "auth/sessions/current", up.send, { cookie: session });
+    expect(online.status).toBe(204);
+    expect(up.sent.map((one) => one.headers.get("authorization"))).toEqual(["Bearer tok/en.1"]);
+    expect(online.headers.getSetCookie().find((one) => one.startsWith(`${cookieName(true)}=;`))).toContain("Max-Age=0");
+    expect(online.headers.get("set-cookie")).not.toContain("tok");
+  });
+
+  test("The API says the session was over already, so there is nothing left to tell", async () => {
+    const response = await go("DELETE", "auth/sessions/current", api(refused("unauthorized")).send, { cookie: session });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("set-cookie")).not.toContain("tok");
+  });
+
+  test.each([
+    ["is down", 502, () => { throw new TypeError("fetch failed"); }],
+    ["answers 500", 500, () => json(500, { code: "internal_error", status: 500 })],
+    ["answers 503", 503, () => json(503, { code: "service_unavailable", status: 503 })],
+    ["answers 429", 429, () => json(429, { code: "rate_limited", status: 429 }, { "retry-after": "30" })],
+  ] as [string, number, () => Response][])("When the API %s, signing out takes the access away and says it is not done", async (_, status, answer) => {
+    const response = await go("DELETE", "auth/sessions/current", api(answer).send, { cookie: session });
+    expect(response.status).toBe(status);
+    expect(response.headers.get("retry-after")).toBe(status === 429 ? "30" : null);
+    const cookies = response.headers.getSetCookie();
+    expect(cookies.find((one) => one.startsWith("__Host-velani_session="))).toMatch(/^__Host-velani_session=;.*Max-Age=0/);
+    const leaving = cookies.find((one) => one.startsWith("__Host-pombop_leaving="))!;
+    expect(leaving).toContain("tok%2Fen.1");
+    for (const part of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/"]) expect(leaving).toContain(part);
+    expect(await response.text()).not.toContain("tok");
+  });
+
+  test("What waits to be ended opens nothing, and the next try ends it", async () => {
+    const leaving = "__Host-pombop_leaving=tok%2Fen.1";
+    const reading = api(() => json(200, { id: "p-1" }));
+    await go("GET", "me", reading.send, { cookie: leaving });
+    expect(reading.sent[0]!.headers.get("authorization")).toBeNull();
 
     const up = api(() => new Response(null, { status: 204 }));
-    const online = await forward(ask("DELETE", "auth/sessions/current", { cookie: session }), ["auth", "sessions", "current"], config, up.send);
-    expect(online.status).toBe(204);
-    expect(online.headers.get("set-cookie")).toContain("Max-Age=0");
-    expect(up.sent[0]?.headers.get("authorization")).toBe("Bearer tok/en.1");
+    const response = await go("DELETE", "auth/sessions/current", up.send, { cookie: leaving });
+    expect(response.status).toBe(204);
+    expect(up.sent.map((one) => [one.method, one.url, one.headers.get("authorization")])).toEqual([["DELETE", "https://api.example/api/v1/auth/sessions/current", "Bearer tok/en.1"]]);
+    expect(response.headers.getSetCookie().find((one) => one.startsWith("__Host-pombop_leaving="))).toMatch(/^__Host-pombop_leaving=;.*Max-Age=0/);
+  });
+
+  test("The next person stays signed in while the last one's session is ended", async () => {
+    const cookie = `${cookieName(true)}=hers; __Host-pombop_leaving=his`;
+    const up = api(() => new Response(null, { status: 204 }));
+    const response = await go("DELETE", "auth/sessions/leaving", up.send, { cookie });
+    expect(response.status).toBe(204);
+    expect(up.sent.map((one) => [one.url, one.headers.get("authorization")])).toEqual([["https://api.example/api/v1/auth/sessions/current", "Bearer his"]]);
+    expect(response.headers.getSetCookie().some((one) => one.startsWith(cookieName(true)))).toBe(false);
+  });
+
+  test("Two people who left are both ended, and only the one the API did not hear of still waits", async () => {
+    let turn = 0;
+    const { sent, send } = api(() => ((turn += 1) === 1 ? new Response(null, { status: 204 }) : json(503, { code: "service_unavailable", status: 503 })));
+    const response = await go("DELETE", "auth/sessions/current", send, { cookie: `${cookieName(true)}=second; __Host-pombop_leaving=first` });
+    expect(sent.map((one) => one.headers.get("authorization"))).toEqual(["Bearer first", "Bearer second"]);
+    expect(response.status).toBe(503);
+    expect(response.headers.getSetCookie().find((one) => one.startsWith("__Host-pombop_leaving="))).toMatch(/^__Host-pombop_leaving=second;/);
+  });
+
+  test("A sign-in over another session does not lose the one it replaces", async () => {
+    const { send } = api(() => json(201, { token: "new", me: me(null) }));
+    const response = await go("POST", "auth/sessions", send, { cookie: session, body: {} });
+    const cookies = response.headers.getSetCookie();
+    expect(cookies[0]).toContain("__Host-velani_session=new");
+    expect(cookies.find((one) => one.startsWith("__Host-pombop_leaving="))).toContain("tok%2Fen.1");
+  });
+
+  test("Signing out while the API is down: the page says so, a reload opens nothing, and the API is told once it is back", async () => {
+    const jar = new Map<string, string>([[cookieName(true), "his"]]);
+    const live = new Set(["his"]);
+    let isDown = true;
+    const upstream = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (isDown) return json(503, { code: "service_unavailable", status: 503 });
+      const token = new Headers(init?.headers).get("authorization")?.replace("Bearer ", "") ?? "";
+      if (!live.has(token)) return refused("unauthorized")();
+      if (init?.method === "DELETE") {
+        live.delete(token);
+        return new Response(null, { status: 204 });
+      }
+      return json(200, me(null));
+    }) as typeof fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const path = url.replace("/api/v1/", "");
+      const response = await go(init?.method ?? "GET", path, upstream, { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; ") });
+      for (const one of response.headers.getSetCookie()) {
+        const [, name, value] = /^([^=]+)=([^;]*)/.exec(one)!;
+        if (value) jar.set(name!, value);
+        else jar.delete(name!);
+      }
+      return response;
+    });
+    try {
+      const memory = new PlainMemory();
+      const page = new Session(liveAccount, new ScriptedSalon(), memory, { kind: "signedIn", person: fx.person({ salons: [fx.salon] }) });
+      await page.signOut();
+      expect(page.phase.kind).toBe("signedOut");
+      expect(page.note).toBe("notTold");
+      expect(jar.has(cookieName(true))).toBe(false);
+      expect(live.has("his")).toBe(true);
+      isDown = false;
+      await page.settleLeaving();
+      expect(page.note).toBeUndefined();
+      expect(live.has("his")).toBe(false);
+      expect(jar.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test("When the API does not answer the page hears so, and a refusal passes through with its wait", async () => {
@@ -241,8 +344,8 @@ describe("The web server between the page and the API", () => {
       throw new TypeError("fetch failed");
     });
     for (const answer of [await go("DELETE", "auth/sessions/current", send, { cookie: both }), await go("DELETE", "auth/sessions/current", down.send, { cookie: both })]) {
-      expect(answer.headers.getSetCookie()).toHaveLength(1);
-      expect(answer.headers.getSetCookie()[0]).toContain("__Host-velani_session=;");
+      expect(answer.headers.get("set-cookie")).toContain("__Host-velani_session=;");
+      expect(answer.headers.get("set-cookie")).not.toContain("pombop_device");
     }
     // Nor does a session that ended by itself.
     const ended = await go("GET", "me", api(refused("unauthorized")).send, { cookie: both });

@@ -67,6 +67,7 @@ struct SessionScreen: View {
 /// Only when that takes long do words say what is happening.
 struct StartingView: View {
     @State private var takesLong: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Only the picture, without words, however long it stands.
     private let isQuiet: Bool
 
@@ -96,7 +97,7 @@ struct StartingView: View {
         .task {
             guard !isQuiet else { return }
             try? await Task.sleep(for: .seconds(4))
-            withAnimation(Motion.noticeIn.animation) { takesLong = true }
+            withAnimation(Motion.noticeIn.animation(reduced: reduceMotion)) { takesLong = true }
         }
     }
 }

@@ -87,9 +87,6 @@ struct PhoneOwner: DeviceOwner {
 @MainActor
 @Observable
 final class AppLock {
-    /// Where the phone remembers that it is on. It leaves with the person who turned it on.
-    static let key = "asksOwner"
-
     enum Problem: Equatable, Sendable {
         case failed
         case impossible

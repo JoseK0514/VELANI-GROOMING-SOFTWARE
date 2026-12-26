@@ -59,6 +59,10 @@ final class Session {
     private var arrival: Arrival?
     /// The salon whose shared phone sent the person to sign in with their email, to make a PIN.
     private var pinSalonId: String?
+    /// Coming back into the account ended the PIN they had here. Only a shared phone knows that there was one.
+    private(set) var lostPin = false
+    /// The names this phone showed before somebody went to sign in with their email.
+    private var names: SharedPlace?
 
     @ObservationIgnored let account: any AccountAPI
     /// The salon's day. Sign-in does not need it, so a test may leave it out.
@@ -71,6 +75,9 @@ final class Session {
     @ObservationIgnored private let leaving: any TokenStore
     /// What opens the list of names on a shared phone.
     @ObservationIgnored private let device: any TokenStore
+    /// Whether the lock is on. It lives beside the sign-in it guards, so what outlives the one outlives the other:
+    /// iOS keeps the Keychain when the app is deleted and installed again, and nothing of its settings.
+    @ObservationIgnored private let lock: any TokenStore
     @ObservationIgnored private let requests: Requests
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var telling: Task<APIFailure?, Never>?
@@ -90,6 +97,7 @@ final class Session {
         tokens: any TokenStore,
         leaving: any TokenStore = MemoryTokenStore(),
         device: any TokenStore = MemoryTokenStore(),
+        lock: any TokenStore = MemoryTokenStore(),
         requests: Requests = Requests(),
         defaults: UserDefaults = .standard,
         phase: Phase = .starting,
@@ -102,13 +110,14 @@ final class Session {
         self.tokens = tokens
         self.leaving = leaving
         self.device = device
+        self.lock = lock
         self.requests = requests
         self.defaults = defaults
         self.phase = phase
         self.note = note
         self.now = now
         self.isShared = device.read() != nil
-        self.hasLock = defaults.bool(forKey: AppLock.key)
+        self.hasLock = lock.read() != nil
         self.chosenSalonId = defaults.string(forKey: Self.chosenSalonKey)
         requests.whenSalonCloses { [weak self] in
             Task { @MainActor in await self?.salonClosed() }
@@ -118,6 +127,9 @@ final class Session {
     var person: Person? {
         if case .signedIn(let person) = phase { person } else { nil }
     }
+
+    /// Raised each time somebody leaves. Work that takes a while and finds another number stops: it was started by somebody else.
+    var turn: Int { requests.person }
 
     /// Whether whoever signs in now came to make a PIN.
     var hasPinToMake: Bool { pinSalonId != nil }
@@ -187,6 +199,11 @@ final class Session {
         closedName = nil
         let isOld = arrival == .offerPassword && (isShared || defaults.bool(forKey: Self.offeredKey(result.person.id)))
         self.arrival = isOld ? nil : arrival
+        let cameBack = arrival == .passwordChanged || arrival == .recovered
+        lostPin = cameBack && (names?.staff ?? []).contains { one in
+            one.hasPin && result.person.salons.contains { $0.memberId == one.memberId }
+        }
+        names = nil
         if isShared { touched() }
         phase = .signedIn(result.person)
         if self.arrival == nil, pinSalon != nil { self.arrival = .makePin }
@@ -197,6 +214,7 @@ final class Session {
         if arrival == .offerPassword, let person { defaults.set(true, forKey: Self.offeredKey(person.id)) }
         arrival = arrival != .makePin && pinSalon != nil ? .makePin : nil
         if arrival == nil { pinSalonId = nil }
+        lostPin = false
     }
 
     /// Takes the person as the server last described them. An answer about somebody who left is let go.
@@ -238,7 +256,7 @@ final class Session {
     /// Keeps the choice on this phone for as long as the person is signed in.
     func setLock(_ on: Bool) {
         hasLock = on && !isShared
-        if hasLock { defaults.set(true, forKey: AppLock.key) } else { defaults.removeObject(forKey: AppLock.key) }
+        if hasLock { lock.save("on") } else { lock.delete() }
     }
 
     // MARK: Leaving
@@ -299,7 +317,14 @@ final class Session {
     func openSignIn(toMakePin: Bool) {
         guard case .choosing(let place) = phase else { return }
         pinSalonId = toMakePin ? place.businessId : nil
+        names = place
         phase = .signedOut
+    }
+
+    /// From what a PIN may not do to the sign-in that may. The PIN's session ends first, as when anybody leaves.
+    func signInWithOwnEmail() async {
+        await switchPerson()
+        openSignIn(toMakePin: false)
     }
 
     /// Back from the sign-in page to the names.
@@ -405,11 +430,14 @@ final class Session {
         }
         lastTouch = nil
         hasLock = false
+        lock.delete()
         declined = nil
         closedName = nil
         note = nil
         arrival = nil
         pinSalonId = nil
+        lostPin = false
+        names = nil
         chosenSalonId = nil
         phase = next
     }
@@ -419,5 +447,5 @@ final class Session {
         personKeys.contains { key == $0 || key.hasPrefix($0 + ".") }
     }
 
-    private static let personKeys = [chosenSalonKey, "chosenLocationId", AppLock.key, Unfinished.key]
+    private static let personKeys = [chosenSalonKey, "chosenLocationId", Unfinished.key]
 }

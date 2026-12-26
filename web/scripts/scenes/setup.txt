@@ -31,6 +31,12 @@ setupTeam
 setupMember
 setupMemberVisits
 setupMemberLeaving
+setupTeamByPin
+setupMemberByPin
+setupServicesByPin
+setupRulesByPin
+setupSalonByPin
+setupRemoveOwner
 setupInvite
 setupInvited
 setupInvitationNotSent

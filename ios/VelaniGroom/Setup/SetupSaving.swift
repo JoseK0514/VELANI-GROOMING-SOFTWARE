@@ -377,6 +377,7 @@ struct SetupSheetPage<Content: View>: View {
             }
         }
         .interactiveDismissDisabled(isBusy)
+        .confirmsIdentity(model.gate)
     }
 
     private func press() {

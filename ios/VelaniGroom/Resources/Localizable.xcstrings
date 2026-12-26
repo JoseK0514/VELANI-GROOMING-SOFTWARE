@@ -6185,12 +6185,32 @@
         }
       }
     },
+    "Make a new emergency code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haga un código de emergencia nuevo"
+          }
+        }
+      }
+    },
     "Make a password" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Crear una contraseña"
+          }
+        }
+      }
+    },
+    "Make an emergency code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacer un código de emergencia"
           }
         }
       }
@@ -12055,6 +12075,16 @@
         }
       }
     },
+    "The rest needs you to confirm it is you." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para el resto, confirme que es usted."
+          }
+        }
+      }
+    },
     "The rest of this visit opens once the connection is back." : {
       "localizations" : {
         "es" : {
@@ -13121,6 +13151,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para darle citas de inmediato"
+          }
+        }
+      }
+    },
+    "To change the team, sign in with your email. A PIN is not enough." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para cambiar el equipo, inicie sesión con su correo. Un PIN no basta."
+          }
+        }
+      }
+    },
+    "To change this, sign in with your email. A PIN is not enough." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para cambiar esto, inicie sesión con su correo. Un PIN no basta."
           }
         }
       }
@@ -14485,6 +14535,16 @@
         }
       }
     },
+    "You are signed in here, and every other device was signed out. If you had an emergency code, it no longer works." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su sesión está abierta aquí y se cerró en los demás equipos. Si tenía un código de emergencia, ya no sirve."
+          }
+        }
+      }
+    },
     "You are signed in here. Every other device was signed out, so use the new password there." : {
       "localizations" : {
         "es" : {
@@ -14625,6 +14685,16 @@
         }
       }
     },
+    "Your PIN no longer works either." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su PIN tampoco sirve ya."
+          }
+        }
+      }
+    },
     "Your account" : {
       "localizations" : {
         "es" : {
@@ -14651,6 +14721,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su cuenta sigue aquí."
+          }
+        }
+      }
+    },
+    "Your account opens with your email, not with a PIN." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su cuenta se abre con su correo, no con un PIN."
           }
         }
       }
@@ -14685,6 +14765,16 @@
         }
       }
     },
+    "Your emergency code stops working when you save it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al guardarla, su código de emergencia deja de servir."
+          }
+        }
+      }
+    },
     "Your name" : {
       "localizations" : {
         "es" : {
@@ -14701,6 +14791,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su contraseña nueva ya sirve"
+          }
+        }
+      }
+    },
+    "Your other devices are signed out and your emergency code stops working." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al cambiarla se cierra la sesión en sus otros equipos y su código de emergencia deja de servir."
           }
         }
       }
@@ -14731,6 +14831,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su propio PIN, para volver a entrar"
+          }
+        }
+      }
+    },
+    "Your password is saved. The emergency code you had no longer works." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su contraseña quedó guardada. El código de emergencia que tenía ya no sirve."
           }
         }
       }

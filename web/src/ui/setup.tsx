@@ -14,6 +14,7 @@ import { ChosenIcon, NotChosenIcon } from "./icons";
 import type { ScreenInfo } from "./info";
 import { AmountStepper, Arrow, Ask, Card, Fact, Field, GroupTitle, LinkButton, PrimaryButton, showNote, StatusNote, useModel } from "./parts";
 import { OptionsMenu } from "./options";
+import { ConfirmIdentity } from "./identity";
 import type { PlaceProps } from "./place";
 import { Noted, Rooms, showMissing, useRoom } from "./rooms";
 import { agreementInfo, invitedInfo, rulesInfo } from "./setupInfo";
@@ -208,6 +209,7 @@ export function Setup({ start, opening, ...props }: PlaceProps & { /** For scene
         <PageBody page={page} detail={detail} {...shared} />
       </div>
       {sheet && model.book && location ? <OpenSheet sheet={sheet} model={model} location={location} onLocation={setLocation} onClose={() => setOpened(undefined)} /> : null}
+      <ConfirmIdentity gate={model.gate} />
     </>
   );
 }
@@ -244,8 +246,8 @@ const NotHere = ({ router }: PageProps) => (
   </div>
 );
 
-const Page = ({ title, info, props, foot, children }: { title: string; info?: ScreenInfo; props: PageProps; foot?: ReactNode; children: ReactNode }) => (
-  <SetupPage title={title} info={info} back={props.from} onBack={props.back} model={props.model} isSheetOpen={props.isSheetOpen} foot={foot}>
+const Page = ({ title, info, props, foot, isTeam, children }: { title: string; info?: ScreenInfo; props: PageProps; foot?: ReactNode; isTeam?: boolean; children: ReactNode }) => (
+  <SetupPage title={title} info={info} back={props.from} onBack={props.back} model={props.model} isSheetOpen={props.isSheetOpen} foot={foot} isTeam={isTeam}>
     {children}
   </SetupPage>
 );
@@ -503,7 +505,7 @@ function TeamPage(props: PageProps) {
   // Someone who works alone answers one question here, and that is the whole step.
   const asksWhoGrooms = model.canEdit && me !== undefined && (groomersOf(book).length === 0 || (teamGap !== undefined && teamGap !== "waitsForServices" && groomersOf(book).every((one) => one.id === me.id)));
   return (
-    <Page title={pageTitle("team")} props={props}>
+    <Page isTeam title={pageTitle("team")} props={props}>
       <Rooms>
         {asksWhoGrooms ? (
           <section className="group" key="who">
@@ -545,7 +547,7 @@ function MemberPage({ memberId, ...props }: PageProps & { memberId: string }) {
   const back = () => (isOffice ? props.turnTo(["team"]) : props.back());
   const member = book?.members.find((one) => one.id === memberId);
   const frame = (title: string, children: ReactNode, info?: ScreenInfo) => (
-    <SetupPage title={title} info={info} back={isOffice ? t("Team") : props.from} onBack={back} model={model} isSheetOpen={props.isSheetOpen}>
+    <SetupPage isTeam title={title} info={info} back={isOffice ? t("Team") : props.from} onBack={back} model={model} isSheetOpen={props.isSheetOpen}>
       {children}
     </SetupPage>
   );
@@ -782,7 +784,7 @@ function RulesForm(props: PageProps) {
   return (
     <Page
       title={pageTitle("rules")}
-      info={rulesInfo(model.canEdit)}
+      info={rulesInfo(model.canEdit || model.needsOwnSignIn)}
       props={props}
       foot={
         off ? undefined : (

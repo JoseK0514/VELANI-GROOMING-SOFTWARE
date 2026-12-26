@@ -3,6 +3,24 @@ import Foundation
 /// The words for signing in, the person's account, shared phones and leaving.
 /// The web says the same ones.
 enum AccountWords {
+    /// Under "New password": what saving it does to the person's other ways in. The code is named only when there is one.
+    /// What an arrival says, and that the PIN went too when there was one.
+    static func arrival(_ text: String, lostPin: Bool) -> String {
+        lostPin ? "\(text) \(String(localized: "Your PIN no longer works either."))" : text
+    }
+
+    static func passwordText(_ security: Security?) -> String {
+        let hasCode = security?.recoveryCodeAt != nil
+        if security?.hasPassword == true {
+            return hasCode
+                ? String(localized: "Your other devices are signed out and your emergency code stops working.")
+                : String(localized: "Your other devices are signed out when it changes.")
+        }
+        return hasCode
+            ? String(localized: "Your emergency code stops working when you save it.")
+            : String(localized: "It is quicker than waiting for a code. Codes keep working.")
+    }
+
     // MARK: Dates on this phone's own clock
 
     /// "December 24", with the year when it is another one.

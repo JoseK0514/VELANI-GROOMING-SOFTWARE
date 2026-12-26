@@ -15,6 +15,7 @@ private struct Stage {
     let tokens: MemoryTokenStore
     let leaving = MemoryTokenStore()
     let device: MemoryTokenStore
+    let lock = MemoryTokenStore()
     let defaults = Fixture.defaults()
     let clock = Clock()
 
@@ -23,7 +24,8 @@ private struct Stage {
         _ script: AccessScript = AccessScript(),
         isShared: Bool = false,
         signedIn: Bool = true,
-        setup: ScriptedSetup? = nil
+        setup: ScriptedSetup? = nil,
+        clients: ScriptedClients? = nil
     ) {
         account = ScriptedAccount(person: person, script: script)
         tokens = MemoryTokenStore(token: signedIn ? "stored-token" : nil)
@@ -31,10 +33,11 @@ private struct Stage {
         let hand = self.clock
         session = Session(
             account: account,
-            desk: setup.map { Desk(setup: $0) } ?? Desk(),
+            desk: Desk(clients: (clients as (any ClientsAPI)?) ?? NoClients(), setup: (setup as (any SetupAPI)?) ?? NoSetup()),
             tokens: tokens,
             leaving: leaving,
             device: device,
+            lock: lock,
             defaults: defaults,
             phase: signedIn ? .signedIn(person) : .signedOut,
             now: { hand.now }
@@ -45,7 +48,13 @@ private struct Stage {
     /// The app closed and opened again on the same phone.
     func reopened() -> Session {
         let hand = self.clock
-        return Session(account: account, tokens: tokens, leaving: leaving, device: device, defaults: defaults, now: { hand.now })
+        return Session(account: account, tokens: tokens, leaving: leaving, device: device, lock: lock, defaults: defaults, now: { hand.now })
+    }
+
+    /// The app deleted and installed again: iOS keeps the Keychain and nothing else.
+    func reinstalled() -> Session {
+        let hand = self.clock
+        return Session(account: account, tokens: tokens, leaving: leaving, device: device, lock: lock, defaults: Fixture.defaults(), now: { hand.now })
     }
 
     func values(of call: ScriptedAccount.Call, _ index: Int) -> [String] {
@@ -652,6 +661,28 @@ struct NextPersonTests {
         #expect(first == nil)
     }
 
+    @Test("A file still on its way when the person changes is never saved under the next one's name")
+    func slowUpload() async {
+        let clients = ScriptedClients()
+        let stage = Stage(Stage.sonia, AccessScript(sharedPlace: Stage.place), isShared: true, clients: clients)
+        let model = FileModel(session: stage.session, salon: Fixture.salon, purpose: .photo, redraw: { _, _ in nil })
+        await model.choose(Data(count: 100), type: "image/jpeg")
+        clients.hold(.sendFile)
+        let sending = Task { await model.send { .addPhoto(petId: "p-1", photo: .condition, uploadId: $0, visitId: nil) } }
+        await wait { model.step == .sending && clients.calls.contains(.openUpload) }
+        await stage.session.switchPerson()
+        stage.session.signedIn(SignedIn(token: "next", person: Fixture.person(salons: [Fixture.salon])))
+        clients.release(.sendFile)
+        #expect(await sending.value == false)
+        #expect(!clients.calls.contains(.apply))
+        // Nothing of the file stays, and the next person stays signed in.
+        #expect(model.file == nil)
+        #expect(stage.session.person?.id == Fixture.person().id)
+        // Trying again from the old page does nothing either.
+        #expect(await model.send { .addPhoto(petId: "p-1", photo: .condition, uploadId: $0, visitId: nil) } == false)
+        #expect(!clients.calls.contains(.apply))
+    }
+
     @Test("An answer about the first person that comes late is let go")
     func lateAnswer() async {
         let stage = Stage(Stage.sonia, AccessScript(sharedPlace: Stage.place), isShared: true)
@@ -853,6 +884,26 @@ struct AppLockTests {
         #expect(stage.reopened().hasLock == isOn)
     }
 
+    @Test("Deleting the app and installing it again keeps the lock with the sign-in it guards")
+    func reinstalled() async {
+        let stage = Stage()
+        stage.session.setLock(true)
+        let session = stage.reinstalled()
+        #expect(session.hasLock)
+        await session.start()
+        #expect(session.person != nil)
+        #expect(AppLock(session: session, owner: ScriptedOwner()).isShut)
+    }
+
+    @Test("An update of the app signs nobody out and turns no lock on")
+    func updated() async {
+        let stage = Stage()
+        let session = stage.reinstalled()
+        await session.start()
+        #expect(session.person != nil)
+        #expect(!session.hasLock)
+    }
+
     @Test("Face ID that is not set up or not allowed is explained without asking", arguments: [
         (Biometry.State.notSetUp, AppLock.Refusal.notSetUp), (.denied, .denied),
     ])
@@ -946,5 +997,70 @@ struct AppLockTests {
         lock.left()
         #expect(!lock.showsCover)
         #expect(!lock.isShut)
+    }
+}
+
+@MainActor
+@Suite("Coming back into an account ends its PINs")
+struct LostPinTests {
+    private enum WayBack: CaseIterable { case newPassword, emergencyCode }
+
+    /// Kiara's salon shares this phone, and she lost her way in.
+    private func atTheNames(hasPin: Bool = true) async -> Stage {
+        var place = Stage.place
+        place.staff = place.staff.map { one in
+            var other = one
+            if one.memberId == "m-1" { other.hasPin = hasPin }
+            return other
+        }
+        let stage = Stage(Fixture.person(salons: [Fixture.salon]), script(place, hasPin: hasPin), isShared: true)
+        await stage.session.switchPerson()
+        stage.session.openSignIn(toMakePin: false)
+        return stage
+    }
+
+    private func script(_ place: SharedPlace?, hasPin: Bool = true) -> AccessScript {
+        AccessScript(recoveryCode: "K7QM2-9XTRB-4HWDN-P6VCA", sharedPlace: place, pins: hasPin ? ["m-1": "4826"] : [:])
+    }
+
+    private func comeBack(_ way: WayBack, into session: Session) async throws {
+        switch way {
+        case .newPassword:
+            session.signedIn(
+                try await session.account.resetPassword(email: "kiara@patitas.example", code: "48271936", to: "tres perros azules", stays: false),
+                arrival: .passwordChanged
+            )
+        case .emergencyCode:
+            session.signedIn(
+                try await session.account.signIn(email: "kiara@patitas.example", recoveryCode: "K7QM2-9XTRB-4HWDN-P6VCA", stays: false),
+                arrival: .recovered
+            )
+        }
+    }
+
+    @Test("Whoever had a PIN reads that it is gone, and the names show none yet", arguments: WayBack.allCases)
+    private func had(way: WayBack) async throws {
+        let session = await atTheNames().session
+        try await comeBack(way, into: session)
+        #expect(session.lostPin)
+        session.arrived()
+        #expect(!session.lostPin)
+        await session.switchPerson()
+        guard case .choosing(let place) = session.phase else { Issue.record("No names"); return }
+        #expect(place.staff.first { $0.memberId == "m-1" }?.hasPin == false)
+    }
+
+    @Test("Whoever had no PIN reads nothing about one")
+    func hadNone() async throws {
+        let session = await atTheNames(hasPin: false).session
+        try await comeBack(.newPassword, into: session)
+        #expect(!session.lostPin)
+    }
+
+    @Test("On their own phone nobody knows of a PIN, so nothing is claimed")
+    func ownPhone() async throws {
+        let session = Stage(Fixture.person(salons: [Fixture.salon]), script(nil), signedIn: false).session
+        try await comeBack(.newPassword, into: session)
+        #expect(!session.lostPin)
     }
 }

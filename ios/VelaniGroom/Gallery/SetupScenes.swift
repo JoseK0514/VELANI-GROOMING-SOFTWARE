@@ -40,6 +40,12 @@ enum SetupScenes {
         case setupMember
         case setupMemberVisits
         case setupMemberLeaving
+        case setupTeamByPin
+        case setupMemberByPin
+        case setupServicesByPin
+        case setupRulesByPin
+        case setupSalonByPin
+        case setupRemoveOwner
         case setupInvite
         case setupInvited
         case setupInvitationNotSent
@@ -107,6 +113,12 @@ enum SetupScenes {
         case .setupMember: return member()
         case .setupMemberVisits: return member(trouble: .init(work: .removal, visits: ComingVisits(count: 3, nextDay: "2026-12-28")))
         case .setupMemberLeaving: return member(working: .removal)
+        case .setupTeamByPin: return page(.team, isByPin: true)
+        case .setupMemberByPin: return member(isByPin: true)
+        case .setupServicesByPin: return page(.services, isByPin: true)
+        case .setupRulesByPin: return page(.rules, isByPin: true)
+        case .setupSalonByPin: return page(.salon, isByPin: true)
+        case .setupRemoveOwner: return member(SampleDay.sonia, working: .removal, asks: true)
         case .setupInvite: return page(.team, opening: .invite)
         case .setupInvited: return member(SampleSetup.luis)
         case .setupInvitationNotSent:
@@ -176,7 +188,8 @@ enum SetupScenes {
         working: SetupModel.Work? = nil,
         about: String = "",
         trouble: SetupModel.Trouble? = nil,
-        saved: SetupModel.Saved? = nil
+        saved: SetupModel.Saved? = nil,
+        isByPin: Bool = false
     ) -> SetupModel {
         let setup = ScriptedSetup(book)
         switch first {
@@ -184,8 +197,13 @@ enum SetupScenes {
         case .noAnswer: setup.fail(.book, with: .noAnswer)
         case nil: break
         }
+        var person = DebugScene.person(salons: [membership])
+        if isByPin {
+            person.email = ""
+            person.session = OpenSession(id: "scene-staff", isStaff: true, businessId: membership.businessId)
+        }
         return SetupModel(
-            session: DebugScene.session(DebugScene.person(salons: [membership]), desk: Desk(setup: setup)),
+            session: DebugScene.session(person, desk: Desk(setup: setup)),
             salon: membership,
             book: first == nil ? book : nil,
             working: working,
@@ -205,9 +223,10 @@ enum SetupScenes {
         about: String = "",
         trouble: SetupModel.Trouble? = nil,
         saved: SetupModel.Saved? = nil,
+        isByPin: Bool = false,
         opening sheet: SetupSheet? = nil
     ) -> AnyView {
-        let model = model(book, as: membership, first: first, working: working, about: about, trouble: trouble, saved: saved)
+        let model = model(book, as: membership, first: first, working: working, about: about, trouble: trouble, saved: saved, isByPin: isByPin)
         return AnyView(NavigationStack { SetupPlaceView(model: model, place: place, opening: sheet) })
     }
 
@@ -217,9 +236,12 @@ enum SetupScenes {
         working: SetupModel.Work? = nil,
         trouble: SetupModel.Trouble? = nil,
         saved: SetupModel.Saved? = nil,
+        isByPin: Bool = false,
+        asks: Bool = false,
         opening sheet: SetupSheet? = nil
     ) -> AnyView {
-        let model = model(book, as: DebugScene.ownerSalon, working: working, about: person.name, trouble: trouble, saved: saved)
+        let model = model(book, as: DebugScene.ownerSalon, working: working, about: person.name, trouble: trouble, saved: saved, isByPin: isByPin)
+        if asks { model.gate.pose(.password) }
         return AnyView(NavigationStack { MemberPage(model: model, memberId: person.id, sheet: sheet) })
     }
 }

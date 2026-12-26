@@ -13,7 +13,10 @@ accountSignedOutOffline
 accountNoLongerShared
 accountPasswordChanged
 accountRecovered
+accountPasswordChangedPin small
+accountRecoveredPin
 accountOffer small keyboard=1
+accountOfferWithCode
 accountJoiningSlowly
 account large small
 accountNew
@@ -26,6 +29,8 @@ accountEmailTaken
 accountPassword small
 accountPasswordUnsure
 accountPasswordSaved
+accountPasswordFirst
+accountNewCode large small
 accountCodeMake
 accountCodeShown large small
 accountConfirmPassword small

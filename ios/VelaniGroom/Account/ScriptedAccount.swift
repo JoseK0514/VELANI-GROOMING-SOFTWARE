@@ -15,6 +15,23 @@ struct AccessScript: Sendable {
     var staff: [String: Person] = [:]
     var deletion: [DeletionSalon] = []
     var closure = ClosurePreview(openAppointments: 0, nextDay: nil, owedCents: 0, clients: 0, pets: 0, otherMembers: 0)
+
+    /// Setting, changing or resetting the password ends the emergency code.
+    fileprivate mutating func endCode() {
+        recoveryCode = nil
+        recoveryCodeAt = nil
+    }
+
+    /// Coming back into the account, with a new password or the emergency code, removes the person's PINs in every salon.
+    fileprivate mutating func endPins(of person: Person) {
+        let mine = Set(person.salons.map(\.memberId))
+        pins = pins.filter { !mine.contains($0.key) }
+        guard var place = sharedPlace else { return }
+        for index in place.staff.indices where mine.contains(place.staff[index].memberId) {
+            place.staff[index].hasPin = false
+        }
+        sharedPlace = place
+    }
 }
 
 /// An account that answers from a script instead of the server. Tests and the
@@ -164,6 +181,8 @@ final class ScriptedAccount: AccountAPI, @unchecked Sendable {
 
     func resetPassword(email: String, code: String, to password: String, stays: Bool) async throws(APIFailure) -> SignedIn {
         try await run(.resetPassword, [email, code, password, "\(stays)"]) {
+            $0.script.endCode()
+            $0.script.endPins(of: $0.person)
             $0.script.password = password
             return Self.entered($0.person)
         }
@@ -173,6 +192,7 @@ final class ScriptedAccount: AccountAPI, @unchecked Sendable {
         try await run(.signInWithRecoveryCode, [email, recoveryCode, "\(stays)"]) {
             $0.script.recoveryCode = nil
             $0.script.recoveryCodeAt = nil
+            $0.script.endPins(of: $0.person)
             return Self.entered($0.person)
         }
     }
@@ -264,6 +284,7 @@ final class ScriptedAccount: AccountAPI, @unchecked Sendable {
 
     func setPassword(_ password: String) async throws(APIFailure) -> Security {
         try await run(.setPassword, [password], needsProof: true) {
+            if $0.script.password != password { $0.script.endCode() }
             $0.script.password = password
             return Self.secured($0.script)
         }

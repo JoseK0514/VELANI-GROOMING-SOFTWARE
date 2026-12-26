@@ -384,6 +384,29 @@ describe("Signing out", () => {
     expect(memory.read("device.leaving")).toBeUndefined();
   });
 
+  test("The next person signs in before the server was told: they stay, and the last one is still ended", async () => {
+    const { account, memory, session } = open();
+    account.fail("signOut", { kind: "unexpected", status: 503 });
+    account.fail("endLeft", { kind: "unexpected", status: 503 });
+    await session.signOut();
+    expect(session.note).toBe("notTold");
+    await session.beforeSigningIn();
+    session.signedIn(fx.person({ id: "p-3", name: "Ana Cruz", email: "ana@patitas.example", salons: [fx.salon] }));
+    await settled();
+    // The server still does not know, so it is not forgotten, and nothing here is said about it.
+    expect(memory.read("device.leaving")).toBeDefined();
+    const again = new Session(account, new ScriptedSalon(), memory);
+    const before = account.calls.filter((call) => call === "signOut").length;
+    await again.start();
+    expect(again.phase.kind).toBe("signedIn");
+    account.succeed("endLeft");
+    await again.settleLeaving();
+    expect(memory.read("device.leaving")).toBeUndefined();
+    expect(again.phase.kind).toBe("signedIn");
+    // Never by the way that would end the session of whoever is here now.
+    expect(account.calls.filter((call) => call === "signOut")).toHaveLength(before);
+  });
+
   test("A page opened again before the server was told does not bring the person back", async () => {
     const { account, memory, session } = open();
     account.fail("signOut", { kind: "offline" });
@@ -754,5 +777,45 @@ describe("What the server refuses", () => {
     expect(refusalText("salonClosed")).toBe("This salon is closed. Nothing was saved.");
     expect(read("personal_sign_in_required")).toEqual({ kind: "refused", reason: "personalNeeded" });
     expect(refusalText("personalNeeded")).toMatch(/your own sign-in/);
+  });
+});
+
+describe("Coming back into an account ends its PINs", () => {
+  /** Kiara's salon shares this computer, and she lost her way in. */
+  async function atTheNames(names: SharedPlace) {
+    const { account, session } = open(undefined, { sharedPlace: names, pins: names.staff[0]!.hasPin ? { "m-1": "4826" } : {}, recoveryCode: "K7QM2-9XTRB-4HWDN-P6VCA" }, true);
+    await session.switchPerson();
+    session.openSignIn(false);
+    return { account, session };
+  }
+  const reset = (session: Session) => session.account.resetPassword("kiara@patitas.example", "48271936", "tres perros azules", false).then((person) => session.signedIn(person, "passwordChanged"));
+  const recover = (session: Session) => session.account.signInWithRecoveryCode("kiara@patitas.example", "K7QM2-9XTRB-4HWDN-P6VCA", false).then((person) => session.signedIn(person, "recovered"));
+
+  test.each([["a password chosen with a code", reset], ["the emergency code", recover]])("After %s, whoever had a PIN reads that it is gone, and the names show none yet", async (_, comeBack) => {
+    const { session } = await atTheNames(place);
+    await comeBack(session);
+    expect(session.lostPin).toBe(true);
+    session.arrived();
+    expect(session.lostPin).toBe(false);
+    await session.switchPerson();
+    expect(session.phase.kind === "choosing" && session.phase.place.staff[0]?.hasPin).toBe(false);
+  });
+
+  test("Whoever had no PIN reads nothing about one", async () => {
+    const { session } = await atTheNames({ ...place, staff: [{ memberId: "m-1", name: "Kiara Vega", hasPin: false }] });
+    await reset(session);
+    expect(session.lostPin).toBe(false);
+  });
+
+  test("A sign-in with the password keeps the PIN and says nothing", async () => {
+    const { account, session } = await atTheNames(place);
+    session.signedIn(await account.me());
+    expect(session.lostPin).toBe(false);
+  });
+
+  test("On their own computer nobody knows of a PIN, so nothing is claimed", async () => {
+    const { session } = signedOut({ pins: { "m-1": "4826" } });
+    await reset(session);
+    expect(session.lostPin).toBe(false);
   });
 });
