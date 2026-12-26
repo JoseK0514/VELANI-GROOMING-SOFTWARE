@@ -66,6 +66,9 @@ async function readMe(tx: Transaction, userId: string): Promise<Me> {
       invitedBy: { name: row.invited_by_name, email: row.invited_by_email },
       invitedAt: new Date(row.invited_at).toISOString(),
     })),
+    closedSalons: [],
+    // Until sessions carry their own details.
+    session: { id: user.id, kind: "personal", businessId: null, trustedUntil: null },
   };
 }
 

@@ -162,6 +162,501 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchanges the email and the password for a token.
+         * @description The same person, salons and invitations as signing in with a code. A wrong password, an email nobody uses and a person who never made a password get the same answer in the same time.
+         */
+        post: operations["signInWithPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emails an eight-digit code for choosing a new password.
+         * @description The answer is the same whether or not the email belongs to anyone, and nothing is sent when it does not. It also works for a person who never made a password. The code lasts 5 minutes, works once, stops after three wrong tries and cannot be used to sign in with `signIn`.
+         */
+        post: operations["requestPasswordCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sets a new password with the emailed code and signs in.
+         * @description Ends every other session of the person and their trust, on every device. A password that is not accepted does not use up the code.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recovery-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signs in with the emergency code when the email cannot be reached.
+         * @description The code works once. Using it ends the person's other sessions, and the app offers to change the email, set a password and make a new emergency code. It opens this person's access only. A wrong code and an email nobody uses get the same answer.
+         */
+        post: operations["signInWithRecoveryCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shows how the signed-in person can sign in. */
+        get: operations["getAccountSecurity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/identity-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emails the signed-in person a code that confirms it is them. */
+        post: operations["requestIdentityCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirms it is still the same person, with their password or a code.
+         * @description For the next 10 minutes this session may make the changes that answer `identity_required`. Signing in counts as confirming.
+         */
+        post: operations["confirmIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Makes the person's first password, or changes it.
+         * @description Changing a password ends the person's sessions on every other device. Making the first one leaves them. The emailed code keeps working either way.
+         */
+        put: operations["setPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/recovery-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Makes an emergency code and shows it once.
+         * @description An earlier code stops working. If the answer is lost, the app makes another: nobody has seen the lost one.
+         */
+        post: operations["createRecoveryCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emails a code to the address the person wants to use from now on. */
+        post: operations["requestEmailChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Moves the account to a new email that the person proved is theirs.
+         * @description Every salon, role and record stays. The old address is told, and stops signing in. An address that already has an account is refused with `validation_failed` and the field code `taken`, which only someone who can read that address's email ever learns.
+         */
+        put: operations["changeEmail"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists where the person is signed in now.
+         * @description This device comes first, then the one used last.
+         */
+        get: operations["listSignedInDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/devices/current/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Chooses whether this device stays signed in.
+         * @description Trust lasts 90 days at most and ends sooner after 30 days without use. A salon's shared device cannot be trusted.
+         */
+        put: operations["setDeviceTrust"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/devices/sign-out-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ends the person's sessions everywhere but here.
+         * @description Includes staff sessions opened with this person's PIN. The other devices are refused on their next request, even one that was offline. This session carries on.
+         */
+        post: operations["signOutOtherDevices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Ends one of the person's sessions.
+         * @description Ending one that has already ended changes nothing.
+         */
+        delete: operations["signOutDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shows what deleting the account means for each salon. */
+        get: operations["previewAccountDeletion"];
+        put?: never;
+        /**
+         * Deletes the person's account.
+         * @description The person's sign-in, email, password, codes, PINs and sessions are erased at once and they leave every salon. What they recorded there belongs to the salon and stays, under the name the salon wrote. Refused with `only_owner` while a salon has no other owner. Sending the same key again after the account is gone answers 204, though the token no longer works.
+         */
+        post: operations["deleteAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/memberships/{businessId}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leaves one salon and keeps the account.
+         * @description Refused with `only_owner` while the salon has no other owner. Appointments that name the person stay on the calendar and the salon is asked to reassign them. Leaving a salon already left changes nothing.
+         */
+        post: operations["leaveSalon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/closed-salons/{businessId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Opens a salon again that the person had closed.
+         * @description Possible until the salon's records are erased. Appointments cancelled by the closing stay cancelled.
+         */
+        post: operations["reopenSalon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shows what closing the salon would end. */
+        get: operations["previewSalonClosure"];
+        put?: never;
+        /**
+         * Closes the salon for everyone who works there.
+         * @description Everyone loses access at once and scheduled appointments are cancelled. Refused with `invalid_transition` while a pet is in the salon. The owner can open the salon again for 30 days. After that its clients, pets, photos, signatures and records are erased.
+         */
+        post: operations["closeSalon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/shared-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the devices staff share with a PIN. */
+        get: operations["listSharedDevices"];
+        put?: never;
+        /**
+         * Makes this device one that staff share with a PIN.
+         * @description Sending the same `id` again gives the device a new token and stops the earlier one, so a lost answer is safe to repeat. The device keeps working until an owner removes it or it goes 90 days without use.
+         */
+        post: operations["authorizeSharedDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/shared-devices/{sharedDeviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stops a device from being shared.
+         * @description Ends every staff session on it at once.
+         */
+        delete: operations["removeSharedDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shows whose PIN can open this shared device.
+         * @description Names only. Nothing about clients, pets or the day is readable until someone enters their PIN.
+         */
+        get: operations["getSharedDevice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-device/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Opens the salon as one person, with their PIN.
+         * @description The session works in this salon only, with this person's roles, and ends 12 hours after it began. Five wrong PINs in a row lock that person's PIN on this device for 15 minutes, answered with `rate_limited`. Opening one person's session ends the one before it on the same device.
+         */
+        post: operations["signInWithPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/my-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shows whether the signed-in person has a PIN at this salon. */
+        get: operations["getMyPin"];
+        /**
+         * Sets the signed-in person's PIN at this salon.
+         * @description Ends staff sessions opened with an earlier PIN.
+         */
+        put: operations["setMyPin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/members/{memberId}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Removes someone's PIN, so they have to make a new one.
+         * @description An owner removes anyone's, and each person their own. Ends the staff sessions opened with it.
+         */
+        delete: operations["removePin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/businesses/{businessId}": {
         parameters: {
             query?: never;
@@ -1622,7 +2117,7 @@ export interface components {
          * @description Stable error code. Apps map it to their own localized message.
          * @enum {string}
          */
-        ProblemCode: "unauthorized" | "invalid_code" | "code_attempts_exceeded" | "forbidden" | "not_found" | "validation_failed" | "version_conflict" | "idempotency_key_reused" | "capacity_full" | "pet_overlap" | "pet_not_bookable" | "service_retired" | "staff_cannot_perform_service" | "outside_shift" | "booking_mode_not_offered" | "invalid_transition" | "not_today" | "correction_not_allowed" | "price_not_accepted" | "agreement_missing" | "document_missing" | "owner_approval_required" | "deposit_required" | "message_already_sent" | "recipient_unavailable" | "member_has_appointments" | "subscription_suspended" | "rate_limited" | "service_unavailable" | "internal_error";
+        ProblemCode: "unauthorized" | "invalid_code" | "code_attempts_exceeded" | "invalid_credentials" | "invalid_recovery_code" | "invalid_pin" | "device_not_authorized" | "identity_required" | "personal_sign_in_required" | "only_owner" | "salon_closed" | "forbidden" | "not_found" | "validation_failed" | "version_conflict" | "idempotency_key_reused" | "capacity_full" | "pet_overlap" | "pet_not_bookable" | "service_retired" | "staff_cannot_perform_service" | "outside_shift" | "booking_mode_not_offered" | "invalid_transition" | "not_today" | "correction_not_allowed" | "price_not_accepted" | "agreement_missing" | "document_missing" | "owner_approval_required" | "deposit_required" | "message_already_sent" | "recipient_unavailable" | "member_has_appointments" | "subscription_suspended" | "rate_limited" | "service_unavailable" | "internal_error";
         ProblemField: {
             /** @description Where the field sits in the request, such as `contacts.0.phone`. */
             path: string;
@@ -1640,7 +2135,7 @@ export interface components {
          */
         Language: "en" | "es";
         SignedIn: {
-            /** @description Sent as `Authorization: Bearer` on every other operation. It stays valid for 30 days after its last use and stops at sign-out. The app keeps it in the Keychain. */
+            /** @description Sent as `Authorization: Bearer` on every other operation. On a device the person chose to stay signed in on it stops 30 days after its last use and 90 days after they signed in, whichever comes first. On any other device it stops 12 hours after its last use. It stops at sign-out. The app keeps it in the Keychain. */
             token: string;
             me: components["schemas"]["Me"];
         };
@@ -1657,6 +2152,9 @@ export interface components {
             memberships: components["schemas"]["MeMembership"][];
             /** @description Salons that have invited this person's email and wait for an answer. Until the person accepts, they are not a member: nothing inside the salon can be read and no operation in it is allowed. */
             invitations: components["schemas"]["MeInvitation"][];
+            /** @description Salons this person owned when they were closed and that can still be opened again with `reopenSalon`. */
+            closedSalons: components["schemas"]["ClosedSalon"][];
+            session: components["schemas"]["CurrentSession"];
         };
         MeMembership: {
             /** Format: uuid */
@@ -1690,12 +2188,46 @@ export interface components {
             /** Format: date-time */
             invitedAt: string;
         };
+        ClosedSalon: {
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            /** Format: date-time */
+            erasedAfter: string;
+        };
+        CurrentSession: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["SessionKind"];
+            /**
+             * Format: uuid
+             * @description The only salon a staff session works in. Null on a personal one.
+             */
+            businessId: string | null;
+            /** Format: date-time */
+            trustedUntil: string | null;
+        };
+        /**
+         * @description `personal`: the person signed in themselves. `staff`: opened with a PIN on a salon's shared device. A staff session works inside that one salon and cannot reach the person's account.
+         * @enum {string}
+         */
+        SessionKind: "personal" | "staff";
         SignInBody: {
             /** Format: email */
             email: string;
             /** @description The eight digits from the email. */
             code: string;
+            /** @description True when the person chose to stay signed in on this device. Without it the session ends 12 hours after its last use. Ignored on a salon's shared device. */
+            stay?: boolean;
+            device?: components["schemas"]["Device"];
         };
+        Device: {
+            kind: components["schemas"]["DeviceKind"];
+            /** @description What the person would recognize, such as `iPhone 17` or `Chrome on Windows`. Never a serial number. */
+            name: string;
+        };
+        /** @enum {string} */
+        DeviceKind: "iphone" | "ipad" | "browser";
         Business: {
             /** Format: uuid */
             id: string;
@@ -1746,6 +2278,207 @@ export interface components {
             version: number;
             name?: string;
             language?: components["schemas"]["Language"];
+        };
+        SignInWithPasswordBody: {
+            /** Format: email */
+            email: string;
+            password: string;
+            /** @description True when the person chose to stay signed in on this device. Without it the session ends 12 hours after its last use. Ignored on a salon's shared device. */
+            stay?: boolean;
+            device?: components["schemas"]["Device"];
+        };
+        RequestPasswordCodeBody: {
+            /** Format: email */
+            email: string;
+            language?: components["schemas"]["Language"];
+        };
+        ResetPasswordBody: {
+            /** Format: email */
+            email: string;
+            /** @description The eight digits from the email. */
+            code: string;
+            /** @description 10 to 128 characters, any of them. The person's own email and the best-known passwords are refused with `validation_failed` and the field code `too_common`. */
+            newPassword: string;
+            /** @description True when the person chose to stay signed in on this device. Without it the session ends 12 hours after its last use. Ignored on a salon's shared device. */
+            stay?: boolean;
+            device?: components["schemas"]["Device"];
+        };
+        SignInWithRecoveryCodeBody: {
+            /** Format: email */
+            email: string;
+            /** @description Twenty letters and digits. Capitals, spaces and dashes make no difference. */
+            recoveryCode: string;
+            /** @description True when the person chose to stay signed in on this device. Without it the session ends 12 hours after its last use. Ignored on a salon's shared device. */
+            stay?: boolean;
+            device?: components["schemas"]["Device"];
+        };
+        AccountSecurity: {
+            /** @description Always true today: every way in proves the email first. */
+            emailVerified: boolean;
+            hasPassword: boolean;
+            /** Format: date-time */
+            passwordChangedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the emergency code that works now was made. Null when there is none, or it was used.
+             */
+            recoveryCodeCreatedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Until when this session may make sensitive changes without asking again. Null when the person has to confirm it is them with `confirmIdentity`.
+             */
+            identityConfirmedUntil: string | null;
+        };
+        /** @description Exactly one of the two. */
+        ConfirmIdentityBody: {
+            password?: string;
+            /** @description The eight digits from the email. */
+            code?: string;
+        };
+        SetPasswordBody: {
+            /** @description 10 to 128 characters, any of them. The person's own email and the best-known passwords are refused with `validation_failed` and the field code `too_common`. */
+            newPassword: string;
+        };
+        RecoveryCodeCreated: {
+            /** @description Four groups of five, such as `K7QM2-9XTRB-4HWDN-P6VCA`. The server keeps only a hash and never shows it again. */
+            recoveryCode: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RequestEmailChangeBody: {
+            /** Format: email */
+            email: string;
+        };
+        ChangeEmailBody: {
+            /** Format: email */
+            email: string;
+            /** @description The eight digits from the email. */
+            code: string;
+        };
+        SignedInDeviceList: {
+            items: components["schemas"]["SignedInDevice"][];
+        };
+        SignedInDevice: {
+            /** Format: uuid */
+            id: string;
+            device: components["schemas"]["Device"];
+            /** Format: date-time */
+            signedInAt: string;
+            /**
+             * Format: date-time
+             * @description Accurate to the hour.
+             */
+            lastUsedAt: string;
+            /**
+             * Format: date-time
+             * @description When a device the person chose to stay signed in on has to sign in again. Null on any other device.
+             */
+            trustedUntil: string | null;
+            isCurrent: boolean;
+            /** @description Opened with a PIN on a salon's shared device. */
+            isShared: boolean;
+        };
+        SetTrustBody: {
+            trusted: boolean;
+        };
+        SignedOutDevices: {
+            signedOut: number;
+        };
+        AccountDeletionPreview: {
+            salons: components["schemas"]["DeletionSalon"][];
+        };
+        DeletionSalon: {
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            isOwner: boolean;
+            /** @description The account cannot be deleted until another person is an owner here or the salon is closed. */
+            isOnlyOwner: boolean;
+            otherMembers: number;
+            /** @description Appointments still open, today or later, that name this person as groomer or bather. They stay on the calendar and the salon is asked to reassign them. */
+            openAppointments: number;
+            /** Format: date */
+            nextServiceDate: string | null;
+        };
+        SalonClosurePreview: {
+            openAppointments: number;
+            /** Format: date */
+            nextServiceDate: string | null;
+            /** @description What clients still owe for past visits. */
+            balanceDueCents: number;
+            clients: number;
+            pets: number;
+            otherMembers: number;
+        };
+        SalonClosed: {
+            /** Format: date-time */
+            closedAt: string;
+            /** Format: date-time */
+            erasedAfter: string;
+        };
+        CloseSalonBody: {
+            /** @description The salon's name as the person typed it. It has to match, ignoring capitals. */
+            businessName: string;
+        };
+        SharedDeviceList: {
+            items: components["schemas"]["SharedDevice"][];
+        };
+        SharedDevice: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            device: components["schemas"]["Device"];
+            /** @description The owner's name when the device was set up. */
+            authorizedBy: string;
+            /** Format: date-time */
+            authorizedAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+        };
+        SharedDeviceAuthorized: {
+            sharedDevice: components["schemas"]["SharedDevice"];
+            /** @description Sent as `X-PomBop-Device`. It opens the list of staff and nothing else. The app keeps it in the Keychain. */
+            deviceToken: string;
+        };
+        AuthorizeSharedDeviceBody: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            device: components["schemas"]["Device"];
+        };
+        SharedDeviceStaff: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            staff: components["schemas"]["SharedDevicePerson"][];
+        };
+        SharedDevicePerson: {
+            /** Format: uuid */
+            memberId: string;
+            name: string;
+            /** @description Someone without a PIN signs in with their own email first and then makes one. */
+            hasPin: boolean;
+            /**
+             * Format: date-time
+             * @description After five wrong PINs in a row, for 15 minutes.
+             */
+            lockedUntil: string | null;
+        };
+        SignInWithPinBody: {
+            /** Format: uuid */
+            memberId: string;
+            /** @description Four digits. Four of the same digit and four in a row, such as 1234, are refused when a PIN is set, with the field code `too_common`. */
+            pin: string;
+        };
+        PinState: {
+            hasPin: boolean;
+        };
+        SetPinBody: {
+            /** @description Four digits. Four of the same digit and four in a row, such as 1234, are refused when a PIN is set, with the field code `too_common`. */
+            pin: string;
         };
         /** @description The salon must keep at least one of drop-off windows and exact times. */
         UpdateBusinessBody: {
@@ -3450,7 +4183,7 @@ export interface operations {
                     "application/json": components["schemas"]["SignedIn"];
                 };
             };
-            /** @description The code is not accepted. Codes: `invalid_code`, `code_attempts_exceeded`. */
+            /** @description Nobody is signed in. Codes: `invalid_code`, `code_attempts_exceeded`. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3533,6 +4266,15 @@ export interface operations {
             };
             /** @description There is no valid token. Code: `unauthorized`. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3672,6 +4414,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
             404: {
                 headers: {
@@ -3714,6 +4465,1445 @@ export interface operations {
             };
             /** @description There is no valid token. Code: `unauthorized`. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    signInWithPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInWithPasswordBody"];
+            };
+        };
+        responses: {
+            /** @description The token and the signed-in person. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedIn"];
+                };
+            };
+            /** @description Nobody is signed in. Code: `invalid_credentials`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests for this email or from this device. Code: `rate_limited`. `Retry-After` says how long to wait. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    requestPasswordCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestPasswordCodeBody"];
+            };
+        };
+        responses: {
+            /** @description If the email belongs to someone, a code is on its way. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests for this email or from this device. Code: `rate_limited`. `Retry-After` says how long to wait. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordBody"];
+            };
+        };
+        responses: {
+            /** @description The token and the signed-in person. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedIn"];
+                };
+            };
+            /** @description Nobody is signed in. Codes: `invalid_code`, `code_attempts_exceeded`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests for this email or from this device. Code: `rate_limited`. `Retry-After` says how long to wait. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    signInWithRecoveryCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInWithRecoveryCodeBody"];
+            };
+        };
+        responses: {
+            /** @description The token and the signed-in person. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedIn"];
+                };
+            };
+            /** @description Nobody is signed in. Code: `invalid_recovery_code`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests for this email or from this device. Code: `rate_limited`. `Retry-After` says how long to wait. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAccountSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Which ways in the person has set up. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecurity"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    requestIdentityCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A code is on its way to the person's email. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests. Code: `rate_limited`. `Retry-After` says how long to wait. The limits of `requestSignInCode` apply. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirmIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIdentityBody"];
+            };
+        };
+        responses: {
+            /** @description The person's security, with `identityConfirmedUntil`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecurity"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `personal_sign_in_required`, `invalid_credentials`, `invalid_code`, `code_attempts_exceeded`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests. Code: `rate_limited`. `Retry-After` says how long to wait. Ten wrong tries an hour for each person. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPasswordBody"];
+            };
+        };
+        responses: {
+            /** @description The person's security after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecurity"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createRecoveryCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code. It is not shown again. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodeCreated"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    requestEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestEmailChangeBody"];
+            };
+        };
+        responses: {
+            /** @description A code is on its way to the new address. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests. Code: `rate_limited`. `Retry-After` says how long to wait. The limits of `requestSignInCode` apply. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEmailBody"];
+            };
+        };
+        responses: {
+            /** @description The person with the new email. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `personal_sign_in_required`, `identity_required`, `invalid_code`, `code_attempts_exceeded`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listSignedInDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every live session of the person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInDeviceList"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setDeviceTrust: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTrustBody"];
+            };
+        };
+        responses: {
+            /** @description This device after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInDevice"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    signOutOtherDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many sessions ended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOutDevices"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    signOutDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description That device is signed out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    previewAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person's salons and what has to be settled first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletionPreview"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A new UUID for each change the app makes. Sending the same key again returns the stored answer instead of repeating the change, so a retry is always safe. The same key with a different request is refused with `idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The change cannot be applied as sent. Codes: `only_owner`, `idempotency_key_reused`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    leaveSalon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person, without that salon. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The question cannot be answered as asked. Code: `only_owner`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reopenSalon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person, with the salon back among their memberships. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    previewSalonClosure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is still open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalonClosurePreview"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    closeSalon: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A new UUID for each change the app makes. Sending the same key again returns the stored answer instead of repeating the change, so a retry is always safe. The same key with a different request is refused with `idempotency_key_reused`. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseSalonBody"];
+            };
+        };
+        responses: {
+            /** @description When it closed and when its records are erased. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalonClosed"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The change cannot be applied as sent. Codes: `invalid_transition`, `idempotency_key_reused`. With `invalid_transition` or `correction_not_allowed`, `data` has the shape of `#/components/schemas/StatusConflictData`: the status the appointment has now, who changed it last and when. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listSharedDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The salon's shared devices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDeviceList"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    authorizeSharedDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizeSharedDeviceBody"];
+            };
+        };
+        responses: {
+            /** @description The device and its token. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDeviceAuthorized"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeSharedDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+                sharedDeviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device is no longer shared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A record named in the path does not exist in this salon. Code: `not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getSharedDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The salon and its active staff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDeviceStaff"];
+                };
+            };
+            /** @description Nobody is signed in. Code: `device_not_authorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests for this email or from this device. Code: `rate_limited`. `Retry-After` says how long to wait. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    signInWithPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInWithPinBody"];
+            };
+        };
+        responses: {
+            /** @description The token and the person. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedIn"];
+                };
+            };
+            /** @description Nobody is signed in. Codes: `device_not_authorized`, `invalid_pin`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests for this email or from this device. Code: `rate_limited`. `Retry-After` says how long to wait. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMyPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether there is one. Never the PIN. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinState"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setMyPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPinBody"];
+            };
+        };
+        responses: {
+            /** @description The person has a PIN. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinState"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `personal_sign_in_required`, `identity_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removePin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PIN no longer opens anything. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3771,7 +5961,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3819,7 +6009,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3878,7 +6068,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3926,7 +6116,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3993,7 +6183,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4069,7 +6259,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4145,7 +6335,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4213,7 +6403,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4261,7 +6451,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4324,7 +6514,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4402,7 +6592,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4469,7 +6659,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4541,7 +6731,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4617,7 +6807,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4693,7 +6883,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4765,7 +6955,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4822,7 +7012,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4883,7 +7073,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4953,7 +7143,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5010,7 +7200,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5077,7 +7267,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5147,7 +7337,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5204,7 +7394,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5271,7 +7461,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5339,7 +7529,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5387,7 +7577,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5454,7 +7644,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5530,7 +7720,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5604,7 +7794,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5661,7 +7851,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5721,7 +7911,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5788,7 +7978,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5864,7 +8054,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5940,7 +8130,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6017,7 +8207,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6093,7 +8283,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6166,7 +8356,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6233,7 +8423,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6302,7 +8492,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6369,7 +8559,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6438,7 +8628,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6505,7 +8695,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6581,7 +8771,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6654,7 +8844,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6730,7 +8920,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6799,7 +8989,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6866,7 +9056,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6933,7 +9123,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7006,7 +9196,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7073,7 +9263,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7142,7 +9332,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7208,7 +9398,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7275,7 +9465,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7351,7 +9541,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7420,7 +9610,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7491,7 +9681,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7552,7 +9742,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7625,7 +9815,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7682,7 +9872,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7742,7 +9932,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7809,7 +9999,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7885,7 +10075,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7961,7 +10151,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8033,7 +10223,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8109,7 +10299,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8181,7 +10371,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8257,7 +10447,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8333,7 +10523,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`, `owner_approval_required`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `owner_approval_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8409,7 +10599,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8485,7 +10675,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8561,7 +10751,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8637,7 +10827,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8713,7 +10903,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8789,7 +10979,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8865,7 +11055,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8939,7 +11129,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8993,7 +11183,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9062,7 +11252,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9126,7 +11316,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9184,7 +11374,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9258,7 +11448,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9310,7 +11500,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9375,7 +11565,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Code: `forbidden`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
             403: {
                 headers: {
                     [name: string]: unknown;

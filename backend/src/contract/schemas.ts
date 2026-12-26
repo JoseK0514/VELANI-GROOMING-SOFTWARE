@@ -3,7 +3,9 @@
  * The paths that use them are in ./paths, and ./registry.ts puts the two together.
  */
 export * from "./schemas/common";
+export * from "./schemas/device";
 export * from "./schemas/account";
+export * from "./schemas/access";
 export * from "./schemas/business";
 export * from "./schemas/team";
 export * from "./schemas/catalog";

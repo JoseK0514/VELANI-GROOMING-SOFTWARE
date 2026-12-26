@@ -1,4 +1,5 @@
 import type { Api, Operation, Role } from "./api";
+import { registerAccessPaths } from "./access";
 import { registerAccountPaths } from "./account";
 import { registerBusinessPaths } from "./business";
 import { registerCatalogPaths } from "./catalog";
@@ -18,6 +19,7 @@ import { registerTeamPaths } from "./team";
 /** Every operation of the API, in the order the contract lists them. */
 export function registerAllPaths(api: Api): void {
   registerAccountPaths(api);
+  registerAccessPaths(api);
   registerBusinessPaths(api);
   registerTeamPaths(api);
   registerCatalogPaths(api);
@@ -37,6 +39,12 @@ export interface OperationRule {
   roles: readonly Role[];
   /** A change is anything but a read: it needs a key and an active subscription. */
   changes: boolean;
+  /** A change made without a key, because repeating it is harmless. */
+  keyless: boolean;
+  /** Refused in a staff session. */
+  personal: boolean;
+  /** Refused until the person has just confirmed it is them. */
+  identity: boolean;
   /** The status of a successful answer. */
   status: number;
 }
@@ -55,6 +63,9 @@ export function operationRule(operationId: string): OperationRule {
       found.set(operation.operationId, {
         roles: operation.roles,
         changes: operation.method !== "get",
+        keyless: operation.keyless ?? false,
+        personal: operation.personal ?? false,
+        identity: operation.identity ?? false,
         status: operation.ok.status ?? 200,
       });
     registerAllPaths({ registry: undefined as never, op: record });

@@ -81,9 +81,14 @@ export interface Operation {
   roles: Role[];
   /**
    * `open`: called before anyone is signed in, so it takes no token, no roles
-   * and no idempotency key. Only the two operations that sign a person in.
+   * and no idempotency key. Only the operations that sign a person in.
+   * `device`: called from a salon's shared device, which shows its own token.
    */
-  access?: "open";
+  access?: "open" | "device";
+  /** Refused in a staff session, which a PIN opened on a shared device. */
+  personal?: boolean;
+  /** Refused until the person has confirmed it is them in the last 10 minutes. */
+  identity?: boolean;
   /** A change that needs no idempotency key because repeating it is harmless. */
   keyless?: boolean;
   /** The limit on how often it may be called, for an operation that answers 429. */
@@ -116,7 +121,7 @@ export function createApi(registry: OpenAPIRegistry): Api {
     type: "http",
     scheme: "bearer",
     description:
-"The token of the signed-in person, sent as `Authorization: Bearer`. It comes from `signIn` and stays valid for 30 days after its last use.",
+"The token of the signed-in person, sent as `Authorization: Bearer`. It comes from any of the operations that sign a person in.",
   });
 
   const businessIdParam = registry.registerComponent("parameters", "BusinessId", {
@@ -125,6 +130,13 @@ export function createApi(registry: OpenAPIRegistry): Api {
     required: true,
     description: "The salon. The caller must be an active member of it.",
     schema: { type: "string", format: "uuid" },
+  });
+
+  registry.registerComponent("securitySchemes", "sharedDevice", {
+    type: "apiKey",
+    in: "header",
+    name: "X-PomBop-Device",
+    description: "The token of a salon's shared device, from `authorizeSharedDevice`.",
   });
 
   const idempotencyKeyParam = registry.registerComponent("parameters", "IdempotencyKey", {
@@ -142,15 +154,18 @@ export function createApi(registry: OpenAPIRegistry): Api {
 
   function op(operation: Operation): void {
     const inBusiness = operation.scope !== "user";
-    const open = operation.access === "open";
+    const device = operation.access === "device";
+    const open = operation.access === "open" || device;
     const changes = operation.method !== "get" && !open && !operation.keyless;
     const versioned =
       operation.body instanceof z.ZodObject && "version" in operation.body.shape;
     const hasInput = Boolean(operation.params ?? operation.query ?? operation.body);
 
     const forbidden: ProblemCode[] = [
-      "forbidden",
+      ...(inBusiness ? (["forbidden", "salon_closed"] satisfies ProblemCode[]) : []),
       ...(inBusiness && changes ? (["subscription_suspended"] satisfies ProblemCode[]) : []),
+      ...(operation.personal ? (["personal_sign_in_required"] satisfies ProblemCode[]) : []),
+      ...(operation.identity ? (["identity_required"] satisfies ProblemCode[]) : []),
       ...(operation.forbidden ?? []),
     ];
     const conflicts: ProblemCode[] = [
@@ -162,7 +177,7 @@ export function createApi(registry: OpenAPIRegistry): Api {
     const errors: Record<number, { description: string; content: typeof problemContent }> = {
       401: {
         description: open
-          ? `The code is not accepted. ${codes(operation.unauthorized ?? ["unauthorized"])}.`
+          ? `Nobody is signed in. ${codes(operation.unauthorized ?? ["unauthorized"])}.`
           : "There is no valid token. Code: `unauthorized`.",
         content: problemContent,
       },
@@ -181,7 +196,7 @@ export function createApi(registry: OpenAPIRegistry): Api {
         content: problemContent,
       };
     }
-    if (inBusiness) {
+    if (forbidden.length > 0) {
       errors[403] = {
         description: `The caller may not do this. ${codes(forbidden)}.`,
         content: problemContent,
@@ -234,7 +249,7 @@ export function createApi(registry: OpenAPIRegistry): Api {
       summary: operation.summary,
       ...(operation.description ? { description: operation.description } : {}),
       tags: [operation.tag],
-      ...(open ? { security: [] } : { security: [{ sessionToken: [] }], "x-roles": operation.roles }),
+      ...(open ? { security: device ? [{ sharedDevice: [] }] : [] } : { security: [{ sessionToken: [] }], "x-roles": operation.roles }),
       ...(shared.length > 0 ? { parameters: shared } : {}),
       request: {
         ...(operation.params ? { params: z.object(operation.params) } : {}),

@@ -9,11 +9,13 @@ const description = `The only definition of the API. Generated from the backend'
 
 Rules that hold for every operation:
 
-- **Salon.** Everything except \`/health\` and \`/me\` sits under \`/api/v1/businesses/{businessId}\`. A caller who is not an active member of that salon gets 403 \`forbidden\`.
-- **Sign-in.** Staff sign in with their email and an eight-digit code sent to it; there are no passwords. Signing in returns one token, which the app keeps in the Keychain and sends as \`Authorization: Bearer\` on every operation except \`/health\` and the two that sign a person in. The token stays valid for 30 days after its last use and stops at sign-out. It says who the person is and nothing about what they may do: roles and membership are read from the database on every request, so removing someone from a salon takes effect at once.
+- **Salon.** Everything about a salon sits under \`/api/v1/businesses/{businessId}\`. A caller who is not an active member of that salon gets 403 \`forbidden\`.
+- **Sign-in.** A person signs in with their email and a password, with their email and an eight-digit code sent to it, or with the emergency code they saved. All three open the same account. Signing in returns one token, which the app keeps in the Keychain and sends as \`Authorization: Bearer\`. It lasts 12 hours after its last use, or up to 90 days on a device the person chose to stay signed in on. It says who the person is and nothing about what they may do: roles and membership are read from the database on every request, so removing someone from a salon takes effect at once.
+- **Confirming it is you.** Changes to the account itself answer 403 \`identity_required\` unless the person signed in or called \`confirmIdentity\` in the last 10 minutes. The app asks for the password or an emailed code and sends the change again.
+- **Shared devices.** An owner can make a device one that staff share. It holds a device token that shows the names of the staff, and each person opens the salon with their own PIN. That staff session works in that salon only, with that person's roles, and answers \`personal_sign_in_required\` to anything about the account.
 - **Roles.** \`x-roles\` lists who may call an operation: \`owner\`, \`front_desk\`, \`groomer\`. Where a groomer is limited to their own assignments, the description says so; those are the appointments where they are the groomer or the bather.
 - **Ids.** Ids are UUIDs created by the app, so every create carries its own \`id\`. Capital and small letters name the same id, and answers always use small letters.
-- **Safe retries.** Every change carries an \`Idempotency-Key\`, except the three sign-in operations and the two that answer an invitation, which are harmless to repeat. Sending the same key again returns the stored answer.
+- **Safe retries.** Every change carries an \`Idempotency-Key\`, except the ones that say so by not listing it, which are harmless to repeat. Sending the same key again returns the stored answer.
 - **Pending requests.** A change is pending from the moment the app sends it until an answer arrives. The app shows it as processing and never as saved. No answer (a timeout or a lost connection) means the outcome is unknown, not failed: the app sends the same request again with the same key until an answer arrives, and the server applies it once.
 - **Failed operations.** A 4xx answer is final for that request: the app shows the reason from \`code\` and does not send the same request again unchanged. 429, 500 and 503 are temporary: the app sends again with the same key, waiting longer each time and honoring \`Retry-After\` when it is present. A change is all or nothing; no operation leaves half of its work behind.
 - **Concurrent edits.** An edited record returns its \`version\`, and an edit sends the version it read. An older version is refused with 409 \`version_conflict\`; the app reads the record again and shows both.
@@ -54,7 +56,7 @@ export function buildOpenApiDocument() {
   return new OpenApiGeneratorV31(buildRegistry().definitions).generateDocument({
     openapi: "3.1.0",
     info: {
-      title: "VELANI Grooming API",
+      title: "PomBop API",
       version: "1.0.0",
       description,
     },

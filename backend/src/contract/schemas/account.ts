@@ -9,6 +9,7 @@ import {
   versionSchema,
   z,
 } from "./common";
+import { currentSessionSchema, deviceSchema } from "./device";
 
 /** One salon the signed-in person belongs to, with their roles there. */
 export const meMembershipSchema = z
@@ -22,6 +23,11 @@ export const meMembershipSchema = z
     isGroomer: z.boolean(),
   })
   .openapi("MeMembership");
+
+/** A salon its owner closed. It can be opened again until its records are erased. */
+export const closedSalonSchema = z
+  .object({ businessId: idSchema, businessName: z.string(), erasedAfter: instantSchema })
+  .openapi("ClosedSalon");
 
 /** A salon that has invited the signed-in person and waits for their answer. */
 export const meInvitationSchema = z
@@ -59,6 +65,10 @@ export const meSchema = z
       description:
         "Salons that have invited this person's email and wait for an answer. Until the person accepts, they are not a member: nothing inside the salon can be read and no operation in it is allowed.",
     }),
+    closedSalons: z.array(closedSalonSchema).openapi({
+      description: "Salons this person owned when they were closed and that can still be opened again with `reopenSalon`.",
+    }),
+    session: currentSessionSchema,
   })
   .openapi("Me");
 export type Me = z.infer<typeof meSchema>;
@@ -79,6 +89,11 @@ export const signInBodySchema = z
   .object({
     email: emailSchema,
     code: z.string().regex(/^\d{8}$/).openapi({ description: "The eight digits from the email." }),
+    stay: z.boolean().optional().openapi({
+      description:
+        "True when the person chose to stay signed in on this device. Without it the session ends 12 hours after its last use. Ignored on a salon's shared device.",
+    }),
+    device: deviceSchema.optional(),
   })
   .openapi("SignInBody");
 
@@ -86,7 +101,7 @@ export const signedInSchema = z
   .object({
     token: z.string().min(1).openapi({
       description:
-        "Sent as `Authorization: Bearer` on every other operation. It stays valid for 30 days after its last use and stops at sign-out. The app keeps it in the Keychain.",
+        "Sent as `Authorization: Bearer` on every other operation. On a device the person chose to stay signed in on it stops 30 days after its last use and 90 days after they signed in, whichever comes first. On any other device it stops 12 hours after its last use. It stops at sign-out. The app keeps it in the Keychain.",
     }),
     me: meSchema,
   })
