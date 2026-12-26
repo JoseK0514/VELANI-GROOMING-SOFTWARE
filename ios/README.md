@@ -14,7 +14,13 @@ only packages are Apple's, for the generated API client.
 | `VelaniGroom/SignIn` | Signing in with an email and a code. |
 | `VelaniGroom/Salon` | Answering an invitation, creating a salon, picking one of several. |
 | `VelaniGroom/Shell` | Which screen opens for whom, the four tabs, and More. |
-| `VelaniGroom/Today` | The salon's day and one visit, read only. |
+| `VelaniGroom/Today` | The salon's day and one visit, from arrival to pickup. |
+| `VelaniGroom/Booking` | The calendar, new visits, and moving or canceling one. |
+| `VelaniGroom/Clients` | Clients, pets, documents, photos and signatures. |
+| `VelaniGroom/Payments` | What a visit owes, payments and refunds. |
+| `VelaniGroom/Review` | Changes that wait for an owner. |
+| `VelaniGroom/Setup` | Hours, services, extra charges, agreements and the team. |
+| `VelaniGroom/Motion` | How things move, and what stands still with Reduce Motion. |
 | `VelaniGroom/Entry` | The layout and fields shared by the screens a person passes on the way in. |
 | `VelaniGroom/Design` | The design system: colors, sizes, the primary button, the paw, status lines. |
 | `VelaniGroom/Gallery` | Debug only: a catalog of the design system, and one scene for each state of each screen. |
@@ -60,6 +66,20 @@ A simulator shows layout, color, text and translation. It does not show how
 the app feels in a hand, in a wet salon, or on a slow connection. Those need
 a real iPhone.
 
+## Three ways to build
+
+| Configuration | For | Servers |
+| --- | --- | --- |
+| Debug | Development. The only one with the gallery and the scenes | Staging |
+| Beta | TestFlight | Staging |
+| Release | The App Store | None yet. It stops until `project.yml` has the production addresses, and it refuses a staging or local one |
+
+`scripts/preflight.sh <folder> [simulator]` builds Beta and Release without
+signing and checks what is inside: addresses, permission texts, privacy
+manifest, icon, and that nothing of the gallery is there. It uploads nothing.
+What is left before Apple is in
+`docs/handoff/exceptional-pass/03-apple-checklist.md`.
+
 ## Rules
 
 - Screens take colors from `Palette` and sizes from `Metrics`.
@@ -84,7 +104,7 @@ a real iPhone.
 
 ## Not here yet
 
-Clients, settings and working offline. A visit goes from booking to pickup on
+Working offline. A visit goes from booking to pickup on
 the phone; the decisions behind that are in
 `docs/decisions/0008-iphone-visit-steps.md`,
 `docs/decisions/0010-pickup-and-payment.md` and

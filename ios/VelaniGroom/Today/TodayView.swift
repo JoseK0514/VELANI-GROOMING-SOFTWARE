@@ -456,9 +456,13 @@ struct TodayView: View {
             default: Text("Try again in a moment.")
             }
         } actions: {
-            Button("Try again") { Task { await model.load() } }
-                .font(.body.weight(.semibold))
-                .frame(minHeight: Metrics.minimumTarget)
+            Button {
+                Task { await model.load() }
+            } label: {
+                Text("Try again")
+                    .font(.body.weight(.semibold))
+                    .fingerRoom(.center)
+            }
         }
         .padding(.top, Metrics.space24)
     }

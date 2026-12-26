@@ -13,6 +13,7 @@ struct VisitView: View {
     /// True until a sheet has left the screen. A step taken from it reports inside it all that time.
     @State private var isInSheet: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let zone: TimeZone
     let staff: [StaffMember]
     /// Opens the page of the client or the pet. Nil where there is no such page to go to.
@@ -131,7 +132,7 @@ struct VisitView: View {
             if isInSheet {
                 sheet = nil
             } else {
-                withAnimation(Motion.noticeOut.animation) { model.settle() }
+                withAnimation(reduceMotion ? nil : Motion.noticeOut.animation) { model.settle() }
             }
         }
         .refreshable { await model.load() }
@@ -327,7 +328,7 @@ struct VisitView: View {
                         Image(systemName: "exclamationmark.triangle")
                             .fontWeight(.medium)
                             .foregroundStyle(Palette.caution.color)
-                            .accessibilityHidden(true)
+                            .accessibilityLabel("Alert")
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: alert.code.name)
                                 .font(.body)
