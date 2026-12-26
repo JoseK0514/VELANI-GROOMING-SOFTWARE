@@ -3534,9 +3534,14 @@ export interface components {
              * @description Set for `flagged_change`.
              */
             changeId: string | null;
+            /** @description Set for `groomer_left`, because the appointment can be on another day than the one asked for. */
+            appointment: components["schemas"]["AppointmentRow"] | null;
         };
-        /** @enum {string} */
-        AttentionKind: "unconfirmed_appointment" | "failed_message" | "flagged_change" | "pet_on_site_after_closing";
+        /**
+         * @description `groomer_left`: the groomer or the bather has left the salon and someone else has to take the appointment, with `reassignAppointment`. Today's list also has the ones on later days.
+         * @enum {string}
+         */
+        AttentionKind: "unconfirmed_appointment" | "failed_message" | "flagged_change" | "pet_on_site_after_closing" | "groomer_left";
         AppointmentRowPage: {
             items: components["schemas"]["AppointmentRow"][];
             /** @description Send as `cursor` to read the next page. Null on the last page. */
@@ -3781,7 +3786,7 @@ export interface components {
             groomerId?: string;
             /**
              * Format: uuid
-             * @description Left out, the bather stays. Null removes the bather.
+             * @description Left out, the bather stays, unless they have left the salon. Null removes the bather.
              */
             batherId?: string | null;
         };

@@ -1735,6 +1735,16 @@
         }
       }
     },
+    "Another groomer needed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hace falta otro groomer"
+          }
+        }
+      }
+    },
     "Answer" : {
       "localizations" : {
         "es" : {

@@ -11,10 +11,12 @@ import {
   updateMemberBodySchema,
 } from "@/contract/schemas";
 import { requireSender, sendInvitationEmail } from "@/server/auth/mailer";
+import { removePinOf } from "@/server/auth/shared-devices";
 import { count, limits } from "@/server/auth/throttle";
 import type { Transaction } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
+import { openAppointments } from "./closing";
 import { clock, difference, invalid, notFound, salonRoute, taken } from "./scope";
 
 type Member = z.infer<typeof memberSchema>;
@@ -264,18 +266,9 @@ export const removeMember = salonRoute(
 
     // The same count the database makes before it lets a member go, read here
     // so that the answer can say how many appointments and from which day.
-    const {
-      rows: [open],
-    } = await tx.execute<{ count: number; next: string | null }>(sql`
-      select count(*)::int as count, min(a.service_date)::text as next
-      from appointments a
-      join locations l on l.business_id = a.business_id and l.id = a.location_id
-      where a.business_id = ${businessId}
-        and (a.groomer_id = ${before.id} or a.bather_id = ${before.id})
-        and a.status in ('scheduled', 'checked_in', 'in_progress', 'ready')
-        and a.service_date >= (now() at time zone l.time_zone)::date`);
-    if (open && open.count > 0 && open.next) {
-      const data: MemberHasAppointmentsData = { openAppointments: open.count, nextServiceDate: open.next };
+    const open = await openAppointments(tx, businessId, before.id);
+    if (open.openAppointments > 0 && open.nextServiceDate) {
+      const data: MemberHasAppointmentsData = { openAppointments: open.openAppointments, nextServiceDate: open.nextServiceDate };
       throw new Refusal(409, "member_has_appointments", { data });
     }
 
@@ -290,6 +283,7 @@ export const removeMember = salonRoute(
       entityId: ids.memberId,
       changes: { status: { from: before.status, to: "removed" } },
     });
+    await removePinOf(businessId, ids.memberId);
     return (await shown(tx, businessId, [after!]))[0];
   },
 );

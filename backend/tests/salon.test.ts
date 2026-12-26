@@ -15,6 +15,11 @@ import * as invitationRoutes from "@/app/api/v1/businesses/[businessId]/members/
 import * as removeRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/remove/route";
 import * as servicesRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/services/route";
 import * as shiftsRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/shifts/route";
+import * as closureRoutes from "@/app/api/v1/businesses/[businessId]/closure/route";
+import * as pinRoutes from "@/app/api/v1/businesses/[businessId]/members/[memberId]/pin/route";
+import * as myPinRoutes from "@/app/api/v1/businesses/[businessId]/my-pin/route";
+import * as sharedDevicesRoutes from "@/app/api/v1/businesses/[businessId]/shared-devices/route";
+import * as sharedDeviceRoutes from "@/app/api/v1/businesses/[businessId]/shared-devices/[sharedDeviceId]/route";
 import * as timeOffRoutes from "@/app/api/v1/businesses/[businessId]/time-off/route";
 import * as timeOffItemRoutes from "@/app/api/v1/businesses/[businessId]/time-off/[timeOffId]/route";
 import { POST as acceptInvitation } from "@/app/api/v1/me/invitations/[businessId]/accept/route";
@@ -141,6 +146,35 @@ const location = () => ({ path: `/locations/${salon.location}`, params: { locati
 const groomer = () => ({ path: `/members/${salon.groomer}`, params: { memberId: salon.groomer } });
 
 const attempts: Attempt[] = [
+  { operationId: "previewSalonClosure", handler: closureRoutes.GET, method: "GET", request: async () => ({ path: "/closure" }) },
+  { operationId: "listSharedDevices", handler: sharedDevicesRoutes.GET, method: "GET", request: async () => ({ path: "/shared-devices" }) },
+  {
+    operationId: "authorizeSharedDevice",
+    handler: sharedDevicesRoutes.POST,
+    method: "POST",
+    request: async () => ({ path: "/shared-devices", body: { id: randomUUID(), name: "Counter", device: { kind: "ipad", name: "iPad" } } }),
+  },
+  {
+    operationId: "removeSharedDevice",
+    handler: sharedDeviceRoutes.DELETE,
+    method: "DELETE",
+    request: async () => {
+      const sharedDeviceId = randomUUID();
+      return { path: `/shared-devices/${sharedDeviceId}`, params: { sharedDeviceId } };
+    },
+  },
+  { operationId: "getMyPin", handler: myPinRoutes.GET, method: "GET", request: async () => ({ path: "/my-pin" }) },
+  { operationId: "setMyPin", handler: myPinRoutes.PUT, method: "PUT", request: async () => ({ path: "/my-pin", body: { pin: "2580" } }) },
+  {
+    operationId: "removePin",
+    handler: pinRoutes.DELETE,
+    method: "DELETE",
+    // Each person's own. An owner removes anyone's, which has its own test.
+    request: async (person) => {
+      const memberId = person?.memberId ?? salon.groomer;
+      return { path: `/members/${memberId}/pin`, params: { memberId } };
+    },
+  },
   { operationId: "getBusiness", handler: salonRoutes.GET, method: "GET", request: async () => ({ path: "" }) },
   {
     operationId: "updateBusiness",
@@ -281,7 +315,10 @@ const attempts: Attempt[] = [
 
 describe("roles", () => {
   it("covers every salon and staff operation of the contract, and the audit log", () => {
-    const expected = [...contract].filter(([id, rule]) => ["business", "team"].includes(rule.tag) || id === "listAuditLog");
+    // Closing the salon is tried on a salon of its own, in `leaving.test.ts`.
+    const expected = [...contract].filter(
+      ([id, rule]) => (["business", "team"].includes(rule.tag) && id !== "closeSalon") || id === "listAuditLog",
+    );
     expect(attempts.map((attempt) => attempt.operationId).sort()).toEqual(expected.map(([id]) => id).sort());
   });
 

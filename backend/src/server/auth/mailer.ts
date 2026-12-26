@@ -53,41 +53,142 @@ ${html}
   }
 }
 
-// ── The sign-in code ────────────────────────────────────────────────────────
+// ── Codes ───────────────────────────────────────────────────────────────────
 
-const codeCopy: Record<Language, { subject: (code: string) => string; lead: string; life: string; ignore: string }> = {
-  en: {
-    subject: (code) => `${code} is your VELANI sign-in code`,
-    lead: "Your sign-in code",
-    life: "It works for 5 minutes and only once.",
-    ignore: "If you didn't ask for it, ignore this email. Nobody can sign in without the code.",
+/** What a code is for. The subject and the first line say so, because a code of one kind does nothing for another. */
+export type CodeEmail = "signIn" | "password" | "identity" | "email";
+
+interface CodeCopy {
+  subject: (code: string) => string;
+  lead: string;
+  ignore: string;
+}
+const codeLife: Record<Language, string> = {
+  en: "It works for 5 minutes and only once.",
+  es: "Sirve por 5 minutos y una sola vez.",
+};
+const codeCopy: Record<CodeEmail, Record<Language, CodeCopy>> = {
+  signIn: {
+    en: {
+      subject: (code) => `${code} is your PomBop sign-in code`,
+      lead: "Your sign-in code",
+      ignore: "If you didn't ask for it, ignore this email. Nobody can sign in without the code.",
+    },
+    es: {
+      subject: (code) => `${code} es su código para entrar a PomBop`,
+      lead: "Su código para entrar",
+      ignore: "Si usted no lo pidió, ignore este mensaje. Nadie puede entrar sin el código.",
+    },
   },
-  es: {
-    subject: (code) => `${code} es su código para entrar a VELANI`,
-    lead: "Su código para entrar",
-    life: "Sirve por 5 minutos y una sola vez.",
-    ignore: "Si usted no lo pidió, ignore este mensaje. Nadie puede entrar sin el código.",
+  password: {
+    en: {
+      subject: (code) => `${code} is your code to choose a new PomBop password`,
+      lead: "Your code to choose a new password",
+      ignore: "If you didn't ask for it, ignore this email. Your password stays the same.",
+    },
+    es: {
+      subject: (code) => `${code} es su código para elegir una contraseña nueva en PomBop`,
+      lead: "Su código para elegir una contraseña nueva",
+      ignore: "Si usted no lo pidió, ignore este mensaje. Su contraseña no cambia.",
+    },
+  },
+  identity: {
+    en: {
+      subject: (code) => `${code} is your code to confirm it's you in PomBop`,
+      lead: "Your code to confirm it's you",
+      ignore: "If you didn't ask for it, someone may be using PomBop on a device where you are signed in. Sign in and end the sessions you don't recognize.",
+    },
+    es: {
+      subject: (code) => `${code} es su código para confirmar que es usted en PomBop`,
+      lead: "Su código para confirmar que es usted",
+      ignore: "Si usted no lo pidió, alguien puede estar usando PomBop en un dispositivo donde usted entró. Entre y cierre las sesiones que no reconozca.",
+    },
+  },
+  email: {
+    en: {
+      subject: (code) => `${code} is your code to use this email in PomBop`,
+      lead: "Your code to use this email",
+      ignore: "If you didn't ask for it, ignore this email. Nothing changes without the code.",
+    },
+    es: {
+      subject: (code) => `${code} es su código para usar este correo en PomBop`,
+      lead: "Su código para usar este correo",
+      ignore: "Si usted no lo pidió, ignore este mensaje. Nada cambia sin el código.",
+    },
   },
 };
 
-/** Emails a sign-in code in the language it was asked for in. */
-export async function sendSignInCode(to: string, code: string, language: Language): Promise<void> {
-  const words = codeCopy[language];
+/** Emails a code in the language given. */
+export async function sendCode(kind: CodeEmail, to: string, code: string, language: Language): Promise<void> {
+  const words = codeCopy[kind][language];
   await send(
-    "sign-in",
+    `${kind} code`,
     {
       to,
       subject: words.subject(code),
-      text: `${words.lead}: ${code}\n\n${words.life}\n${words.ignore}\n`,
+      text: `${words.lead}: ${code}\n\n${codeLife[language]}\n${words.ignore}\n`,
       html: [
         p("lead", words.lead),
         `<p style="font-size:34px;font-weight:700;letter-spacing:6px;margin:0 0 20px">${code}</p>`,
-        p("quiet", words.life),
+        p("quiet", codeLife[language]),
         p("quiet", words.ignore),
       ].join("\n"),
     },
     10_000,
   );
+}
+
+/** Emails a sign-in code in the language it was asked for in. */
+export const sendSignInCode = (to: string, code: string, language: Language): Promise<void> => sendCode("signIn", to, code, language);
+
+// ── What happened to the person's account ───────────────────────────────────
+
+/** A change the person hears about, in case it was not them who made it. */
+export type Notice = "passwordChanged" | "recoveryUsed" | "emailChanged";
+
+const noticeCopy: Record<Notice, Record<Language, { subject: string; lead: string; more: string }>> = {
+  passwordChanged: {
+    en: {
+      subject: "Your PomBop password was changed",
+      lead: "Your password was changed",
+      more: "If it was you, there is nothing to do. If it wasn't, open PomBop and choose a new password from the sign-in screen.",
+    },
+    es: {
+      subject: "Su contraseña de PomBop cambió",
+      lead: "Su contraseña cambió",
+      more: "Si fue usted, no tiene que hacer nada. Si no fue usted, abra PomBop y elija una contraseña nueva desde la pantalla de entrada.",
+    },
+  },
+  recoveryUsed: {
+    en: {
+      subject: "Your PomBop emergency code was used",
+      lead: "Someone signed in with your emergency code",
+      more: "That code no longer works. If it was you, make a new one in PomBop. If it wasn't, sign in with a code sent to this email, sign out your other devices and change your password.",
+    },
+    es: {
+      subject: "Se usó su código de emergencia de PomBop",
+      lead: "Alguien entró con su código de emergencia",
+      more: "Ese código ya no sirve. Si fue usted, cree uno nuevo en PomBop. Si no fue usted, entre con un código enviado a este correo, cierre la sesión en sus otros dispositivos y cambie su contraseña.",
+    },
+  },
+  emailChanged: {
+    en: {
+      subject: "Your PomBop email was changed",
+      lead: "Your account now uses another email",
+      more: "This address no longer signs in to PomBop. If it wasn't you, tell an owner of your salon.",
+    },
+    es: {
+      subject: "Su correo de PomBop cambió",
+      lead: "Su cuenta ahora usa otro correo",
+      more: "Esta dirección ya no entra a PomBop. Si no fue usted, avise a un dueño de su salón.",
+    },
+  },
+};
+
+/** Tells a person what happened to their account. */
+export async function sendNotice(kind: Notice, to: string, language: Language): Promise<void> {
+  const { subject, lead, more } = noticeCopy[kind][language];
+  await send(`${kind} notice`, { to, subject, text: `${lead}\n\n${more}\n`, html: [p("lead", lead), p("quiet", more)].join("\n") }, 10_000);
 }
 
 // ── An invitation to a salon ────────────────────────────────────────────────

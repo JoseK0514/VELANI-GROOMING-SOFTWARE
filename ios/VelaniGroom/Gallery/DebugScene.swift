@@ -26,6 +26,7 @@ enum DebugScene: String, CaseIterable {
     case todayReading
     case todayUnread
     case attentionList
+    case attentionGroomerLeft
     case visit
     case visitUnread
     case visitReady
@@ -123,6 +124,19 @@ enum DebugScene: String, CaseIterable {
                         day: SampleDay.busyDay
                     ),
                     kind: .notConfirmed
+                )
+            }
+        case .attentionGroomerLeft:
+            let session = Self.session(Self.person(salons: [Self.sampleSalon]), salon: SampleDay.salon())
+            NavigationStack {
+                AttentionListView(
+                    model: TodayModel(
+                        session: session,
+                        salon: Self.sampleSalon,
+                        location: SampleDay.location,
+                        day: SampleDay.groomerLeft
+                    ),
+                    kind: .groomerLeft
                 )
             }
         case .visit:

@@ -25,11 +25,15 @@ nothing that identifies them elsewhere. Clients, pets, photos, signatures and
 payments belong to the salon and leave when the salon is erased.
 
 **Appointments never block a person from leaving.** They stay on the
-calendar and the salon is asked to choose another groomer.
+calendar and the salon is asked to choose another groomer. Each one is on
+"Needs attention" for an owner or the front desk (`groomer_left`), on its own
+day and, until someone takes it, on today's list. An owner who removes someone
+else still gives that person's appointments away first.
 
 ## What the owner still decides
 
 How long a salon's records are kept after closing, and whether the law asks
 for longer. Thirty days is the app's starting value, not legal advice.
 
-Erasing on time needs a daily job on the host, which is not switched on.
+Erasing on time needs a daily job on the host, which is not switched on
+(`docs/environments.md`).
