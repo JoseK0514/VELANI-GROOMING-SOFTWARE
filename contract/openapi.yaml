@@ -3749,6 +3749,146 @@ components:
       required:
         - exactTime
         - placesLeft
+    OpenDays:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+          description: The first day looked at.
+        until:
+          type: string
+          format: date
+          description: The last day looked at. Later than the last day found only when
+            fewer than three were found.
+        pets:
+          type: array
+          items:
+            type: object
+            properties:
+              petId:
+                type: string
+                format: uuid
+              quotedFromCents:
+                type: integer
+                minimum: 0
+                maximum: 2000000000
+              quotedToCents:
+                type: integer
+                minimum: 0
+                maximum: 2000000000
+              totalMinutes:
+                type: integer
+                minimum: 1
+            required:
+              - petId
+              - quotedFromCents
+              - quotedToCents
+              - totalMinutes
+          description: What each pet's services cost and take, by today's catalog.
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              serviceDate:
+                type: string
+                format: date
+              pets:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    petId:
+                      type: string
+                      format: uuid
+                    groomer:
+                      $ref: "#/components/schemas/MemberRef"
+                    windowId:
+                      type:
+                        - string
+                        - "null"
+                      format: uuid
+                      description: Null for an exact time.
+                    dropOffFrom:
+                      type: string
+                      format: date-time
+                    dropOffTo:
+                      type: string
+                      format: date-time
+                      description: The same as `dropOffFrom` for an exact time.
+                  required:
+                    - petId
+                    - groomer
+                    - windowId
+                    - dropOffFrom
+                    - dropOffTo
+                description: One open time for each pet, in the order asked. All of them fit
+                  together.
+            required:
+              - serviceDate
+              - pets
+      required:
+        - from
+        - until
+        - pets
+        - days
+    FindOpenDaysBody:
+      type: object
+      properties:
+        locationId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+          description: The first day to look at. A day already gone counts as today.
+        pets:
+          type: array
+          items:
+            type: object
+            properties:
+              petId:
+                type: string
+                format: uuid
+              serviceIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+                minItems: 1
+                maxItems: 20
+                description: The services, each one once.
+              groomerId:
+                type: string
+                format: uuid
+                description: Only days with room for this groomer. Left out, any groomer who
+                  performs the services will do.
+              near:
+                type: object
+                properties:
+                  time:
+                    type: string
+                    pattern: ^([01]\d|2[0-3]):[0-5]\d$
+                    description: A time of day at the location, HH:MM in 24-hour form.
+                  isWindow:
+                    type: boolean
+                    description: Drop-off windows come before exact times, or the other way round.
+                required:
+                  - time
+                  - isWindow
+                description: The drop-off to stay near, such as the one of the last visit. Left
+                  out, the earliest.
+            required:
+              - petId
+              - serviceIds
+          minItems: 1
+          maxItems: 10
+          description: The pets that come together, each one once.
+      required:
+        - locationId
+        - from
+        - pets
     Day:
       type: object
       properties:
@@ -10294,6 +10434,64 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Availability"
+        "401":
+          description: "There is no valid token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "The question cannot be answered as asked. Codes:
+            `pet_not_bookable`, `service_retired`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "The request is not valid. Code: `validation_failed`, with one
+            entry in `fields` for each field at fault."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/businesses/{businessId}/availability/days:
+    post:
+      operationId: findOpenDays
+      summary: Finds the next three days with room for one or more pets.
+      description: "Looks at 28 days from the one asked for and answers with the first
+        three on which every pet has a place, each with one open time for each
+        pet. The times pass the same rules as `getAvailability`, and the pets
+        are counted against the limits together, so two pets are never offered
+        the last place of one groomer. A pet with no `groomerId` gets its
+        preferred groomer where that one has room. Nothing is changed or held:
+        the booking checks the limits again. It is a question asked with a body,
+        because each pet has its own services."
+      tags:
+        - scheduling
+      security:
+        - sessionToken: []
+      x-roles: *a5
+      parameters:
+        - *a4
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindOpenDaysBody"
+      responses:
+        "200":
+          description: The days found, the first one first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenDays"
         "401":
           description: "There is no valid token. Code: `unauthorized`."
           content:

@@ -25,6 +25,7 @@ import {
   paymentTextSchema,
   shortTextSchema,
   speciesSchema,
+  timeOfDaySchema,
   versionSchema,
   z,
   messageEventSchema,
@@ -509,6 +510,68 @@ export const getAvailabilityQuerySchema = z.object({
       "The appointment being moved. The places it holds now are counted as free, so its own time and day stay open to it. The services it already has keep the time and the price quoted when they were booked, even when one has left the catalog since.",
   }),
 });
+
+export const findOpenDaysBodySchema = z
+  .object({
+    locationId: idSchema,
+    from: calendarDaySchema.openapi({ description: "The first day to look at. A day already gone counts as today." }),
+    pets: z
+      .array(
+        z.object({
+          petId: idSchema,
+          serviceIds: serviceIdsSchema,
+          groomerId: idSchema.optional().openapi({
+            description: "Only days with room for this groomer. Left out, any groomer who performs the services will do.",
+          }),
+          near: z
+            .object({
+              time: timeOfDaySchema,
+              isWindow: z.boolean().openapi({ description: "Drop-off windows come before exact times, or the other way round." }),
+            })
+            .optional()
+            .openapi({ description: "The drop-off to stay near, such as the one of the last visit. Left out, the earliest." }),
+        }),
+      )
+      .min(1)
+      .max(10)
+      .openapi({ description: "The pets that come together, each one once." }),
+  })
+  .openapi("FindOpenDaysBody");
+
+export const openDaysSchema = z
+  .object({
+    from: calendarDaySchema.openapi({ description: "The first day looked at." }),
+    until: calendarDaySchema.openapi({
+      description: "The last day looked at. Later than the last day found only when fewer than three were found.",
+    }),
+    pets: z
+      .array(
+        z.object({
+          petId: idSchema,
+          quotedFromCents: centsSchema,
+          quotedToCents: centsSchema,
+          totalMinutes: z.int().min(1),
+        }),
+      )
+      .openapi({ description: "What each pet's services cost and take, by today's catalog." }),
+    days: z.array(
+      z.object({
+        serviceDate: calendarDaySchema,
+        pets: z
+          .array(
+            z.object({
+              petId: idSchema,
+              groomer: memberRefSchema,
+              windowId: idSchema.nullable().openapi({ description: "Null for an exact time." }),
+              dropOffFrom: instantSchema,
+              dropOffTo: instantSchema.openapi({ description: "The same as `dropOffFrom` for an exact time." }),
+            }),
+          )
+          .openapi({ description: "One open time for each pet, in the order asked. All of them fit together." }),
+      }),
+    ),
+  })
+  .openapi("OpenDays");
 
 // ── The Today screen ──────────────────────────────────────────────────────
 

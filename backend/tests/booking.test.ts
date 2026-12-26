@@ -10,6 +10,7 @@ import * as reassignRoutes from "@/app/api/v1/businesses/[businessId]/appointmen
 import * as rescheduleRoutes from "@/app/api/v1/businesses/[businessId]/appointments/[appointmentId]/reschedule/route";
 import * as servicesRoutes from "@/app/api/v1/businesses/[businessId]/appointments/[appointmentId]/services/route";
 import * as appointmentsRoutes from "@/app/api/v1/businesses/[businessId]/appointments/route";
+import * as openDaysRoutes from "@/app/api/v1/businesses/[businessId]/availability/days/route";
 import * as availabilityRoutes from "@/app/api/v1/businesses/[businessId]/availability/route";
 import * as customerRoutes from "@/app/api/v1/businesses/[businessId]/customers/[customerId]/route";
 import * as mergeRoutes from "@/app/api/v1/businesses/[businessId]/customers/[customerId]/merge/route";
@@ -22,6 +23,7 @@ import {
   capacityFullDataSchema,
   customerSchema,
   daySchema,
+  openDaysSchema,
   statusConflictDataSchema,
 } from "@/contract/schemas";
 import { closeAuth } from "@/server/auth/auth";
@@ -209,6 +211,9 @@ const openTimes = (query: Record<string, string | string[] | undefined>, options
   }
   return at(availabilityRoutes.GET, "GET", `/availability?${search}`, options);
 };
+const findDays = (body: Record<string, unknown>, options: Options = as("owner")) =>
+  at(openDaysRoutes.POST, "POST", "/availability/days", { ...options, body: { locationId: salon.location, ...body } });
+const daysFor = async (body: Record<string, unknown>, options?: Options) => ok(await findDays(body, options), 200, openDaysSchema);
 const dayAt = (serviceDate: string, options: Options = as("owner"), locationId = salon.location) =>
   at(dayRoutes.GET, "GET", `/locations/${locationId}/days/${serviceDate}`, { ...options, params: { locationId, serviceDate } });
 const list = async (query: string, options: Options = as("owner")) =>
@@ -284,6 +289,15 @@ const attempts: Attempt[] = [
     method: "GET",
     request: async () => ({
       path: `/availability?locationId=${salon.location}&serviceDate=${nextDay()}&petId=${salon.pet}&serviceIds=${salon.bath}`,
+    }),
+  },
+  {
+    operationId: "findOpenDays",
+    handler: openDaysRoutes.POST,
+    method: "POST",
+    request: async () => ({
+      path: "/availability/days",
+      body: { locationId: salon.location, from: nextDay(), pets: [{ petId: salon.pet, serviceIds: [salon.bath] }] },
     }),
   },
   {
@@ -776,6 +790,123 @@ describe("open times", () => {
     const gone = await pet();
     await owner.query("UPDATE pets SET status = 'archived' WHERE id = $1", [gone.petId]);
     await refusal(await openTimes({ ...ask, petId: gone.petId }), 409, "pet_not_bookable");
+  });
+});
+
+// ── The next days with room ─────────────────────────────────────────────────
+
+describe("the next days with room", () => {
+  /** The first Monday of a month nobody else in these tests books in. */
+  const monday = "2028-03-06";
+  const on = (offset: number) => new Date(Date.parse(`${monday}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+  const datesOf = (answer: z.infer<typeof openDaysSchema>) => answer.days.map((day) => day.serviceDate);
+
+  it("leaves out the days the salon is closed, the groomer is off or away, and the groomer is full", async () => {
+    // Works Monday to Saturday, one pet a day.
+    const groomerId = await staff(1, 1);
+    const { petId } = await pet();
+    const ask = { from: monday, pets: [{ petId, serviceIds: [salon.bath], groomerId }] };
+    expect(datesOf(await daysFor(ask, as("front_desk")))).toEqual([on(0), on(1), on(2)]);
+
+    await book({ groomerId, day: on(0) });
+    await owner.query("INSERT INTO time_off (business_id, id, membership_id, first_day, last_day) VALUES ($1, $2, $3, $4, $5)", [
+      salon.business,
+      randomUUID(),
+      groomerId,
+      on(1),
+      on(3),
+    ]);
+    // Friday and Saturday. Sunday the salon is closed.
+    const answer = await daysFor(ask);
+    expect(datesOf(answer)).toEqual([on(4), on(5), on(7)]);
+    expect(answer).toMatchObject({ from: monday, until: on(7), pets: [{ petId, quotedFromCents: 4000, quotedToCents: 5000, totalMinutes: 100 }] });
+    // Another groomer still has the days this one does not.
+    expect(datesOf(await daysFor({ ...ask, pets: [{ petId, serviceIds: [salon.bath] }] }))).toEqual([on(0), on(1), on(2)]);
+    // What it answers with can be booked.
+    const place = answer.days[0]!.pets[0]!;
+    await book({ petId, groomerId, day: on(4), dropOff: place.windowId ? { windowId: place.windowId } : { exactTime: place.dropOffFrom } });
+    expect(datesOf(await daysFor(ask))).toEqual([on(5), on(7), on(8)]);
+  });
+
+  it("offers the time nearest the last one, in the same way", async () => {
+    const groomerId = await staff(null, 1);
+    const day = on(9);
+    const { petId } = await pet();
+    const near = async (time: string, isWindow: boolean) => {
+      const answer = await daysFor({ from: day, pets: [{ petId, serviceIds: [salon.bath], groomerId, near: { time, isWindow } }] });
+      expect(answer.days[0]!.serviceDate).toBe(day);
+      return answer.days[0]!.pets[0]!;
+    };
+    expect(await near("11:00", false)).toMatchObject({ groomer: { id: groomerId }, windowId: null, dropOffFrom: pr(day, "11:00"), dropOffTo: pr(day, "11:00") });
+    expect(await near("08:00", true)).toMatchObject({ dropOffFrom: pr(day, "08:00"), dropOffTo: pr(day, "09:30") });
+    expect((await near("08:00", true)).windowId).not.toBeNull();
+    // With 11:00 taken by a pet that stays until 12:40, 9:00 and 1:00 are equally near, and the earlier one is offered.
+    await book({ groomerId, day, time: "11:00" });
+    expect((await near("11:00", false)).dropOffFrom).toBe(pr(day, "09:00"));
+    expect((await near("11:30", false)).dropOffFrom).toBe(pr(day, "13:00"));
+    // The window is taken, so an exact time stands in for it.
+    await book({ groomerId, day, time: "08:00" });
+    expect(await near("08:00", true)).toMatchObject({ windowId: null, dropOffFrom: pr(day, "13:00") });
+  });
+
+  it("never offers two pets the last place of one groomer", async () => {
+    const groomerId = await staff(2, 1);
+    const [one, other] = [await pet(), await pet()];
+    const both = {
+      from: on(14),
+      pets: [one, other].map(({ petId }) => ({ petId, serviceIds: [salon.bath], groomerId, near: { time: "09:00", isWindow: false } })),
+    };
+    const [first] = (await daysFor(both)).days;
+    // The groomer takes one pet at a time, so the second comes when the first is done.
+    expect(first!.pets.map((place) => place.dropOffFrom)).toEqual([pr(on(14), "09:00"), pr(on(14), "11:00")]);
+    // One of the two places of the day is gone: there is room for either pet alone, and not for both.
+    await book({ groomerId, day: on(14) });
+    expect(datesOf(await daysFor(both))).toEqual([on(15), on(16), on(17)]);
+    expect(datesOf(await daysFor({ ...both, pets: both.pets.slice(0, 1) }))[0]).toBe(on(14));
+  });
+
+  it("prefers the pet's own groomer when any will do, and leaves out the days the pet is already booked", async () => {
+    const [groomerId, anyone] = [await staff(1, 1), await staff(null, null)];
+    const { petId } = await pet();
+    await owner.query("UPDATE pets SET preferred_groomer_id = $1 WHERE id = $2", [groomerId, petId]);
+    const ask = { from: on(21), pets: [{ petId, serviceIds: [salon.bath] }] };
+    expect((await daysFor(ask)).days.map((day) => day.pets[0]!.groomer.id)).toEqual([groomerId, groomerId, groomerId]);
+    await book({ groomerId, day: on(21) });
+    expect((await daysFor(ask)).days[0]!.pets[0]!.groomer.id).not.toBe(groomerId);
+    // A visit from 8:00 that takes the whole day leaves the pet no other time.
+    const busy = await book({ petId, groomerId: anyone, day: on(22), time: "08:00" });
+    await owner.query("UPDATE appointments SET expected_pickup_at = $1 WHERE id = $2", [pr(on(22), "23:00"), busy.id]);
+    expect(datesOf(await daysFor(ask))).toEqual([on(21), on(23), on(24)]);
+  });
+
+  it("says how far it looked when nothing is open", async () => {
+    const groomerId = await staff(null, null, [salon.nails]);
+    const { petId } = await pet();
+    // The groomer does not do this service.
+    const answer = await daysFor({ from: monday, pets: [{ petId, serviceIds: [salon.bath], groomerId }] });
+    expect(answer).toMatchObject({ from: monday, until: on(27), days: [] });
+    // A day already gone counts as today.
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Puerto_Rico" });
+    expect((await daysFor({ from: "2026-01-05", pets: [{ petId, serviceIds: [salon.bath] }] })).from).toBe(today);
+  });
+
+  it("quotes today's catalog and refuses what it cannot offer", async () => {
+    const { petId } = await pet("extra_large");
+    const ask = (one: Record<string, unknown>) => findDays({ from: monday, pets: [{ petId, serviceIds: [salon.nails], ...one }] });
+    await field(await ask({ serviceIds: [salon.nails, salon.bath] }), "pets.0.serviceIds.1", "no_price");
+    await field(await ask({ petId: other.pet }), "pets.0.petId");
+    await field(await ask({ groomerId: other.owner }), "pets.0.groomerId");
+    await field(await findDays({ from: monday, pets: [] }), "pets", "too_short");
+    await field(await findDays({ from: monday, pets: [1, 2].map(() => ({ petId, serviceIds: [salon.nails] })) }), "pets.1.petId", "taken");
+    await field(await findDays({ from: monday, locationId: other.location, pets: [{ petId, serviceIds: [salon.nails] }] }), "locationId");
+    await owner.query("UPDATE services SET retired_at = now() WHERE id = $1", [salon.nails]);
+    try {
+      await refusal(await ask({}), 409, "service_retired");
+    } finally {
+      await owner.query("UPDATE services SET retired_at = NULL WHERE id = $1", [salon.nails]);
+    }
+    await owner.query("UPDATE pets SET status = 'archived' WHERE id = $1", [petId]);
+    await refusal(await ask({}), 409, "pet_not_bookable");
   });
 });
 

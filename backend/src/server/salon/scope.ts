@@ -106,7 +106,7 @@ const rolesOf = (caller: Caller): Role[] => [
  * 1. The token names a person (401).
  * 2. That person is an active member of this salon (403).
  * 3. One of their roles may call the operation, as the contract lists (403).
- * 4. For a change: the request carries a key and its body is valid (422), a
+ * 4. For a change with a key: the request carries it and its body is valid (422), a
  *    key seen before returns the stored answer instead of running again, and
  *    the subscription is active (403).
  *
@@ -183,7 +183,7 @@ export function salonRoute<
             throw new Refusal(403, "forbidden");
           }
 
-          const key = rule.changes ? idempotencyKey(request) : undefined;
+          const key = rule.changes && !rule.keyless ? idempotencyKey(request) : undefined;
           const ids = {} as Record<I, string>;
           for (const name of options.ids ?? []) {
             const value = params[name];
