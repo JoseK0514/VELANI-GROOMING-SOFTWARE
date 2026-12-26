@@ -16,6 +16,10 @@ final class AccountModel: AccountErrands {
     private(set) var password = ""
     /// The emergency code, on screen once. It is gone when its sheet closes.
     private(set) var recoveryCode: String?
+    /// The password that was just saved ended the emergency code the person had.
+    private(set) var endedCode = false
+    /// Whether there was a code before a new password. A lost answer leaves this open for the next try.
+    @ObservationIgnored private var hadCode = false
     /// Counts the times a field was emptied for another try.
     private(set) var cleared = 0
 
@@ -84,13 +88,15 @@ final class AccountModel: AccountErrands {
         isCodeSent = false
         password = ""
         recoveryCode = nil
+        endedCode = false
         settle()
     }
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// A PIN opens the day. The person's name stays with their own sign-in.
     var canSaveName: Bool {
-        trimmedName.count > 1 && trimmedName != session.person?.name
+        session.person?.session.isStaff != true && trimmedName.count > 1 && trimmedName != session.person?.name
     }
 
     func saveName() async -> Bool {
@@ -113,8 +119,21 @@ final class AccountModel: AccountErrands {
 
     func savePassword() async -> Bool {
         guard canSavePassword else { return false }
-        guard let answer = await run(.savingPassword, { try await session.account.setPassword(password) }) else { return false }
+        endedCode = false
+        let answer = await run(.savingPassword) {
+            // What the account had is read first when nothing on the page said it yet.
+            let before = if let security { security } else { try? await session.account.security() }
+            if before?.recoveryCodeAt != nil { hadCode = true }
+            return try await session.account.setPassword(password)
+        }
+        guard let answer else {
+            // Whether it arrived shows in what the account has now.
+            if mayBeDone(.savingPassword) { await load() }
+            return false
+        }
         security = answer
+        endedCode = hadCode && answer.recoveryCodeAt == nil
+        hadCode = false
         password = ""
         return true
     }
@@ -123,6 +142,7 @@ final class AccountModel: AccountErrands {
     func makeRecoveryCode() async -> Bool {
         guard let made = await run(.makingCode, { try await session.account.createRecoveryCode() }) else { return false }
         recoveryCode = made.code
+        endedCode = false
         security = Security(hasPassword: security?.hasPassword ?? false, recoveryCodeAt: made.at)
         return true
     }

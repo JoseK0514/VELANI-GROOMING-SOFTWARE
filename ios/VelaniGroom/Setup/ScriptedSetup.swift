@@ -77,7 +77,9 @@ final class ScriptedSetup: SetupAPI, @unchecked Sendable {
     func apply(_ change: SetupChange, of businessId: String, attempt: Attempt) async throws(APIFailure) -> Int? {
         await waitIfHeld()
         let call = Call.change(change.kind)
+        let isPersonal = change.kind != .timeOff && change.kind != .endTimeOff
         let after = try run(call) { () throws(APIFailure) -> SetupBook in
+            try allow(isPersonal: isPersonal, isAboutOwner: isOwnerChange(change))
             got.append(Received(change: change, key: attempt.key))
             if !answered.contains(attempt.key) {
                 current = try current.applying(change)
@@ -93,6 +95,7 @@ final class ScriptedSetup: SetupAPI, @unchecked Sendable {
     func remove(_ memberId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> ComingVisits? {
         await waitIfHeld()
         let inTheWay = try run(.remove) { () throws(APIFailure) -> ComingVisits? in
+            try allow(isPersonal: true, isAboutOwner: isOwner(memberId))
             if let visits = visits[memberId] { return visits }
             if !answered.contains(attempt.key) {
                 current = try current.removing(memberId)
@@ -102,6 +105,26 @@ final class ScriptedSetup: SetupAPI, @unchecked Sendable {
         }
         try loseAnswerIfAsked(.remove)
         return inTheWay
+    }
+
+    /// A PIN runs the day only, and an owner is changed only by somebody who just proved who they are.
+    private func allow(isPersonal: Bool, isAboutOwner: Bool) throws(APIFailure) {
+        if isPersonal, account?.person.session.isStaff == true { throw .refused(.personalNeeded) }
+        if isAboutOwner, account?.asksIdentity == true { throw .account(.identityNeeded) }
+    }
+
+    private func isOwner(_ memberId: String) -> Bool {
+        current.members.first { $0.id == memberId }?.roles.owner == true
+    }
+
+    /// Whether the change invites an owner, emails their invitation, or gives or takes the role.
+    private func isOwnerChange(_ change: SetupChange) -> Bool {
+        switch change {
+        case .invite(let member): member.roles.owner
+        case .invitation(let memberId): isOwner(memberId)
+        case .member(let member): member.roles.owner != isOwner(member.id)
+        default: false
+        }
     }
 
     private func waitIfHeld() async {

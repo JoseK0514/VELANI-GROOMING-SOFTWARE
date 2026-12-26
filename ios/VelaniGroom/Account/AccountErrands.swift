@@ -19,7 +19,7 @@ struct AccountTrouble: Equatable, Sendable {
 }
 
 /// The person closed "Confirm it's you" without confirming. Nothing was sent, and nothing went wrong.
-private struct NotConfirmed: Error {}
+struct NotConfirmed: Error {}
 
 /// "Confirm it's you", for the changes the server makes only for somebody who
 /// just proved who they are. It runs the change, asks when the server wants a

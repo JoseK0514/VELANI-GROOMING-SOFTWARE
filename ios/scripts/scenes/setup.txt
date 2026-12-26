@@ -32,6 +32,12 @@ setupTeam
 setupMember large
 setupMemberVisits
 setupMemberLeaving
+setupTeamByPin large small
+setupMemberByPin small
+setupServicesByPin
+setupRulesByPin
+setupSalonByPin
+setupRemoveOwner
 setupInvite keyboard small
 setupInvited
 setupInvitationNotSent large

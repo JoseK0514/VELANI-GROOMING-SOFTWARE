@@ -58,7 +58,9 @@ final class SetupModel {
     private(set) var book: SetupBook?
     private(set) var failure: APIFailure?
     private(set) var isLoading = false
-    private(set) var working: Work?
+    /// Asks who it is when a change is about an owner.
+    let gate: IdentityGate
+    private var running: Work?
     /// Who or what the latest save is about, such as a service's name.
     private(set) var about: String
     private(set) var trouble: Trouble?
@@ -94,7 +96,8 @@ final class SetupModel {
         self.given = salon
         self.book = book
         self.failure = failure
-        self.working = working
+        self.running = working
+        self.gate = IdentityGate(session: session)
         self.about = about
         self.trouble = trouble
         self.saved = saved
@@ -127,8 +130,21 @@ final class SetupModel {
         session.person?.salons.first { $0.businessId == given.businessId } ?? given
     }
 
-    /// Only an owner changes what the salon has set up.
-    var canEdit: Bool { salon.roles.owner }
+    /// What is on its way to the server. Nothing is while the person is asked who they are.
+    var working: Work? { gate.isOpen ? nil : running }
+
+    /// Only an owner changes what the salon has set up, and only with their own sign-in.
+    var canEdit: Bool { salon.roles.owner && !isByPin }
+
+    /// An owner a PIN let in reads the setup. The page says why nothing on it opens, and offers their own sign-in.
+    var needsOwnSignIn: Bool { salon.roles.owner && isByPin }
+
+    private var isByPin: Bool { session.person?.session.isStaff == true }
+
+    /// Ends the session the PIN opened, and opens the sign-in with an email.
+    func signInWithOwnEmail() async {
+        await session.signInWithOwnEmail()
+    }
 
     /// Owners and front desk see all of it and keep everyone's days off.
     var isOffice: Bool { salon.roles.owner || salon.roles.frontDesk }
@@ -187,9 +203,9 @@ final class SetupModel {
     @discardableResult
     func save(_ changes: [SetupChange], as work: Work, about: String = "") async -> Outcome {
         // A second tap while the first is on its way does nothing.
-        guard working == nil else { return .notSaved }
+        guard running == nil else { return .notSaved }
         begin(work, about)
-        defer { working = nil }
+        defer { running = nil }
         let wasReady = progress?.isDone
         var confirmed = 0
         // Each step raises the version of the location or person it changed, and the next one names that version.
@@ -197,14 +213,18 @@ final class SetupModel {
         do {
             for planned in changes {
                 let change = planned.holder.flatMap { versions[$0] }.map(planned.from) ?? planned
-                let after = try await session.desk.setup.apply(change, of: given.businessId, attempt: attempt(.change(change)))
+                let attempt = attempt(.change(change))
+                let after = try await gate.run { try await session.desk.setup.apply(change, of: given.businessId, attempt: attempt) }
                 if let holder = planned.holder, let after { versions[holder] = after }
                 confirmed += 1
             }
         } catch {
             // The email goes out last. When only it fails, the person is invited all the same.
             let isEmail = changes[confirmed].kind == .invitation
-            return await stopped(error, isEmail ? .invitation : work, isPartly: confirmed > 0)
+            if error is NotConfirmed, confirmed == 0 { return .notSaved }
+            // Closing "Confirm it is you" halfway leaves the rest unsaved for that reason.
+            let failure = error is NotConfirmed ? APIFailure.account(.identityNeeded) : APIFailure(caught: error)
+            return await stopped(failure, isEmail ? .invitation : work, isPartly: confirmed > 0)
         }
         unsent = []
         await read()
@@ -217,18 +237,20 @@ final class SetupModel {
     /// Takes a person off the team, unless visits still name them.
     @discardableResult
     func remove(_ member: TeamMember) async -> Outcome {
-        guard working == nil else { return .notSaved }
+        guard running == nil else { return .notSaved }
         begin(.removal, member.name)
-        defer { working = nil }
+        defer { running = nil }
         do {
-            let visits = try await session.desk.setup.remove(member.id, of: given.businessId, attempt: attempt(.remove(member.id)))
+            let attempt = attempt(.remove(member.id))
+            let visits = try await gate.run { try await session.desk.setup.remove(member.id, of: given.businessId, attempt: attempt) }
             unsent = []
             if let visits {
                 trouble = Trouble(work: .removal, visits: visits)
                 return .notSaved
             }
         } catch {
-            return await stopped(error, .removal, isPartly: false)
+            if error is NotConfirmed { return .notSaved }
+            return await stopped(APIFailure(caught: error), .removal, isPartly: false)
         }
         await read()
         confirm(.removal, opensBookings: false)
@@ -247,7 +269,7 @@ final class SetupModel {
             guard let gap = progress?.gap(step) else { return false }
             return gap != .waitsForServices
         }
-        working = work
+        running = work
         self.about = about
         trouble = nil
         saved = nil

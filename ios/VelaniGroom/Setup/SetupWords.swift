@@ -318,6 +318,7 @@ extension SetupModel.Trouble {
                     ? String(localized: "A window is outside your opening hours.")
                     : String(localized: "The server did not accept it. Check what you wrote and try again.")
         case .refused(let refusal): refusal.text
+        case .account: String(localized: "The rest needs you to confirm it is you.")
         default: Notice.notConfirmed.detail
         }
     }
@@ -333,7 +334,7 @@ extension SetupModel.Trouble {
                 detail: "\(kept) \(String(localized: "The server did not say if the email went out. Trying again cannot send it twice."))"
             )
         case .wait: Notice(head: notSent, detail: "\(kept) \(String(localized: "Several emails went out this hour, so try again later."))")
-        case .offline, .refused: Notice(head: notSent, detail: "\(kept) \(reason)")
+        case .offline, .refused, .account: Notice(head: notSent, detail: "\(kept) \(reason)")
         default: Notice(head: notSent, detail: "\(kept) \(String(localized: "Try again in a moment."))")
         }
     }

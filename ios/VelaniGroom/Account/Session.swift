@@ -310,6 +310,12 @@ final class Session {
         phase = .signedOut
     }
 
+    /// From what a PIN may not do to the sign-in that may. The PIN's session ends first, as when anybody leaves.
+    func signInWithOwnEmail() async {
+        await switchPerson()
+        openSignIn(toMakePin: false)
+    }
+
     /// Back from the sign-in page to the names.
     func closeSignIn() async {
         guard phase == .signedOut, isShared else { return }

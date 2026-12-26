@@ -15,6 +15,12 @@ struct AccessScript: Sendable {
     var staff: [String: Person] = [:]
     var deletion: [DeletionSalon] = []
     var closure = ClosurePreview(openAppointments: 0, nextDay: nil, owedCents: 0, clients: 0, pets: 0, otherMembers: 0)
+
+    /// Setting, changing or resetting the password ends the emergency code.
+    fileprivate mutating func endCode() {
+        recoveryCode = nil
+        recoveryCodeAt = nil
+    }
 }
 
 /// An account that answers from a script instead of the server. Tests and the
@@ -164,6 +170,7 @@ final class ScriptedAccount: AccountAPI, @unchecked Sendable {
 
     func resetPassword(email: String, code: String, to password: String, stays: Bool) async throws(APIFailure) -> SignedIn {
         try await run(.resetPassword, [email, code, password, "\(stays)"]) {
+            $0.script.endCode()
             $0.script.password = password
             return Self.entered($0.person)
         }
@@ -264,6 +271,7 @@ final class ScriptedAccount: AccountAPI, @unchecked Sendable {
 
     func setPassword(_ password: String) async throws(APIFailure) -> Security {
         try await run(.setPassword, [password], needsProof: true) {
+            if $0.script.password != password { $0.script.endCode() }
             $0.script.password = password
             return Self.secured($0.script)
         }

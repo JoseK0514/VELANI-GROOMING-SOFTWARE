@@ -5,6 +5,8 @@ struct SetupPage<Content: View, Foot: View>: View {
     let model: SetupModel
     let title: String
     var info: ScreenInfo?
+    /// The page is about the people of the salon.
+    var isTeam = false
     @Binding var sheet: SetupSheet?
     /// Whether a save bar at the foot says how a save ended, instead of the page.
     var hasFoot = false
@@ -43,6 +45,7 @@ struct SetupPage<Content: View, Foot: View>: View {
                     .announces(overtaken.notice)
                 }
                 if model.book != nil {
+                    if model.needsOwnSignIn { ownSignIn }
                     content
                 } else if let failure = model.failure {
                     unread(failure)
@@ -83,6 +86,16 @@ struct SetupPage<Content: View, Foot: View>: View {
         .onDisappear { model.settle() }
     }
 
+    /// What a PIN does not open, said before anything is filled in, with the way to the sign-in that does.
+    private var ownSignIn: some View {
+        VStack(alignment: .leading, spacing: Metrics.space4) {
+            QuietText(isTeam
+                ? String(localized: "To change the team, sign in with your email. A PIN is not enough.")
+                : String(localized: "To change this, sign in with your email. A PIN is not enough."))
+            TextAction("Sign in with email") { Task { await model.signInWithOwnEmail() } }
+        }
+    }
+
     private func noteCard(@ViewBuilder _ note: () -> some View) -> some View {
         note()
             .padding(.horizontal, Metrics.space16)
@@ -118,10 +131,11 @@ extension SetupPage where Foot == EmptyView {
         model: SetupModel,
         title: String,
         info: ScreenInfo? = nil,
+        isTeam: Bool = false,
         sheet: Binding<SetupSheet?>,
         @ViewBuilder content: () -> Content
     ) {
-        self.init(model: model, title: title, info: info, sheet: sheet, content: content, foot: { EmptyView() })
+        self.init(model: model, title: title, info: info, isTeam: isTeam, sheet: sheet, content: content, foot: { EmptyView() })
     }
 }
 

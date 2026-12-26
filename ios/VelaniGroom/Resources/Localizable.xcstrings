@@ -14545,16 +14545,6 @@
         }
       }
     },
-    "You are signed in here. Every other device was signed out, so use the new password there." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Su sesión está abierta aquí. Se cerró en los demás equipos, así que use ahí la contraseña nueva."
-          }
-        }
-      }
-    },
     "You are still in the salon." : {
       "localizations" : {
         "es" : {
@@ -14721,16 +14711,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su cuenta se abre con su correo, no con un PIN."
-          }
-        }
-      }
-    },
-    "Your account opens with your own sign-in, not with a PIN. Use your own phone or computer." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Su cuenta se abre con su propia sesión, no con un PIN. Use su propio teléfono o computadora."
           }
         }
       }

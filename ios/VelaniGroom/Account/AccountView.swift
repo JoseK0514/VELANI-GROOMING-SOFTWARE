@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 /// What can be changed about an account, each in its own sheet.
 enum AccountSheet: String, Identifiable {
     case name, email, password, code
+    /// Follows a password that ended the code the person had.
+    case newCode
 
     var id: String { rawValue }
 }
@@ -136,13 +138,17 @@ private struct WaysIn: View {
 private extension View {
     func accountSheets(_ model: AccountModel, sheet: Binding<AccountSheet?>) -> some View {
         self.sheet(item: sheet) {
+            // After a password that ended the emergency code, the offer of a new one takes the form's place.
+            let next: AccountSheet? = model.endedCode ? .newCode : nil
             model.reset()
+            sheet.wrappedValue = next
         } content: { sheet in
             switch sheet {
             case .name: NameSheet(model: model)
             case .email: EmailSheet(model: model)
             case .password: PasswordSheet(model: model)
             case .code: RecoverySheet(model: model)
+            case .newCode: RecoverySheet(model: model, isAfterPassword: true)
             }
         }
     }
@@ -182,9 +188,7 @@ private struct PasswordSheet: View {
             model: model,
             work: [.savingPassword],
             title: isChange ? String(localized: "Change password") : String(localized: "Make a password"),
-            text: isChange
-                ? String(localized: "Your other devices are signed out when it changes.")
-                : String(localized: "It is quicker than waiting for a code. Codes keep working."),
+            text: AccountWords.passwordText(model.security),
             action: String(localized: "Save password"),
             canAct: model.canSavePassword,
             done: Notice(head: String(localized: "Password saved."), detail: ""),
@@ -244,10 +248,21 @@ private struct EmailSheet: View {
 }
 
 /// Makes the emergency code and shows it once. Closing is always possible, because another can be made.
-private struct RecoverySheet: View {
+struct RecoverySheet: View {
     let model: AccountModel
+    /// A new password just ended the code there was.
+    var isAfterPassword = false
     @State private var isCopied = false
     @Environment(\.dismiss) private var dismiss
+
+    private var hasOne: Bool { model.security?.recoveryCodeAt != nil }
+
+    private var explanation: String {
+        if isAfterPassword { return String(localized: "Your password is saved. The emergency code you had no longer works.") }
+        return hasOne
+            ? String(localized: "It opens your account when you cannot open your email. A new one replaces the one you have.")
+            : String(localized: "It opens your account when you cannot open your email. Keep it on paper or with your passwords.")
+    }
 
     var body: some View {
         ZStack {
@@ -260,15 +275,13 @@ private struct RecoverySheet: View {
                     onAct: { dismiss() }
                 ) { shown(code) }
             } else {
-                let hasOne = model.security?.recoveryCodeAt != nil
                 SheetPage(
-                    title: String(localized: "Emergency code"),
-                    text: hasOne
-                        ? String(localized: "It opens your account when you cannot open your email. A new one replaces the one you have.")
-                        : String(localized: "It opens your account when you cannot open your email. Keep it on paper or with your passwords."),
-                    action: hasOne ? String(localized: "Make a new code") : String(localized: "Make the code"),
+                    title: isAfterPassword ? String(localized: "Make a new emergency code") : String(localized: "Emergency code"),
+                    text: explanation,
+                    action: hasOne || isAfterPassword ? String(localized: "Make a new code") : String(localized: "Make the code"),
                     working: model.working?.line,
                     notice: model.working == nil ? model.trouble?.notice : nil,
+                    closeTitle: isAfterPassword ? String(localized: "Not now") : nil,
                     onAct: { Task { await model.makeRecoveryCode() } }
                 ) { EmptyView() }
             }
@@ -340,9 +353,12 @@ struct ArrivalView: View {
 struct OfferPasswordView: View {
     let session: Session
     @State private var model: AccountModel
+    @State private var isOfferingCode = false
+    private let loads: Bool
 
     init(session: Session, model: AccountModel? = nil) {
         self.session = session
+        self.loads = model == nil
         _model = State(initialValue: model ?? AccountModel(session: session))
     }
 
@@ -351,7 +367,7 @@ struct OfferPasswordView: View {
     var body: some View {
         EntryPage(
             title: Text("Want a password?"),
-            text: Text("It is quicker than waiting for a code. Codes keep working."),
+            text: Text(verbatim: AccountWords.passwordText(model.security)),
             welcomes: session,
             notice: notice
         ) {
@@ -379,25 +395,49 @@ struct OfferPasswordView: View {
         }
         .announces(notice)
         .motion(Motion.noticeIn, value: notice)
-        .confirmsIdentity(model.gate)
+        .confirmsIdentity(model.gate, isOn: !isOfferingCode)
+        .task { if loads { await model.load() } }
+        .sheet(isPresented: $isOfferingCode) {
+            session.arrived()
+        } content: {
+            RecoverySheet(model: model, isAfterPassword: true)
+        }
     }
 
     private func save() async {
-        if await model.savePassword() { session.arrived() }
+        guard await model.savePassword() else { return }
+        if model.endedCode { isOfferingCode = true } else { session.arrived() }
     }
 }
 
 /// The new password works, and what it did to the person's other devices.
 struct PasswordChangedView: View {
     let session: Session
+    @State private var model: AccountModel
+    @State private var isMakingCode = false
+
+    init(session: Session) {
+        self.session = session
+        _model = State(initialValue: AccountModel(session: session))
+    }
 
     var body: some View {
         EntryPage(
             title: Text("Your new password works"),
-            text: Text("You are signed in here. Every other device was signed out, so use the new password there.")
+            text: Text("You are signed in here, and every other device was signed out. If you had an emergency code, it no longer works.")
         ) {
-            Button("Continue") { session.arrived() }
-                .buttonStyle(.primary)
+            VStack(spacing: Metrics.space8) {
+                Button("Continue") { session.arrived() }
+                    .buttonStyle(.primary)
+                if model.security?.recoveryCodeAt == nil {
+                    LinkButton("Make an emergency code") { isMakingCode = true }
+                }
+            }
+        }
+        .sheet(isPresented: $isMakingCode) {
+            model.reset()
+        } content: {
+            RecoverySheet(model: model)
         }
     }
 }

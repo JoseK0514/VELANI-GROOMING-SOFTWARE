@@ -432,7 +432,7 @@ private struct RulesForm: View {
         SetupPage(
             model: model,
             title: SetupPlace.rules.title,
-            info: SetupInfo.rules(canEdit: model.canEdit),
+            info: SetupInfo.rules(canEdit: model.canEdit || model.needsOwnSignIn),
             sheet: .constant(nil),
             hasFoot: model.canEdit,
             tries: tries
