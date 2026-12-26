@@ -9,7 +9,8 @@ import Observation
 ///
 /// Each part keeps its own try until the server confirms it. When one part
 /// fails, the parts before it are saved and never sent again, and the rest
-/// waits in `stuck` to be sent as it was.
+/// waits in `stuck` to be sent as it was. This phone keeps that until it is
+/// finished, so closing the app halfway neither loses it nor repeats it.
 @MainActor
 @Observable
 final class PaymentsModel {
@@ -18,7 +19,7 @@ final class PaymentsModel {
     }
 
     /// One thing the server is asked to save.
-    enum Part: Equatable, Sendable {
+    enum Part: Equatable, Codable, Sendable {
         case payment(NewEntry)
         case tip(NewEntry)
         case undo(NewEntry)
@@ -43,8 +44,8 @@ final class PaymentsModel {
         }
     }
 
-    struct PlannedPart: Equatable, Sendable, Identifiable {
-        enum State: Equatable, Sendable {
+    struct PlannedPart: Equatable, Codable, Sendable, Identifiable {
+        enum State: Equatable, Codable, Sendable {
             case waiting, notConfirmed, saved
         }
 
@@ -56,12 +57,12 @@ final class PaymentsModel {
     }
 
     /// What one press of the button asks for.
-    enum Job: Equatable, Sendable {
+    enum Job: Equatable, Codable, Sendable {
         case pickUp, takePayment, addPayment, undo, refund
     }
 
     /// The parts of one press, in the order they are sent.
-    struct Plan: Equatable, Sendable {
+    struct Plan: Equatable, Codable, Sendable {
         let job: Job
         var parts: [PlannedPart]
 
@@ -80,6 +81,10 @@ final class PaymentsModel {
             case failure(APIFailure)
             /// Someone recorded or undid money while this screen was open.
             case paymentsChanged
+            /// The app was closed before the press ended.
+            case interrupted
+            /// The visit was read after the answer was lost, and it does not show it.
+            case notThere
         }
 
         var part: PartKind
@@ -122,6 +127,7 @@ final class PaymentsModel {
         var trouble: Trouble?
         var stuck: Plan?
         var done: Confirmation?
+        var earlier: [UnpaidVisit]?
     }
 
     private(set) var sheet: Sheet?
@@ -136,6 +142,12 @@ final class PaymentsModel {
     private(set) var stuck: Plan?
     /// What was saved last. It stays on screen until the next press.
     private(set) var done: Confirmation?
+    /// What this client owes from other visits. Nil until it is read, and for a person who may not see it.
+    private(set) var earlier: [UnpaidVisit]?
+    /// What the client owes from other visits could not be read.
+    private(set) var earlierFailed = false
+    /// The visit is being read to see what was saved.
+    private(set) var isChecking = false
     /// How many presses the server has confirmed.
     private(set) var saves = 0
 
@@ -143,8 +155,16 @@ final class PaymentsModel {
     @ObservationIgnored private let session: Session
     @ObservationIgnored private weak var visit: VisitModel?
     @ObservationIgnored private let now: () -> Date
+    /// Where a press that is not finished is kept on this phone.
+    @ObservationIgnored private let unfinished: Unfinished?
+    /// Why what stopped is held against the next reading of the visit. Nil when nothing waits for one.
+    @ObservationIgnored private var awaits: Trouble.Cause?
+    @ObservationIgnored private var staff: [StaffMember] = []
 
-    init(session: Session, salon: Membership, visit: VisitModel, start: Start = Start(), now: @escaping () -> Date) {
+    init(
+        session: Session, salon: Membership, visit: VisitModel, start: Start = Start(), unfinished: Unfinished? = nil,
+        now: @escaping () -> Date
+    ) {
         self.session = session
         self.salon = salon
         self.visit = visit
@@ -157,6 +177,36 @@ final class PaymentsModel {
         trouble = start.trouble
         stuck = start.stuck
         done = start.done
+        earlier = start.earlier
+        self.unfinished = unfinished
+        guard stuck == nil, let kept = unfinished?.read(visit.visitId).money, let first = kept.next else { return }
+        awaits = .interrupted
+        stuck = kept
+        trouble = Trouble(part: first.part.kind, cause: .interrupted, isUnconfirmed: first.state == .notConfirmed, saved: kept.saved)
+    }
+
+    /// The visit was read. A press nobody knows the end of is held against it
+    /// once: what the visit shows is saved, and the rest was not.
+    func seen(_ detail: VisitDetail) {
+        guard var plan = stuck, let cause = awaits, working == nil else { return }
+        awaits = nil
+        settle(&plan)
+        guard let next = plan.next else { return confirm(plan) }
+        for one in plan.parts where one.state == .notConfirmed { plan.mark(one.id, .waiting) }
+        if plan.parts.contains(where: { $0.state == .waiting && $0.part.kind == .handOver }), detail.visit.status != .ready {
+            // Someone else handed the pet over since. The visit shows who took it and what was paid.
+            stuck = nil
+            trouble = nil
+        } else {
+            stuck = plan
+            trouble = Trouble(part: next.part.kind, cause: cause, saved: plan.saved)
+        }
+        keep(stuck)
+    }
+
+    private func keep(_ plan: Plan?) {
+        guard let visit else { return }
+        unfinished?.change(visit.visitId) { $0.money = plan }
     }
 
     // MARK: What the screen offers
@@ -229,6 +279,7 @@ final class PaymentsModel {
 
     func open(_ sheet: Sheet, staff: [StaffMember]) {
         guard let detail, working == nil else { return }
+        self.staff = staff
         done = nil
         isCovered = true
         if let stuck {
@@ -241,10 +292,27 @@ final class PaymentsModel {
         switch sheet {
         case .pickUp, .takePayment:
             draft = PaymentDraft(detail, staff: staff, handsOver: sheet == .pickUp)
+            Task { await loadEarlier() }
         case .refund:
             if let entry { refund = newRefund(for: entry) }
         case .entry:
             break
+        }
+    }
+
+    /// Owners and front desk see what a client owes from other visits. The server tells nobody else.
+    func loadEarlier() async {
+        guard earlier == nil, salon.roles.owner || salon.roles.frontDesk, let visit, let client = visit.visit?.customerId else { return }
+        earlierFailed = false
+        do {
+            let unpaid = try await session.desk.clients.client(client, of: salon.businessId).unpaid ?? []
+            earlier = unpaid.filter { $0.id != visit.visitId }
+        } catch {
+            if error == .signedOut {
+                session.expire()
+            } else {
+                earlierFailed = true
+            }
         }
     }
 
@@ -277,7 +345,7 @@ final class PaymentsModel {
 
     /// Closes the screen. A press that is not settled is checked against the visit, so nothing saved stays hidden.
     func close() async {
-        guard working == nil, sheet != nil else { return }
+        guard working == nil, !isChecking, sheet != nil else { return }
         let owner = visit
         defer { withExtendedLifetime(owner) {} }
         sheet = nil
@@ -342,10 +410,26 @@ final class PaymentsModel {
         return await run(stuck, isNew: false)
     }
 
+    /// Reads the visit to see which parts were saved, and sends nothing.
+    func check() async {
+        guard stuck != nil, working == nil, !isChecking else { return }
+        let owner = visit
+        defer { withExtendedLifetime(owner) {} }
+        isChecking = true
+        awaits = .notThere
+        let failure = await read()
+        isChecking = false
+        if let failure, let plan = stuck, let first = plan.next {
+            awaits = nil
+            trouble = Self.trouble(in: plan, at: first, failure)
+        }
+    }
+
     /// Goes back to the answers. The visit is read first: a part that got no
     /// answer may be saved, and only what is not on the visit can be changed.
     func edit() async {
-        guard let plan = stuck, working == nil, let first = plan.next ?? plan.parts.first else { return }
+        guard let plan = stuck, working == nil, !isChecking, let first = plan.next ?? plan.parts.first else { return }
+        awaits = nil
         let owner = visit
         defer { withExtendedLifetime(owner) {} }
         working = first.part.kind
@@ -359,14 +443,15 @@ final class PaymentsModel {
     }
 
     private func begin(_ job: Job, _ parts: [Part]) async -> VisitModel.Outcome {
-        guard stuck == nil, working == nil else { return .notSaved }
+        guard stuck == nil, working == nil, !isChecking else { return .notSaved }
         let at = now()
         return await run(Plan(job: job, parts: parts.map { PlannedPart(part: $0, attempt: Attempt(at: at)) }), isNew: true)
     }
 
     private func run(_ planned: Plan, isNew: Bool) async -> VisitModel.Outcome {
-        guard working == nil else { return .notSaved }
+        guard working == nil, !isChecking else { return .notSaved }
         guard let first = planned.next else { return .saved }
+        awaits = nil
         var plan = planned
         let owner = visit
         defer { withExtendedLifetime(owner) {} }
@@ -390,6 +475,10 @@ final class PaymentsModel {
         }
         for one in pending {
             working = one.part.kind
+            // Written down before it leaves: closing the app now must not lose that it may have arrived.
+            var leaving = plan
+            leaving.mark(one.id, .notConfirmed)
+            keep(leaving)
             if let failure = await send(one) { return await stopped(plan, at: one.id, failure, wasSent: true) }
             plan.mark(one.id, .saved)
             if stuck != nil { stuck = plan }
@@ -406,6 +495,7 @@ final class PaymentsModel {
     }
 
     private func confirm(_ plan: Plan) {
+        keep(nil)
         stuck = nil
         trouble = nil
         saves += 1
@@ -447,7 +537,7 @@ final class PaymentsModel {
             return .notSaved
         }
         var plan = stoppedPlan
-        if wasSent { plan.mark(id, Self.mayBeSaved(failure) ? .notConfirmed : .waiting) }
+        if wasSent { plan.mark(id, failure.mayBeSaved ? .notConfirmed : .waiting) }
         guard let one = plan.parts.first(where: { $0.id == id }) else { return .notSaved }
         let trouble = Self.trouble(in: plan, at: one, failure)
         self.trouble = trouble
@@ -455,26 +545,20 @@ final class PaymentsModel {
             // Someone else got there first. The visit shows where it stands, with the money that was saved.
             if wasSent { _ = await read() }
             stuck = nil
+            keep(nil)
             sheet = nil
             return .overtaken
         }
         let seen = mark
         if wasSent, case .invalid = failure { _ = await read() }
         stuck = plan.parts.contains { $0.state != .waiting } ? plan : nil
+        keep(stuck)
         if stuck == nil, mark != seen { startOver(one.part.kind) }
         return .notSaved
     }
 
     private static func trouble(in plan: Plan, at one: PlannedPart, _ failure: APIFailure) -> Trouble {
         Trouble(part: one.part.kind, cause: .failure(failure), isUnconfirmed: one.state == .notConfirmed, saved: plan.saved)
-    }
-
-    /// True when the request may have reached the server although no usable answer came back.
-    private static func mayBeSaved(_ failure: APIFailure) -> Bool {
-        switch failure {
-        case .offline, .noAnswer, .unexpected: true
-        default: false
-        }
     }
 
     // MARK: Settling what got no answer
@@ -497,8 +581,13 @@ final class PaymentsModel {
         settle(&plan)
         if plan.next == nil { return confirm(plan) }
         stuck = nil
+        keep(nil)
         trouble = nil
-        guard let before = draft else { return }
+        if plan.job == .undo || plan.job == .refund {
+            if plan.job == .refund, refund == nil, let entry { refund = newRefund(for: entry) }
+            return
+        }
+        let before = draft ?? draftOf(plan, detail)
         var next = before.over(detail)
         let payment = plan.parts.first { $0.part.kind == .payment }
         if payment?.state == .saved {
@@ -517,6 +606,37 @@ final class PaymentsModel {
             }
         }
         draft = next
+    }
+
+    /// The answers a press was made with, for one that was found on this phone.
+    private func draftOf(_ plan: Plan, _ detail: VisitDetail) -> PaymentDraft {
+        var draft = PaymentDraft(detail, staff: staff, handsOver: plan.job != .takePayment)
+        var isPaid = false
+        for one in plan.parts {
+            switch one.part {
+            case .payment(let entry):
+                isPaid = true
+                draft.choice = .paid(entry.method)
+                draft.amount = MoneyText.amount(entry.cents)
+                draft.reference = entry.reference ?? ""
+            case .tip(let entry):
+                draft.tip = MoneyText.amount(entry.cents)
+                draft.tipMethod = entry.method
+                draft.tipFor = entry.tipForId
+            case .handOver(let release):
+                if let contactId = release.contactId {
+                    draft.taker = .contact(contactId)
+                } else {
+                    draft.taker = .someoneElse
+                    draft.takerName = release.name
+                    draft.authorizedBy = release.authorizedBy ?? ""
+                }
+            case .undo, .refund:
+                break
+            }
+        }
+        if !isPaid, draft.handsOver, draft.dueCents > 0 { draft.choice = .later }
+        return draft
     }
 
     /// Marks the parts the visit shows as saved. An entry carries the id of its try.

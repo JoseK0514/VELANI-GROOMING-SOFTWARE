@@ -1,6 +1,11 @@
 # One scene a line. The words after a name are explained in scripts/screenshots.sh.
 paymentsReady
 paymentsPickup small
+paymentsPickupAth large small
+paymentsPickupOtherWays
+paymentsPickupEarlier large
+paymentsPickupInterrupted small
+paymentsPickupNotThere
 paymentsPickupMissing
 paymentsPickupFilled large small keyboard=2
 paymentsPickupEnd large

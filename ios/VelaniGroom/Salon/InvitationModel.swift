@@ -21,10 +21,22 @@ final class InvitationModel {
     private(set) var problem: Problem?
     /// What the person was doing when the problem happened.
     private(set) var failed: Work?
+    /// The answer takes long enough that the page has to say it still waits.
+    private(set) var isSlow: Bool
 
     @ObservationIgnored let session: Session
+    @ObservationIgnored private let patience: Duration
 
-    init(session: Session, work: Work? = nil, problem: Problem? = nil, failed: Work? = nil) {
+    init(
+        session: Session,
+        work: Work? = nil,
+        problem: Problem? = nil,
+        failed: Work? = nil,
+        isSlow: Bool = false,
+        patience: Duration = .seconds(5)
+    ) {
+        self.isSlow = isSlow
+        self.patience = patience
         self.session = session
         self.work = work
         self.problem = problem
@@ -44,7 +56,16 @@ final class InvitationModel {
         work = kind
         problem = nil
         failed = nil
-        defer { work = nil }
+        isSlow = false
+        let waiting = Task {
+            try await Task.sleep(for: patience)
+            isSlow = true
+        }
+        defer {
+            waiting.cancel()
+            work = nil
+            isSlow = false
+        }
         do {
             let person: Person
             switch kind {

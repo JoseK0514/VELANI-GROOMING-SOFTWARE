@@ -274,7 +274,17 @@ extension ClientsTrouble {
                 detail: String(localized: "Someone else changed this first. Close this to see how it stands now.")
             )
         }
-        return Notice(head: work.notDone, detail: failure.reason)
+        return failure.maybeSaved ? .notConfirmed : Notice(head: work.notDone, detail: failure.reason)
+    }
+}
+
+extension Notice {
+    /// The answer was lost, so nobody knows whether it is saved.
+    static var notConfirmed: Notice {
+        Notice(
+            head: String(localized: "Not confirmed."),
+            detail: String(localized: "The server did not answer. Trying again cannot save it twice.")
+        )
     }
 }
 
@@ -285,7 +295,7 @@ private extension APIFailure {
         case .wait: String(localized: "The server is busy. Try again in a moment.")
         case .invalid(let fields): Self.invalidReason(fields)
         case .refused(let refusal): refusal.text
-        default: String(localized: "The server did not answer. Trying again cannot save it twice.")
+        default: Notice.notConfirmed.detail
         }
     }
 

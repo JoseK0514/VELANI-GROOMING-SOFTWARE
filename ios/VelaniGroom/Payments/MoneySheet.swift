@@ -7,6 +7,8 @@ struct MoneySheet: View {
     let payments: PaymentsModel
     let staff: [StaffMember]
     let zone: TimeZone
+    /// Opens another visit that is still owed.
+    var onVisit: ((UnpaidVisit) -> Void)?
 
     /// What the sheet drew last, so its words stay while it slides away.
     @State private var last: Shown?
@@ -26,6 +28,7 @@ struct MoneySheet: View {
         var working: PaymentsModel.PartKind?
         var trouble: PaymentsModel.Trouble?
         var done: PaymentsModel.Confirmation?
+        var isChecking = false
     }
 
     private var live: Shown? {
@@ -42,7 +45,8 @@ struct MoneySheet: View {
             balance: payments.money.balance,
             working: payments.working,
             trouble: payments.trouble.flatMap { $0.isPast ? nil : $0 },
-            done: payments.done
+            done: payments.done,
+            isChecking: payments.isChecking
         )
     }
 
@@ -140,14 +144,18 @@ struct MoneySheet: View {
             title: frame.title,
             action: mayRetry ? String(localized: "Try again") : frame.action,
             canAct: frame.canAct,
-            working: shown.working?.line(pet: pet),
+            working: shown.isChecking ? String(localized: "Checking the visit") : shown.working?.line(pet: pet),
             notice: shown.trouble?.notice(dueCents: payments.dueCents, pet: pet, in: zone),
+            noticeIsReview: shown.trouble?.isUnconfirmed ?? false,
             closeTitle: frame.closeTitle,
             info: frame.info,
+            second: shown.stuck?.parts.contains { $0.state == .notConfirmed } == true
+                ? BarStep(title: String(localized: "Check the visit")) { Task { await payments.check() } }
+                : nil,
             onAct: { act(shown) }
         ) {
             inside(shown)
-                .disabled(shown.working != nil)
+                .disabled(shown.working != nil || shown.isChecking)
         }
     }
 
@@ -179,6 +187,7 @@ struct MoneySheet: View {
                 draft?.hasCardNumber ?? false,
                 (draft?.tipCents ?? 0) > 0,
                 (draft?.leftCents ?? 0) > 0,
+                draft?.showsOtherWays ?? false,
             ]
             missing = draft?.missing
         }
@@ -208,7 +217,7 @@ struct MoneySheet: View {
             switch shown.sheet {
             case .pickUp, .takePayment:
                 if let draft = shown.draft {
-                    PaymentForm(payments: payments, draft: draft, staff: staff, done: shown.done)
+                    PaymentForm(payments: payments, draft: draft, staff: staff, done: shown.done, onVisit: onVisit)
                         .transition(.opacity)
                 }
             case .entry:

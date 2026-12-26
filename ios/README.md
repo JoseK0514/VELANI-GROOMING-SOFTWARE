@@ -50,7 +50,7 @@ are attached to the run as `gallery-screenshots`.
 A word after a scene's name in `scripts/scenes/*.txt` asks for more pictures of
 it: `large` for the largest text, `small` for the smallest iPhone that runs
 iOS 18, and `keyboard` or `keyboard=2` with the keyboard open in the first or
-second text field. `scripts/screenshots.sh` says what each picture is called.
+second text field, and `menu=2` with the second menu of the page open. `scripts/screenshots.sh` says what each picture is called.
 
 To look at one state yourself, launch a debug build with `-scene` and a name
 from `Gallery/DebugScene.swift`, such as `-scene signInWrongCode`. A scene

@@ -1,7 +1,9 @@
 "use client";
 
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import type { Invitation } from "@/core/account";
+import type { ClosedSalon, Invitation } from "@/core/account";
+import { AccountModel } from "@/core/accountModel";
+import { accountNotice, plainDay, signInNotice, signInWorkLine } from "@/core/accountWords";
 import { CreateSalonModel } from "@/core/createSalonModel";
 import { rolesText } from "@/core/dayWords";
 import { type Failure, failureOf } from "@/core/failure";
@@ -10,6 +12,8 @@ import type { Session } from "@/core/session";
 import { SignInModel } from "@/core/signInModel";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
+import { CodeField, HiddenEmail, PasswordField, QuietCheck } from "./accessFields";
+import { ConfirmIdentity } from "./identity";
 import { Arrow, NoAnswerIcon, NoConnectionIcon } from "./icons";
 import { StartingLogo, Wordmark } from "./brand";
 import { PlayedOnce } from "./motion";
@@ -17,14 +21,21 @@ import { PublicLinks } from "./publicLinks";
 import { AmountStepper, Ask, Card, Fact, Field, LinkButton, PrimaryButton, showNote, StatusNote, useModel, WorkingLine } from "./parts";
 
 /** What went wrong. It comes into view, also when the largest text had it out of sight. */
-function EntryNote({ notice }: { notice: Notice }) {
+/** What went wrong, and under it what helps. Both come into view, also over a phone's keyboard. */
+function EntryNote({ notice, children }: { notice: Notice; children?: ReactNode }) {
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
     showNote(place.current);
+    // A phone's keyboard covers the page without making it shorter, so the part that is seen is asked for too.
+    const seen = window.visualViewport;
+    const at = place.current?.getBoundingClientRect();
+    const hidden = seen && at ? Math.min(at.bottom + 8 - (seen.offsetTop + seen.height), at.top - seen.offsetTop) : 0;
+    if (hidden > 1) window.scrollBy({ top: hidden });
   }, [notice.head, notice.detail]);
   return (
     <div ref={place}>
       <StatusNote kind="failed" notice={notice} />
+      {children}
     </div>
   );
 }
@@ -68,8 +79,18 @@ export function Starting() {
   );
 }
 
-export function Unreachable({ session, failure }: { session: Session; failure: Failure }) {
+export function Unreachable({ session, failure, isLeaving = false }: { session: Session; failure: Failure; /** Whoever was here has left. */ isLeaving?: boolean }) {
   const offline = failure.kind === "offline";
+  if (isLeaving) {
+    return (
+      <main className="center full branded">
+        {offline ? <NoConnectionIcon /> : <NoAnswerIcon />}
+        <h2>{offline ? t("No connection") : t("The server did not answer")}</h2>
+        <p>{t("The last person has left this screen. The next one can sign in once there is a connection.")}</p>
+        <PrimaryButton onClick={() => void session.start()}>{t("Try again")}</PrimaryButton>
+      </main>
+    );
+  }
   return (
     <main className="center full branded">
       {offline ? <NoConnectionIcon /> : <NoAnswerIcon />}
@@ -80,109 +101,220 @@ export function Unreachable({ session, failure }: { session: Session; failure: F
   );
 }
 
+/** The words over each way in. The first page needs few, because the fields say the rest. */
+function signInHead(model: SignInModel, session: Session): { title: string; text?: string } {
+  switch (model.step) {
+    case "email":
+      return { title: t("Sign in"), text: session.pinToMake ? t("After that you choose your PIN.") : undefined };
+    case "code":
+      return {
+        title: t("Enter your code"),
+        text: model.resent ? t("We sent a new code to %@. The earlier one no longer works.", model.address) : t("We sent eight digits to %@. The code works for 5 minutes.", model.address),
+      };
+    case "forgot":
+      return { title: t("Forgot your password?"), text: t("We send a code to your email. With it you choose a new password.") };
+    case "newPassword":
+      return { title: t("Choose a new password"), text: t("If %@ has an account, a code is on its way. It works for 5 minutes.", model.address) };
+    case "recovery":
+      return { title: t("Use your emergency code"), text: t("The twenty letters and digits you saved when you made it. It works once.") };
+  }
+}
+
+/** The page's main button, by what the person has come to do. */
+function signInAction(model: SignInModel): { title: string; enabled: boolean; act: () => Promise<void> } {
+  switch (model.step) {
+    case "email":
+      return { title: t("Sign in"), enabled: model.canUsePassword, act: () => model.signInWithPassword() };
+    case "code":
+      return { title: t("Sign in"), enabled: model.canSignIn, act: () => model.signIn() };
+    case "forgot":
+      return { title: t("Send code"), enabled: model.canSendCode, act: () => model.sendCode() };
+    case "newPassword":
+      return { title: t("Save and sign in"), enabled: model.canSaveNewPassword, act: () => model.saveNewPassword() };
+    case "recovery":
+      return { title: t("Sign in"), enabled: model.canUseRecovery, act: () => model.useRecoveryCode() };
+  }
+}
+
 export function SignIn({ session, model: given }: { session: Session; model?: SignInModel }) {
   const model = useModel(useMemo(() => given ?? new SignInModel(session), [given, session]));
-  const onCode = model.step === "code";
+  const { step, problem } = model;
+  const isBusy = model.work !== undefined;
+  const head = signInHead(model, session);
+  const main = signInAction(model);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void (onCode ? model.signIn() : model.sendCode());
+    if (main.enabled) void main.act();
   };
-  const text = !onCode
-    ? t("Enter your email. We send you an eight-digit code, so there is no password.")
-    : model.resent
-      ? t("We sent a new code to %@. The earlier one no longer works.", model.address)
-      : t("We sent eight digits to %@. The code works for 5 minutes.", model.address);
-  const notice = signInNotice(model);
+  const notice = problem && !isBusy ? signInNotice(problem, model.failed) : undefined;
+  const email = (
+    <Field
+      key="email"
+      label={t("Email")}
+      placeholder={t("name@salon.com")}
+      value={model.email}
+      onChange={(text) => model.typeEmail(text)}
+      type="email"
+      inputMode="email"
+      autoComplete="username"
+      focus
+      refocus={problem?.kind === "emailMissing" || problem?.kind === "emailRefused" ? model.cleared : 0}
+      isWrong={problem?.kind === "emailMissing" || problem?.kind === "emailRefused"}
+    />
+  );
+  const code = <CodeField key="code" value={model.code} onChange={(text) => model.typeCode(text)} focus refocus={model.cleared} isWrong={problem?.kind === "wrongCode"} />;
+  const codeHelp = (
+    <div className="ways" key="help">
+      <LinkButton onClick={() => void model.sendNewCode()} disabled={isBusy}>
+        {t("Send a new code")}
+      </LinkButton>
+      <LinkButton onClick={() => model.useDifferentEmail()} disabled={isBusy}>
+        {t("Use another email")}
+      </LinkButton>
+    </div>
+  );
+  const backToSignIn = (
+    <LinkButton onClick={() => model.turnTo("email")} disabled={isBusy}>
+      {t("Back to sign in")}
+    </LinkButton>
+  );
+  const isCodeStep = step === "code" || step === "newPassword";
+  const helpsFirst = isCodeStep && notice !== undefined;
   return (
-    <EntryPage title={onCode ? t("Enter your code") : t("Sign in")} text={text}>
+    <EntryPage title={head.title} text={head.text}>
+      {session.note && step === "email" ? <LeftNote session={session} /> : null}
       <form className="stack" onSubmit={submit} noValidate>
-        {onCode ? (
-          <Field
-            key="code"
-            label={t("Code")}
-            placeholder={t("8 digits")}
-            value={model.code}
-            onChange={(text) => model.typeCode(text)}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            spaced
-            focus
-          />
+        {step === "email" || step === "forgot" || step === "recovery" ? email : null}
+        {step === "email" ? (
+          <PasswordField label={t("Password")} value={model.password} onChange={(text) => model.type("password", text)} refocus={problem?.kind === "wrongPassword" ? model.cleared : 0} isWrong={problem?.kind === "wrongPassword"} />
+        ) : null}
+        {step === "recovery" ? (
+          <Field key="recovery" label={t("Emergency code")} value={model.recoveryCode} onChange={(text) => model.type("recoveryCode", text)} placeholder="K7QM2-9XTRB-4HWDN-P6VCA" maxLength={40} isWrong={problem?.kind === "wrongRecovery"} />
+        ) : null}
+        {isCodeStep ? code : null}
+        {step === "newPassword" ? (
+          <>
+            <HiddenEmail email={model.address} />
+            <PasswordField label={t("New password")} value={model.newPassword} onChange={(text) => model.type("newPassword", text)} isNew isWrong={problem?.kind === "tooCommon"} />
+          </>
+        ) : null}
+        {notice ? <EntryNote notice={notice}>{helpsFirst ? codeHelp : null}</EntryNote> : null}
+        {model.canStay && step !== "forgot" ? <QuietCheck title={t("Keep me signed in on this computer")} checked={model.stays} onToggle={() => model.setStays(!model.stays)} /> : null}
+        {model.work ? (
+          <WorkingLine>{signInWorkLine(model.work)}</WorkingLine>
         ) : (
-          <Field
-            key="email"
-            label={t("Email")}
-            placeholder={t("name@salon.com")}
-            value={model.email}
-            onChange={(text) => model.typeEmail(text)}
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            focus
-          />
-        )}
-        {notice && !model.work ? <EntryNote notice={notice} /> : null}
-        {model.work === "sendingCode" ? (
-          <WorkingLine>{t("Sending the code")}</WorkingLine>
-        ) : model.work === "checkingCode" ? (
-          <WorkingLine>{t("Checking the code")}</WorkingLine>
-        ) : onCode ? (
-          <PrimaryButton submit disabled={!model.canSignIn}>
-            {t("Sign in")}
-          </PrimaryButton>
-        ) : (
-          <PrimaryButton submit disabled={!model.canSendCode}>
-            {t("Send code")}
+          <PrimaryButton submit disabled={!main.enabled}>
+            {main.title}
           </PrimaryButton>
         )}
-        {onCode ? (
-          <div className="stack start">
-            <LinkButton onClick={() => void model.sendNewCode()} disabled={model.work !== undefined}>
-              {t("Send a new code")}
+        {isCodeStep && !helpsFirst ? codeHelp : null}
+        {step === "email" ? (
+          <>
+            <button type="button" className="second" disabled={isBusy} onClick={() => void model.sendCode()}>
+              {t("Email me a code")}
+            </button>
+            <p className="entry-hint">{t("First time here, or invited by a salon? Write your email and ask for a code.")}</p>
+            <div className="ways">
+              <LinkButton onClick={() => model.turnTo("forgot")} disabled={isBusy}>
+                {t("Forgot password?")}
+              </LinkButton>
+              {session.isShared ? (
+                <LinkButton onClick={() => void session.closeSignIn()} disabled={isBusy}>
+                  {t("Back to the names")}
+                </LinkButton>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+        {step === "code" || step === "forgot" ? (
+          <div className="ways">
+            <LinkButton onClick={() => model.turnTo("recovery")} disabled={isBusy}>
+              {t("I cannot open my email")}
             </LinkButton>
-            <LinkButton onClick={() => model.useDifferentEmail()} disabled={model.work !== undefined}>
-              {t("Use a different email")}
-            </LinkButton>
+            {step === "forgot" ? backToSignIn : null}
           </div>
         ) : null}
+        {step === "recovery" ? <div className="ways">{backToSignIn}</div> : null}
       </form>
       <PublicLinks />
     </EntryPage>
   );
 }
 
-function signInNotice(model: SignInModel): Notice | undefined {
-  const problem = model.problem;
-  if (!problem) return undefined;
-  const head = model.failed === "sendingCode" ? t("Not sent.") : t("Not signed in.");
-  switch (problem.kind) {
-    case "offline":
-      return { head, detail: t("Signing in needs a connection.") };
-    case "noAnswer":
-      return { head, detail: t("The server did not answer. Try again.") };
-    case "emailRefused":
-      return { head: t("That email does not look right."), detail: t("Check it and send again.") };
-    case "wrongCode":
-      return { head: t("That code is not right."), detail: t("Check the email and try again. A code stops working after three wrong tries.") };
-    case "tooManyTries":
-      return { head: t("Too many tries."), detail: t("Send a new code to keep going.") };
-    case "wait":
-      return {
-        head: t("Too many requests."),
-        detail: problem.minutes === undefined ? t("Wait a few minutes and try again.") : t("Try again in %lld minutes.", problem.minutes),
-      };
-  }
+/** How the last person left, when that is not the whole story yet. */
+function LeftNote({ session }: { session: Session }) {
+  const notice: Notice =
+    session.note === "notTold"
+      ? { head: t("You signed out without a connection."), detail: t("This computer tells the server when it is back. If others use it, keep this page open until then.") }
+      : { head: t("This device is no longer shared."), detail: t("Sign in with your email. An owner can share it again.") };
+  return <StatusNote kind="review" notice={notice} />;
+}
+
+// ── Once, on the way in ─────────────────────────────────────────────────────
+
+/** Offers a password to someone who came in with a code. Saying no is as easy as saying yes, and it is not asked again here. */
+export function OfferPassword({ session, model: given }: { session: Session; model?: AccountModel }) {
+  const model = useModel(useMemo(() => given ?? new AccountModel(session), [given, session]));
+  const person = session.person;
+  if (!person) return null;
+  const notice = model.trouble && !model.working ? accountNotice(model.trouble) : undefined;
+  return (
+    <EntryPage welcomes={session} title={t("Want a password?")} text={t("It is quicker than waiting for a code. Codes keep working.")}>
+      <form
+        className="stack"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void model.savePassword().then((isSaved) => isSaved && session.arrived());
+        }}
+      >
+        <HiddenEmail email={person.email} />
+        <PasswordField label={t("New password")} value={model.password} onChange={(text) => model.type("password", text)} isNew isWrong={model.trouble?.failure.kind === "account"} />
+        {notice ? <EntryNote notice={notice} /> : null}
+        {model.working ? (
+          <WorkingLine>{t("Saving the password")}</WorkingLine>
+        ) : (
+          <PrimaryButton submit disabled={!model.canSavePassword}>
+            {t("Save password")}
+          </PrimaryButton>
+        )}
+        <button type="button" className="second" disabled={model.isBusy} onClick={() => session.arrived()}>
+          {t("Not now")}
+        </button>
+      </form>
+      <ConfirmIdentity gate={model.gate} />
+    </EntryPage>
+  );
+}
+
+/** The new password works, and what it did to the person's other devices. */
+export function PasswordChanged({ session }: { session: Session }) {
+  return (
+    <EntryPage title={t("Your new password works")} text={t("You are signed in here. Every other device was signed out, so use the new password there.")}>
+      <PrimaryButton onClick={() => session.arrived()}>{t("Continue")}</PrimaryButton>
+    </EntryPage>
+  );
+}
+
+/** The account is gone. Nothing is left to do. */
+export function Goodbye({ session }: { session: Session }) {
+  return (
+    <EntryPage title={t("Your account is deleted")} text={t("Nothing of it is left on this computer. If you come back one day, you start with a new account.")}>
+      <PrimaryButton onClick={() => session.sayGoodbye()}>{t("Done")}</PrimaryButton>
+    </EntryPage>
+  );
 }
 
 export function InvitationPage({ session, invitation, model: given }: { session: Session; invitation: Invitation; model?: InvitationModel }) {
   const model = useModel(useMemo(() => given ?? new InvitationModel(session), [given, session]));
   const [asking, setAsking] = useState(false);
   const head = model.failed === "declining" ? t("Not declined.") : t("Not joined.");
+  const waiting = model.isSlow ? t("Still waiting for the server") : model.work === "declining" ? t("Declining") : t("Joining");
   const notice: Notice | undefined =
     model.problem === "offline"
       ? { head, detail: t("Answering an invitation needs a connection.") }
       : model.problem === "noAnswer"
-        ? { head, detail: t("The server did not answer. Try again.") }
+        ? { head: t("Not confirmed."), detail: t("The server did not answer. Trying again is safe.") }
         : model.problem === "closed"
           ? { head, detail: t("That invitation is no longer open.") }
           : undefined;
@@ -195,10 +327,8 @@ export function InvitationPage({ session, invitation, model: given }: { session:
       </Card>
       <div className="stack">
         {notice && !model.work ? <EntryNote notice={notice} /> : null}
-        {model.work === "joining" ? (
-          <WorkingLine>{t("Joining")}</WorkingLine>
-        ) : model.work === "declining" ? (
-          <WorkingLine>{t("Declining")}</WorkingLine>
+        {model.work ? (
+          <WorkingLine>{waiting}</WorkingLine>
         ) : (
           <PrimaryButton onClick={() => void model.accept(invitation)}>{t("Join %@", invitation.businessName)}</PrimaryButton>
         )}
@@ -210,7 +340,7 @@ export function InvitationPage({ session, invitation, model: given }: { session:
       </div>
       {asking ? (
         <Ask
-          title={t("Decline the invitation?")}
+          title={t("Decline %@?", invitation.businessName)}
           text={t("To join later, %@ would have to invite you again.", invitation.inviterName)}
           action={t("Decline")}
           onAct={() => {
@@ -224,7 +354,7 @@ export function InvitationPage({ session, invitation, model: given }: { session:
   );
 }
 
-export function NoSalon({ session, creating: startCreating = false }: { session: Session; creating?: boolean }) {
+export function NoSalon({ session, creating: startCreating = false, onAccount }: { session: Session; creating?: boolean; onAccount?: () => void }) {
   const [creating, setCreating] = useState(startCreating);
   const [checking, setChecking] = useState(false);
   const [found, setFound] = useState<"none" | Failure | undefined>();
@@ -247,6 +377,8 @@ export function NoSalon({ session, creating: startCreating = false }: { session:
     setChecking(false);
   };
   const declined = session.declined;
+  // Whoever just lost their salon reads that first, not that nobody ever invited them.
+  const closed = session.closedName ?? (declined ? undefined : person.closedSalons.at(-1)?.businessName);
   const text = declined
     ? t("You declined the invitation from %@. If that was a mistake, ask %@ to invite you again.", declined.businessName, declined.inviterName)
     : t("No salon has invited %@. If your salon already uses PomBop, ask its owner to invite this email.", person.email);
@@ -258,7 +390,8 @@ export function NoSalon({ session, creating: startCreating = false }: { session:
           detail: found.kind === "offline" ? t("Checking needs a connection.") : t("The server did not answer. Try again."),
         };
   return (
-    <EntryPage welcomes={session} title={t("No salon yet")} text={text}>
+    <EntryPage welcomes={session} title={closed ? t("%@ is closed", closed) : t("No salon yet")} text={closed ? undefined : text}>
+      <ClosedSalons session={session} />
       <div className="card">
         <button type="button" className="row" onClick={() => setCreating(true)}>
           <span className="row-main">
@@ -266,6 +399,14 @@ export function NoSalon({ session, creating: startCreating = false }: { session:
           </span>
           <Arrow />
         </button>
+        {onAccount ? (
+          <button type="button" className="row" onClick={onAccount}>
+            <span className="row-main">
+              <span>{t("Your account")}</span>
+            </span>
+            <Arrow />
+          </button>
+        ) : null}
       </div>
       <div className="stack start">
         {checking ? <WorkingLine>{t("Checking")}</WorkingLine> : <LinkButton onClick={() => void look()}>{t("Check for an invitation")}</LinkButton>}
@@ -275,7 +416,7 @@ export function NoSalon({ session, creating: startCreating = false }: { session:
           </p>
         ) : null}
         {notice ? <EntryNote notice={notice} /> : null}
-        <LinkButton onClick={() => void session.signOut()}>{t("Sign out")}</LinkButton>
+        <SignOut session={session} />
       </div>
     </EntryPage>
   );
@@ -288,7 +429,7 @@ export function CreateSalon({ session, onBack, model: given }: { session: Sessio
     model.problem === "offline"
       ? { head, detail: t("Creating a salon needs a connection.") }
       : model.problem === "noAnswer"
-        ? { head, detail: t("The server did not answer. Try again.") }
+        ? { head: t("Not confirmed."), detail: t("The server did not answer. Trying again cannot make two salons.") }
         : model.problem === "refused"
           ? { head, detail: t("The server did not accept those names. Check them and try again.") }
           : undefined;
@@ -346,11 +487,11 @@ export function CreateSalon({ session, onBack, model: given }: { session: Sessio
   );
 }
 
-export function SalonPicker({ session }: { session: Session }) {
+export function SalonPicker({ session, onAccount }: { session: Session; onAccount?: () => void }) {
   const person = session.person;
   if (!person) return null;
   return (
-    <EntryPage welcomes={session} title={t("Choose a salon")}>
+    <EntryPage welcomes={session} title={t("Choose a salon")} text={session.closedName ? t("%@ is closed", session.closedName) : undefined}>
       <ul className="card">
         {person.salons.map((salon) => (
           <li key={salon.businessId}>
@@ -364,29 +505,63 @@ export function SalonPicker({ session }: { session: Session }) {
           </li>
         ))}
       </ul>
+      <ClosedSalons session={session} />
       <div className="stack start">
+        {onAccount ? <LinkButton onClick={onAccount}>{t("Your account")}</LinkButton> : null}
         <SignOut session={session} />
       </div>
     </EntryPage>
   );
 }
 
-/** Signing out asks first, because coming back takes a new code. */
-export function SignOut({ session, label }: { session: Session; label?: string }) {
+/** The salons the person closed, for as long as each can be opened again. */
+export function ClosedSalons({ session, model: given }: { session: Session; model?: AccountModel }) {
+  const model = useModel(useMemo(() => given ?? new AccountModel(session), [given, session]));
+  const [asked, setAsked] = useState<ClosedSalon>();
+  const closed = session.person?.closedSalons ?? [];
+  if (closed.length === 0) return null;
+  const notice = model.trouble && !model.working ? accountNotice(model.trouble) : undefined;
+  return (
+    <div className="stack">
+      <ul className="card">
+        {closed.map((salon) => (
+          <li key={salon.businessId}>
+            <button
+              type="button"
+              className="row"
+              disabled={model.isBusy}
+              onClick={() => {
+                setAsked(salon);
+                void model.reopen(salon.businessId);
+              }}
+            >
+              <span className="row-main">
+                <strong>{t("Open %@ again", salon.businessName)}</strong>
+                <span className="quiet">{t("Possible until %@. After that its records are erased.", plainDay(salon.erasedAfter, new Date()))}</span>
+              </span>
+              <Arrow />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {model.working ? <WorkingLine>{t("Opening %@", asked?.businessName ?? "")}</WorkingLine> : null}
+      {notice ? <EntryNote notice={notice} /> : null}
+      <ConfirmIdentity gate={model.gate} />
+    </div>
+  );
+}
+
+/** Signing out asks first, because coming back takes a password or a code. On a shared device the next person is one press away. */
+export function SignOut({ session }: { session: Session }) {
   const [asking, setAsking] = useState(false);
+  if (session.isShared) return <LinkButton onClick={() => void session.switchPerson()}>{t("Switch person")}</LinkButton>;
   return (
     <>
-      <LinkButton destructive={!label} onClick={() => setAsking(true)}>
-        {label ?? t("Sign out")}
+      <LinkButton destructive onClick={() => setAsking(true)}>
+        {t("Sign out")}
       </LinkButton>
       {asking ? (
-        <Ask
-          title={t("Sign out?")}
-          text={t("You need a new code to sign in again.")}
-          action={t("Sign out")}
-          onAct={() => void session.signOut()}
-          onClose={() => setAsking(false)}
-        />
+        <Ask title={t("Sign out?")} text={t("To come back you sign in again on this computer.")} action={t("Sign out")} onAct={() => void session.signOut()} onClose={() => setAsking(false)} />
       ) : null}
     </>
   );

@@ -29,6 +29,8 @@ struct BookingDrafts {
         var at: Date
     }
 
+    /// What every key starts with. The session forgets them all when the person leaves.
+    static let name = "bookingDrafts"
     private static let timeKept: TimeInterval = 7 * 86_400
     private static let mostKept = 20
 
@@ -39,7 +41,7 @@ struct BookingDrafts {
     init(defaults: UserDefaults, businessId: String, memberId: String, now: @escaping () -> Date) {
         self.defaults = defaults
         self.now = now
-        key = "bookingDrafts.\(businessId).\(memberId)"
+        key = "\(Self.name).\(businessId).\(memberId)"
     }
 
     func read(_ petId: String) -> BookingDraft? {

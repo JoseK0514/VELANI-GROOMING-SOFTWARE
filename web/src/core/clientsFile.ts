@@ -1,6 +1,6 @@
 import type { Membership } from "./account";
 import type { ClientsChange, FilePurpose, FileType, UploadTicket } from "./clients";
-import { type Failure, failureOf } from "./failure";
+import { type Failure, failureOf, mayHaveArrived } from "./failure";
 import { newId } from "./http";
 import { Model } from "./model";
 import { isFinal } from "./clientsSend";
@@ -113,6 +113,11 @@ export class FileModel extends Model {
 
   get isBusy(): boolean {
     return this.step === "preparing" || this.step === "sending" || this.step === "saving";
+  }
+
+  /** The file arrived and its record was on its way when the answer was lost, so it may be saved. */
+  get maybeSaved(): boolean {
+    return this.isStored && this.failure !== undefined && mayHaveArrived(this.failure);
   }
 
   async choose(file: Blob, type: string): Promise<void> {

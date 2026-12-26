@@ -22,6 +22,7 @@ arrive from VELANI, so change it before the first salon.
 | Bundle identifier `com.velanigroom.app` | `ios/project.yml` | It cannot change once a build is uploaded to App Store Connect. Customers never see it |
 | The name PomBop on the App Store | App Store Connect | It has to be free there. This has not been checked |
 | PomBop as a trademark | A lawyer | This has not been checked |
+| The help address `help@velanigroom.com` | `web/src/core/publicPages.ts`, in one place | The mailbox does not exist yet. The support page and the privacy page both name it |
 
 ## Nobody outside sees it
 

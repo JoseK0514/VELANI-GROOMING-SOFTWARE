@@ -66,7 +66,7 @@ struct CreateSalonView: View {
         case .offline:
             return Notice(head: head, detail: String(localized: "Creating a salon needs a connection."))
         case .noAnswer:
-            return Notice(head: head, detail: String(localized: "The server did not answer. Try again."))
+            return Notice(head: String(localized: "Not confirmed."), detail: String(localized: "The server did not answer. Trying again cannot make two salons."))
         case .refused:
             return Notice(head: head, detail: String(localized: "The server did not accept those names. Check them and try again."))
         }

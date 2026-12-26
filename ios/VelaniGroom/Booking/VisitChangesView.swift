@@ -90,7 +90,7 @@ struct VisitChangesView: View {
             .padding(.vertical, Metrics.space8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .transition(.opacity)
-            OptionsMenu(label: String(localized: "Options for \(shown.petName)"), options: options)
+            OptionsMenu(label: String(localized: "Options for the appointment")) { options }
                 .disabled(model.working != nil || visit.working != nil)
         }
         .padding(.leading, Metrics.space16)
@@ -101,16 +101,14 @@ struct VisitChangesView: View {
         .motion(Motion.swap, value: model.working)
     }
 
-    private var options: [MenuOption] {
-        let options: [MenuOption?] = [
-            model.canConfirm ? MenuOption(id: "confirm", title: "Mark as confirmed") { Task { await model.confirm() } } : nil,
-            model.canMove ? MenuOption(id: "move", title: "Move") { open(.move) } : nil,
-            model.canChangeServices && visit.detail != nil ? MenuOption(id: "services", title: "Change the services") { open(.services) } : nil,
-            model.canReassign ? MenuOption(id: "reassign", title: "Change the groomer") { open(.reassign) } : nil,
-            model.canCancel ? MenuOption(id: "cancel", title: "Cancel the appointment", isDestructive: true) { open(.cancel) } : nil,
-            model.canMarkNoShow ? MenuOption(id: "noShow", title: "Mark as no-show", isDestructive: true) { open(.noShow) } : nil,
-        ]
-        return options.compactMap(\.self)
+    @ViewBuilder private var options: some View {
+        if model.canConfirm { Button("Mark as confirmed") { Task { await model.confirm() } } }
+        if model.canMove { Button("Move") { open(.move) } }
+        if model.canChangeServices, visit.detail != nil { Button("Change the services") { open(.services) } }
+        if model.canReassign { Button("Change the groomer") { open(.reassign) } }
+        if model.canCancel || model.canMarkNoShow { Divider() }
+        if model.canCancel { Button("Cancel the appointment", role: .destructive) { open(.cancel) } }
+        if model.canMarkNoShow { Button("Mark as no-show", role: .destructive) { open(.noShow) } }
     }
 
     private func open(_ other: Sheet) {

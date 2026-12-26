@@ -85,6 +85,14 @@ struct VisitStepsTests {
         })
     }
 
+    /// The client says yes at the counter: the first person listed, in person, unless the draft says otherwise.
+    private func yes(_ draft: PriceDraft) -> PriceDraft {
+        var draft = draft
+        draft.acceptedBy = draft.acceptedBy ?? draft.people[0]
+        draft.method = draft.method ?? .inPerson
+        return draft
+    }
+
     private static let frontDesk = Membership(businessId: "b-1", businessName: "Salón Patitas", memberId: "m-3", roles: Roles(frontDesk: true))
     private static let groomer = Membership(businessId: "b-1", businessName: "Salón Patitas", memberId: "m-1", roles: Roles(groomer: true))
 
@@ -104,7 +112,7 @@ struct VisitStepsTests {
         draft.list([Self.matting, Self.shedding])
         draft.raise("s-1")
         draft.toggle(Self.matting)
-        #expect(await s.model.accept(draft.accepted(in: .es)) == .saved)
+        #expect(await s.model.accept(yes(draft).accepted(in: .es)) == .saved)
         #expect(s.model.visit?.isPriceAccepted == true)
         #expect(s.model.detail?.acceptedTotalCents == 7500)
         #expect(s.model.mainStep == .start)
@@ -359,7 +367,7 @@ struct VisitStepsTests {
         var draft = PriceDraft(s.model.detail!)
         draft.list([Self.matting])
         draft.toggle(Self.matting)
-        #expect(await s.model.accept(draft.accepted(in: .en)) == .saved)
+        #expect(await s.model.accept(yes(draft).accepted(in: .en)) == .saved)
         #expect(s.model.detail?.acceptedTotalCents == 7000)
         #expect(s.model.visit?.status == .inProgress)
     }
@@ -368,7 +376,7 @@ struct VisitStepsTests {
     func priceNotSaved() async {
         let s = setup(detail(.checkedIn))
         s.salon.fail(.accept, with: .offline)
-        #expect(await s.model.accept(PriceDraft(s.model.detail!).accepted(in: .es)) == .notSaved)
+        #expect(await s.model.accept(yes(PriceDraft(s.model.detail!)).accepted(in: .es)) == .notSaved)
         #expect(s.model.visit?.isPriceAccepted == false)
         #expect(s.model.detail?.acceptedTotalCents == nil)
         #expect(s.model.trouble?.work == .savingPrice)
@@ -456,7 +464,7 @@ struct VisitStepsTests {
         first.raise("s-1")
         first.raise("s-1")
         first.toggle(Self.matting)
-        #expect(await s.model.accept(first.accepted(in: .es)) == .saved)
+        #expect(await s.model.accept(yes(first).accepted(in: .es)) == .saved)
 
         // The extra charges are not read yet, so the ones accepted stand on their own.
         var again = PriceDraft(s.model.detail!)
@@ -465,7 +473,7 @@ struct VisitStepsTests {
         #expect(again.includes(Self.matting))
         #expect(again.totalCents == 8000)
         again.toggle(Self.shedding)
-        #expect(await s.model.accept(again.accepted(in: .es)) == .saved)
+        #expect(await s.model.accept(yes(again).accepted(in: .es)) == .saved)
         #expect(s.model.detail?.acceptedTotalCents == 9000)
         #expect(s.model.detail?.acceptedLines == [
             .service(id: "s-1", cents: 5500), .service(id: "s-2", cents: 1000),
@@ -491,7 +499,7 @@ struct VisitStepsTests {
         draft.toggleService("s-1")
         #expect(draft.services.first { $0.id == "s-1" }?.cents == 4500)
         draft.toggleService("s-2")
-        #expect(await s.model.accept(draft.accepted(in: .en)) == .saved)
+        #expect(await s.model.accept(yes(draft).accepted(in: .en)) == .saved)
         #expect(s.model.detail?.services.map(\.id) == ["s-1", "s-3"])
         #expect(s.model.visit?.services.map(\.en) == ["Full groom", "Teeth brushing"])
     }
@@ -578,7 +586,7 @@ struct VisitStepsTests {
         draft.discount?.amount = "ten"
         #expect(draft.discountProblem == .notANumber)
         draft.discount = .init(way: .percent, amount: "10", reason: " Tenth visit ")
-        #expect(draft.accepted(in: .en).lines.last == .discount(cents: -700, reason: "Tenth visit"))
+        #expect(yes(draft).accepted(in: .en)?.lines.last == .discount(cents: -700, reason: "Tenth visit"))
     }
 
     @Test("A discount stays when the price is agreed again")
@@ -586,7 +594,7 @@ struct VisitStepsTests {
         let s = setup(detail(.checkedIn))
         var first = PriceDraft(s.model.detail!)
         first.discount = .init(way: .percent, amount: "10", reason: "Tenth visit")
-        #expect(await s.model.accept(first.accepted(in: .en)) == .saved)
+        #expect(await s.model.accept(yes(first).accepted(in: .en)) == .saved)
         var again = PriceDraft(s.model.detail!)
         again.list([Self.matting])
         #expect(again.discount == .init(way: .dollars, amount: "5.50", reason: "Tenth visit"))
@@ -600,7 +608,7 @@ struct VisitStepsTests {
         var first = PriceDraft(s.model.detail!)
         first.list([Self.matting])
         first.toggle(Self.matting)
-        #expect(await s.model.accept(first.accepted(in: .en)) == .saved)
+        #expect(await s.model.accept(yes(first).accepted(in: .en)) == .saved)
         #expect(await s.model.start() == .saved)
         #expect(await s.model.markReady(.complete, reason: nil) == .saved)
         #expect(s.model.canLowerPrice)
@@ -612,7 +620,7 @@ struct VisitStepsTests {
         #expect(draft.discountProblem == .nothing)
         draft.discount = .init(way: .dollars, amount: "10", reason: "Waited too long")
         #expect(draft.totalCents == 6000)
-        #expect(await s.model.accept(draft.accepted(in: .en)) == .saved)
+        #expect(await s.model.accept(yes(draft).accepted(in: .en)) == .saved)
         #expect(s.model.done == .loweringPrice)
         #expect(s.model.detail?.acceptedTotalCents == 6000)
         var higher = PriceDraft(s.model.detail!)
@@ -656,7 +664,7 @@ struct VisitStepsTests {
         s.salon.holdVisit()
         let opening = Task { await s.model.load() }
         while !s.salon.calls.contains(.visit) { await Task.yield() }
-        let price = PriceDraft(s.model.detail!).accepted(in: .es)
+        let price = yes(PriceDraft(s.model.detail!)).accepted(in: .es)
         let saving = Task { await s.model.accept(price) }
         while !s.salon.calls.contains(.accept) { await Task.yield() }
         s.salon.releaseVisit()
@@ -666,13 +674,267 @@ struct VisitStepsTests {
         #expect(s.model.visit?.dueCents == 5500)
     }
 
-    @Test("The main contact is the one who accepts unless staff pick someone else, and a household with no contact uses the client's name")
-    func whoAccepts() {
-        #expect(PriceDraft(detail(.checkedIn, contacts: [Self.luis, Self.ana])).acceptedBy.name == "Ana Rivera")
-        #expect(PriceDraft(detail(.checkedIn, contacts: [Self.luis])).acceptedBy.contactId == "k-2")
+    @Test("Nobody is chosen for the client when several people may accept, and how they accepted is always asked")
+    func whoAccepts() async {
+        let s = setup(detail(.checkedIn))
+        var draft = PriceDraft(s.model.detail!)
+        #expect(draft.acceptedBy == nil)
+        #expect(draft.method == nil)
+        #expect(draft.need == .person)
+        #expect(draft.agreementLine == "Choose who accepts the price.")
+        // Pressing the button sends nothing. It asks.
+        #expect(await s.model.accept(draft.accepted(in: .en)) == .notSaved)
+        #expect(s.salon.received.isEmpty)
+        #expect(draft.missing == nil)
+        draft.asks = 1
+        #expect(draft.missing == .person)
+        draft.acceptedBy = draft.people[1]
+        #expect(draft.missing == .method)
+        #expect(draft.agreementLine == "Choose how Luis Rivera accepts.")
+        draft.method = .phone
+        #expect(draft.need == nil)
+        #expect(draft.agreementLine == "Luis Rivera accepts $55.00 by phone.")
+    }
+
+    @Test("One contact is suggested, and a household with no contact uses the client's name")
+    func onePerson() {
+        let one = PriceDraft(detail(.checkedIn, contacts: [Self.luis]))
+        #expect(one.acceptedBy?.contactId == "k-2")
+        #expect(one.need == .method)
         let alone = PriceDraft(detail(.checkedIn, contacts: []))
         #expect(alone.people == [PriceDraft.Accepter(contactId: nil, name: "Ana Rivera")])
-        #expect(alone.accepted(in: .en).contactId == nil)
+        let price = yes(alone).accepted(in: .en)
+        #expect(price != nil)
+        #expect(price?.contactId == nil)
+    }
+
+    @Test("An exact price can be typed inside the quote, and one outside it is not sent")
+    func typedPrice() {
+        var draft = yes(PriceDraft(detail(.checkedIn)))
+        #expect(draft.typedText("s-1") == "45.00")
+        draft.type("52.75", for: "s-1")
+        #expect(draft.totalCents == 6275)
+        // The steps go on from what was typed.
+        draft.raise("s-1")
+        #expect(draft.typedText("s-1") == "57.75")
+        draft.raise("s-1")
+        #expect(draft.typedText("s-1") == "60.00")
+        draft.type("61", for: "s-1")
+        #expect(draft.amountProblem("s-1") == .outsideQuote)
+        #expect(draft.typedPriceText("s-1") == "It was quoted from $45.00 to $60.00.")
+        #expect(draft.need == .amount)
+        #expect(draft.accepted(in: .en) == nil)
+        draft.type("x", for: "s-1")
+        #expect(draft.amountProblem("s-1") == .notANumber)
+        draft.type("48,50", for: "s-1")
+        #expect(draft.need == nil)
+        #expect(draft.totalCents == 5850)
+    }
+
+    @Test("When only an owner can accept, the screen says who, where and what to tell them")
+    func ownerNotice() {
+        var one = detail(.checkedIn)
+        one.services = [Self.groom]
+        var draft = PriceDraft(one)
+        draft.offer(Self.offers)
+        draft.toggleService("s-4")
+        draft.toggleService("s-1")
+        #expect(draft.needsOwner)
+        var sonia = Fixture.sonia
+        sonia.isOwner = true
+        var kiara = Fixture.kiara
+        let notice = draft.ownerNotice([sonia, kiara])
+        #expect(notice.head == "An owner has to accept this.")
+        #expect(notice.detail == "Part of it costs less than what was agreed. Sonia Rosario can open this visit on their phone or on a shared device. Tell them: Bath, total $30.00. Your choices stay here until you sign out.")
+        #expect([kiara].ownersText == "An owner")
+        kiara.isOwner = true
+        #expect([sonia, kiara].ownersText == "Sonia Rosario or Kiara Vega")
+    }
+
+    @Test("An accepted price says who said yes, how and when")
+    func acceptance() async throws {
+        let s = setup(detail(.checkedIn))
+        var draft = PriceDraft(s.model.detail!)
+        draft.acceptedBy = draft.people[1]
+        draft.method = .phone
+        s.clock.now = Fixture.morning.addingTimeInterval(20 * 60)
+        #expect(await s.model.accept(draft.accepted(in: .en)) == .saved)
+        let line = try #require(s.model.detail?.acceptance).line(visitDay: Fixture.morning, in: Fixture.sanJuan.timeZone)
+        #expect(line.hasPrefix("Luis Rivera, by phone, 9:20"))
+    }
+
+    // MARK: A step whose answer was lost
+
+    /// A price of $60.00 in all that Luis accepts by phone.
+    private func agree(_ model: VisitModel) -> PriceDraft {
+        var draft = model.openPrice()!
+        draft.type("50", for: "s-1")
+        draft.acceptedBy = draft.people[1]
+        draft.method = .phone
+        model.priceEdited(draft)
+        return draft
+    }
+
+    /// The app is closed and the same visit opened again on this phone.
+    private func reopened(_ s: Setup, as membership: Membership = Fixture.salon, knowing detail: VisitDetail? = nil) -> VisitModel {
+        VisitModel(session: s.model.session, salon: membership, visitId: "a-1", detail: detail, now: { s.clock.now })
+    }
+
+    private func unfinished(_ s: Setup, person: String = "p-1") -> Unfinished {
+        Unfinished(defaults: s.model.session.defaults, person: person, businessId: "b-1", now: { s.clock.now })
+    }
+
+    @Test("Once a person left, nothing of their visits is written on this phone again")
+    func leavingForgetsVisits() {
+        let s = setup(detail(.checkedIn))
+        let draft = agree(s.model)
+        #expect(s.model.session.defaults.data(forKey: Unfinished.key) != nil)
+        s.model.session.expire()
+        #expect(s.model.session.defaults.data(forKey: Unfinished.key) == nil)
+        s.model.priceEdited(draft)
+        #expect(s.model.session.defaults.data(forKey: Unfinished.key) == nil)
+    }
+
+    @Test("A lost answer is never called unsaved: every step says it is not confirmed")
+    func notConfirmed() {
+        let zone = Fixture.sanJuan.timeZone
+        let works: [VisitModel.Work] = [.checkingIn, .undoingCheckIn, .savingPrice, .loweringPrice, .starting, .markingReady, .returning]
+        #expect(works.map { VisitModel.Trouble(work: $0, failure: .noAnswer).notice(in: zone).head } == [
+            "Check-in not confirmed.", "Undo not confirmed.", "Price not confirmed.", "Price not confirmed.",
+            "Start not confirmed.", "Ready for pickup not confirmed.", "Return to grooming not confirmed.",
+        ])
+        #expect(VisitModel.Trouble(work: .savingPrice, failure: .offline).notice(in: zone).detail
+            == "The connection dropped. Trying again cannot save it twice.")
+        // A refusal is an answer, so it is not saved.
+        #expect(!VisitModel.Trouble(work: .starting, failure: .refused(.notAllowed)).isUnconfirmed)
+        #expect([VisitModel.Work.savingPrice.checkTitle, VisitModel.Work.starting.checkTitle] == ["Check price", "Check the visit"])
+    }
+
+    @Test("A price whose answer was lost is found by checking when the salon has it")
+    func foundByChecking() async {
+        let s = setup(detail(.checkedIn))
+        let draft = agree(s.model)
+        s.salon.loseAnswers(1)
+        #expect(await s.model.accept(draft.accepted(in: .en)) == .notSaved)
+        #expect(s.model.trouble?.isUnconfirmed == true)
+        // Closing the sheet does not make it less uncertain.
+        s.model.dismissTrouble()
+        #expect(s.model.trouble != nil)
+        #expect(await s.model.check() == .saved)
+        #expect(s.model.trouble == nil)
+        #expect(s.model.done == .savingPrice)
+        #expect(s.model.detail?.acceptance?.by == "Luis Rivera")
+        #expect(s.salon.received.count == 1)
+    }
+
+    @Test("A step is called not saved once the visit was read and does not show it, and the draft and the try are kept")
+    func notThere() async {
+        let s = setup(detail(.checkedIn))
+        let draft = agree(s.model)
+        s.salon.fail(.accept, with: .noAnswer)
+        #expect(await s.model.accept(draft.accepted(in: .en)) == .notSaved)
+        #expect(await s.model.check() == .notSaved)
+        #expect(s.model.trouble?.notice(in: Fixture.sanJuan.timeZone) == Notice(
+            head: "Price not saved.", detail: "The visit was checked and does not show it. What you chose is still here."
+        ))
+        #expect(s.model.openPrice()?.kept == draft.kept)
+        s.salon.succeed(.accept)
+        s.salon.loseAnswers(1)
+        #expect(await s.model.sendAgain() == .notSaved)
+        #expect(await s.model.sendAgain() == .saved)
+        #expect(s.salon.received.first?.attempt == s.salon.received.last?.attempt)
+        #expect(s.model.detail?.acceptedTotalCents == 6000)
+    }
+
+    @Test("A step stays not confirmed while the visit cannot be read either")
+    func notRead() async {
+        let s = setup(detail(.inProgress, accepted: true))
+        s.salon.loseAnswers(1)
+        #expect(await s.model.markReady(.complete, reason: nil) == .notSaved)
+        s.salon.fail(.visit, with: .offline)
+        #expect(await s.model.check() == .notSaved)
+        #expect(s.model.trouble?.notice(in: Fixture.sanJuan.timeZone) == Notice(
+            head: "Ready for pickup not confirmed.", detail: "The visit could not be checked. What you chose is still here."
+        ))
+        s.salon.succeed(.visit)
+        #expect(await s.model.check() == .saved)
+        #expect(s.model.visit?.status == .ready)
+    }
+
+    @Test("Checking shows where the visit stands when someone else moved it meanwhile")
+    func movedMeanwhile() async {
+        let s = setup(detail(.checkedIn))
+        s.salon.fail(.accept, with: .noAnswer)
+        #expect(await s.model.accept(agree(s.model).accepted(in: .en)) == .notSaved)
+        var theirs = detail(.checkedIn, accepted: true)
+        theirs.acceptance = Acceptance(id: "another-try", by: "Ana Rivera", method: .inPerson, at: Fixture.morning)
+        s.salon.set(theirs)
+        #expect(await s.model.check() == .overtaken)
+        #expect(s.model.trouble?.isOvertaken == true)
+        #expect(s.model.detail?.acceptedTotalCents == 5500)
+    }
+
+    @Test("A step with no answer is still known after the app is closed, and is sent again under the same key")
+    func afterClosing() async {
+        let s = setup(detail(.scheduled))
+        s.salon.fail(.apply, with: .noAnswer)
+        #expect(await s.model.checkIn() == .notSaved)
+        s.salon.succeed(.apply)
+        let later = reopened(s)
+        #expect(later.trouble == VisitModel.Trouble(work: .checkingIn, failure: .noAnswer))
+        s.salon.loseAnswers(1)
+        #expect(await later.sendAgain() == .notSaved)
+        let last = reopened(s)
+        await last.load()
+        // The salon has it, so opening the visit settles it.
+        #expect(last.trouble == nil)
+        #expect(last.visit?.status == .checkedIn)
+        #expect(reopened(s).trouble == nil)
+    }
+
+    @Test("The price being agreed survives another visit and a closed app, and only for the same person and salon")
+    func keptPrice() async {
+        let s = setup(detail(.checkedIn))
+        let draft = agree(s.model)
+        let later = reopened(s)
+        #expect(later.openPrice() == nil)
+        await later.load()
+        #expect(later.openPrice()?.kept == draft.kept)
+
+        var elsewhere = Fixture.salon
+        elsewhere.businessId = "b-2"
+        #expect(reopened(s, as: elsewhere, knowing: detail(.checkedIn)).openPrice()?.acceptedBy == nil)
+        // Someone else who signs in on this phone never sees it.
+        #expect(unfinished(s, person: "p-2").read("a-1").isEmpty)
+        #expect(unfinished(s).read("a-1").isEmpty)
+    }
+
+    @Test("The draft starts over when the visit changed, and is forgotten once accepted or signed out")
+    func forgottenPrice() async {
+        let s = setup(detail(.checkedIn))
+        let draft = agree(s.model)
+        var changed = detail(.checkedIn)
+        changed.services = [Self.groom]
+        #expect(reopened(s, knowing: changed).openPrice()?.method == nil)
+        #expect(await s.model.accept(draft.accepted(in: .en)) == .saved)
+        let defaults = s.model.session.defaults
+        #expect(defaults.data(forKey: Unfinished.key) == nil)
+        s.model.settle()
+        var again = s.model.openPrice()!
+        again.raise("s-1")
+        s.model.priceEdited(again)
+        #expect(defaults.data(forKey: Unfinished.key) != nil)
+        s.model.session.expire()
+        #expect(defaults.data(forKey: Unfinished.key) == nil)
+    }
+
+    @Test("What was left on a visit is forgotten after two days")
+    func oldDraft() {
+        let s = setup(detail(.checkedIn))
+        _ = agree(s.model)
+        #expect(!unfinished(s).read("a-1").isEmpty)
+        s.clock.now = Fixture.morning.addingTimeInterval(49 * 3600)
+        #expect(unfinished(s).read("a-1").isEmpty)
     }
 
     // MARK: The words
@@ -680,9 +942,9 @@ struct VisitStepsTests {
     @Test("A failed step says what did not happen and why")
     func words() {
         let zone = Fixture.sanJuan.timeZone
-        let offline = VisitModel.Trouble(work: .checkingIn, failure: .offline).notice(in: zone)
-        #expect(offline.head == "Not checked in.")
-        #expect(offline.detail == "The phone has no connection.")
+        let busy = VisitModel.Trouble(work: .checkingIn, failure: .wait(seconds: 5)).notice(in: zone)
+        #expect(busy.head == "Not checked in.")
+        #expect(busy.detail == "The server is busy. Try again in a moment.")
 
         let refused = VisitModel.Trouble(work: .starting, failure: .refused(.documentMissing)).notice(in: zone)
         #expect(refused.head == "Not started.")

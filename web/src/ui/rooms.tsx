@@ -119,5 +119,6 @@ export function showMissing(within: ParentNode | null = document): void {
     field.blur();
     field.focus({ preventScroll: true });
   }
-  requestAnimationFrame(() => within?.querySelector(".field-note.bad")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  requestAnimationFrame(() => within?.querySelector(".field-note.bad")?.scrollIntoView({ block: "center", behavior: isCalm ? "auto" : "smooth" }));
 }

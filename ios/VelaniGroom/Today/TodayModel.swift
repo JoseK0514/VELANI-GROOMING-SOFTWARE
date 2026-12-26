@@ -44,6 +44,8 @@ final class TodayModel {
     private(set) var locations: [SalonLocation] = []
     private(set) var location: SalonLocation?
     private(set) var staff: [StaffMember] = []
+    /// What is typed over the list, as typed. It filters what is on the day and asks the server nothing.
+    var search = ""
 
     let salon: Membership
 
@@ -77,7 +79,8 @@ final class TodayModel {
         location: SalonLocation? = nil,
         day: SalonDay? = nil,
         loadedAt: Date? = nil,
-        failure: APIFailure? = nil
+        failure: APIFailure? = nil,
+        search: String = ""
     ) {
         self.session = session
         self.salon = salon
@@ -89,6 +92,7 @@ final class TodayModel {
         self.shown = day
         self.loadedAt = loadedAt
         self.failure = failure
+        self.search = search
     }
 
     /// Reads the day again. The first call also reads the locations and the staff.
@@ -239,6 +243,7 @@ final class TodayModel {
     }
 
     private func clearDay() {
+        search = ""
         day = nil
         shown = nil
         justReady = []
@@ -246,11 +251,14 @@ final class TodayModel {
         loadedAt = nil
     }
 
-    /// The groups of the list on screen.
+    var isSearching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// The groups of the list on screen, with only what matches while someone looks for a pet.
     var sections: [Section] {
         guard let day = shown else { return [] }
+        let found = day.visits.filter { $0.matches(search) }
         return DayGroup.allCases.compactMap { group in
-            let visits = day.visits.filter { DayGroup($0.status) == group }
+            let visits = found.filter { DayGroup($0.status) == group }
             return visits.isEmpty ? nil : Section(group: group, visits: visits)
         }
     }
@@ -308,6 +316,18 @@ final class TodayModel {
     }
 
     private var locationKey: String { "chosenLocationId.\(salon.businessId)" }
+}
+
+extension DayVisit {
+    /// True when the pet, the client or the breed has every word of the search
+    /// at the start of one of its words. Accents and capitals make no difference.
+    func matches(_ search: String) -> Bool {
+        func words(_ text: String) -> [String] {
+            text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).split(whereSeparator: \.isWhitespace).map(String.init)
+        }
+        let said = words([petName, customerName, breed ?? ""].joined(separator: " "))
+        return words(search).allSatisfy { word in said.contains { $0.hasPrefix(word) } }
+    }
 }
 
 extension SalonDay {

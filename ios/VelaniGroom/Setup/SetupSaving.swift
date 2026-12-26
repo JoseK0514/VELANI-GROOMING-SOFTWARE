@@ -101,8 +101,8 @@ struct Noted<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: wanted) { _, now in
-            let timing = reduceMotion ? Motion.fade : now == nil ? Motion.noticeOut : Motion.noticeIn
-            withAnimation(timing.animation) { shown = now }
+            // What stands under it slides along, so with Reduce Motion the words are simply there.
+            withAnimation(reduceMotion ? nil : (now == nil ? Motion.noticeOut : Motion.noticeIn).animation) { shown = now }
         }
     }
 }
@@ -182,7 +182,7 @@ private struct ShowsNotes: ViewModifier {
     }
 
     private func scroll(to mark: NoteMark, _ proxy: ScrollViewProxy) {
-        withAnimation((reduceMotion ? Motion.fade : Motion.row).animation) { proxy.scrollTo(mark.id, anchor: .center) }
+        withAnimation(Motion.row.animation(reduced: reduceMotion)) { proxy.scrollTo(mark.id, anchor: .center) }
     }
 
     private func speak(_ mark: NoteMark) {
@@ -352,7 +352,7 @@ struct SetupSheetPage<Content: View>: View {
                         .tint(second.isDestructive ? Palette.danger.color : Palette.accentText.color)
                     }
                 }
-                .allowsHitTesting(!isBusy)
+                .rests(isBusy)
                 .motion(Motion.row, value: shape)
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)

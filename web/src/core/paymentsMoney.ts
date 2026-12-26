@@ -6,6 +6,9 @@ type Schemas = components["schemas"];
 
 export type PaymentKind = Schemas["PaymentKind"];
 export type PaymentMethod = Schemas["PaymentMethod"];
+/** The ways most clients pay here, shown first and large. */
+export const mainMethods: readonly PaymentMethod[] = ["ath_movil", "cash", "card"];
+export const otherMethods: readonly PaymentMethod[] = ["bank_transfer", "check", "other"];
 export const paymentMethods: readonly PaymentMethod[] = ["cash", "ath_movil", "card", "bank_transfer", "check", "other"];
 
 /** One line of money on a visit. Lines are added and never changed. */

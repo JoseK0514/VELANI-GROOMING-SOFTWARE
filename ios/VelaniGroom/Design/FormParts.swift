@@ -161,10 +161,25 @@ struct Saving: Equatable {
 /// the one main button, or the line that stands in for it while the server
 /// works. Once the server confirms, the paw there closes into a check, and
 /// the next step can be pressed at once, under what was saved.
+/// Another way on, as plain text under the button of a bar.
+struct BarStep {
+    let title: String
+    let action: () -> Void
+}
+
+/// What the button of a bar is about to record, right over it.
+struct BarLine {
+    let text: String
+    /// Goes back to what the line says, to change it.
+    var onEdit: (() -> Void)?
+}
+
 struct ActionBar: View {
     /// The button's label, already in the person's language. Nil when there is no step to take.
     var title: String?
     var isEnabled = true
+    /// The step cannot be taken back.
+    var isDestructive = false
     /// What is being saved. The button gives way to this line until the server answers.
     var working: String?
     /// The same, for a step that says what was saved in that place.
@@ -176,6 +191,9 @@ struct ActionBar: View {
     var noticeLink: NoticeLink?
     /// What the server just confirmed.
     var done: Notice?
+    /// Shows with the button and never alone.
+    var second: BarStep?
+    var line: BarLine?
     var action: () -> Void = {}
 
     @Environment(\.displayScale) private var displayScale
@@ -200,13 +218,22 @@ struct ActionBar: View {
             } else if let working {
                 SavingLine(working: working, done: "", isDone: false)
             }
+            if let line, title != nil, !isBusy, saving == nil {
+                NoteInBar { BarLineView(line: line) }
+            }
             if let title, !isBusy, isOpen || saving == nil {
                 Button(action: action) {
                     Text(verbatim: title)
                 }
-                .buttonStyle(.primary)
+                .buttonStyle(PrimaryButtonStyle(kind: isDestructive ? .destructive : .brand))
                 .disabled(!isEnabled)
                 .transition(.asymmetric(insertion: .opacity.animation((reduceMotion ? Motion.fade : Motion.swap).animation), removal: .identity))
+                if let second, saving == nil {
+                    Button(second.title, action: second.action)
+                        .font(.body)
+                        .tint(Palette.accentText.color)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget)
+                }
             }
         }
         .frame(maxWidth: 640)
@@ -220,7 +247,7 @@ struct ActionBar: View {
             Palette.separator.color.frame(height: 1 / displayScale)
         }
         // The line folds away. Work takes the button's place at once.
-        .animation(saving == nil ? Motion.noticeOut.animation : nil, value: saving == nil)
+        .animation(saving == nil ? Motion.noticeOut.animation(reduced: reduceMotion) : nil, value: saving == nil)
         // The next step opens under what was saved. The button comes where the last one was,
         // and the line and the edge of the bar step up together.
         .task(id: saving?.isDone) {
@@ -245,6 +272,31 @@ struct ActionBar: View {
 struct NoticeLink {
     let title: LocalizedStringKey
     let action: () -> Void
+}
+
+/// The line over the button, with the way back to change it at its side.
+private struct BarLineView: View {
+    let line: BarLine
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Metrics.space12))
+        layout {
+            Text(verbatim: line.text)
+                .font(.body)
+                .foregroundStyle(Palette.text.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+            if let onEdit = line.onEdit {
+                Button("Edit", action: onEdit)
+                    .font(.body)
+                    .tint(Palette.accentText.color)
+                    .frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget)
+            }
+        }
+    }
 }
 
 /// A note above the button. It grows with the text like everything else. A very
@@ -290,6 +342,7 @@ struct SheetPage<Content: View>: View {
     /// The button that saves. Nil while there is nothing to save yet.
     let action: String?
     var canAct = true
+    var isDestructive = false
     var working: String?
     /// For a sheet that says what was saved before it leaves.
     var saving: Saving?
@@ -302,6 +355,9 @@ struct SheetPage<Content: View>: View {
     var info: ScreenInfo?
     /// Everything is saved, so the main button is the only one.
     var isSaved = false
+    /// Under the button, and right over it.
+    var second: BarStep?
+    var line: BarLine?
     /// The part of the page to bring into view, by its `id`. The title is `SheetPart.title`.
     var showing: String?
     let onAct: () -> Void
@@ -314,6 +370,7 @@ struct SheetPage<Content: View>: View {
         text: String? = nil,
         action: String?,
         canAct: Bool = true,
+        isDestructive: Bool = false,
         working: String? = nil,
         saving: Saving? = nil,
         notice: Notice? = nil,
@@ -322,6 +379,8 @@ struct SheetPage<Content: View>: View {
         closeTitle: String? = nil,
         info: ScreenInfo? = nil,
         isSaved: Bool = false,
+        second: BarStep? = nil,
+        line: BarLine? = nil,
         showing: String? = nil,
         onAct: @escaping () -> Void,
         @ViewBuilder content: () -> Content
@@ -330,6 +389,7 @@ struct SheetPage<Content: View>: View {
         self.text = text
         self.action = action
         self.canAct = canAct
+        self.isDestructive = isDestructive
         self.working = working
         self.saving = saving
         self.notice = notice
@@ -338,6 +398,8 @@ struct SheetPage<Content: View>: View {
         self.closeTitle = closeTitle
         self.info = info
         self.isSaved = isSaved
+        self.second = second
+        self.line = line
         self.showing = showing
         self.onAct = onAct
         self.content = content()
@@ -385,11 +447,14 @@ struct SheetPage<Content: View>: View {
                     ActionBar(
                         title: saving == nil ? action : nil,
                         isEnabled: canAct,
+                        isDestructive: isDestructive,
                         working: working,
                         saving: saving,
                         notice: notice,
                         noticeIsReview: noticeIsReview,
                         noticeLink: noticeLink,
+                        second: second,
+                        line: line,
                         action: onAct
                     )
                 }

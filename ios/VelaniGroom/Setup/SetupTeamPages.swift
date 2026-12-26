@@ -283,19 +283,16 @@ struct MemberPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if model.isOffice {
-                Button {
-                    saveOnPage(model) { await model.save([.endTimeOff(id: timeOff.id)], as: .timeOffEnded, about: member.name) }
-                } label: {
-                    Text("Remove")
-                        .frame(minHeight: Metrics.minimumTarget)
-                        .contentShape(Rectangle())
+                OptionsMenu(label: String(localized: "Options for \(days)")) {
+                    Button("Remove the days off", role: .destructive) {
+                        saveOnPage(model) { await model.save([.endTimeOff(id: timeOff.id)], as: .timeOffEnded, about: member.name) }
+                    }
                 }
-                .tint(Palette.accentText.color)
                 .disabled(model.working != nil)
-                .accessibilityLabel(Text(verbatim: "\(days): \(String(localized: "Remove"))"))
             }
         }
-        .padding(.horizontal, Metrics.space16)
+        .padding(.leading, Metrics.space16)
+        .padding(.trailing, Metrics.space4)
         .padding(.vertical, Metrics.space8)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
     }

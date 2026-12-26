@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One visit: the pet, what staff must know before they handle it, what was
-/// booked, who to call, what has happened so far, and the next step.
+/// One visit: the pet, what staff must know before they handle it, how it is
+/// groomed, what was booked, who to call, what has happened so far, and the next
+/// step. What sets a visit right waits behind the three dots beside its name.
 ///
 /// The foot of the screen holds the one step the server allows now. A step
 /// that needs a decision opens a sheet. The screen changes only after the
@@ -50,11 +51,12 @@ struct VisitView: View {
             VStack(alignment: .leading, spacing: Metrics.space24) {
                 if let visit = model.visit {
                     top(visit)
-                    if visit.status == .ready, let people = model.detail?.contacts, !people.isEmpty {
-                        contacts(people, readyPet: visit.petName)
-                    }
                     if !visit.alerts.isEmpty {
-                        alerts(visit.alerts)
+                        alerts(visit.alerts.inUrgency)
+                    }
+                    if let detail = model.detail { groomCard(detail) }
+                    if visit.status == .ready, let people = model.detail?.contacts, !people.isEmpty {
+                        contacts(people, of: visit)
                     }
                     // It matters until grooming starts.
                     if visit.status == .scheduled || visit.status == .checkedIn,
@@ -63,16 +65,17 @@ struct VisitView: View {
                     }
                     booked(visit)
                     VisitChangesView(visit: model, zone: zone, start: changes)
+                    // A completed visit has nothing to change. Its next one takes that place.
+                    BookNextVisitRow(session: model.session, salon: model.salon, zone: zone, visit: visit)
                     VisitMoneyView(model: model, staff: staff, zone: zone)
                 }
                 if let detail = model.detail {
                     if !detail.contacts.isEmpty, detail.visit.status != .ready {
-                        contacts(detail.contacts)
+                        contacts(detail.contacts, of: detail.visit)
                     }
                     if !detail.events.isEmpty {
                         history(detail)
                     }
-                    more(detail.visit)
                 } else if let failure = model.failure {
                     unread(failure)
                 } else {
@@ -103,7 +106,7 @@ struct VisitView: View {
                 switch sheet {
                 case .price, .lowerPrice:
                     if let detail = model.detail {
-                        PriceSheet(model: model, detail: detail, zone: zone, start: price)
+                        PriceSheet(model: model, detail: detail, staff: staff, zone: zone, start: price)
                     }
                 case .ready: ReadySheet(model: model, zone: zone)
                 case .returning: ReturnSheet(model: model, zone: zone)
@@ -115,7 +118,11 @@ struct VisitView: View {
             .presentationDetents(sheet == .price || sheet == .lowerPrice || typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
             .presentationDragIndicator(.visible)
         }
-        .modifier(MoneySheets(model: model, staff: staff, zone: zone))
+        .modifier(MoneySheets(model: model, staff: staff, zone: zone, onVisit: onOpen.map { open in
+            { owed in
+                if let client = model.visit?.customerId { open(.visit(client: client, visit: owed.id)) }
+            }
+        }))
         .sensoryFeedback(trigger: model.trouble) { _, trouble in trouble == nil ? nil : .error }
         // What was saved stays long enough to read. A sheet that says it leaves with it.
         .task(id: model.saves) {
@@ -139,17 +146,29 @@ struct VisitView: View {
         // A step taken from a sheet reports inside that sheet.
         let saving = isInSheet ? nil : model.saving(pet: pet)
         let trouble = isInSheet ? nil : model.trouble
+        let isChecking = !isInSheet && model.isChecking
         let step = model.mainStep
-        // A step sent straight from this button failed: the button offers the same step again.
-        let isRetry = trouble?.isOvertaken == false && (step == .checkIn || step == .start)
-        if step != nil || saving != nil || trouble != nil {
+        // Nobody knows yet whether it was saved, so the way on is to look.
+        let isLost = trouble?.isUnconfirmed ?? false
+        let isRetry = trouble?.isOvertaken == false
+        if step != nil || saving != nil || trouble != nil || isChecking {
             ActionBar(
-                title: isRetry ? String(localized: "Try again") : step.map(label),
+                title: isLost ? trouble?.work.checkTitle : isRetry ? String(localized: "Try again") : step.map(label),
+                working: isChecking ? String(localized: "Checking the visit") : nil,
                 saving: saving,
                 notice: trouble?.notice(in: zone),
-                noticeIsReview: trouble?.isOvertaken ?? false
+                noticeIsReview: isLost || trouble?.isOvertaken ?? false,
+                second: isLost ? BarStep(title: String(localized: "Send it again")) { Task { await model.sendAgain() } } : nil
             ) {
-                if let step { take(step) }
+                if isLost {
+                    Task { await model.check() }
+                } else if isRetry, trouble?.work.isPrice == true {
+                    open(trouble?.work == .savingPrice ? .price : .lowerPrice)
+                } else if isRetry, model.canSendAgain {
+                    Task { await model.sendAgain() }
+                } else if let step {
+                    take(step)
+                }
             }
         } else {
             MoneyFoot(model: model, staff: staff, zone: zone)
@@ -189,25 +208,25 @@ struct VisitView: View {
         if model.trouble?.isOvertaken == false { model.dismissTrouble() }
     }
 
-    /// The smaller steps.
+    /// What sets a visit right. The main step is the button at the foot.
     @ViewBuilder
-    private func more(_ visit: DayVisit) -> some View {
+    private func corrections(_ visit: DayVisit) -> some View {
         if model.canChangePrice || model.canLowerPrice || model.canReturnToGrooming || model.canUndoCheckIn {
-            VStack(spacing: 0) {
+            OptionsMenu(label: String(localized: "Options for \(visit.petName)")) {
                 if model.canChangePrice {
-                    LinkButton("Change price or services") { open(.price) }
+                    Button("Change price or services") { open(.price) }
                 }
                 if model.canLowerPrice {
-                    LinkButton("Lower the price") { open(.lowerPrice) }
+                    Button("Lower the price") { open(.lowerPrice) }
                 }
                 if model.canReturnToGrooming {
-                    LinkButton("Return to grooming") { open(.returning) }
+                    Button("Return to grooming") { open(.returning) }
                 }
                 if model.canUndoCheckIn {
-                    LinkButton("Undo check-in") { open(.undoCheckIn) }
+                    Button("Undo check-in", role: .destructive) { open(.undoCheckIn) }
                 }
             }
-            .disabled(model.working != nil)
+            .disabled(model.working != nil || model.isChecking)
         }
     }
 
@@ -215,18 +234,21 @@ struct VisitView: View {
 
     private func top(_ visit: DayVisit) -> some View {
         let line = visit.statusLine(in: zone)
-        return VStack(alignment: .leading, spacing: 0) {
-            name(opens: .pet(client: visit.customerId, pet: visit.petId)) {
-                Text(verbatim: visit.petName)
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundStyle(Palette.text.color)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            name(opens: .client(visit.customerId)) {
-                Text(verbatim: visit.customerName)
-                    .font(.body)
-                    .foregroundStyle(Palette.secondaryText.color)
+        return VStack(alignment: .leading, spacing: Metrics.space8) {
+            if typeSize.isAccessibilitySize || visit.hasLongWord {
+                // The names have the whole width, so none breaks inside a word.
+                HStack(alignment: .top, spacing: Metrics.space12) {
+                    face(visit)
+                    Spacer(minLength: 0)
+                    corrections(visit)
+                }
+                names(visit)
+            } else {
+                HStack(alignment: .top, spacing: Metrics.space12) {
+                    face(visit)
+                    names(visit)
+                    corrections(visit)
+                }
             }
             Text(verbatim: line.text)
                 .font(.body)
@@ -235,6 +257,34 @@ struct VisitView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Metrics.space4)
+    }
+
+    private func face(_ visit: DayVisit) -> some View {
+        PetFace(
+            name: visit.petName, photoId: visit.photoId,
+            faces: .of(model.session, model.salon.businessId), isLarge: true
+        )
+    }
+
+    private func names(_ visit: DayVisit) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            name(opens: .pet(client: visit.customerId, pet: visit.petId)) {
+                Text(verbatim: visit.petName)
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Palette.text.color)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Text(verbatim: visit.kindName)
+                .font(.body)
+                .foregroundStyle(Palette.secondaryText.color)
+            name(opens: .client(visit.customerId)) {
+                Text(verbatim: visit.customerName)
+                    .font(.body)
+                    .foregroundStyle(Palette.secondaryText.color)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A name that opens its own page. The arrow after it says so.
@@ -296,14 +346,62 @@ struct VisitView: View {
         }
     }
 
+    /// How this pet is groomed, whatever the visit, and the way to what the salon keeps about it.
+    @ViewBuilder
+    private func groomCard(_ detail: VisitDetail) -> some View {
+        if detail.groomPreference != nil || onOpen != nil {
+            VStack(alignment: .leading, spacing: Metrics.space8) {
+                GroupTitle(title: String(localized: "Groom card"))
+                RowCard {
+                    if let card = detail.groomPreference {
+                        let text = PetAlert.note(card.text, written: card.language, translation: card.translation, for: .current)
+                        VStack(alignment: .leading, spacing: Metrics.space4) {
+                            Text(verbatim: text.main)
+                                .font(.body)
+                                .foregroundStyle(Palette.text.color)
+                            if let original = text.original { quiet(Text(verbatim: original)) }
+                            quiet(Text("Written \(DayWords.dayInYear(card.writtenAt, in: zone))"))
+                        }
+                        .padding(.horizontal, Metrics.space16)
+                        .padding(.vertical, Metrics.space12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                    if let onOpen {
+                        if detail.groomPreference != nil { EntryDivider() }
+                        ClientsRow(onOpen: { onOpen(.pet(client: detail.visit.customerId, pet: detail.visit.petId)) }) {
+                            Text("\(detail.visit.petName)'s earlier notes and photos")
+                                .font(.body)
+                                .foregroundStyle(Palette.text.color)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func quiet(_ text: Text) -> some View {
+        text
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText.color)
+    }
+
     private func missing(_ detail: VisitDetail) -> some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: String(localized: "Missing"))
-            MissingCard(detail: detail)
+            MissingCard(
+                detail: detail,
+                // An agreement is signed on the client's page, and a document is added on the pet's.
+                onAgreement: onOpen.map { open in { open(.client(detail.visit.customerId)) } },
+                onDocument: onOpen.map { open in { open(.pet(client: detail.visit.customerId, pet: detail.visit.petId)) } }
+            )
             Text(
                 verbatim: model.salon.roles.owner
                     ? String(localized: "Grooming cannot start until the salon has these.")
-                    : String(localized: "Grooming cannot start until the salon has these. An owner can start without them, with a reason.")
+                    : [
+                        String(localized: "Grooming cannot start until the salon has these."),
+                        String(localized: "\(staff.ownersText) can start without them, with a reason."),
+                    ].joined(separator: " ")
             )
             .font(.footnote)
             .foregroundStyle(Palette.secondaryText.color)
@@ -320,7 +418,11 @@ struct VisitView: View {
                 EntryRow(label: "Services", value: DayWords.services(visit.services))
                 EntryDivider()
                 if let accepted = model.detail?.acceptedTotalCents {
-                    EntryRow(label: "Price accepted", value: DayWords.money(accepted))
+                    EntryRow(
+                        label: "Price accepted",
+                        value: DayWords.money(accepted),
+                        note: model.detail?.acceptance?.line(visitDay: visit.dropOffFrom, in: zone)
+                    )
                 } else {
                     EntryRow(label: "Estimate", value: DayWords.price(from: visit.quotedFromCents, to: visit.quotedToCents))
                 }
@@ -335,10 +437,15 @@ struct VisitView: View {
                     EntryDivider()
                     EntryRow(label: "Day", value: DayWords.dateLine(visit.dropOffFrom, in: zone))
                 }
-                EntryDivider()
-                EntryRow(label: "Drop-off", value: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))
-                EntryDivider()
-                EntryRow(label: "Pickup, about", value: DayWords.time(visit.expectedPickupAt, in: zone))
+                // What was planned stops mattering once it happened. The history says when it did.
+                if visit.status != .completed {
+                    EntryDivider()
+                    EntryRow(label: "Drop-off", value: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: zone))
+                }
+                if visit.status != .ready, visit.status != .completed {
+                    EntryDivider()
+                    EntryRow(label: "Pickup, about", value: DayWords.time(visit.expectedPickupAt, in: zone))
+                }
                 EntryDivider()
                 EntryRow(label: "Groomer", value: visit.groomer?.name ?? String(localized: "No groomer"))
                 if let bather = visit.bather {
@@ -368,22 +475,14 @@ struct VisitView: View {
 
     // MARK: Who to call
 
-    /// - Parameter readyPet: The pet's name while it waits to be picked up. Nothing
-    ///   messages the client yet, so the screen says to call.
-    private func contacts(_ contacts: [VisitContact], readyPet: String? = nil) -> some View {
+    private func contacts(_ contacts: [VisitContact], of visit: DayVisit) -> some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: String(localized: "Contacts"))
             EntryCard {
                 ForEach(Array(contacts.enumerated()), id: \.element.id) { index, contact in
                     if index > 0 { EntryDivider() }
-                    ContactRow(contact: contact)
+                    ContactRow(contact: contact, onEdit: onOpen.map { open in { open(.client(visit.customerId)) } })
                 }
-            }
-            if let readyPet {
-                Text("The app does not message clients yet. Call to say \(readyPet) is ready.")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText.color)
-                    .padding(.horizontal, Metrics.space4)
             }
         }
     }
@@ -443,61 +542,60 @@ struct VisitView: View {
     }
 }
 
-/// A person the salon may call about this pet. A tap on the number starts the call.
+/// A person the salon may reach about this pet. What can be done waits behind the three dots.
 struct ContactRow: View {
     let contact: VisitContact
+    /// Opens the client, where their contacts are kept.
+    var onEdit: (() -> Void)?
+
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
-                who
-                Spacer(minLength: 0)
-                phone
+        HStack(alignment: .center, spacing: Metrics.space12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: contact.name)
+                    .font(.body)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Palette.text.color)
+                if let role { quiet(role) }
+                if let phone { quiet(DayWords.phone(phone)).monospacedDigit() }
             }
-            VStack(alignment: .leading, spacing: Metrics.space4) {
-                who
-                phone
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            if phone != nil || onEdit != nil {
+                OptionsMenu(label: String(localized: "Options for \(contact.name)")) {
+                    if let phone {
+                        Button("Call \(DayWords.phone(phone))") { reach("tel", phone) }
+                        Button("Send a text message") { reach("sms", phone) }
+                    }
+                    if let onEdit {
+                        if phone != nil { Divider() }
+                        Button("Edit", action: onEdit)
+                    }
+                }
             }
         }
-        .padding(.horizontal, Metrics.space16)
+        .padding(.leading, Metrics.space16)
+        .padding(.trailing, Metrics.space4)
         .padding(.vertical, Metrics.space8)
         .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
     }
 
-    private var who: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: contact.name)
-                .font(.body)
-                .foregroundStyle(Palette.text.color)
-            if let role {
-                Text(verbatim: role)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText.color)
-            }
-        }
-        .accessibilityElement(children: .combine)
+    private func quiet(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText.color)
+    }
+
+    private var phone: String? { contact.phone.flatMap { $0.isEmpty ? nil : $0 } }
+
+    private func reach(_ way: String, _ phone: String) {
+        if let link = URL(string: "\(way):\(phone.filter { $0.isNumber || $0 == "+" })") { openURL(link) }
     }
 
     private var role: String? {
         if contact.isPrimary { return String(localized: "Main contact") }
         if contact.mayPickUp { return String(localized: "May pick up") }
         return nil
-    }
-
-    @ViewBuilder private var phone: some View {
-        if let number = contact.phone, !number.isEmpty {
-            let digits = number.filter { $0.isNumber || $0 == "+" }
-            if let link = URL(string: "tel:\(digits)") {
-                Link(destination: link) {
-                    Text(verbatim: DayWords.phone(number))
-                        .font(.body)
-                        .monospacedDigit()
-                        .frame(minHeight: Metrics.minimumTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text("Call \(contact.name)"))
-                .accessibilityValue(Text(verbatim: DayWords.phone(number)))
-            }
-        }
     }
 }

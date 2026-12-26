@@ -59,7 +59,7 @@ export default async function add({ walk, open, desktop, phone }) {
     await open(page, "motionFirstPage");
     await page.getByRole("button", { name: "Decline" }).click();
     // Declining cannot be taken back, so it asks first, and Cancel changes nothing.
-    const asked = page.getByRole("dialog", { name: "Decline the invitation?" });
+    const asked = page.getByRole("dialog", { name: "Decline Salón Patitas?" });
     await asked.getByRole("button", { name: "Cancel" }).click();
     await asked.waitFor({ state: "detached" });
     await page.getByRole("button", { name: /^Join/ }).waitFor();

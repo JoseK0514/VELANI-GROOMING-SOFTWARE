@@ -11,10 +11,13 @@ export class InvitationModel extends Model {
   work: InvitationWork | undefined;
   problem: InvitationProblem | undefined;
   failed: InvitationWork | undefined;
+  /** The answer takes long enough that the page has to say it still waits. */
+  isSlow = false;
 
   constructor(
     private readonly session: Session,
-    start: Partial<Pick<InvitationModel, "work" | "problem" | "failed">> = {},
+    start: Partial<Pick<InvitationModel, "work" | "problem" | "failed" | "isSlow">> = {},
+    private readonly patienceMs = 5_000,
   ) {
     super();
     Object.assign(this, start);
@@ -33,7 +36,12 @@ export class InvitationModel extends Model {
     this.work = kind;
     this.problem = undefined;
     this.failed = undefined;
+    this.isSlow = false;
     this.changed();
+    const slow = setTimeout(() => {
+      this.isSlow = true;
+      this.changed();
+    }, this.patienceMs);
     try {
       let person: Person;
       if (kind === "joining") {
@@ -61,6 +69,9 @@ export class InvitationModel extends Model {
         this.problem = failure.kind === "offline" ? "offline" : "noAnswer";
         this.failed = kind;
       }
+    } finally {
+      clearTimeout(slow);
+      this.isSlow = false;
     }
     this.changed();
   }

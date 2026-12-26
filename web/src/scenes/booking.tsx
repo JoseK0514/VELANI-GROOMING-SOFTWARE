@@ -8,7 +8,6 @@ import { BookingModel, type BookingStart } from "@/core/bookingModel";
 import type { VisitStatus } from "@/core/salon";
 import { stepsFrom } from "@/core/scripted";
 import { type BookingScript, ScriptedBooking } from "@/core/scriptedBooking";
-import { BookNextVisitRow } from "@/ui/bookNextVisitRow";
 import { Calendar, type CalendarProps } from "@/ui/calendar";
 import { NewBooking } from "@/ui/newBooking";
 import { Router } from "@/ui/router";
@@ -126,21 +125,6 @@ const left = (draft: Partial<BookingDraft> = {}): BookingScene["before"] => (_, 
     time: { locationId: sample.location.id, serviceDate: book.friday, groomerId: sample.kiara.id, dropOff: book.exact(book.friday, 9, 30) },
     ...draft,
   });
-
-/** The row as the page of a completed visit hosts it. */
-function NextVisitRow() {
-  const [{ made, router }] = useState(() => ({ made: setting({ script: { lastVisits: book.lastVisits } }), router: new Router("/today") }));
-  return (
-    <Shell session={made.session} salon={sample.owner} router={router} memory={made.memory}>
-      <article className="visit">
-        <div className="visit-body">
-          <h1>Max</h1>
-          <BookNextVisitRow session={made.session} salon={sample.owner} visit={book.maxToday.detail.visit} zone={sample.location.timeZone} now={book.now} />
-        </div>
-      </article>
-    </Shell>
-  );
-}
 
 /** Coco's visit open from the calendar, with one of its changes under way. */
 export const change = (changes: VisitChangesStart, some: Partial<BookedVisit["detail"]["visit"]> = {}, entry: BookedVisit = book.booked({ ...book.coco, ...some })): ReactNode =>
@@ -265,7 +249,7 @@ export const bookingScenes: Record<string, () => ReactNode> = {
     }),
 
   bookingSameAsLast: () => booking({ start: forMax, script: { lastVisits: book.lastVisits } }),
-  bookingNextRow: () => <NextVisitRow />,
+  bookingNextRow: () => calendar({ path: `/calendar/visits/${book.maxToday.detail.visit.id}`, script: { details: [book.maxToday], lastVisits: book.lastVisits } }),
   bookingNext: () => nextVisit(),
   bookingNextChosen: () => nextVisit({ steps: (model) => model.chooseDate(inFebruary[1]) }),
   bookingNextTimes: () =>

@@ -1,3 +1,4 @@
+import { contactWays } from "@/core/contactOptions";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Membership } from "@/core/account";
 import { type ClientDetail, type ClientsChange, liveClients, type PetDetail, requestFor } from "@/core/clients";
@@ -312,6 +313,8 @@ describe("A new client", () => {
     api.loseAnswers(1);
     expect(await model.save()).toBe(false);
     expect(model.created).toBeUndefined();
+    // It may be saved, so the form does not say it was not.
+    expect(clientsNotice(model.sender.trouble!).head).toBe("Not confirmed.");
     model.change({ name: "Elena Cruz Vega" });
     expect(await model.save()).toBe(true);
     expect(api.allClients.size).toBe(2);
@@ -586,6 +589,8 @@ describe("Files", () => {
     expect(await model.send(document)).toBe(false);
     expect(model.step).toBe("failed");
     expect(model.file).toBeDefined();
+    // The file never arrived whole, so nothing was saved.
+    expect(model.maybeSaved).toBe(false);
     api.succeed("sendFile");
     expect(await model.send(document)).toBe(true);
     // The address still worked, so it was asked for once.
@@ -596,6 +601,7 @@ describe("Files", () => {
     const { model, api } = await chosen();
     api.loseAnswers(1);
     expect(await model.send(document)).toBe(false);
+    expect(model.maybeSaved).toBe(true);
     expect(await model.send(document)).toBe(true);
     expect(api.calls.filter((call) => call === "sendFile")).toHaveLength(1);
     expect(api.received[0]?.attempt).toEqual(api.received[1]?.attempt);
@@ -664,5 +670,25 @@ describe("Client calls", () => {
     vi.unstubAllGlobals();
     expect(owing.unpaid).toEqual([{ id: "a-1", serviceDate: "2026-12-14", petName: "Max", dueCents: 4500 }]);
     expect(forGroomer.unpaid).toBeUndefined();
+  });
+});
+
+describe("the options of a contact", () => {
+  const carlos = { id: "k-1", name: "Carlos", phone: "+17875550177", email: "carlos@santiago.example", language: "en", isPrimary: false, mayPickUp: true, isEmergency: true, isArchived: false, version: 1 } as const;
+  const shown = (contact: Parameters<typeof contactWays>[0]) => contactWays(contact).map((way) => ("href" in way ? [way.title, way.href] : [way.title, way.copies]));
+
+  test("Calling, writing and copying the number come in one order, each only when it applies", () => {
+    expect(shown({ ...carlos, channel: "sms" })).toEqual([
+      ["Call (787) 555-0177", "tel:+17875550177"],
+      ["Send a text message", "sms:+17875550177"],
+      ["Email carlos@santiago.example", "mailto:carlos@santiago.example"],
+      ["Copy the number", "(787) 555-0177"],
+    ]);
+    expect(shown({ ...carlos, phone: undefined })).toEqual([["Email carlos@santiago.example", "mailto:carlos@santiago.example"]]);
+    expect(shown({ ...carlos, phone: undefined, email: undefined })).toEqual([]);
+  });
+
+  test("A person who chose WhatsApp is written to there", () => {
+    expect(shown({ ...carlos, email: undefined, channel: "whatsapp" })[1]).toEqual(["Send a WhatsApp message", "https://wa.me/17875550177"]);
   });
 });

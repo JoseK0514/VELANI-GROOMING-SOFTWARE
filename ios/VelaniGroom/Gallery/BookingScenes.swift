@@ -133,15 +133,7 @@ enum BookingScenes {
             }
         },
         "bookingSameAsLast": { booking(forMax, script { $0.lastVisits = S.lastVisits }) },
-        "bookingNextRow": {
-            let made = make(script { $0.lastVisits = S.lastVisits }, as: DebugScene.ownerSalon)
-            return AnyView(ClientsPage(title: "Max") {
-                ClientsHead(title: "Max", lines: [])
-                BookNextVisitRow(
-                    session: made.session, salon: DebugScene.ownerSalon, zone: SampleDay.location.timeZone, visit: S.maxToday.detail.visit
-                )
-            })
-        },
+        "bookingNextRow": { change(entry: S.maxToday, lastVisits: S.lastVisits) },
         "bookingNext": { nextVisit() },
         "bookingNextChosen": { nextVisit { model, _ in await chooseSecond(model) } },
         "bookingNextTimes": {
@@ -367,12 +359,16 @@ enum BookingScenes {
     static func change(
         _ start: VisitChangesView.Start = .init(),
         entry: BookedVisit = S.booked(S.coco),
+        lastVisits: [String: BookedVisit] = [:],
         _ edit: (inout DayVisit) -> Void = { _ in }
     ) -> AnyView {
         var entry = entry
         edit(&entry.detail.visit)
         let salon = DebugScene.ownerSalon
-        let made = make(script { $0.details = [entry] }, as: salon)
+        let made = make(script {
+            $0.details = [entry]
+            $0.lastVisits = lastVisits
+        }, as: salon)
         let model = VisitModel(
             session: made.session, salon: salon, visitId: entry.detail.visit.id, detail: entry.detail, now: { S.now }
         )

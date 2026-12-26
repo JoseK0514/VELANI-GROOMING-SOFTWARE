@@ -36,6 +36,48 @@ struct TodayModelTests {
         #expect(salon.calls == [.locations, .staff, .day])
     }
 
+    // MARK: Finding a pet
+
+    @Test("Two pets named Luna are told apart by breed or size, and by their client")
+    func twoLunas() async {
+        var poodle = Fixture.visit("a-1", pet: "Luna")
+        poodle.breed = "Poodle"
+        poodle.customerName = "Javier Rivera"
+        poodle.photoId = "f-1"
+        var large = Fixture.visit("a-2", pet: "Luna")
+        large.petSize = .large
+        large.customerName = "Marta Peña"
+        #expect([poodle, large].map(\.kindName) == ["Poodle", "Large"])
+        #expect(["Luna", "Max de la Vega", "Maximiliano Fernando"].map { Fixture.visit("a-3", pet: $0).hasLongWord } == [false, false, true])
+        let (model, _, _) = make(ScriptedSalon(locations: [Fixture.sanJuan], staff: [Fixture.kiara], day: Fixture.day([poodle, large])))
+        await model.load()
+        model.search = "luna"
+        #expect(model.sections.first?.visits.count == 2)
+        model.search = "luna pena"
+        #expect(model.sections.first?.visits.map(\.id) == ["a-2"])
+        model.search = "  POO "
+        #expect(model.sections.first?.visits.map(\.id) == ["a-1"])
+    }
+
+    @Test("Looking for a pet that is not on the day finds nobody, asks the server nothing and leaves the day alone")
+    func notToday() async {
+        let salon = ScriptedSalon(locations: [Fixture.sanJuan], staff: [Fixture.kiara], day: Fixture.day([Fixture.visit("a-1")]))
+        let (model, _, _) = make(salon)
+        await model.load()
+        let calls = salon.calls.count
+        model.search = "Rocky"
+        #expect(model.isSearching)
+        #expect(model.sections.isEmpty)
+        #expect(model.day?.visits.count == 1)
+        // A word in the middle of a name is not a match.
+        model.search = "ax"
+        #expect(model.sections.isEmpty)
+        model.search = "  "
+        #expect(!model.isSearching)
+        #expect(model.sections.count == 1)
+        #expect(salon.calls.count == calls)
+    }
+
     @Test("A reload asks for the day and nothing else")
     func reload() async {
         let salon = ScriptedSalon(locations: [Fixture.sanJuan], day: Fixture.day([]))

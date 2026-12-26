@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type AgreementSignature, type ClientContact, type ClientRow, type ConsentKind, consentKinds, type ConsentSource, consentSources, contactChannels, type PetRow, type SalonAgreement } from "@/core/clients";
 import { contactDraft, contactFields, contactProblems } from "@/core/clientsForms";
-import { isOffice } from "@/core/clientsList";
 import type { ClientModel } from "@/core/clientsPage";
 import {
   channelName,
@@ -17,6 +16,7 @@ import {
   sourceName,
   statusName,
 } from "@/core/clientsWords";
+import { contactWays } from "@/core/contactOptions";
 import * as words from "@/core/dayWords";
 import { type Failure, failureOf } from "@/core/failure";
 import { type DayVisit, nameIn } from "@/core/salon";
@@ -28,6 +28,7 @@ import { SignSheet } from "./clientsSign";
 import { Arrow } from "./icons";
 import { NewBooking } from "./newBooking";
 import { InfoButton } from "./info";
+import { type Option, OptionsMenu } from "./options";
 import { Owes } from "./owes";
 import { CheckRow, LinkButton, PickGroup, useModel } from "./parts";
 
@@ -127,13 +128,8 @@ export function ClientPage({
             />
           </div>
           {(client ?? known)?.isArchived ? <p className="quiet">{t("Archived")}</p> : null}
-          {/* The line has its height before the client is read, so the contacts under it stay where they are. */}
-          {(isOffice(model.salon) && !client?.mergedInto) || (client && client.noShows > 0) ? (
-            <div className="head-line">
-              {model.canEdit ? <LinkButton onClick={() => setSheet({ kind: "name" })}>{t("Change the name")}</LinkButton> : null}
-              {client && client.noShows > 0 ? <p className="quiet numbers">{t("No-shows: %lld", client.noShows)}</p> : null}
-            </div>
-          ) : null}
+          {/* The line keeps its height with nothing to say, so what is under it stays where it is once the client is read. */}
+          <p className="quiet numbers no-shows">{client && client.noShows > 0 ? t("No-shows: %lld", client.noShows) : null}</p>
         </header>
 
         {client?.mergedInto ? (
@@ -146,10 +142,12 @@ export function ClientPage({
 
         <Owes visits={client?.unpaid} onOpen={onVisit} />
 
-        <Part title={t("Contacts")} action={t("Add a contact")} onAct={edit({ kind: "contact" })}>
+        <Part title={t("Contacts")} adds={t("Add a contact")} onAct={edit({ kind: "contact" })}>
           {client ? (
             <MovingRows items={model.contacts} keyOf={(contact) => contact.id}>
-              {(contact) => <ContactRow contact={contact} onEdit={edit({ kind: "contact", contact })} />}
+              {(contact) => (
+                <ContactRow contact={contact} onEdit={edit({ kind: "contact", contact })} onRemove={contact.isPrimary ? undefined : edit({ kind: "removeContact", contact })} />
+              )}
             </MovingRows>
           ) : model.failure ? (
             <Unread failure={model.failure} onAgain={() => void model.load()} />
@@ -158,7 +156,7 @@ export function ClientPage({
           )}
         </Part>
 
-        <Part title={t("Pets")} action={t("Add a pet")} onAct={edit({ kind: "newPet" })}>
+        <Part title={t("Pets")} adds={t("Add a pet")} onAct={edit({ kind: "newPet" })}>
           {pets.length > 0 ? (
             <MovingRows items={pets} keyOf={(pet) => pet.id}>
               {(pet) => <PetButton pet={pet} onOpen={() => onPet(pet)} />}
@@ -239,6 +237,7 @@ export function ClientPage({
         {client && model.canEdit ? (
           <ActionRows
             rows={[
+              { id: "name", title: t("Change the name"), onAct: () => setSheet({ kind: "name" }) },
               ...(client.isArchived ? [] : [{ id: "merge", title: t("Merge with a duplicate"), onAct: () => setSheet({ kind: "merge" }) }]),
               { id: "archive", title: client.isArchived ? t("Restore the client") : t("Archive the client"), onAct: () => setSheet({ kind: "archive" }) },
             ]}
@@ -276,59 +275,63 @@ export function ClientPage({
 
 // ── Rows ────────────────────────────────────────────────────────────────────
 
-function ContactRow({ contact, onEdit }: { contact: ClientContact; onEdit?: () => void }) {
+/**
+ * One person of the household: who they are, what they may do and how to
+ * reach them. Everything that can be done is under the three dots.
+ */
+function ContactRow({ contact, onEdit, onRemove }: { contact: ClientContact; onEdit?: () => void; /** Absent for the main contact, who is not removed. */ onRemove?: () => void }) {
+  const [copied, setCopied] = useState<"yes" | "no">();
+  useEffect(() => {
+    if (copied !== "yes") return;
+    const timer = setTimeout(() => setCopied(undefined), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const reach: Option[] = contactWays(contact).map((way) =>
+    way.kind === "copyNumber"
+      ? {
+          id: way.kind,
+          title: way.title,
+          onAct: () => {
+            // A page that is not served safely has no clipboard at all.
+            Promise.resolve()
+              .then(() => navigator.clipboard.writeText(way.copies))
+              .then(
+                () => setCopied("yes"),
+                () => setCopied("no"),
+              );
+          },
+        }
+      : { id: way.kind, title: way.title, href: way.href, newTab: way.kind === "whatsApp" },
+  );
+  const change: Option[] = [
+    ...(onEdit ? [{ id: "edit", title: t("Edit the contact"), onAct: onEdit }] : []),
+    ...(onRemove ? [{ id: "remove", title: t("Remove the contact"), destructive: true, onAct: onRemove }] : []),
+  ];
   return (
     <div className="person">
-      <div className="person-head">
-        <span className="row-main">
-          <strong>{contact.name}</strong>
-          <span className="quiet">{contactRoles(contact)}</span>
-          <span className="quiet">
-            {channelName(contact.channel)}, {languageName(contact.language)}
-          </span>
-        </span>
-        {onEdit ? (
-          <button type="button" className="link" aria-label={t("Edit %@", contact.name)} onClick={onEdit}>
-            {t("Edit")}
-          </button>
+      <div className="row-main">
+        <strong>{contact.name}</strong>
+        <span className="quiet">{contactRoles(contact)}</span>
+        {contact.phone ? (
+          <span className="quiet numbers phone-number">{copied === "yes" ? t("Number copied") : words.phone(contact.phone)}</span>
+        ) : contact.email ? (
+          <span className="quiet anywhere">{contact.email}</span>
         ) : null}
+        <span className="quiet">
+          {channelName(contact.channel)}, {languageName(contact.language)}
+        </span>
+        {copied === "no" ? <span className="bad">{t("The number could not be copied. Select it and copy it yourself.")}</span> : null}
+        <span className="hidden-words" role="status">
+          {copied === "yes" ? t("Number copied") : copied === "no" ? t("The number could not be copied. Select it and copy it yourself.") : ""}
+        </span>
       </div>
-      {contact.phone || contact.email ? (
-        <div className="person-ways">
-          {contact.phone ? (
-            <>
-              <a className="link" href={`tel:${contact.phone}`} aria-label={t("Call %@", contact.name)}>
-                <CallWords phone={words.phone(contact.phone)} />
-              </a>
-              <a className="link" href={`sms:${contact.phone}`} aria-label={t("Send %@ a text message", contact.name)}>
-                {t("Send a text message")}
-              </a>
-            </>
-          ) : null}
-          {contact.email ? (
-            <a className="link" href={`mailto:${contact.email}`}>
-              {contact.email}
-            </a>
-          ) : null}
-        </div>
-      ) : null}
+      {reach.length + change.length > 0 ? <OptionsMenu label={t("Options for %@", contact.name)} groups={[reach, change]} /> : null}
     </div>
   );
 }
 
-/** The number goes to the next line as a whole when it does not fit beside "Call". */
-function CallWords({ phone }: { phone: string }) {
-  const [before = "", after = ""] = t("Call %@", phone).split(phone);
-  return (
-    <span>
-      {before}
-      <span className="phone-number numbers">{phone}</span>
-      {after}
-    </span>
-  );
-}
-
-/** One contact in gray: a name, two lines and the ways to reach them. */
+/** One contact in gray, with the lines it has once it is read. */
 function HeldContact() {
   return (
     <div className="card held" role="status" aria-label={t("Getting the client")}>
@@ -337,9 +340,7 @@ function HeldContact() {
           <i className="bar" />
           <i className="bar short" />
           <i className="bar short" />
-        </span>
-        <span className="held-ways">
-          <i className="bar" />
+          <i className="bar short" />
         </span>
       </div>
     </div>

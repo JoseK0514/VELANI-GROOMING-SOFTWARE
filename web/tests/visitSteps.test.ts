@@ -3,9 +3,10 @@ import type { Membership } from "@/core/account";
 import { PriceDraft } from "@/core/priceDraft";
 import type { BookedService, DayVisit, DocumentKind, Surcharge, VisitContact, VisitDetail, VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
-import { discountText, doneLine, isOvertaken, troubleNotice, undoReasons } from "@/core/stepWords";
+import { acceptanceLine, agreementLine, checkTitle, discountText, doneLine, isOvertaken, ownerNotice, ownersText, troubleNotice, typedPriceText, undoReasons } from "@/core/stepWords";
+import { Unfinished, unfinishedKey } from "@/core/unfinished";
 import { ScriptedBooking } from "@/core/scriptedBooking";
-import { VisitModel } from "@/core/visitModel";
+import { isUnconfirmed, VisitModel } from "@/core/visitModel";
 import { setLanguage } from "@/core/words";
 import { rules } from "./bookingFixtures";
 import * as fx from "./fixtures";
@@ -58,6 +59,13 @@ function setup(start: VisitDetail, membership: Membership = fx.salon) {
   return { model, salon, clock, seen, session };
 }
 
+/** The client says yes at the counter: the first person listed, in person, unless the draft says otherwise. */
+function yes(draft: PriceDraft): PriceDraft {
+  draft.acceptedBy ??= draft.people[0];
+  draft.method ??= "in_person";
+  return draft;
+}
+
 beforeEach(() => setLanguage("en"));
 
 describe("Steps of a visit", () => {
@@ -73,7 +81,7 @@ describe("Steps of a visit", () => {
     draft.surcharges = [matting, shedding];
     draft.raise("s-1");
     draft.toggle(matting);
-    expect(await s.model.accept(draft.accepted("es"))).toBe("saved");
+    expect(await s.model.accept(yes(draft).accepted("es"))).toBe("saved");
     expect(s.model.visit?.isPriceAccepted).toBe(true);
     expect(s.model.detail?.acceptedTotalCents).toBe(7500);
     expect(s.model.mainStep).toBe("start");
@@ -288,7 +296,7 @@ describe("Steps of a visit", () => {
     const draft = new PriceDraft(s.model.detail!);
     draft.surcharges = [matting];
     draft.toggle(matting);
-    expect(await s.model.accept(draft.accepted("en"))).toBe("saved");
+    expect(await s.model.accept(yes(draft).accepted("en"))).toBe("saved");
     expect(s.model.detail?.acceptedTotalCents).toBe(7000);
     expect(s.model.visit?.status).toBe("in_progress");
   });
@@ -296,7 +304,7 @@ describe("Steps of a visit", () => {
   test("A price that was not saved leaves the visit without an accepted price", async () => {
     const s = setup(detail("checked_in"));
     s.salon.fail("accept", { kind: "offline" });
-    expect(await s.model.accept(new PriceDraft(s.model.detail!).accepted("es"))).toBe("notSaved");
+    expect(await s.model.accept(yes(new PriceDraft(s.model.detail!)).accepted("es"))).toBe("notSaved");
     expect(s.model.visit?.isPriceAccepted).toBe(false);
     expect(s.model.detail?.acceptedTotalCents).toBeUndefined();
     expect(s.model.trouble?.work).toBe("savingPrice");
@@ -381,7 +389,7 @@ describe("Steps of a visit", () => {
     first.raise("s-1");
     first.raise("s-1");
     first.toggle(matting);
-    expect(await s.model.accept(first.accepted("es"))).toBe("saved");
+    expect(await s.model.accept(yes(first).accepted("es"))).toBe("saved");
 
     // The extra charges are not read yet, so the ones accepted stand on their own.
     const read: { list?: Surcharge[] } = {};
@@ -391,7 +399,7 @@ describe("Steps of a visit", () => {
     expect(again.includes(matting)).toBe(true);
     expect(again.totalCents).toBe(8000);
     again.toggle(shedding);
-    expect(await s.model.accept(again.accepted("es"))).toBe("saved");
+    expect(await s.model.accept(yes(again).accepted("es"))).toBe("saved");
     expect(s.model.detail?.acceptedTotalCents).toBe(9000);
     expect(s.model.detail?.acceptedLines?.map((line) => line.cents)).toEqual([5500, 1000, 1500, 1000]);
   });
@@ -412,7 +420,7 @@ describe("Steps of a visit", () => {
     draft.toggleService("s-1");
     expect(draft.services.find((line) => line.service.id === "s-1")?.cents).toBe(4500);
     draft.toggleService("s-2");
-    expect(await s.model.accept(draft.accepted("en"))).toBe("saved");
+    expect(await s.model.accept(yes(draft).accepted("en"))).toBe("saved");
     expect(s.model.detail?.services.map((service) => service.id)).toEqual(["s-1", "s-3"]);
     expect(s.model.visit?.services.map((name) => name.en)).toEqual(["Full groom", "Teeth brushing"]);
   });
@@ -486,14 +494,14 @@ describe("Steps of a visit", () => {
     draft.discount.amount = "ten";
     expect(discountText(draft)).toBe("Write a percent, such as 10.");
     draft.discount = { way: "percent", amount: "10", reason: " Tenth visit " };
-    expect(draft.accepted("en").lines.at(-1)).toEqual({ kind: "discount", cents: -700, reason: "Tenth visit" });
+    expect(yes(draft).accepted("en")?.lines.at(-1)).toEqual({ kind: "discount", cents: -700, reason: "Tenth visit" });
   });
 
   test("A discount stays when the price is agreed again", async () => {
     const s = setup(detail("checked_in"));
     const first = new PriceDraft(s.model.detail!);
     first.discount = { way: "percent", amount: "10", reason: "Tenth visit" };
-    expect(await s.model.accept(first.accepted("en"))).toBe("saved");
+    expect(await s.model.accept(yes(first).accepted("en"))).toBe("saved");
     const again = new PriceDraft(s.model.detail!, { surcharges: () => [matting] });
     expect(again.discount).toEqual({ way: "dollars", amount: "5.50", reason: "Tenth visit" });
     again.toggle(matting);
@@ -504,7 +512,7 @@ describe("Steps of a visit", () => {
     const s = setup(detail("checked_in"));
     const first = new PriceDraft(s.model.detail!, { surcharges: () => [matting] });
     first.toggle(matting);
-    await s.model.accept(first.accepted("en"));
+    await s.model.accept(yes(first).accepted("en"));
     await s.model.markReady("complete");
     expect(s.model.canLowerPrice).toBe(true);
     expect(s.model.canChangePrice).toBe(false);
@@ -514,7 +522,7 @@ describe("Steps of a visit", () => {
     expect(draft.discountProblem).toBe("nothing");
     draft.discount = { way: "dollars", amount: "10", reason: "Waited too long" };
     expect(draft.totalCents).toBe(6000);
-    expect(await s.model.accept(draft.accepted("en"))).toBe("saved");
+    expect(await s.model.accept(yes(draft).accepted("en"))).toBe("saved");
     expect(s.model.done).toBe("loweringPrice");
     expect(s.model.detail?.acceptedTotalCents).toBe(6000);
     const higher = new PriceDraft(s.model.detail!);
@@ -536,19 +544,88 @@ describe("Steps of a visit", () => {
     expect([other.model.canReturnToGrooming, other.model.canLowerPrice]).toEqual([false, false]);
   });
 
-  test("The main contact is the one who accepts unless staff pick someone else, and a household with no contact uses the client's name", () => {
-    expect(new PriceDraft(detail("checked_in", { contacts: [luis, ana] })).acceptedBy.name).toBe("Ana Rivera");
-    expect(new PriceDraft(detail("checked_in", { contacts: [luis] })).acceptedBy.contactId).toBe("k-2");
+  test("Nobody is chosen for the client when several people may accept, and how they accepted is always asked", async () => {
+    const s = setup(detail("checked_in"));
+    const draft = new PriceDraft(s.model.detail!);
+    expect([draft.acceptedBy, draft.method]).toEqual([undefined, undefined]);
+    expect(draft.need).toBe("person");
+    expect(agreementLine(draft)).toBe("Choose who accepts the price.");
+    // Pressing the button sends nothing. It asks.
+    expect(await s.model.accept(draft.accepted("en"))).toBe("notSaved");
+    expect(s.salon.received).toEqual([]);
+    expect(draft.missing).toBeUndefined();
+    draft.asks = 1;
+    expect(draft.missing).toBe("person");
+    draft.acceptedBy = draft.people[1];
+    expect(draft.missing).toBe("method");
+    expect(agreementLine(draft)).toBe("Choose how Luis Rivera accepts.");
+    draft.method = "phone";
+    expect(draft.need).toBeUndefined();
+    expect(agreementLine(draft)).toBe("Luis Rivera accepts $55.00 by phone.");
+    setLanguage("es");
+    expect(agreementLine(draft)).toBe("Luis Rivera acepta $55.00 por teléfono.");
+  });
+
+  test("One contact is suggested, and a household with no contact uses the client's name", () => {
+    const one = new PriceDraft(detail("checked_in", { contacts: [luis] }));
+    expect(one.acceptedBy?.contactId).toBe("k-2");
+    expect(one.need).toBe("method");
     const alone = new PriceDraft(detail("checked_in", { contacts: [] }));
     expect(alone.people).toEqual([{ name: "Ana Rivera" }]);
-    expect(alone.accepted("en").contactId).toBeUndefined();
+    expect(yes(alone).accepted("en")?.contactId).toBeUndefined();
+  });
+
+  test("An exact price can be typed inside the quote, and one outside it is not sent", () => {
+    const draft = yes(new PriceDraft(detail("checked_in")));
+    expect(draft.typedText("s-1")).toBe("45.00");
+    draft.type("s-1", "52.75");
+    expect(draft.totalCents).toBe(6275);
+    // The steps go on from what was typed.
+    draft.raise("s-1");
+    expect(draft.typedText("s-1")).toBe("57.75");
+    draft.raise("s-1");
+    expect(draft.typedText("s-1")).toBe("60.00");
+    draft.type("s-1", "61");
+    expect(draft.amountProblem("s-1")).toBe("outsideQuote");
+    expect(typedPriceText(draft, "s-1")).toBe("It was quoted from $45.00 to $60.00.");
+    expect(draft.need).toBe("amount");
+    expect(draft.accepted("en")).toBeUndefined();
+    draft.type("s-1", "x");
+    expect(draft.amountProblem("s-1")).toBe("notANumber");
+    draft.type("s-1", "48,50");
+    expect(draft.need).toBeUndefined();
+    expect(draft.totalCents).toBe(5850);
+  });
+
+  test("When only an owner can accept, the screen says who, where and what to tell them", () => {
+    const draft = new PriceDraft({ ...detail("checked_in"), services: [groom] }, { offers: () => offers });
+    draft.toggleService("s-4");
+    draft.toggleService("s-1");
+    expect(draft.needsOwner).toBe(true);
+    const notice = ownerNotice(draft, [{ ...fx.sonia, isOwner: true }, fx.kiara]);
+    expect(notice.head).toBe("An owner has to accept this.");
+    expect(notice.detail).toBe(
+      "Part of it costs less than what was agreed. Sonia Rosario can open this visit on their phone or on a shared device. Tell them: Bath, total $30.00. Your choices stay here until you sign out.",
+    );
+    expect(ownersText([{ ...fx.sonia, isOwner: true }, { ...fx.kiara, isOwner: true }])).toBe("Sonia Rosario or Kiara Vega");
+    expect(ownersText([fx.kiara])).toBe("An owner");
+  });
+
+  test("An accepted price says who said yes, how and when", async () => {
+    const s = setup(detail("checked_in"));
+    const draft = new PriceDraft(s.model.detail!);
+    draft.acceptedBy = draft.people[1];
+    draft.method = "phone";
+    s.clock.now = fx.after(20);
+    expect(await s.model.accept(draft.accepted("en"))).toBe("saved");
+    expect(acceptanceLine(s.model.detail!.acceptance!, fx.morning, fx.sanJuan.timeZone).replace(/\u00a0/g, " ")).toBe("Luis Rivera, by phone, 9:20 AM");
   });
 
   test("A failed step says what did not happen and why", () => {
     const zone = fx.sanJuan.timeZone;
-    const offline = troubleNotice({ work: "checkingIn", failure: { kind: "offline" } }, zone);
-    expect(offline.head).toBe("Not checked in.");
-    expect(offline.detail).toBe("This device has no connection.");
+    const busy = troubleNotice({ work: "checkingIn", failure: { kind: "wait" } }, zone);
+    expect(busy.head).toBe("Not checked in.");
+    expect(busy.detail).toBe("The server is busy. Try again in a moment.");
 
     const refused = troubleNotice({ work: "starting", failure: { kind: "refused", reason: "documentMissing" } }, zone);
     expect(refused.head).toBe("Not started.");
@@ -570,6 +647,162 @@ describe("Steps of a visit", () => {
     expect(troubleNotice({ work: "markingReady", failure: { kind: "noAnswer" } }, zone).detail).toBe(
       "El servidor no respondió. Intentar de nuevo no lo guarda dos veces.",
     );
+  });
+});
+
+describe("A step whose answer was lost", () => {
+  const zone = fx.sanJuan.timeZone;
+
+  /** A price of $50.00 that Luis accepts by phone. */
+  function agree(model: VisitModel): PriceDraft {
+    const draft = model.openPrice()!;
+    draft.type("s-1", "50");
+    draft.acceptedBy = draft.people[1];
+    draft.method = "phone";
+    model.priceEdited();
+    return draft;
+  }
+  /** The app is closed and the same visit opened again on this device. */
+  const reopened = (s: ReturnType<typeof setup>, membership: Membership = fx.salon) => new VisitModel(s.session, membership, "a-1", { now: s.clock.read });
+
+  test("is never called unsaved: every step says it is not confirmed", () => {
+    const heads = (["checkingIn", "undoingCheckIn", "savingPrice", "loweringPrice", "starting", "markingReady", "returning"] as const).map(
+      (work) => troubleNotice({ work, failure: { kind: "noAnswer" } }, zone).head,
+    );
+    expect(heads).toEqual([
+      "Check-in not confirmed.",
+      "Undo not confirmed.",
+      "Price not confirmed.",
+      "Price not confirmed.",
+      "Start not confirmed.",
+      "Ready for pickup not confirmed.",
+      "Return to grooming not confirmed.",
+    ]);
+    expect(troubleNotice({ work: "savingPrice", failure: { kind: "offline" } }, zone).detail).toBe("The connection dropped. Trying again cannot save it twice.");
+    expect(isUnconfirmed({ work: "starting", failure: { kind: "unexpected", status: 502 } })).toBe(true);
+    // A refusal is an answer, so it is not saved.
+    expect(isUnconfirmed({ work: "starting", failure: { kind: "refused", reason: "notAllowed" } })).toBe(false);
+    expect([checkTitle("savingPrice"), checkTitle("starting")]).toEqual(["Check price", "Check the visit"]);
+    setLanguage("es");
+    expect(troubleNotice({ work: "savingPrice", failure: { kind: "noAnswer" } }, zone).head).toBe("Precio sin confirmar.");
+  });
+
+  test("is found by checking when the salon has it", async () => {
+    const s = setup(detail("checked_in"));
+    const draft = agree(s.model);
+    s.salon.loseAnswers(1);
+    expect(await s.model.accept(draft.accepted("en"))).toBe("notSaved");
+    expect(isUnconfirmed(s.model.trouble!)).toBe(true);
+    // Closing the dialog does not make it less uncertain.
+    s.model.dismissTrouble();
+    expect(s.model.trouble).toBeDefined();
+    expect(await s.model.check()).toBe("saved");
+    expect(s.model.trouble).toBeUndefined();
+    expect(s.model.done).toBe("savingPrice");
+    expect(s.model.detail?.acceptance?.by).toBe("Luis Rivera");
+    expect(s.salon.received).toHaveLength(1);
+  });
+
+  test("is called not saved once the visit was read and does not show it, and the draft and the try are kept", async () => {
+    const s = setup(detail("checked_in"));
+    const draft = agree(s.model);
+    s.salon.fail("accept", { kind: "noAnswer" });
+    await s.model.accept(draft.accepted("en"));
+    expect(await s.model.check()).toBe("notSaved");
+    expect(troubleNotice(s.model.trouble!, zone)).toEqual({ head: "Price not saved.", detail: "The visit was checked and does not show it. What you chose is still here." });
+    expect(s.model.openPrice()?.kept).toEqual(draft.kept);
+    s.salon.succeed("accept");
+    s.salon.loseAnswers(1);
+    expect(await s.model.sendAgain()).toBe("notSaved");
+    expect(await s.model.sendAgain()).toBe("saved");
+    expect(s.salon.received[0]?.attempt).toEqual(s.salon.received[1]?.attempt);
+    expect(s.model.detail?.acceptedTotalCents).toBe(6000);
+  });
+
+  test("stays not confirmed while the visit cannot be read either", async () => {
+    const s = setup(detail("in_progress", { accepted: true }));
+    s.salon.loseAnswers(1);
+    await s.model.markReady("complete");
+    s.salon.fail("visit", { kind: "offline" });
+    expect(await s.model.check()).toBe("notSaved");
+    expect(troubleNotice(s.model.trouble!, zone)).toEqual({ head: "Ready for pickup not confirmed.", detail: "The visit could not be checked. What you chose is still here." });
+    s.salon.succeed("visit");
+    expect(await s.model.check()).toBe("saved");
+    expect(s.model.visit?.status).toBe("ready");
+  });
+
+  test("shows where the visit stands when someone else moved it meanwhile", async () => {
+    const s = setup(detail("checked_in"));
+    s.salon.fail("accept", { kind: "noAnswer" });
+    await s.model.accept(agree(s.model).accepted("en"));
+    const theirs = detail("checked_in", { accepted: true });
+    s.salon.setVisit({ ...theirs, acceptance: { id: "another-try", by: "Ana Rivera", method: "in_person", at: fx.morning } });
+    expect(await s.model.check()).toBe("overtaken");
+    expect(isOvertaken(s.model.trouble!)).toBe(true);
+    expect(s.model.detail?.acceptedTotalCents).toBe(5500);
+  });
+
+  test("is still known after the app is closed, and is sent again under the same key", async () => {
+    const s = setup(detail("scheduled"));
+    s.salon.fail("apply", { kind: "noAnswer" });
+    await s.model.checkIn();
+    s.salon.succeed("apply");
+    const later = reopened(s);
+    expect(later.trouble).toEqual({ work: "checkingIn", failure: { kind: "noAnswer" } });
+    s.salon.loseAnswers(1);
+    await later.sendAgain();
+    const last = reopened(s);
+    await last.load();
+    // The salon has it, so opening the visit settles it.
+    expect(last.trouble).toBeUndefined();
+    expect(last.visit?.status).toBe("checked_in");
+    expect(reopened(s).trouble).toBeUndefined();
+  });
+
+  test("The price being agreed survives another visit and a closed app, and only for the same person and salon", async () => {
+    const s = setup(detail("checked_in"));
+    const draft = agree(s.model);
+    const later = reopened(s);
+    expect(later.openPrice()).toBeUndefined();
+    await later.load();
+    expect(later.openPrice()?.kept).toEqual(draft.kept);
+
+    const elsewhere = new VisitModel(s.session, { ...fx.salon, businessId: "b-2" }, "a-1", { detail: detail("checked_in"), now: s.clock.read });
+    expect(elsewhere.openPrice()?.acceptedBy).toBeUndefined();
+    // Someone else who signs in on this device never sees it.
+    const other = new Unfinished(s.session.memory, "p-2", "b-1", s.clock.read);
+    expect(other.read("a-1")).toEqual({});
+    expect(reopened(s).openPrice()).toBeUndefined();
+  });
+
+  test("The draft starts over when the visit changed, and is forgotten once accepted or signed out", async () => {
+    const s = setup(detail("checked_in"));
+    const draft = agree(s.model);
+    const changed = new VisitModel(s.session, fx.salon, "a-1", { detail: { ...detail("checked_in"), services: [groom] }, now: s.clock.read });
+    expect(changed.openPrice()?.method).toBeUndefined();
+    expect(await s.model.accept(draft.accepted("en"))).toBe("saved");
+    expect(s.session.memory.read(unfinishedKey)).toBeUndefined();
+    s.model.openPrice()!.raise("s-1");
+    s.model.priceEdited();
+    expect(s.session.memory.read(unfinishedKey)).toBeDefined();
+    s.session.expire();
+    expect(s.session.memory.read(unfinishedKey)).toBeUndefined();
+  });
+
+  test("Once a person left, nothing of their visits is written on this device again", () => {
+    const s = setup(detail("checked_in"));
+    agree(s.model);
+    expect(s.session.memory.read(unfinishedKey)).toBeDefined();
+    s.session.expire();
+    s.model.priceEdited();
+    expect(s.session.memory.read(unfinishedKey)).toBeUndefined();
+  });
+
+  test("What was left on a visit is forgotten after two days", () => {
+    const s = setup(detail("checked_in"));
+    agree(s.model);
+    s.clock.now = fx.after(49 * 60);
+    expect(new Unfinished(s.session.memory, "p-1", "b-1", s.clock.read).read("a-1")).toEqual({});
   });
 });
 
@@ -602,7 +835,7 @@ describe("A read that left before a step", () => {
     const s = setup(detail("checked_in"));
     const answer = holdRead(s.salon);
     const opening = s.model.load();
-    const saving = s.model.accept(new PriceDraft(s.model.detail!).accepted("es"));
+    const saving = s.model.accept(yes(new PriceDraft(s.model.detail!)).accepted("es"));
     await new Promise((resolve) => setTimeout(resolve));
     answer();
     await opening;

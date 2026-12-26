@@ -161,6 +161,15 @@ export class SetupModel extends Model {
   }
 
   /** How far a new salon is. Only for an owner, because nobody else can take the steps. */
+  /** Whether what a form is about is still in the salon. */
+  has(form: { kind: string; id?: string; memberId?: string }): boolean {
+    if (!this.book) return false;
+    if (form.memberId !== undefined) return this.book.members.some((one) => one.id === form.memberId);
+    if (form.id === undefined) return true;
+    const list = form.kind === "service" ? this.book.services : form.kind === "charge" ? this.book.charges : this.book.agreements;
+    return list.some((one) => one.id === form.id);
+  }
+
   get progress(): SetupProgress | undefined {
     return this.book && this.canEdit ? setupProgress(this.book) : undefined;
   }
@@ -360,4 +369,9 @@ export function setupOf(session: Session, salon: Membership, start?: SetupStart)
   const model = byPlace.get(key) ?? new SetupModel(session, salon, start);
   byPlace.set(key, model);
   return model;
+}
+
+/** Lets go of every salon read in this session, when the person who read them leaves. */
+export function forgetSetups(session: Session): void {
+  models.delete(session);
 }

@@ -13,7 +13,7 @@
   with several steps names the version the step before it left.
 - **An invitation is emailed after it is saved,** through the sender of the
   sign-in code. It uses the invited person's language when they already use
-  VELANI, and both languages when they do not. When the email fails, the
+  PomBop, and both languages when they do not. When the email fails, the
   invitation stays, the owner is told, and "Send the email" is on the person's
   page. An address gets at most three an hour, an owner may send 20 an hour.
 - **Names are compared without accents,** in the search itself.

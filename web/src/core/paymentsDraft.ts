@@ -1,5 +1,5 @@
 import type { NewEntry, NewRelease } from "./payments";
-import { amountText, centsFrom, looksLikeCard, type MoneyEntry, noMoney, type PaymentMethod, standing } from "./paymentsMoney";
+import { amountText, centsFrom, looksLikeCard, type MoneyEntry, noMoney, otherMethods, type PaymentMethod, standing } from "./paymentsMoney";
 import type { StaffMember, VisitDetail } from "./salon";
 
 /** What a person answers to "How they paid". A pet can also go home with the money still owed. */
@@ -32,6 +32,8 @@ export class PaymentDraft {
   authorizedBy = "";
   /** How many times staff pressed the button with something missing. Nothing is asked for before the first. */
   asks = 0;
+  /** Staff opened the ways to pay that few clients use. */
+  hasOtherWaysOpen = false;
 
   readonly petName: string;
   readonly chargeCents: number;
@@ -90,6 +92,11 @@ export class PaymentDraft {
 
   get hasCardNumber(): boolean {
     return this.asksReference && looksLikeCard(this.reference);
+  }
+
+  /** The ways few clients use show once they are asked for, or when one of them is chosen. */
+  get showsOtherWays(): boolean {
+    return this.hasOtherWaysOpen || otherMethods.some((method) => method === this.choice);
   }
 
   /** Cash has no reference to write down. */

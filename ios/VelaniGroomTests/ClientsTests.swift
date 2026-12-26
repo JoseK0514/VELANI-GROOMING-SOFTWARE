@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import HTTPTypes
 import Testing
@@ -405,6 +406,8 @@ struct NewClientTests {
         setup.api.loseAnswers(1)
         #expect(await model.save() == false)
         #expect(model.created == nil)
+        // It may be saved, so the form does not say it was not.
+        #expect(model.sender.trouble?.notice.head == String(localized: "Not confirmed."))
         model.draft.name = "Elena Cruz Vega"
         #expect(await model.save())
         // The first try is the one that was saved.
@@ -761,6 +764,8 @@ struct ClientFilesTests {
         #expect(await model.send(document) == false)
         #expect(model.step == .failed)
         #expect(model.file != nil)
+        // The file never arrived whole, so nothing was saved.
+        #expect(!model.maybeSaved)
         setup.api.succeed(.sendFile)
         #expect(await model.send(document))
         // The address still worked, so it was asked for once.
@@ -773,6 +778,8 @@ struct ClientFilesTests {
         let model = await setup.file()
         setup.api.loseAnswers(1)
         #expect(await model.send(document) == false)
+        #expect(model.maybeSaved)
+        #expect(model.progress(.addingDocument).notice == .notConfirmed)
         #expect(await model.send(document))
         #expect(setup.api.calls.filter { $0 == .sendFile }.count == 1)
         #expect(setup.api.received.first?.attempt == setup.api.received.last?.attempt)
@@ -882,5 +889,80 @@ struct LiveClientsTests {
         let paths = await transport.sent.map { $0.request.path ?? "" }
         #expect(paths.first?.hasSuffix("/businesses/b-1/customers?search=Ana%20%26%20Max&cursor=next") == true)
         #expect(paths.last?.hasSuffix("/businesses/b-1/customers") == true)
+    }
+}
+
+@Suite("The camera")
+struct CameraDoorTests {
+    private func way(_ status: AVAuthorizationStatus, says yes: Bool = false) async -> CameraDoor.Way {
+        await CameraDoor(status: { status }, ask: { yes }).open()
+    }
+
+    @Test("It opens for a person who said yes, before or just now")
+    func opens() async {
+        #expect(await way(.authorized) == .camera)
+        #expect(await way(.notDetermined, says: true) == .camera)
+    }
+
+    @Test("A no always leads to how to turn it on, also the first time and when the phone does not allow it")
+    func isOff() async {
+        #expect(await way(.notDetermined, says: false) == .isOff)
+        #expect(await way(.denied) == .isOff)
+        #expect(await way(.restricted) == .isOff)
+    }
+
+    @Test("Only the first time asks")
+    func asksOnce() async {
+        await confirmation(expectedCount: 0) { asked in
+            _ = await CameraDoor(status: { .denied }, ask: { asked(); return true }).open()
+        }
+    }
+}
+
+@Suite("Whose pet it is")
+@MainActor
+struct WhosePetTests {
+    @Test("Two pets with the same name open with their own client's name, before anything is read")
+    func sameName() async throws {
+        let setup = Setup(clients: [
+            ClientDetail(id: "c-1", name: "María Santiago", version: 1, contacts: [], pets: [Sample.max]),
+            ClientDetail(id: "c-9", name: "Rosa Vélez", version: 1, contacts: [], pets: [PetRow(id: "p-9", name: "Max", species: .dog, size: .small)]),
+        ])
+        let shelf = ClientsShelf(session: setup.session, salon: setup.membership, start: nil)
+        await shelf.list.load()
+        #expect(shelf.pet("p-1", of: "c-1").knownClient == "María Santiago")
+        #expect(shelf.pet("p-9", of: "c-9").knownClient == "Rosa Vélez")
+        #expect(shelf.pet("p-9", of: "c-9").known?.name == "Max")
+    }
+}
+
+@Suite("The options of a contact")
+@MainActor
+struct ContactWayTests {
+    private func carlos(phone: String? = "+17875550177", email: String? = "carlos@santiago.example", channel: ContactChannel? = .sms) -> ClientContact {
+        ClientContact(id: "k-1", name: "Carlos", phone: phone, email: email, channel: channel, language: .en, isPrimary: false, mayPickUp: true, isEmergency: true, version: 1)
+    }
+
+    @Test("Calling, writing and copying the number come in one order, each only when it applies")
+    func order() {
+        let ways = ContactWay.all(for: carlos())
+        #expect(ways == [.call("+17875550177"), .text("+17875550177"), .email("carlos@santiago.example"), .copyNumber("+17875550177")])
+        #expect(ways.map { $0.address?.absoluteString } == ["tel:+17875550177", "sms:+17875550177", "mailto:carlos@santiago.example", nil])
+        #expect(ContactWay.all(for: carlos(phone: nil)) == [.email("carlos@santiago.example")])
+        #expect(ContactWay.all(for: carlos(phone: nil, email: nil)).isEmpty)
+    }
+
+    @Test("A person who chose WhatsApp is written to there")
+    func whatsApp() {
+        let ways = ContactWay.all(for: carlos(email: nil, channel: .whatsapp))
+        #expect(ways == [.call("+17875550177"), .whatsApp("+17875550177"), .copyNumber("+17875550177")])
+        #expect(ways[1].address?.absoluteString == "https://wa.me/17875550177")
+    }
+
+    @Test("What cannot be opened is copied the way it is shown")
+    func copies() {
+        #expect(ContactWay.call("+17875550177").written == "(787) 555-0177")
+        #expect(ContactWay.email("carlos@santiago.example").written == "carlos@santiago.example")
+        #expect(ContactWay.call("+17875550177").copied != ContactWay.email("carlos@santiago.example").copied)
     }
 }

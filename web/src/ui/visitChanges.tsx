@@ -9,7 +9,7 @@ import { PriceDraft } from "@/core/priceDraft";
 import { type DayVisit, nameIn, type VisitDetail } from "@/core/salon";
 import type { VisitModel } from "@/core/visitModel";
 import { currentLanguage, t } from "@/core/words";
-import { type Option, OptionsMenu } from "./bookingOptions";
+import { type Option, OptionsMenu } from "./options";
 import { Days, HeldChoices, SavedNote, Times, Unread, useSteadyEnd } from "./bookingParts";
 import { CheckRow, PickGroup, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 
@@ -56,11 +56,13 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
   const here = sheet === undefined;
   const isToday = serviceDate(shown.dropOffFrom, zone) === serviceDate(visit.now(), zone);
   const parts = { model, pet, zone, visit: shown, onClose: close, onSave: settle };
-  const options: Option[] = [
+  const changes: Option[] = [
     ...(model.canConfirm ? [{ id: "confirm", title: t("Mark as confirmed"), onAct: () => void model.confirm() }] : []),
     ...(model.canMove ? [{ id: "move", title: t("Move"), onAct: () => open("move") }] : []),
     ...(model.canChangeServices && visit.detail ? [{ id: "services", title: t("Change the services"), onAct: () => open("services") }] : []),
     ...(model.canReassign ? [{ id: "reassign", title: t("Change the groomer"), onAct: () => open("reassign") }] : []),
+  ];
+  const ends: Option[] = [
     ...(model.canCancel ? [{ id: "cancel", title: t("Cancel the appointment"), destructive: true, onAct: () => open("cancel") }] : []),
     ...(model.canMarkNoShow ? [{ id: "noShow", title: t("Mark as no-show"), destructive: true, onAct: () => open("noShow") }] : []),
   ];
@@ -81,7 +83,7 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
           </div>
         </div>
       ) : null}
-      {options.length > 0 ? (
+      {changes.length + ends.length > 0 ? (
         <div className="card change-row">
           {model.working === "confirm" ? (
             <WorkingLine>{changeLine("confirm", pet)}</WorkingLine>
@@ -91,7 +93,7 @@ export function VisitChanges({ visit, zone, start }: { visit: VisitModel; zone: 
               {model.canMove && !isToday ? <span className="quiet">{t("Only an appointment for today can be checked in.")}</span> : null}
             </span>
           )}
-          <OptionsMenu label={t("Options for %@", pet)} options={options} disabled={busy} />
+          <OptionsMenu label={t("Options for the appointment")} groups={[changes, ends]} disabled={busy} />
         </div>
       ) : null}
       {sheet === "move" ? <MoveSheet {...parts} /> : null}

@@ -109,9 +109,12 @@ struct StatusNote: View {
 
     @ViewBuilder private var button: some View {
         if let actionTitle, let action {
-            Button(actionTitle, action: action)
-                .font(.body.weight(.semibold))
-                .frame(minHeight: Metrics.minimumTarget)
+            Button(action: action) {
+                Text(actionTitle)
+                    .font(.body.weight(.semibold))
+                    .multilineTextAlignment(.leading)
+                    .fingerRoom()
+            }
         }
     }
 }

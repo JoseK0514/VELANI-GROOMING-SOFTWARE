@@ -1,4 +1,13 @@
 # One scene a line. "large" also takes it at the largest text size.
+visitPriceMissing small
+visitPriceFilled large small
+visitPriceOutside
+visitPriceNotConfirmed large small
+visitPriceNotSaved
+visitNotConfirmed large small
+visitChecking
+visitUnsigned small
+visitOtherLuna large small
 visitPriceServices small
 visitPriceNeedsOwner
 visitPriceDiscount large small keyboard

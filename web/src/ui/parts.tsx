@@ -143,6 +143,11 @@ export interface Saving {
   isDone: boolean;
 }
 
+export interface Second {
+  title: string;
+  onAct: () => void;
+}
+
 /**
  * One primary button, with what went wrong above it and what is being saved
  * in its place. Once the server confirms, the paw there closes into a check.
@@ -151,6 +156,7 @@ export interface Saving {
 export function ActionBar({
   title,
   enabled = true,
+  destructive,
   working,
   saving,
   notice,
@@ -158,9 +164,16 @@ export function ActionBar({
   noticeAction,
   onAct,
   submit = false,
+  second,
+  before,
 }: {
   title?: string;
+  /** Another way on, quieter than the button and under it. */
+  second?: Second;
+  /** What the button is about to do, said right over it. */
+  before?: ReactNode;
   enabled?: boolean;
+  destructive?: boolean;
   working?: string;
   saving?: Saving;
   notice?: Notice;
@@ -184,14 +197,20 @@ export function ActionBar({
       ) : working ? (
         <WorkingLine>{working}</WorkingLine>
       ) : null}
+      {before && !isBusy && !saving ? before : null}
       {title && !isBusy ? (
         <div className={saving ? "motion-next" : undefined}>
           <div>
-            <PrimaryButton onClick={onAct} disabled={!enabled} submit={submit}>
+            <PrimaryButton onClick={onAct} disabled={!enabled} destructive={destructive} submit={submit}>
               {title}
             </PrimaryButton>
           </div>
         </div>
+      ) : null}
+      {second && !isBusy && !saving ? (
+        <LinkButton className="second" onClick={second.onAct}>
+          {second.title}
+        </LinkButton>
       ) : null}
     </div>
   );
@@ -208,7 +227,9 @@ export function Field({
   autoComplete,
   spaced = false,
   focus = false,
+  refocus = 0,
   maxLength,
+  isWrong = false,
 }: {
   label: string;
   value: string;
@@ -220,13 +241,17 @@ export function Field({
   autoComplete?: string;
   spaced?: boolean;
   focus?: boolean;
+  /** Puts the keyboard back in the field each time this grows, such as after a wrong code was taken out of it. */
+  refocus?: number;
   maxLength?: number;
+  /** What was written here is what went wrong. */
+  isWrong?: boolean;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (focus) input.current?.focus();
-  }, [focus]);
+    if (focus || refocus > 0) input.current?.focus();
+  }, [focus, refocus]);
   return (
     <div className="field">
       <label className="field-label" htmlFor={id}>
@@ -245,6 +270,7 @@ export function Field({
         placeholder={placeholder}
         maxLength={maxLength}
         aria-describedby={note ? `${id}-note` : undefined}
+        aria-invalid={isWrong || undefined}
         onChange={(event) => onChange(event.target.value)}
       />
       {note ? (
@@ -497,12 +523,15 @@ export function Sheet({
   text,
   action,
   canAct = true,
+  destructive,
   working,
   saving,
   notice,
   noticeIsReview,
   noticeAction,
   info,
+  second,
+  before,
   onAct,
   onClose,
   children,
@@ -512,6 +541,8 @@ export function Sheet({
   text?: string;
   action: string;
   canAct?: boolean;
+  /** The action takes something away. */
+  destructive?: boolean;
   working?: string;
   /** For a dialog that says what was saved before it leaves. */
   saving?: Saving;
@@ -521,6 +552,8 @@ export function Sheet({
   noticeAction?: NoticeAction;
   /** What the (i) across from Cancel explains. */
   info?: ScreenInfo;
+  second?: Second;
+  before?: ReactNode;
   onAct: () => void;
   onClose: () => void;
   children?: ReactNode;
@@ -570,7 +603,7 @@ export function Sheet({
           </div>
           {children}
         </div>
-        <ActionBar title={saving ? undefined : action} enabled={canAct} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} noticeAction={noticeAction} submit />
+        <ActionBar title={saving ? undefined : action} enabled={canAct} destructive={destructive} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} noticeAction={noticeAction} second={second} before={before} submit />
       </form>
     </dialog>
   );

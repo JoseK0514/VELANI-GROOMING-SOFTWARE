@@ -1,6 +1,6 @@
 import type { components } from "@/api/schema";
 import { fail } from "./failure";
-import { call } from "./http";
+import { call, whileSignedIn } from "./http";
 import { type AlertCode, type Attempt, type DayVisit, type DocumentKind, type PetAlert, type ServiceOutcome, type TwoNames, visitFrom } from "./salon";
 import type { Language } from "./words";
 
@@ -782,6 +782,7 @@ export const liveClients: ClientsAPI = {
         clearTimeout(watch);
         reject(fail(navigator.onLine === false ? { kind: "offline" } : { kind: "noAnswer" }));
       };
+      whileSignedIn().addEventListener("abort", () => request.abort(), { once: true });
       request.open("PUT", ticket.url);
       for (const [name, value] of Object.entries(ticket.headers)) request.setRequestHeader(name, value);
       wait();

@@ -130,6 +130,9 @@ final class FileModel {
 
     var isBusy: Bool { step == .preparing || step == .sending || step == .saving }
 
+    /// The file arrived and its record was on its way when the answer was lost, so it may be saved.
+    var maybeSaved: Bool { isStored && failure?.maybeSaved == true }
+
     private var isOnItsWay: Bool { step == .sending || step == .saving }
 
     func choose(_ data: Data, type: String) async {

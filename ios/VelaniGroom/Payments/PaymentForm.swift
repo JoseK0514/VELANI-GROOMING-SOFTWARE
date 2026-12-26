@@ -6,9 +6,13 @@ struct PaymentForm: View {
     let draft: PaymentDraft
     let staff: [StaffMember]
     let done: PaymentsModel.Confirmation?
+    /// Opens another visit that is still owed. Nil where there is no page to go to.
+    var onVisit: ((UnpaidVisit) -> Void)?
 
     /// Where what was just saved is said.
     static let saved = "saved"
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space24) {
@@ -29,6 +33,7 @@ struct PaymentForm: View {
                 taker
             }
             total
+            earlier
         }
     }
 
@@ -64,14 +69,15 @@ struct PaymentForm: View {
         VStack(alignment: .leading, spacing: Metrics.space12) {
             Asked(for: .method, in: draft) {
                 FieldTitle("How they paid")
-                RowCard {
-                    ForEach(Array(choices.enumerated()), id: \.element) { index, choice in
-                        if index > 0 { EntryDivider() }
-                        PickRow(title: choice.name, isChosen: draft.choice == choice) {
-                            payments.change { $0.choice = choice }
-                        }
-                    }
-                }
+                ways
+            }
+            if draft.choice == .paid(.athMovil) {
+                Text(verbatim: PaymentDraft.athText)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Metrics.space4)
+                    .transition(.opacity)
             }
             if draft.paysNow {
                 EntryCard {
@@ -99,8 +105,51 @@ struct PaymentForm: View {
         }
     }
 
-    private var choices: [PaymentDraft.Choice] {
-        PaymentMethod.allCases.map { .paid($0) } + (draft.handsOver ? [.later] : [])
+    /// How they paid. The three ways most clients use are large and first. Going
+    /// home without paying is under them, and the few other ways open when asked for.
+    @ViewBuilder private var ways: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.space8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.space8))
+        layout {
+            ForEach(PaymentMethod.main, id: \.self) { method in
+                WayButton(title: method.name, isChosen: draft.choice == .paid(method)) { choose(.paid(method)) }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        let rows = (draft.showsOtherWays ? PaymentMethod.others.map(PaymentDraft.Choice.paid) : []) + (draft.handsOver ? [.later] : [])
+        if !rows.isEmpty {
+            RowCard {
+                ForEach(Array(rows.enumerated()), id: \.element) { index, choice in
+                    if index > 0 { EntryDivider() }
+                    PickRow(title: choice.name, isChosen: draft.choice == choice) { choose(choice) }
+                }
+            }
+        }
+        if !draft.showsOtherWays {
+            QuietButton(title: "Other ways to pay") { payments.change { $0.hasOtherWaysOpen = true } }
+        }
+    }
+
+    private func choose(_ choice: PaymentDraft.Choice) {
+        payments.change { $0.choice = choice }
+    }
+
+    /// What the client owes from before. The button here never counts it in, so it is only said, with a way to it.
+    @ViewBuilder private var earlier: some View {
+        if payments.earlierFailed {
+            StatusNote(
+                .review,
+                title: "Earlier visits not read.",
+                detail: String(localized: "This client may owe something from before."),
+                actionTitle: "Try again"
+            ) {
+                Task { await payments.loadEarlier() }
+            }
+            .padding(.horizontal, Metrics.space4)
+        } else if let visits = payments.earlier, !visits.isEmpty {
+            OwesPart(visits: visits, onOpen: onVisit.map { open in { id in visits.first { $0.id == id }.map(open) } })
+        }
     }
 
     private var reference: some View {
@@ -108,7 +157,7 @@ struct PaymentForm: View {
             EntryField(label: "Reference (optional)", text: text(\.reference, limit: 500))
                 .autocorrectionDisabled()
             if draft.hasCardNumber {
-                Problem(text: String(localized: "This looks like a card number. Write only the last four digits."))
+                FieldProblem(text: String(localized: "This looks like a card number. Write only the last four digits."))
             }
         }
     }
@@ -142,7 +191,7 @@ struct PaymentForm: View {
                 .id(PaymentDraft.Need.tipFor)
                 .transition(.opacity)
                 if let need = draft.missing, need == .tipFor || need == .tipMethod, let text = draft.needText(need) {
-                    Problem(text: text)
+                    FieldProblem(text: text)
                         .id(PaymentDraft.Need.tipMethod)
                 }
             }
@@ -213,14 +262,55 @@ private struct Asked<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             content
-            if let text { Problem(text: text) }
+            if let text { FieldProblem(text: text) }
         }
         .id(need)
     }
 }
 
+/// One of the large ways to pay, side by side.
+private struct WayButton: View {
+    let title: String
+    let isChosen: Bool
+    let action: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(spacing: Metrics.space12))
+            : AnyLayout(VStackLayout(spacing: Metrics.space4))
+        Button(action: action) {
+            layout {
+                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isChosen ? Palette.text.color : Palette.secondaryText.color)
+                    .accessibilityHidden(true)
+                Text(verbatim: title)
+                    .font(.body)
+                    .fontWeight(isChosen ? .semibold : .regular)
+                    .foregroundStyle(Palette.text.color)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, typeSize.isAccessibilitySize ? Metrics.space16 : Metrics.space4)
+            .padding(.vertical, Metrics.space12)
+            .frame(maxWidth: .infinity, minHeight: 76, maxHeight: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .center)
+            .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+            .overlay {
+                if isChosen {
+                    RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous)
+                        .strokeBorder(Palette.text.color, lineWidth: 2)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
 /// What is wrong or missing in the field above it.
-private struct Problem: View {
+struct FieldProblem: View {
     let text: String
 
     var body: some View {

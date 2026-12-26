@@ -218,76 +218,8 @@
   min-width: 0;
   padding-inline: var(--space-4);
 }
-/* What else can be done with a row or a part, behind three dots at its side. */
-.options {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: var(--target);
-  height: var(--target);
-  margin-inline-start: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--secondary);
-  cursor: pointer;
-}
-.options svg {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-.options:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.options-menu {
-  inset: auto;
-  width: max-content;
-  min-width: 13rem;
-  max-width: calc(100vw - var(--space-16));
-  max-height: calc(100dvh - var(--space-16));
-  margin: 0;
-  padding: var(--space-4) 0;
-  border: 0;
-  border-radius: 0.875rem;
-  background: var(--raised-card, var(--card));
-  color: var(--text);
-  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.24);
-  overflow-y: auto;
-}
-.options-menu button {
-  display: block;
-  width: 100%;
-  min-height: var(--target);
-  padding: var(--space-8) var(--space-16);
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.options-menu button:focus-visible {
-  outline-offset: -2px;
-}
-@media (hover: hover) {
-  .options-menu button:hover {
-    background: var(--fill);
-  }
-}
-.options-menu .destructive {
-  color: var(--danger);
-}
-.options-menu hr {
-  height: 1px;
-  margin: var(--space-4) 0;
-  border: 0;
-  background: var(--separator);
-}
 .change-row .working {
+  justify-content: flex-start;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -300,6 +232,9 @@
   gap: var(--space-12);
   min-height: 3.25rem;
   padding: var(--space-4) var(--space-4) var(--space-4) var(--space-16);
+}
+.change-row > * + * {
+  border-top: 0;
 }
 .pick-line {
   display: block;
@@ -354,7 +289,7 @@
 .booking-client .row-main {
   flex: 1 1 9rem;
 }
-.booking-client .options {
+.booking-client .row-options {
   margin-inline-end: calc(-1 * var(--space-12));
 }
 /* A phone number goes to the next line as a whole, and only breaks where no line can hold it. */

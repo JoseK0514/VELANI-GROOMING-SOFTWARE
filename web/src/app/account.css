@@ -1,0 +1,220 @@
+/* Layout for signing in, the account, shared devices and leaving. Colors, type and shared parts live in globals.css. */
+
+/* The other way in stands beside the main button, and is no less of a button. */
+.second {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control);
+  padding: var(--space-8) var(--space-16);
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: var(--headline);
+  cursor: pointer;
+}
+.second:disabled {
+  color: var(--secondary);
+  cursor: default;
+}
+.second:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+/* Two or three quiet ways on, side by side while there is room. */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-24);
+}
+.entry-hint {
+  padding: 0 var(--space-4);
+  font: var(--sub);
+  color: var(--secondary);
+}
+
+/* A password and the button that shows it share one field. */
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 6.5rem;
+}
+.password .show {
+  position: absolute;
+  inset: 0 var(--space-4) 0 auto;
+  min-width: var(--target);
+  padding: 0 var(--space-12);
+}
+.field input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* A quiet choice in a line. */
+.quiet-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--target);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--space-8);
+  background: none;
+  color: inherit;
+  font: var(--sub);
+  text-align: start;
+  cursor: pointer;
+}
+.quiet-check svg {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  color: var(--secondary);
+}
+.quiet-check[aria-checked="true"] svg {
+  color: var(--text);
+}
+.quiet-check:focus-visible {
+  outline: 2px solid var(--accent-text);
+}
+
+/* Four places for four digits. The field lies over them, so a press and a keyboard both reach it. */
+.pin {
+  position: relative;
+  width: 100%;
+  max-width: 15.25rem;
+}
+.pin input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: text;
+}
+.pin-marks {
+  display: flex;
+  gap: var(--space-12);
+}
+.pin-marks > span {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  height: 3.75rem;
+  border: 1.5px solid var(--separator);
+  border-radius: var(--radius);
+  background: var(--card);
+  font: 600 1.5rem/1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.pin input.hides + .pin-marks .full::after {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--text);
+}
+.pin input:focus-visible + .pin-marks > span {
+  border-color: var(--accent-text);
+}
+.pin input[aria-invalid="true"] + .pin-marks > span {
+  border-color: var(--danger);
+}
+.pin input:disabled + .pin-marks {
+  opacity: 0.5;
+}
+
+/* The names on a shared device are read from where a person stands. */
+.names .row {
+  min-height: 4.25rem;
+}
+.names strong {
+  font: var(--title);
+  overflow-wrap: anywhere;
+}
+
+/* The account's own pages. */
+.account-page .list {
+  gap: var(--space-24);
+}
+.account-text,
+.account-end {
+  padding: 0 var(--space-4);
+}
+.account-page .row-side,
+.entry .row-side {
+  min-width: 0;
+  max-width: 62%;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+/* With little room, such as on a narrow phone or in large text, how something stands goes under its name. */
+.account-page .setup-links,
+.entry .setup-links {
+  container-type: inline-size;
+}
+@container (max-width: 19rem) {
+  .account-page .row:has(> .row-side),
+  .entry .row:has(> .row-side) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0;
+  }
+  .account-page .row > .row-side,
+  .entry .row > .row-side {
+    grid-row: 2;
+    justify-content: flex-start;
+    justify-self: start;
+    max-width: none;
+    text-align: start;
+  }
+  .account-page .row:has(> .row-side) > .arrow,
+  .entry .row:has(> .row-side) > .arrow {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+.act-row {
+  align-items: center;
+}
+.act-row .act-working {
+  flex: none;
+  color: var(--secondary);
+}
+.leaving-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-16);
+}
+.leaving-text h2 {
+  font: var(--headline);
+}
+.leaving-text > * + * {
+  border: 0;
+}
+.leaving-text .warning {
+  color: var(--caution);
+}
+.leaving .row {
+  border-top: 1px solid var(--separator);
+}
+.alone {
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+/* The emergency code, large enough to copy by hand. */
+.recovery-code {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-16);
+  border-radius: var(--radius);
+  background: var(--card);
+  font: 600 1.25rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  user-select: all;
+}

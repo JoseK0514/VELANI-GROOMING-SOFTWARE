@@ -94,7 +94,11 @@ struct NewClientForm: View {
                 isInPhone = false
                 leftPhone = true
             },
-            onEnter: { isInPhone = true }
+            onEnter: {
+                isInPhone = true
+                // What was wrong is not said over a number that is being put right.
+                leftPhone = false
+            }
         )
         if !model.matches.isEmpty {
             VStack(alignment: .leading, spacing: Metrics.space8) {

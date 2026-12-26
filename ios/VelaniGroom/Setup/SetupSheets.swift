@@ -33,8 +33,15 @@ struct OpenSheet: View {
     let model: SetupModel
 
     var body: some View {
-        if let book = model.book {
+        if let book = model.book, model.has(sheet) {
             form(book)
+        } else {
+            // Someone else took it away between the last reading and the tap.
+            ClientsSheet(
+                title: String(localized: "Already changed"),
+                text: String(localized: "Someone else changed this first. This screen shows what the salon has now."),
+                isShort: true
+            ) {}
         }
     }
 
@@ -88,6 +95,20 @@ struct OpenSheet: View {
 extension SetupModel {
     func location(_ id: String) -> SetupLocation? { locations.first { $0.id == id } }
     func member(_ id: String) -> TeamMember? { book?.members.first { $0.id == id } }
+
+    /// Whether what a form is about is still in the salon.
+    func has(_ sheet: SetupSheet) -> Bool {
+        switch sheet {
+        case .opening(let id), .hours(let id), .arrival(let id): location(id) != nil
+        case .service(let id): book?.services.contains { $0.id == id } == true
+        case .charge(let id): book?.charges.contains { $0.id == id } == true
+        case .agreement(let id): book?.agreements.contains { $0.id == id } == true
+        case .newService, .newCharge, .newAgreement: book != nil
+        case .invite: !locations.isEmpty
+        case .groomer(let id), .shifts(let id), .performs(let id): member(id) != nil && !locations.isEmpty
+        case .roles(let id), .pay(let id), .timeOff(let id): member(id) != nil
+        }
+    }
 }
 
 // MARK: Hours and arrivals

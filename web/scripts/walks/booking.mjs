@@ -240,7 +240,7 @@ export default async function booking({ walk, open, desktop, phone }) {
   await walk("visit: marking it as confirmed moves nothing until the answer comes", phone, async (page) => {
     await open(page, "bookingConfirming");
     const waiting = await page.locator(".change-row").boundingBox();
-    if (!(await page.getByRole("button", { name: "Options for Coco" }).isDisabled())) throw new Error("another change can start while this one is saved");
+    if (!(await page.getByRole("button", { name: "Options for the appointment" }).isDisabled())) throw new Error("another change can start while this one is saved");
     await open(page, "bookingVisit");
     const ready = await page.locator(".change-row").boundingBox();
     if (waiting.y !== ready.y || waiting.height !== ready.height) throw new Error("the row moved");
@@ -248,7 +248,7 @@ export default async function booking({ walk, open, desktop, phone }) {
 
   await walk("visit: what else can be done waits behind one button, and what cannot be undone comes last", phone, async (page) => {
     await open(page, "bookingVisit");
-    const button = page.getByRole("button", { name: "Options for Coco" });
+    const button = page.getByRole("button", { name: "Options for the appointment" });
     const size = await button.boundingBox();
     if (size.width < 44 || size.height < 44) throw new Error(`the button is ${size.width} by ${size.height}`);
     await button.click();
@@ -260,7 +260,7 @@ export default async function booking({ walk, open, desktop, phone }) {
     if (menu.x < 0 || menu.x + menu.width > 390 || menu.y < 0 || menu.y + menu.height > 844) throw new Error("the options do not fit the screen");
     await page.keyboard.press("Escape");
     await page.getByRole("menu").waitFor({ state: "hidden" });
-    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Options for Coco");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Options for the appointment");
   });
 
   for (const width of [390, 320]) {
@@ -285,7 +285,7 @@ export default async function booking({ walk, open, desktop, phone }) {
 
   await walk("visit: move it, then cancel it with a reason", desktop, async (page) => {
     await open(page, "bookingVisit");
-    await option(page, "Coco", "Move");
+    await option(page, "the appointment", "Move");
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("heading", { name: "Move Coco" }).waitFor();
     await dialog.getByRole("button", { name: /^Friday, December 25/ }).click();
@@ -294,24 +294,24 @@ export default async function booking({ walk, open, desktop, phone }) {
     await dialog.waitFor({ state: "detached" });
     await says(page, "Moved.");
     await says(page, "Friday, December 25, 2:30 PM");
-    await option(page, "Coco", "Cancel the appointment");
+    await option(page, "the appointment", "Cancel the appointment");
     const cancel = page.getByRole("dialog").getByRole("button", { name: "Cancel the appointment" });
     if (!(await cancel.isDisabled())) throw new Error("it can be cancelled with no reason");
     await page.getByRole("dialog").getByRole("radio", { name: "Pet is sick" }).click();
     await cancel.click();
     await says(page, "Appointment cancelled.");
-    await page.getByRole("button", { name: "Options for Coco" }).waitFor({ state: "detached", timeout: 2000 });
+    await page.getByRole("button", { name: "Options for the appointment" }).waitFor({ state: "detached", timeout: 2000 });
   });
 
   await walk("visit: another groomer, confirmed, and a no-show", desktop, async (page) => {
     await open(page, "bookingVisit");
-    await option(page, "Coco", "Change the groomer");
+    await option(page, "the appointment", "Change the groomer");
     await page.getByRole("dialog").getByRole("radio", { name: "Sonia Rosario" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Change the groomer" }).click();
     await says(page, "Groomer changed.");
-    await option(page, "Coco", "Mark as confirmed");
+    await option(page, "the appointment", "Mark as confirmed");
     await says(page, "Marked as confirmed.");
-    await option(page, "Coco", "Mark as no-show");
+    await option(page, "the appointment", "Mark as no-show");
     await page.getByRole("dialog").getByRole("button", { name: "Mark as no-show" }).click();
     await says(page, "Marked as a no-show.");
   });
@@ -320,7 +320,7 @@ export default async function booking({ walk, open, desktop, phone }) {
     await walk(`visit: the keyboard goes on from what was confirmed (motion: ${reducedMotion})`, desktop, async (page) => {
       await page.emulateMedia({ reducedMotion });
       await open(page, "bookingVisit");
-      await page.getByRole("button", { name: "Options for Coco" }).focus();
+      await page.getByRole("button", { name: "Options for the appointment" }).focus();
       await page.keyboard.press("Enter");
       await page.waitForFunction(() => document.activeElement?.textContent === "Mark as confirmed");
       // Down to the end and round to the start again, then the first one.
@@ -330,8 +330,8 @@ export default async function booking({ walk, open, desktop, phone }) {
       await page.keyboard.press("Enter");
       await says(page, "Marked as confirmed.");
       await page.waitForTimeout(700);
-      const place = await page.evaluate(() => ({ at: document.activeElement.className, ring: getComputedStyle(document.activeElement).outlineStyle }));
-      if (!place.at.split(" ").includes("options") || place.ring === "none") throw new Error(`the keyboard is at ${JSON.stringify(place)}`);
+      const place = await page.evaluate(() => ({ at: document.activeElement.getAttribute("aria-label"), ring: getComputedStyle(document.activeElement).outlineStyle }));
+      if (place.at !== "Options for the appointment" || place.ring === "none") throw new Error(`the keyboard is at ${JSON.stringify(place)}`);
     });
   }
 

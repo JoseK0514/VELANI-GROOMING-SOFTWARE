@@ -204,6 +204,27 @@ export const paymentsScenes: Record<string, () => ReactNode> = {
   paymentsPickupOffline: pickup([], cash, { trouble: { part: "payment", cause: { kind: "offline" }, isUnconfirmed: false, saved: [] } }),
   paymentsPickupRefused: pickup([], cash, { trouble: { part: "payment", cause: { kind: "refused", reason: "salonSuspended" }, isUnconfirmed: false, saved: [] } }),
   paymentsPickupChanged: pickup([half], (draft) => (draft.tip = "8"), { trouble: { part: "payment", cause: { kind: "paymentsChanged" }, isUnconfirmed: false, saved: [] } }),
+  paymentsPickupAth: pickup([], (draft) => {
+    draft.choice = "ath_movil";
+    draft.taker = "scene-contact-3";
+  }),
+  paymentsPickupOtherWays: pickup([], (draft) => (draft.hasOtherWaysOpen = true)),
+  /** The client owes for two earlier visits. */
+  paymentsPickupEarlier: pickup([deposit], cash, {
+    earlier: [
+      { id: "scene-old-1", serviceDate: "2026-10-02", petName: "Bella", dueCents: 2000 },
+      { id: "scene-old-2", serviceDate: "2026-11-14", petName: "Bella", dueCents: 3500 },
+    ],
+  }),
+  /** The app closed after the payment was saved. Only the pet is left to hand over. */
+  paymentsPickupInterrupted: scene(bella([inFull, tip]), {
+    stuck: { ...partSaved, parts: partSaved.parts.map((one) => (one.state === "notConfirmed" ? { ...one, state: "waiting" } : one)) },
+    trouble: { part: "handOver", cause: { kind: "interrupted" }, isUnconfirmed: false, saved: [paid, tipped] },
+  }),
+  paymentsPickupNotThere: pickup([], cash, {
+    stuck: { ...noAnswer, parts: noAnswer.parts.map((one) => ({ ...one, state: "waiting" })) },
+    trouble: { part: "payment", cause: { kind: "notThere" }, isUnconfirmed: false, saved: [] },
+  }),
   paymentsPickupNotConfirmed: pickup([], cash, { stuck: noAnswer, trouble: stopped("payment") }),
   paymentsPickupPartSaved: pickup([inFull, tip], cash, { stuck: partSaved, trouble: stopped("handOver", [paid, tipped]) }),
   paymentsPickupRetrying: pickup([inFull, tip], cash, { stuck: partSaved, working: "handOver" }),

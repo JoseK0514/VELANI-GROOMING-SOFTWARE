@@ -75,15 +75,15 @@ log("ok   both visits are saved once and joined by one group");
 
 await page.getByRole("button", { name: /^Coco/ }).click();
 await page.getByRole("heading", { level: 1, name: "Coco" }).waitFor();
-await option("Coco", "Mark as confirmed");
+await option("the appointment", "Mark as confirmed");
 await says("Marked as confirmed.");
-await option("Coco", "Move");
+await option("the appointment", "Move");
 await dialog.locator(".time-choice:not(:disabled)").filter({ hasText: "4:00 PM" }).first().click();
 await dialog.getByRole("button", { name: "Move", exact: true }).click();
 await says("Moved.");
 await shot("booking-moved");
 log("ok   the visit is confirmed, then moved");
-await option("Coco", "Cancel the appointment");
+await option("the appointment", "Cancel the appointment");
 await dialog.getByRole("radio", { name: "Pet is sick" }).click();
 await dialog.getByRole("button", { name: "Cancel the appointment" }).click();
 await says("Appointment cancelled.");

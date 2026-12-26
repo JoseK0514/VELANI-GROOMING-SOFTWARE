@@ -4,7 +4,8 @@
 
 "Book next visit" on a completed visit, "Same as last time" on a pet's page
 and the line of the same name in a new appointment all open the booking that
-already exists. There is no second way to book.
+already exists. There is no second way to book. On a completed visit it stands
+where "Change the appointment" stands on one that is still to come.
 
 **What comes along:** the pet, the services, the groomer of the last visit and
 about the same time of day. **What never comes along:** the agreements the
@@ -38,7 +39,8 @@ while the page is open, the app reads the salon again and does the same.
 **A booking that was left is offered, not used.** What was chosen for a pet is
 kept on the device for 7 days, for one person at one salon, as ids only: no
 name, phone or note. Opening the pet again shows what was left and one link to
-go on with it. If the time has been taken, it says so.
+go on with it. If the time has been taken, it says so. Signing out, or passing
+a shared device to the next person, forgets all of it.
 
 **Still never twice.** A try whose answer was lost keeps its visit id in that
 draft. When the page opens again, the app asks the server for that visit. If

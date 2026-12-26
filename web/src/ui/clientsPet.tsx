@@ -48,6 +48,7 @@ import { Arrow, CareIcon } from "./icons";
 import { InfoButton } from "./info";
 import { NewBooking } from "./newBooking";
 import { Card, CheckRow, Fact, LinkButton, PickGroup, useModel } from "./parts";
+import { OptionsMenu } from "./options";
 
 export type PetSheet =
   | { kind: "facts" }
@@ -121,6 +122,7 @@ export function PetPage({
   const preferences = facts?.preferences ? translated(facts.preferences, facts.preferencesLanguage, facts.preferencesTranslation) : undefined;
   const missing = detail?.required.filter((one) => one.state === "missing") ?? [];
   const isActive = pet.status === "active";
+  const latest = model.photos?.[0];
   return (
     <article className="visit">
       <div className="visit-body">
@@ -139,12 +141,31 @@ export function PetPage({
               }}
             />
           </div>
-          <p className="client">{petLine(facts ?? pet)}</p>
-          {status ? <p className="quiet">{status}</p> : null}
+          <div className="pet-head">
+            <div>
+              <p className="client">{petLine(facts ?? pet)}</p>
+              {status ? <p className="quiet">{status}</p> : null}
+            </div>
+            {/* The newest photo. Its room is kept while the photos are read. */}
+            {model.photos?.length !== 0 && !model.restFailure && !model.failure ? (
+              <div className="portrait">
+                {latest ? (
+                  <StoredPicture
+                    portrait
+                    clients={model.session.desk.clients}
+                    businessId={model.salon.businessId}
+                    file={{ kind: "photo", id: latest.id }}
+                    label={t("Photo of %@", pet.name)}
+                    onOpen={() => setSheet({ kind: "picture", photo: latest })}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </header>
         {model.failure ? <Unread failure={model.failure} onAgain={() => void model.load()} /> : null}
 
-        <Part title={t("Handle with care")} action={t("Add an alert")} onAct={open({ kind: "alert" })}>
+        <Part title={t("Handle with care")} adds={t("Add an alert")} onAct={open({ kind: "alert" })}>
           {detail ? (
             detail.alerts.length > 0 ? (
               <MovingRows items={detail.alerts} keyOf={(alert) => alert.id}>
@@ -207,7 +228,7 @@ export function PetPage({
         ) : null}
 
         {detail ? (
-          <Part title={t("Photos")} action={model.photos ? t("Add a photo") : undefined} onAct={open({ kind: "photo" })}>
+          <Part title={t("Photos")} adds={model.photos ? t("Add a photo") : undefined} onAct={open({ kind: "photo" })}>
             {model.photos && zone ? (
               model.photos.length > 0 ? (
                 <ul className="photos">
@@ -242,7 +263,7 @@ export function PetPage({
         ) : null}
 
         {detail ? (
-          <Part title={t("Documents")} action={t("Add a document")} onAct={open({ kind: "document" })}>
+          <Part title={t("Documents")} adds={t("Add a document")} onAct={open({ kind: "document" })}>
             {missing.length > 0 ? (
               <Card list>
                 {missing.map((one) => (
@@ -261,7 +282,7 @@ export function PetPage({
         ) : null}
 
         {detail ? (
-          <Part title={t("Notes")} action={t("Add a note")} onAct={open({ kind: "note" })}>
+          <Part title={t("Notes")} adds={t("Add a note")} onAct={open({ kind: "note" })}>
             {model.notes ? (
               model.notes.length > 0 ? (
                 <MovingRows items={model.notes} keyOf={(note) => note.id}>
@@ -339,19 +360,20 @@ function Original({ text }: { text: string }) {
 
 function AlertRow({ alert, onRemove }: { alert: PetAlert; onRemove?: () => void }) {
   const note = alertNote(alert, currentLanguage());
-  const name = words.alertName(alert.code);
+  const name = alert.code === "other" && note ? note.main : words.alertName(alert.code);
   return (
     <div className="alert">
       <CareIcon />
       <div>
-        <strong>{alert.code === "other" && note ? note.main : name}</strong>
+        <strong>
+          <span className="hidden-words">{t("Alert")}: </span>
+          {name}
+        </strong>
         {alert.code !== "other" && note ? <span>{note.main}</span> : null}
         {note?.original ? <Original text={note.original} /> : null}
       </div>
       {onRemove ? (
-        <button type="button" className="link" aria-label={t("Remove %@", name)} onClick={onRemove}>
-          {t("Remove")}
-        </button>
+        <OptionsMenu label={t("Options for %@", name)} groups={[[{ id: "remove", title: t("Remove the alert"), destructive: true, onAct: onRemove }]]} />
       ) : null}
     </div>
   );

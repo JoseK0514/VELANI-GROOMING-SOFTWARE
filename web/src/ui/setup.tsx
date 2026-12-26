@@ -13,6 +13,7 @@ import { currentLanguage, t } from "@/core/words";
 import { ChosenIcon, NotChosenIcon } from "./icons";
 import type { ScreenInfo } from "./info";
 import { AmountStepper, Arrow, Ask, Card, Fact, Field, GroupTitle, LinkButton, PrimaryButton, showNote, StatusNote, useModel } from "./parts";
+import { OptionsMenu } from "./options";
 import type { PlaceProps } from "./place";
 import { Noted, Rooms, showMissing, useRoom } from "./rooms";
 import { agreementInfo, invitedInfo, rulesInfo } from "./setupInfo";
@@ -695,14 +696,20 @@ function DaysOff({ model, member }: { model: SetupModel; member: TeamMember }) {
                   {one.note ? <span className="quiet">{one.note}</span> : null}
                 </span>
                 {model.canPlanDaysOff ? (
-                  <LinkButton
+                  <OptionsMenu
+                    label={t("Options for %@", words.daysOffText(one.firstDay, one.lastDay))}
                     disabled={model.working !== undefined}
-                    className="row-act"
-                    onClick={() => void saveOnPage(model, () => model.save([{ kind: "endTimeOff", id: one.id }], "timeOffEnded", member.name))}
-                  >
-                    <span className="hidden-words">{words.daysOffText(one.firstDay, one.lastDay)}: </span>
-                    {t("Remove")}
-                  </LinkButton>
+                    groups={[
+                      [
+                        {
+                          id: "remove",
+                          title: t("Remove the days off"),
+                          destructive: true,
+                          onAct: () => void saveOnPage(model, () => model.save([{ kind: "endTimeOff", id: one.id }], "timeOffEnded", member.name)),
+                        },
+                      ],
+                    ]}
+                  />
                 ) : null}
               </div>
             ))}

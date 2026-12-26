@@ -18,11 +18,12 @@ struct DrawnMark: ViewModifier {
         content.onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active, let mark = UserDefaults.standard.string(forKey: "drawnMark") else { return }
             let field = UserDefaults.standard.integer(forKey: "keyboard")
+            let menu = UserDefaults.standard.integer(forKey: "menu")
             frames.count(2) {
-                guard field > 0 else { return Self.write(mark) }
                 Task {
-                    let isOpen = await SceneKeyboard().open(field: field)
-                    Self.write(isOpen ? mark : "\(mark) without a keyboard")
+                    if field > 0, await !SceneKeyboard().open(field: field) { return Self.write("\(mark) without a keyboard") }
+                    if menu > 0, await !SceneMenu().open(menu) { return Self.write("\(mark) without a menu") }
+                    Self.write(mark)
                 }
             }
         }
@@ -56,31 +57,51 @@ private final class SceneKeyboard {
         return await wait { self.isUp }
     }
 
-    private func wait(_ isReady: () -> Bool) async -> Bool {
-        for _ in 0..<150 {
-            if isReady() { return true }
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        return false
-    }
-
     /// The text fields of the front screen, from top to bottom.
     private var fields: [UIView] {
-        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
-        guard var front = windows.first?.rootViewController else { return [] }
-        while let next = front.presentedViewController { front = next }
-        return found(in: front.view).sorted { top(of: $0) < top(of: $1) }
+        frontViews { $0 is UITextField || ($0 as? UITextView)?.isEditable == true }
+    }
+}
+
+/// Opens one menu of whatever is on the screen, as a tap would.
+@MainActor
+private struct SceneMenu {
+    func open(_ number: Int) async -> Bool {
+        guard await wait({ menus.count >= number }) else { return false }
+        // What the page reads has arrived, so the rows no longer move.
+        try? await Task.sleep(for: .seconds(1))
+        guard menus.count >= number, let menu = menus[number - 1] as? UIControl else { return false }
+        menu.performPrimaryAction()
+        return true
     }
 
-    private func found(in view: UIView) -> [UIView] {
+    private var menus: [UIView] {
+        frontViews { ($0 as? UIControl)?.showsMenuAsPrimaryAction == true }
+    }
+}
+
+@MainActor
+private func wait(_ isReady: () -> Bool) async -> Bool {
+    for _ in 0..<150 {
+        if isReady() { return true }
+        try? await Task.sleep(for: .milliseconds(100))
+    }
+    return false
+}
+
+/// The views of one kind on the front screen, from top to bottom.
+@MainActor
+private func frontViews(_ isWanted: (UIView) -> Bool) -> [UIView] {
+    let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+    guard var front = windows.first?.rootViewController else { return [] }
+    while let next = front.presentedViewController { front = next }
+    func found(in view: UIView) -> [UIView] {
         if view.isHidden { return [] }
-        if view is UITextField || (view as? UITextView)?.isEditable == true { return [view] }
+        if isWanted(view) { return [view] }
         return view.subviews.flatMap { found(in: $0) }
     }
-
-    private func top(of view: UIView) -> CGFloat {
-        view.convert(view.bounds, to: nil).minY
-    }
+    func top(of view: UIView) -> CGFloat { view.convert(view.bounds, to: nil).minY }
+    return found(in: front.view).sorted { top(of: $0) < top(of: $1) }
 }
 
 /// Calls back once the display has shown a number of frames.

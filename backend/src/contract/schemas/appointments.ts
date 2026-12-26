@@ -201,9 +201,24 @@ export const appointmentPetSchema = z
     name: z.string(),
     species: speciesSchema,
     size: petSizeSchema,
+    breed: z.string().optional().openapi({ description: "Not there when nobody wrote one." }),
+    photoId: idSchema.optional().openapi({
+      description:
+        "A photo to recognise the pet by: the newest one made for the customer, or else the newest there is. Not there when the pet has none. Its file is fetched through a short-lived address, as every photo's is.",
+    }),
     alerts: z.array(alertSummarySchema),
   })
   .openapi("AppointmentPet");
+
+/** The standing preference on the pet's groom card, and when it was written. */
+export const groomPreferenceSchema = z
+  .object({
+    text: z.string(),
+    language: languageSchema,
+    translation: z.string().nullable(),
+    writtenAt: instantSchema.openapi({ description: "When this text was last changed." }),
+  })
+  .openapi("GroomPreference");
 
 export const customerRefSchema = z
   .object({ id: idSchema, name: z.string() })
@@ -327,6 +342,9 @@ export const appointmentSchema = appointmentRowSchema
       description: "Shared by pets of one household that come in together.",
     }),
     depositRequiredCents: centsSchema,
+    groomPreference: groomPreferenceSchema.optional().openapi({
+      description: "Not there when the pet's card says nothing about how to groom it.",
+    }),
     contacts: z.array(contactSchema).openapi({
       description:
         "The household's contacts that are not archived. Those with `mayPickUp` may collect the pet.",

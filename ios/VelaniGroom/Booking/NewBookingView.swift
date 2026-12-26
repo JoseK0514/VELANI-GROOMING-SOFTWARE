@@ -384,13 +384,18 @@ private struct ClientPart: View {
                             pets: model.bookable.count == 1 ? model.bookable.first?.name : nil,
                             phone: household.phone
                         )
-                        OptionsMenu(label: String(localized: "Options for \(household.name)"), options: options)
+                        if hasOptions {
+                            OptionsMenu(label: String(localized: "Options for \(household.name)")) {
+                                if !model.bookable.isEmpty { Button("New pet", action: onAdd) }
+                                Button("Change client") { Task { await model.leaveHousehold() } }
+                            }
                             .disabled(!model.canLeaveHousehold)
+                        }
                     }
                     BalanceLine(model: model)
                 }
                 .padding(.leading, Metrics.space16)
-                .padding(.trailing, options.isEmpty ? Metrics.space16 : Metrics.space4)
+                .padding(.trailing, hasOptions ? Metrics.space4 : Metrics.space16)
                 .padding(.vertical, Metrics.space8)
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
                 .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
@@ -412,10 +417,8 @@ private struct ClientPart: View {
     }
 
     /// A next visit is for this client and these pets, and so is a booking that has begun to be saved.
-    private var options: [MenuOption] {
-        if model.startsAgain || model.pets.contains(where: { $0.saved != nil }) { return [] }
-        return (model.bookable.isEmpty ? [] : [MenuOption(id: "pet", title: "New pet", action: onAdd)])
-            + [MenuOption(id: "client", title: "Change client") { Task { await model.leaveHousehold() } }]
+    private var hasOptions: Bool {
+        !model.startsAgain && !model.pets.contains { $0.saved != nil }
     }
 
     private var pets: some View {
@@ -466,6 +469,7 @@ private struct BalanceLine: View {
         line("Couldn't check earlier visits")
         Button("Try again") { Task { await model.readUnpaid(again: true) } }
             .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.leading)
             .tint(Palette.accentText.color)
             .frame(minHeight: Metrics.minimumTarget)
     }
@@ -658,7 +662,7 @@ private struct DatesPart: View {
                 HStack(spacing: Metrics.space8) {
                     GroupTitle(title: String(localized: "Day"))
                     Spacer(minLength: 0)
-                    OptionsMenu(label: String(localized: "Options for the date"), options: options)
+                    OptionsMenu(label: String(localized: "Options for the date")) { options }
                 }
                 .frame(minHeight: Metrics.minimumTarget)
                 if model.weekChoices.count > 1 { weeks }
@@ -686,18 +690,14 @@ private struct DatesPart: View {
         canChangeGroomer && !model.anyGroomer && model.daysFailure == nil && model.suitable?.days.isEmpty == true
     }
 
-    private var options: [MenuOption] {
-        var options: [MenuOption] = []
+    @ViewBuilder private var options: some View {
         if model.chosenDate != nil, !model.showsTimes {
-            options.append(MenuOption(id: "times", title: "Other times that day") { Task { await model.showTimes() } })
+            Button("Other times that day") { Task { await model.showTimes() } }
         }
-        options.append(MenuOption(id: "date", title: "Another date") { Task { await model.lookForDay() } })
+        Button("Another date") { Task { await model.lookForDay() } }
         if canChangeGroomer, !asksForOthers {
-            options.append(MenuOption(id: "groomer", title: model.anyGroomer ? "Same groomer as last time" : "Any groomer") {
-                Task { await model.chooseAnyGroomer(!model.anyGroomer) }
-            })
+            Button(model.anyGroomer ? "Same groomer as last time" : "Any groomer") { Task { await model.chooseAnyGroomer(!model.anyGroomer) } }
         }
-        return options
     }
 
     private var weeks: some View {

@@ -51,6 +51,13 @@ struct MotionTests {
         [step.x, step.y, step.degrees, step.opacity]
     }
 
+    @Test func slidesNoRowsWithReduceMotion() {
+        #expect(Motion.row.animation(reduced: true) == nil)
+        #expect(Motion.row.animation(reduced: false) == Motion.row.animation)
+        #expect(Motion.noticeIn.animation(reduced: true) == Motion.fade.animation)
+        #expect(Motion.swap.animation(reduced: false) == Motion.swap.animation)
+    }
+
     @Test func movesVeloTheSameWayAtTheSameInstantsOnBothApps() {
         for (table, move) in [(Self.arrives, MotionDrawings.veloArrives), (Self.leaves, MotionDrawings.veloLeaves)] {
             for (time, step) in table {

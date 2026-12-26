@@ -68,6 +68,35 @@ export default async function payments({ walk, open, desktop, phone }) {
     if (await page.getByText("Payment of $20.00 saved.").filter({ visible: true }).count()) throw new Error("the visit confirms what the dialog confirmed already");
   });
 
+  await walk("payments: the ways few clients use open when asked for, and ATH Móvil says who checks it", phone, async (page) => {
+    await open(page, "paymentsPickup");
+    const dialog = page.getByRole("dialog");
+    if (await dialog.getByRole("radio", { name: "Check" }).count()) throw new Error("every way to pay shows at once");
+    await dialog.getByRole("radio", { name: "Not paying now" }).waitFor();
+    await dialog.getByRole("radio", { name: "ATH Móvil" }).click();
+    await near(dialog, "The app does not verify it.");
+    await dialog.getByRole("button", { name: "Other ways to pay" }).click();
+    await dialog.getByRole("radio", { name: "Check" }).click();
+    await dialog.getByLabel("Reference (optional)").fill("1042");
+    await dialog.getByRole("radio", { name: "Pedro Morales" }).click();
+    await dialog.getByRole("button", { name: "Hand over Bella" }).click();
+    await gone(page);
+    await near(page, "Reference 1042");
+  });
+
+  await walk("payments: after a pickup saved in part only the pet is handed over", phone, async (page) => {
+    await open(page, "paymentsPickupInterrupted");
+    await near(page, "Not handed over.");
+    await near(page, "Payment of $55.00 saved.");
+    await page.getByRole("button", { name: "Try again" }).click();
+    const dialog = page.getByRole("dialog");
+    await near(dialog, "Pickup by Pedro Morales");
+    await dialog.getByRole("button", { name: "Try again" }).click();
+    await gone(page);
+    await near(page, "Bella handed over.");
+    if ((await page.getByText("Payment", { exact: true }).filter({ visible: true }).count()) !== 1) throw new Error("the payment was recorded twice");
+  });
+
   await walk("payments: a pet leaves with money owed only after the amount is said", desktop, async (page) => {
     await open(page, "paymentsPickup");
     const dialog = page.getByRole("dialog");

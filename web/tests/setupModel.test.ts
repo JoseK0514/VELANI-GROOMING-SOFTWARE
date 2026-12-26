@@ -81,9 +81,20 @@ describe("saving the setup", () => {
     api.loseAnswer("service");
     expect(await model.save([retired], "serviceRetired")).toBe("notSaved");
     expect(model.trouble).toEqual({ work: "serviceRetired", failure: { kind: "noAnswer" }, isPartly: false });
+    expect(setupNotice(model.trouble!)).toEqual({ head: "Not confirmed.", detail: "The server did not answer. Trying again cannot save it twice." });
     expect(await model.save([retired], "serviceRetired")).toBe("saved");
     expect(api.received.map((one) => one.key)).toEqual([api.received[0]?.key, api.received[0]?.key]);
     expect(model.book?.services[0]?.version).toBe(2);
+  });
+
+  it("a form about something someone else took away does not open", () => {
+    const { model } = setup(ready);
+    expect(model.has({ kind: "service", id: ready.services[0]!.id })).toBe(true);
+    expect(model.has({ kind: "service" })).toBe(true);
+    expect(model.has({ kind: "roles", memberId: ready.members[0]!.id })).toBe(true);
+    expect(model.has({ kind: "hours" })).toBe(true);
+    for (const kind of ["service", "charge", "agreement"]) expect(model.has({ kind, id: "gone" })).toBe(false);
+    expect(model.has({ kind: "pay", memberId: "gone" })).toBe(false);
   });
 
   it("a save that stops halfway says so and sends only the rest", async () => {

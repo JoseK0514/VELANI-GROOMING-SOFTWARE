@@ -30,6 +30,7 @@ enum SetupScenes {
         case setupServiceSaved
         case setupServiceNotSaved
         case setupOvertaken
+        case setupGone
         case setupCharges
         case setupChargeNew
         case setupTeamAlone
@@ -88,6 +89,7 @@ enum SetupScenes {
         case .setupServiceSaved: return page(.services, about: groomName, saved: .init(work: .service, about: groomName), opening: groom)
         case .setupServiceNotSaved: return page(.services, about: groomName, trouble: .init(work: .service, failure: .noAnswer), opening: groom)
         case .setupOvertaken: return page(.services, about: groomName, trouble: .init(work: .service, failure: .conflict))
+        case .setupGone: return page(.services, opening: .service(id: "gone"))
         case .setupCharges: return page(.charges)
         case .setupChargeNew: return page(.charges, SampleSetup.fresh, opening: .newCharge(ChargeDraft.ideas[0]))
         case .setupTeamAlone: return page(.team, SampleSetup.alone, as: soloOwner)

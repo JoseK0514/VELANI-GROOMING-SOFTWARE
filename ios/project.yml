@@ -23,6 +23,13 @@ packages:
   swift-http-types:
     url: https://github.com/apple/swift-http-types
     exactVersion: 1.9.0
+# Debug is for development and holds the gallery and the scenes. Beta is for
+# TestFlight and Release for the App Store: neither holds them. Each says which
+# server and which web app it talks to, as a host without "https://".
+configs:
+  Debug: debug
+  Beta: release
+  Release: release
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -31,6 +38,18 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+  configs:
+    Debug:
+      POMBOP_API_HOST: api-staging.velanigroom.com
+      POMBOP_SITE_HOST: app-staging.velanigroom.com
+    Beta:
+      POMBOP_API_HOST: api-staging.velanigroom.com
+      POMBOP_SITE_HOST: app-staging.velanigroom.com
+    # Production does not exist yet and its addresses are not decided. Until
+    # they are written here a Release build stops with a message that says so.
+    Release:
+      POMBOP_API_HOST: ""
+      POMBOP_SITE_HOST: ""
 targets:
   VelaniGroom:
     type: application
@@ -44,6 +63,10 @@ targets:
         product: OpenAPIURLSession
       - package: swift-http-types
         product: HTTPTypes
+    preBuildScripts:
+      - name: Check the addresses
+        path: scripts/check_addresses.sh
+        basedOnDependencyAnalysis: false
     buildToolPlugins:
       - plugin: OpenAPIGenerator
         package: swift-openapi-generator
@@ -55,7 +78,11 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: PomBop
         INFOPLIST_KEY_NSCameraUsageDescription: "PomBop uses the camera to take photos of pets, vaccination records and signed papers."
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "PomBop reads the photos you choose, to keep them with a pet or a document."
-        # Holds the launch screen only. Xcode adds the keys below to it.
+        # Must be the same words as in Resources/InfoPlist.xcstrings.
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "PomBop uses Face ID to open the app when you come back to it, so nobody else sees your clients."
+        # The app only uses HTTPS and the Keychain, both from iOS. docs/app-review/export-compliance.md has the reasoning.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        # Holds the launch screen and the two addresses. Xcode adds the keys here to it.
         INFOPLIST_FILE: Config/Info.plist
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

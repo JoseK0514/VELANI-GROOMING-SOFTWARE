@@ -32,7 +32,7 @@ import type { Session } from "@/core/session";
 import { currentLanguage, t } from "@/core/words";
 import { Days, HeldChoices, MissingSetup, Segments, Times, Unread, useSteadyEnd } from "./bookingParts";
 import { NewClientForm, NewPetForm } from "./clientsForms";
-import { type Option, OptionsMenu } from "./bookingOptions";
+import { type Option, OptionsMenu } from "./options";
 import { Arrow, ChosenIcon, NotChosenIcon } from "./icons";
 import type { ScreenInfo } from "./info";
 import { Owes } from "./owes";
@@ -319,7 +319,7 @@ function Who({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
           <OptionsMenu
             label={t("Options for %@", household.name)}
             disabled={!model.canLeaveHousehold}
-            options={[...(onAdd && !hasNoPet ? [{ id: "pet", title: t("New pet"), onAct: onAdd }] : []), { id: "client", title: t("Change client"), onAct: () => model.leaveHousehold() }]}
+            groups={[[...(onAdd && !hasNoPet ? [{ id: "pet", title: t("New pet"), onAct: onAdd }] : []), { id: "client", title: t("Change client"), onAct: () => model.leaveHousehold() }]]}
           />
         )}
         <BalanceLine model={model} />
@@ -478,7 +478,7 @@ function WhichDate({ model, zone }: { model: BookingModel; zone: string }) {
     <section className="group which-day" data-part="day" tabIndex={-1} aria-label={t("Day")}>
       <div className="part-head">
         <GroupTitle title={t("Day")} />
-        <OptionsMenu label={t("Options for the date")} options={options} />
+        <OptionsMenu label={t("Options for the date")} groups={[options]} />
       </div>
       {weeks.length > 1 ? (
         <Segments

@@ -6,6 +6,7 @@
 #   large       at the largest text size                        <scene>-es-largest
 #   keyboard    with the keyboard open in the first text field  <scene>-keyboard-es-light
 #   keyboard=2  the same, in the second field from the top
+#   menu=2      with the second menu from the top open          <scene>-menu-es-light
 #   small       on the smallest iPhone that runs iOS 18         <scene>-small-es-light
 #               with large, also at the largest text size       <scene>-small-es-largest
 #               with keyboard, also with it open                <scene>-small-keyboard-es-light
@@ -21,11 +22,13 @@ SMALLEST="${4:-}"
 
 # The scenes come from scripts/scenes, one file for each part of the app.
 # SCENE_GROUPS picks some of them, such as "clients"; without it, all.
+# ONLY picks single scenes out of those, such as "clientsPet clientsClient".
 LISTS="$(cd "$(dirname "$0")" && pwd)/scenes"
 GROUP_NAMES="${SCENE_GROUPS:-$(ls "$LISTS" | sed 's/\.txt$//')}"
 SCENES=""
 LARGE_SCENES=""
 KEYBOARD_SCENES=""
+MENU_SCENES=""
 SMALL_SCENES=""
 SMALL_LARGE_SCENES=""
 SMALL_KEYBOARD_SCENES=""
@@ -34,6 +37,7 @@ for group in $GROUP_NAMES; do
   if [ "$group" = base ]; then GALLERY="0 1 2"; fi
   while read -r scene marks; do
     case "$scene" in ""|\#*) continue ;; esac
+    case " ${ONLY:-$scene} " in *" $scene "*) ;; *) continue ;; esac
     SCENES="$SCENES $scene"
     large="" keyboard="" small=""
     for mark in $marks; do
@@ -42,6 +46,7 @@ for group in $GROUP_NAMES; do
         small) small="$scene" ;;
         keyboard) keyboard="$scene=1" ;;
         keyboard=[1-9]) keyboard="$scene=${mark#keyboard=}" ;;
+        menu=[1-9]) MENU_SCENES="$MENU_SCENES $scene=${mark#menu=}" ;;
         *) echo "$group.txt: $scene has the unknown word $mark"; exit 1 ;;
       esac
     done
@@ -94,6 +99,9 @@ for scene in $LARGE_SCENES; do shot "$scene-es-largest" es es_PR -scene "$scene"
 look light large
 for scene in $KEYBOARD_SCENES; do
   shot "${scene%=*}-keyboard-es-light" es es_PR -scene "${scene%=*}" -keyboard "${scene#*=}"
+done
+for scene in $MENU_SCENES; do
+  shot "${scene%=*}-menu-es-light" es es_PR -scene "${scene%=*}" -menu "${scene#*=}"
 done
 echo "The common iPhone took $SECONDS seconds."
 

@@ -9,10 +9,13 @@ import Foundation
 /// client accepted before stands when the list changes. Only an owner takes
 /// something off.
 ///
+/// Who accepts and how is chosen each time. A household with one person has
+/// nobody else to choose, so that person is suggested. How they accepted never is.
+///
 /// For a pet that is ready, the services and extra charges stay as they were
 /// accepted and the price can only go down.
 struct PriceDraft: Equatable, Sendable {
-    struct ServiceLine: Equatable, Identifiable, Sendable {
+    struct ServiceLine: Equatable, Codable, Identifiable, Sendable {
         let service: BookedService
         var cents: Int
 
@@ -22,7 +25,7 @@ struct PriceDraft: Equatable, Sendable {
     }
 
     /// Someone who can say yes to the price.
-    struct Accepter: Equatable, Identifiable, Sendable {
+    struct Accepter: Equatable, Codable, Identifiable, Sendable {
         /// The contact's id. Nil for the client's name when the household lists no contact.
         let contactId: String?
         let name: String
@@ -31,8 +34,8 @@ struct PriceDraft: Equatable, Sendable {
     }
 
     /// What an owner takes off, as typed.
-    struct Discount: Equatable, Sendable {
-        enum Way: Hashable, Sendable { case dollars, percent }
+    struct Discount: Equatable, Codable, Sendable {
+        enum Way: Hashable, Codable, Sendable { case dollars, percent }
 
         var way: Way = .dollars
         var amount = ""
@@ -43,6 +46,34 @@ struct PriceDraft: Equatable, Sendable {
     /// Why a discount cannot be saved as it is typed.
     enum DiscountProblem: Equatable, Sendable {
         case notANumber, nothing, tooMuch, notLower, noReason
+    }
+
+    /// Why a price typed for a service cannot be used.
+    enum AmountProblem: Equatable, Sendable {
+        case notANumber, outsideQuote
+    }
+
+    /// The first thing still missing before the price can be sent.
+    enum Need: Hashable, Sendable {
+        case amount, discount, person, method
+    }
+
+    /// What a draft was made over. A visit that changed since starts a new one.
+    struct Base: Equatable, Codable, Sendable {
+        let onlyLowers: Bool
+        let beforeCents: Int?
+        let booked: [ServiceLine]
+    }
+
+    /// A draft as this phone keeps it while the person does something else.
+    struct Kept: Equatable, Codable, Sendable {
+        let base: Base
+        var services: [ServiceLine]
+        /// The extra charges chosen, with their names and prices, so the total stands before the list is read again.
+        var extras: [Surcharge]
+        var discount: Discount?
+        var acceptedBy: Accepter?
+        var method: AcceptanceMethod?
     }
 
     /// How far one tap moves a price that was quoted as a range.
@@ -59,8 +90,10 @@ struct PriceDraft: Equatable, Sendable {
     /// True while the salon's services show in place of the prices.
     var isChoosing = false
     let people: [Accepter]
-    var acceptedBy: Accepter
-    var method: AcceptanceMethod = .inPerson
+    var acceptedBy: Accepter?
+    var method: AcceptanceMethod?
+    /// How many times the button was pressed with something missing. Nothing is asked for before the first.
+    var asks = 0
     /// True once the pet is ready.
     let onlyLowers: Bool
     /// What the client accepted before.
@@ -71,8 +104,10 @@ struct PriceDraft: Equatable, Sendable {
     private let booked: [ServiceLine]
     /// What the client already paid and did not get back.
     private let keptCents: Int
+    /// What was typed for a service, as typed.
+    private var typed: [String: String] = [:]
 
-    init(_ detail: VisitDetail) {
+    init(_ detail: VisitDetail, kept: Kept? = nil) {
         var before: [String: Int] = [:]
         for line in detail.acceptedLines {
             switch line {
@@ -94,8 +129,29 @@ struct PriceDraft: Equatable, Sendable {
         if onlyLowers, discount == nil { discount = Discount() }
         let contacts = detail.contacts.map { Accepter(contactId: $0.id, name: $0.name) }
         people = contacts.isEmpty ? [Accepter(contactId: nil, name: detail.visit.customerName)] : contacts
-        let main = detail.contacts.first(where: \.isPrimary).map { Accepter(contactId: $0.id, name: $0.name) }
-        acceptedBy = main ?? people[0]
+        if people.count == 1 { acceptedBy = people[0] }
+        if let kept, kept.base == base { restore(kept) }
+    }
+
+    // MARK: Kept while the person does something else
+
+    private var base: Base { Base(onlyLowers: onlyLowers, beforeCents: beforeCents, booked: booked) }
+
+    var kept: Kept {
+        Kept(
+            base: base, services: services, extras: surcharges.filter { chosen.contains($0.id) },
+            discount: discount, acceptedBy: acceptedBy, method: method
+        )
+    }
+
+    private mutating func restore(_ kept: Kept) {
+        services = kept.services
+        chosen = Set(kept.extras.map(\.id))
+        surcharges = agreed + kept.extras.filter { extra in !agreed.contains { $0.id == extra.id } }
+        discount = kept.discount
+        // Someone may have left the household since.
+        acceptedBy = people.first { $0 == kept.acceptedBy } ?? acceptedBy
+        method = kept.method
     }
 
     // MARK: Services
@@ -116,6 +172,7 @@ struct PriceDraft: Equatable, Sendable {
     mutating func toggleService(_ id: String) {
         guard let offers else { return }
         if has(id) {
+            typed[id] = nil
             if services.count > 1 { services.removeAll { $0.id == id } }
             return
         }
@@ -149,12 +206,32 @@ struct PriceDraft: Equatable, Sendable {
         services.first { $0.id == id }.map { $0.cents > $0.service.fromCents } ?? false
     }
 
+    /// What the field of a service shows: what was typed, or the price it stands at.
+    func typedText(_ id: String) -> String {
+        typed[id] ?? MoneyText.amount(services.first { $0.id == id }?.cents ?? 0)
+    }
+
+    /// The exact price of a service. One outside its quote stays on the field and changes nothing.
+    mutating func type(_ text: String, for id: String) {
+        guard let index = services.firstIndex(where: { $0.id == id }), text != typedText(id) else { return }
+        typed[id] = text
+        let service = services[index].service
+        if let cents = MoneyText.cents(text), cents >= service.fromCents, cents <= service.toCents { services[index].cents = cents }
+    }
+
+    func amountProblem(_ id: String) -> AmountProblem? {
+        guard let text = typed[id], let service = services.first(where: { $0.id == id })?.service else { return nil }
+        guard let cents = MoneyText.cents(text) else { return .notANumber }
+        return cents < service.fromCents || cents > service.toCents ? .outsideQuote : nil
+    }
+
     mutating func raise(_ id: String) { move(id, by: Self.step) }
     mutating func lower(_ id: String) { move(id, by: -Self.step) }
 
     private mutating func move(_ id: String, by cents: Int) {
         guard let index = services.firstIndex(where: { $0.id == id }) else { return }
         let service = services[index].service
+        typed[id] = nil
         services[index].cents = min(service.toCents, max(service.fromCents, services[index].cents + cents))
     }
 
@@ -220,8 +297,21 @@ struct PriceDraft: Equatable, Sendable {
 
     private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    /// What goes to the server: the services, the chosen extras in the price list's order, then the discount.
-    func accepted(in language: AppLanguage) -> AcceptedPrice {
+    /// What stands between this draft and the button, the first thing first.
+    var need: Need? {
+        if services.contains(where: { amountProblem($0.id) != nil }) { return .amount }
+        if discountProblem != nil { return .discount }
+        if acceptedBy == nil { return .person }
+        return method == nil ? .method : nil
+    }
+
+    /// What the screen asks for, beside the field it is about.
+    var missing: Need? { asks > 0 ? need : nil }
+
+    /// What goes to the server: the services, the chosen extras in the price
+    /// list's order, then the discount. Nothing while something is missing.
+    func accepted(in language: AppLanguage) -> AcceptedPrice? {
+        guard need == nil, let acceptedBy, let method else { return nil }
         var lines: [AcceptedPrice.Line] = services.map { .service(id: $0.id, cents: $0.cents) }
         lines += surcharges.filter { chosen.contains($0.id) }.map {
             .surcharge(id: $0.id, cents: $0.amountCents, reason: $0.name.text(in: language))

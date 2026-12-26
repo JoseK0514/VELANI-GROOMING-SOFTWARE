@@ -122,14 +122,45 @@ struct PetPage: View {
 
     @ViewBuilder private var head: some View {
         if let pet = model.detail?.pet {
-            ClientsHead(title: pet.name, lines: [ClientWords.petLine(pet.species, pet.size, breed: pet.breed), pet.status.name])
+            ClientsHead(title: pet.name, lines: [clientName, ClientWords.petLine(pet.species, pet.size, breed: pet.breed), pet.status.name]) {
+                portrait(of: pet.name)
+            }
         } else if let pet = model.known {
-            ClientsHead(title: pet.name, lines: [ClientWords.petLine(pet.species, pet.size), pet.status.name])
+            ClientsHead(title: pet.name, lines: [clientName, ClientWords.petLine(pet.species, pet.size), pet.status.name]) {
+                portrait(of: pet.name)
+            }
+        }
+    }
+
+    /// Whose pet it is. Two clients can each have a Luna.
+    private var clientName: String? {
+        (model.client?.name ?? model.knownClient).map { String(localized: "\($0)'s pet") }
+    }
+
+    /// The newest photo beside the name. Its room is kept while the photos are read, so the name stays where it is.
+    @ViewBuilder private func portrait(of name: String) -> some View {
+        if model.photos?.isEmpty != true, model.restFailure == nil {
+            Group {
+                if let photo = model.photos?.first {
+                    ClientsPicture(
+                        session: model.session,
+                        salon: model.salon,
+                        file: .photo(photo.id),
+                        label: String(localized: "Photo of \(name)"),
+                        isPortrait: true,
+                        onOpen: { sheet = .picture(photo) }
+                    )
+                } else {
+                    Color.clear.aspectRatio(4 / 3, contentMode: .fit)
+                }
+            }
+            .frame(width: 104)
+            .padding(.top, Metrics.space4)
         }
     }
 
     @ViewBuilder private var alerts: some View {
-        ClientsPart(title: String(localized: "Handle with care"), action: "Add an alert", onAct: open(.alert)) {
+        ClientsPart(title: String(localized: "Handle with care"), adds: "Add an alert", onAct: open(.alert)) {
             if let detail = model.detail {
                 if detail.alerts.isEmpty {
                     ClientsLine("No alerts for this pet.")
@@ -222,7 +253,7 @@ struct PetPage: View {
     // MARK: Photos
 
     private var photos: some View {
-        ClientsPart(title: String(localized: "Photos"), action: "Add a photo", onAct: model.photos == nil ? nil : open(.photo())) {
+        ClientsPart(title: String(localized: "Photos"), adds: "Add a photo", onAct: model.photos == nil ? nil : open(.photo())) {
             if let photos = model.photos, let zone = model.facts.zone {
                 if photos.isEmpty {
                     ClientsLine("No photos yet.")
@@ -269,7 +300,7 @@ struct PetPage: View {
 
     private func documents(_ detail: PetDetail) -> some View {
         let missing = detail.required.filter { $0.state == .missing }
-        return ClientsPart(title: String(localized: "Documents"), action: "Add a document", onAct: open(.document())) {
+        return ClientsPart(title: String(localized: "Documents"), adds: "Add a document", onAct: open(.document())) {
             VStack(alignment: .leading, spacing: Metrics.space12) {
                 if !missing.isEmpty {
                     EntryCard {
@@ -301,7 +332,7 @@ struct PetPage: View {
     }
 
     private var notes: some View {
-        ClientsPart(title: String(localized: "Notes"), action: "Add a note", onAct: open(.note)) {
+        ClientsPart(title: String(localized: "Notes"), adds: "Add a note", onAct: open(.note)) {
             if let notes = model.notes {
                 if notes.isEmpty {
                     ClientsLine("No notes yet.")
@@ -404,14 +435,15 @@ private struct AlertRow: View {
         let note = alert.note(for: .current)
         // An alert of its own kind is named by what the salon wrote.
         let isOwn = alert.code == .other && note != nil
-        ClientsBeside {
+        let name = isOwn ? note?.main ?? alert.code.name : alert.code.name
+        HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
                 Image(systemName: "exclamationmark.triangle")
                     .fontWeight(.medium)
                     .foregroundStyle(Palette.caution.color)
-                    .accessibilityHidden(true)
+                    .accessibilityLabel("Alert")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: isOwn ? note?.main ?? alert.code.name : alert.code.name)
+                    Text(verbatim: name)
                         .font(.headline)
                         .foregroundStyle(Palette.text.color)
                     if !isOwn, let note {
@@ -427,13 +459,13 @@ private struct AlertRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             if let onRemove {
-                Button("Remove", action: onRemove)
-                    .tint(Palette.accentText.color)
-                    .frame(minHeight: Metrics.minimumTarget)
-                    .accessibilityLabel(Text("Remove \(alert.code.name)"))
+                OptionsMenu(label: String(localized: "Options for \(name)")) {
+                    Button("Remove the alert", role: .destructive, action: onRemove)
+                }
             }
         }
-        .padding(.horizontal, Metrics.space16)
+        .padding(.leading, Metrics.space16)
+        .padding(.trailing, Metrics.space4)
         .padding(.vertical, Metrics.space4)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
     }

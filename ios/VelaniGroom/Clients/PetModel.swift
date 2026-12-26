@@ -13,6 +13,8 @@ final class PetModel {
 
     /// What the row on the client's page knew, shown until the rest is read.
     let known: PetRow?
+    /// The client's name, as the page before this one showed it.
+    let knownClient: String?
     private(set) var detail: PetDetail?
     private(set) var failure: APIFailure?
     private(set) var isLoading = false
@@ -47,6 +49,7 @@ final class PetModel {
         petId: String,
         facts: SalonFacts,
         known: PetRow? = nil,
+        knownClient: String? = nil,
         detail: PetDetail? = nil,
         now: @escaping () -> Date = Date.init,
         onChange: @escaping () -> Void = {}
@@ -56,6 +59,7 @@ final class PetModel {
         self.petId = petId
         self.facts = facts
         self.known = known
+        self.knownClient = knownClient
         self.detail = detail
         self.now = now
         self.onChange = onChange

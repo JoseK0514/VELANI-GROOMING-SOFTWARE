@@ -39,7 +39,7 @@ struct LiveAccountTests {
     @Test("Signing in returns the token and the person, without salons they were removed from")
     func signIn() async throws {
         let (account, transport) = account(.json(201, #"{"token":"abc","me":\#(Self.me)}"#))
-        let result = try await account.signIn(email: "kiara@patitas.example", code: "12345678")
+        let result = try await account.signIn(email: "kiara@patitas.example", code: "12345678", stays: true)
 
         #expect(result.token == "abc")
         #expect(result.person.name == "Kiara Vega")
@@ -62,7 +62,7 @@ struct LiveAccountTests {
     ])
     func refusedCode(code: String, expected: APIFailure) async {
         let (account, _) = account(.problem(401, code))
-        let result = await failure { _ = try await account.signIn(email: "k@p.example", code: "00000000") }
+        let result = await failure { _ = try await account.signIn(email: "k@p.example", code: "00000000", stays: true) }
         #expect(result == expected)
     }
 
@@ -158,7 +158,7 @@ struct LiveAccountTests {
     @Test("Signing out with a token that already stopped counts as signed out")
     func signOut() async throws {
         let (account, _) = account(.problem(401, "unauthorized"))
-        try await account.signOut()
+        try await account.signOut(token: "token-123")
     }
 }
 
