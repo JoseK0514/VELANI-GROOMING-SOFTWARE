@@ -26,10 +26,10 @@ the accounts yet.** It is an owner item below.
 | What | Where | Who sees it | How long | How it goes |
 | --- | --- | --- | --- | --- |
 | Name, email, language of the account | `users`, `sign_in.user` | The person. The salon sees the name and email on its own record of them | While the account exists | Deleting the account erases it at once |
-| Password, emergency code, staff PIN, sign-in codes | `sign_in` tables, as a one-way hash | Nobody. The emergency code is shown once | Until changed, used or replaced. A sign-in code works 5 minutes | With the account. The daily job clears old codes |
-| Sessions: kind of device, such as iPhone or browser, and last use | `sign_in.session` | The person, in Account | 12 hours after the last use, or up to 90 days on a device they chose to trust, ending after 30 days unused | Signing out, signing out everywhere, or deleting the account |
-| Shared devices: the name an owner gives them | `sign_in.shared_device` | The salon's owners | Until removed, or 90 days unused | An owner removes it, or the salon is erased |
-| Tries at a code or password, by email and network address, as a one-way hash | `sign_in` counters | Nobody | About a day | Cleared when somebody asks for a code, and by the daily job |
+| Password, emergency code, staff PIN, sign-in codes | `sign_in.account`, `sign_in.staff_pin`, `sign_in.verification`, as a one-way hash | Nobody. The emergency code is shown once | Until changed, used or replaced. A sign-in code works 5 minutes | With the account. The daily job clears old codes |
+| Sessions: kind of device, its name as the app gives it, such as "iPhone" (never a serial number), first and last use | `sign_in.session` | The person, in Account | 12 hours after the last use, or up to 90 days on a device they chose to trust, ending after 30 days unused | Signing out, signing out everywhere, or deleting the account |
+| Shared devices: the name an owner gives them, the kind of device, who shared it and when it was last used | `sign_in.shared_device` | The salon's owners | Until removed, or 90 days unused | An owner removes it, or the salon is erased |
+| Tries at a code or password, by email and network address, as a one-way hash | `sign_in.throttle` | Nobody | About a day | Cleared when somebody asks for a code, and by the daily job |
 | The salon's record of the person: name, email, roles, shifts, days off, services, commission | `memberships` and the tables under it | Owners. The front desk sees names, shifts and services | While the salon exists | Deleting the account unties it: the email is replaced, and the name the salon wrote stays |
 
 Face ID stays on the iPhone. The app learns only "yes" or "no" from iOS, and
@@ -39,12 +39,12 @@ the server does not know that anyone uses it.
 
 | What | Where | Who sees it | How long | How it goes |
 | --- | --- | --- | --- | --- |
-| Contacts: name, phone, email, language, channel, who may pick up | `customers`, `contacts` | Owners and front desk. A groomer sees the contacts of the pets given to them | While the salon exists | Removing a contact, merging clients, or erasing the salon. Archiving erases nothing |
-| Answers about messages and photos | `customers`, `consents` | The same | The same | With the salon |
-| Pets: breed, size, coat, weight, birth date, preferences, alerts, some about the pet's health | `pets`, `alerts` | Owners and front desk. A groomer sees the pets given to them | The same | With the salon |
-| Visits: appointments, steps, who accepted the price, who picked up, notes | `appointments`, `price_acceptances`, `notes` | The same | The same | With the salon. History is added to and never rewritten |
-| Photos | Private storage, listed in `photos` | The same, by an address that works 5 minutes | The same | With the salon. An upload no record took goes after 7 days |
-| Documents and signatures | Private storage, listed in `documents` and `signatures` | Documents: also the pet's groomer. Signatures: owners and front desk | The same | With the salon |
+| Contacts: name, phone, email, language, channel, who may pick up | `customers`, `customer_contacts` | Owners and front desk. A groomer sees the contacts of the pets given to them | While the salon exists | Removing a contact, merging clients, or erasing the salon. Archiving erases nothing |
+| Answers about messages and photos | `consents` | The same | The same | With the salon |
+| Pets: breed, size, coat, weight, birth date, preferences, alerts, some about the pet's health | `pets`, `pet_alerts` | Owners and front desk. A groomer sees the pets given to them | The same | With the salon |
+| Visits: appointments, steps, who accepted the price, who picked up, notes | `appointments`, `appointment_events`, `price_acceptances`, `notes` | The same | The same | With the salon. History is added to and never rewritten |
+| Photos | Private storage, listed in `photos` | The same, by an address that works 5 minutes | The same | With the salon. An upload no record took goes after 7 days, by the daily job |
+| Documents and signatures | Private storage, listed in `documents` and `agreement_signatures` | Documents: also the pet's groomer. Signatures: owners and front desk | The same | With the salon |
 | Payments: amount, form of payment, reference, note, tip. Never a card number | `payments` | Owners and front desk | The same | With the salon |
 | History of changes and stored answers to repeated requests | `audit_log`, `client_changes` | Owners, in part | The same | With the salon |
 
@@ -79,9 +79,12 @@ reason is `CA92.1`. A search of the four packages that ship in the app
 
 ## Not settled
 
-1. **The daily job is not switched on.** Until it is, a closed salon cannot be
-   opened after 30 days but its data stays. The privacy page and the app both
-   promise the erasing, so switch it on before the first salon can close.
+1. **The daily job is not switched on.** It is `backend/src/server/daily.ts`,
+   and `erase_salon` in the database does the erasing. Until it runs, a closed
+   salon cannot be opened after 30 days but its data stays, and forgotten
+   uploads stay too. The privacy page and the app both promise the erasing, so
+   switch it on before the first salon can close. It needs `CRON_SECRET`, a
+   daily schedule, and a storage key that may list and delete files.
    `docs/environments.md` has the steps.
 2. **How long the law asks a salon to keep records.** Thirty days is the app's
    starting value.
