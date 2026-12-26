@@ -3,10 +3,12 @@
 import { type ReactNode, useState } from "react";
 import type { Membership } from "@/core/account";
 import type { BookedVisit } from "@/core/booking";
+import { type BookingDraft, BookingDrafts } from "@/core/bookingDrafts";
 import { BookingModel, type BookingStart } from "@/core/bookingModel";
 import type { VisitStatus } from "@/core/salon";
 import { stepsFrom } from "@/core/scripted";
 import { type BookingScript, ScriptedBooking } from "@/core/scriptedBooking";
+import { BookNextVisitRow } from "@/ui/bookNextVisitRow";
 import { Calendar, type CalendarProps } from "@/ui/calendar";
 import { NewBooking } from "@/ui/newBooking";
 import { Router } from "@/ui/router";
@@ -106,6 +108,40 @@ export async function maxOnly(model: BookingModel): Promise<void> {
   if (model.purpose === "appointment") model.chooseTime("scene-pet-max", { groomer: { id: sample.kiara.id, name: sample.kiara.name }, dropOff: book.exact(book.friday, 9, 30) });
 }
 
+// ── The next visit after the last one ───────────────────────────────────────
+
+const again: BookingStart = { ...forMax, again: { visitId: book.maxToday.detail.visit.id }, day: undefined };
+const againForCoco: BookingStart = { ...forRivera, petId: "scene-pet-coco", again: {}, day: undefined };
+const nextVisit = ({ script, ...scene }: BookingScene = {}): ReactNode => booking({ start: again, ...scene, script: { lastVisits: book.lastVisits, ...script } });
+/** Six weeks after Max's visit, and the days after it. */
+const inFebruary = ["2027-02-04", "2027-02-05", "2027-02-06"] as const;
+
+/** What this person left before, in the browser's memory. */
+const left = (draft: Partial<BookingDraft> = {}): BookingScene["before"] => (_, made) =>
+  new BookingDrafts(made.memory, sample.owner.businessId, sample.owner.memberId, book.now).keep("scene-pet-max", {
+    visitId: "scene-left",
+    isSent: false,
+    services: ["scene-bath"],
+    isAgain: false,
+    time: { locationId: sample.location.id, serviceDate: book.friday, groomerId: sample.kiara.id, dropOff: book.exact(book.friday, 9, 30) },
+    ...draft,
+  });
+
+/** The row as the page of a completed visit hosts it. */
+function NextVisitRow() {
+  const [{ made, router }] = useState(() => ({ made: setting({ script: { lastVisits: book.lastVisits } }), router: new Router("/today") }));
+  return (
+    <Shell session={made.session} salon={sample.owner} router={router} memory={made.memory}>
+      <article className="visit">
+        <div className="visit-body">
+          <h1>Max</h1>
+          <BookNextVisitRow session={made.session} salon={sample.owner} visit={book.maxToday.detail.visit} zone={sample.location.timeZone} now={book.now} />
+        </div>
+      </article>
+    </Shell>
+  );
+}
+
 /** Coco's visit open from the calendar, with one of its changes under way. */
 export const change = (changes: VisitChangesStart, some: Partial<BookedVisit["detail"]["visit"]> = {}, entry: BookedVisit = book.booked({ ...book.coco, ...some })): ReactNode =>
   calendar({ path: `/calendar/visits/${entry.detail.visit.id}`, script: { details: [entry] }, start: { changes } });
@@ -202,6 +238,68 @@ export const bookingScenes: Record<string, () => ReactNode> = {
         await model.send();
       },
     }),
+
+  bookingBalanceChecking: () =>
+    booking({
+      steps: async (model, server) => {
+        server.hold("household");
+        await model.choose(book.santiagoOnly);
+      },
+    }),
+  bookingBalanceUnread: () =>
+    booking({
+      steps: async (model, server) => {
+        server.fail("household", { kind: "noAnswer" });
+        await model.choose(book.santiagoOnly);
+      },
+    }),
+  bookingOneLeft: () =>
+    booking({
+      start: forRivera,
+      steps: async (model, server) => {
+        await bothPets(model);
+        server.take(sample.kiara.id, book.window(book.friday));
+        await model.send();
+        model.chooseTime("scene-pet-canela", { groomer: { id: sample.kiara.id, name: sample.kiara.name }, dropOff: book.exact(book.friday, 14, 30) });
+      },
+    }),
+
+  bookingSameAsLast: () => booking({ start: forMax, script: { lastVisits: book.lastVisits } }),
+  bookingNextRow: () => <NextVisitRow />,
+  bookingNext: () => nextVisit(),
+  bookingNextChosen: () => nextVisit({ steps: (model) => model.chooseDate(inFebruary[1]) }),
+  bookingNextTimes: () =>
+    nextVisit({
+      steps: async (model) => {
+        await model.chooseDate(inFebruary[1]);
+        await model.showTimes();
+      },
+    }),
+  bookingNextTwo: () =>
+    nextVisit({
+      start: againForCoco,
+      steps: async (model) => {
+        if (canela) await model.toggle(canela);
+        const [, second] = model.suitable?.days ?? [];
+        if (second) await model.chooseDate(second.serviceDate);
+      },
+    }),
+  bookingNextChanged: () => nextVisit({ script: { rules: book.changedRules, lastVisits: { ...book.lastVisits, "scene-pet-max": book.withNails } } }),
+  bookingNextNoDates: () => nextVisit({ script: { rules: { ...book.rules, groomers: book.rules.groomers.map((one) => (one.id === sample.kiara.id ? { ...one, shifts: [] } : one)) } } }),
+  bookingNextWaiting: () => nextVisit({ before: (server) => server.hold("suitableDays") }),
+  bookingNextOffline: () => nextVisit({ before: (server) => server.fail("suitableDays", { kind: "offline" }) }),
+  bookingNextUnread: () => nextVisit({ before: (server) => server.fail("booked", { kind: "noAnswer" }) }),
+  bookingNextSoon: () => nextVisit({ script: { lastVisits: { ...book.lastVisits, "scene-pet-max": { ...book.maxToday, serviceDate: "2026-11-12" } } } }),
+  bookingNextAnotherDate: () => nextVisit({ steps: (model) => model.lookForDay() }),
+  bookingNextDone: () =>
+    nextVisit({
+      steps: async (model) => {
+        await model.chooseDate(inFebruary[1]);
+        await model.send();
+      },
+    }),
+  bookingKept: () => booking({ start: forMax, before: left() }),
+  bookingWasBooked: () => booking({ start: forMax, script: { details: [book.savedUnseen] }, before: left({ visitId: book.savedUnseen.detail.visit.id, isSent: true }) }),
 
   bookingVisit: () => change({}),
   bookingConfirming: () => change({ working: "confirm" }),

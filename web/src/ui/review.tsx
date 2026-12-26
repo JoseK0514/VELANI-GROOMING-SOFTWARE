@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Membership } from "@/core/account";
 import type { Failure } from "@/core/failure";
 import { type ReviewEntry, ReviewModel } from "@/core/reviewModel";
-import { attempted, reviewDayTitle, reviewFacts, whyNot } from "@/core/reviewWords";
+import { attempted, countText, reviewDayTitle, reviewFacts, whyNot } from "@/core/reviewWords";
 import type { DayVisit } from "@/core/salon";
 import type { Session } from "@/core/session";
 import { VisitModel, type VisitStart } from "@/core/visitModel";
@@ -30,13 +30,24 @@ const aboutReview = (): ScreenInfo => ({
 export function ReviewRow({ session, salon, onOpen }: { session: Session; salon: Membership; onOpen: () => void }) {
   const model = useModel(useMemo(() => new ReviewModel(session, salon), [session, salon]));
   useEffect(() => {
-    void model.count();
+    const count = () => {
+      if (document.visibilityState === "visible") void model.count();
+    };
+    count();
+    // Someone may have reviewed them in another tab, or the connection may be back.
+    window.addEventListener("focus", count);
+    window.addEventListener("online", count);
+    document.addEventListener("visibilitychange", count);
+    return () => {
+      window.removeEventListener("focus", count);
+      window.removeEventListener("online", count);
+      document.removeEventListener("visibilitychange", count);
+    };
   }, [model]);
-  const { waiting } = model;
   return (
     <section className="group">
       <div className="card">
-        <SetupRow title={t("Changes to review")} side={waiting?.count ? `${waiting.count}${waiting.hasMore ? "+" : ""}` : ""} onOpen={onOpen} />
+        <SetupRow title={t("Changes to review")} side={countText(model)} onOpen={onOpen} />
       </div>
     </section>
   );

@@ -122,6 +122,54 @@ describe("New booking", () => {
     expect(model.household?.name).toBe("Ortiz");
   });
 
+  it("tells no balance from one that could not be read, and tries again", async () => {
+    const owed = [{ id: "a-7", serviceDate: "2026-12-14", petName: "Nala", dueCents: 4500 }];
+    const { model, booking } = await newBooking({}, { households: [{ ...rivera, unpaid: [] }, { ...ortiz, unpaid: owed }] });
+    expect(model.balance).toBe("hidden");
+    const release = booking.hold("household");
+    void model.choose(rivera);
+    expect(model.balance).toBe("checking");
+    release();
+    await vi.waitFor(() => expect(model.balance).toBe("clear"));
+    booking.fail("household", { kind: "offline" });
+    await model.choose(ortiz);
+    await vi.waitFor(() => expect(model.balance).toBe("unread"));
+    booking.succeed("household");
+    await model.readUnpaid({ again: true });
+    expect(model.balance).toBe("owed");
+    // Coming back while the server does not answer keeps what is known, and says it could not be checked.
+    booking.fail("household", { kind: "noAnswer" });
+    await model.readUnpaid();
+    expect([model.balance, model.household?.unpaid]).toEqual(["unread", owed]);
+  });
+
+  it("an earlier answer never counts, not even for the same household chosen again", async () => {
+    const owed = [{ id: "a-7", serviceDate: "2026-12-14", petName: "Nala", dueCents: 4500 }];
+    const { model, booking } = await newBooking({}, { households: [{ ...rivera, unpaid: [] }, { ...ortiz, unpaid: owed }] });
+    const first = booking.hold("household");
+    void model.choose(ortiz);
+    model.leaveHousehold();
+    void model.choose(rivera);
+    model.leaveHousehold();
+    booking.script = { ...booking.script, households: [{ ...rivera, unpaid: [] }, { ...ortiz, unpaid: [] }] };
+    void model.choose(ortiz);
+    first();
+    await vi.waitFor(() => expect(booking.calls.filter((call) => call === "household")).toHaveLength(3));
+    await vi.waitFor(() => expect(model.balance).toBe("clear"));
+    expect(model.household?.id).toBe(ortiz.id);
+  });
+
+  it("says nothing about a balance to a groomer, or for a client that was just added", async () => {
+    const forGroomer = await newBooking({}, {}, groomer);
+    await forGroomer.model.choose(ortiz);
+    expect(forGroomer.model.balance).toBe("hidden");
+    const { model, booking } = await newBooking();
+    await model.chooseNew({ id: "c-new", name: "Elena Cruz", pets: [{ id: "p-new", name: "Toby", size: "small", isActive: true }] });
+    await model.readUnpaid();
+    expect(model.balance).toBe("hidden");
+    expect(booking.calls).not.toContain("household");
+  });
+
   it("offers the services that have a price for the pet, with the price agreed for it", async () => {
     const { model } = await newBooking();
     await model.choose(rivera);
@@ -198,6 +246,9 @@ describe("New booking", () => {
     expect(model.entry(coco.id)?.trouble).toEqual({ kind: "booking", reason: "full" });
     expect(model.entry(coco.id)?.choice).toBeUndefined();
     expect(model.isDone).toBe(false);
+    // The times of that day are read again, and the button names the pet that is left.
+    expect(model.entry(coco.id)?.open).toBeDefined();
+    expect(sendTitle(model)).toBe("Book Coco");
     model.chooseTime(coco.id, { groomer: kiara, dropOff: exact(thursday, 13) });
     await model.send();
     expect(model.isDone).toBe(true);

@@ -101,3 +101,40 @@ export function booked(some: Partial<DayVisit> = {}): BookedVisit {
   };
   return { detail, locationId: "l-1", serviceDate: thursday, petId: "p-max" };
 }
+
+/** A visit that is over: Max's on Thursday, December 3 at 9:00 with Kiara, for a groom and nails, unless told otherwise. */
+export function finished(some: { id?: string; petId?: string; petName?: string; day?: string; hour?: number; groomer?: { id: string; name: string }; services?: BookedVisit["detail"]["services"] } = {}): BookedVisit {
+  const day = some.day ?? "2026-12-03";
+  const from = at(day, some.hour ?? 9);
+  const services = some.services ?? [
+    { id: "s-1", name: groom.name, fromCents: 4500, toCents: 6000, isAddOn: false },
+    { id: "s-3", name: nails.name, fromCents: 1000, toCents: 1000, isAddOn: true },
+  ];
+  const id = some.id ?? "a-last";
+  const petId = some.petId ?? "p-max";
+  return {
+    detail: {
+      ...booked().detail,
+      visit: {
+        ...visit(id),
+        petId,
+        petName: some.petName ?? "Max",
+        customerId: "c-1",
+        status: "completed",
+        groomer: some.groomer ?? { id: "m-1", name: "Kiara Vega" },
+        dropOffFrom: from,
+        dropOffTo: from,
+        steps: [],
+      },
+      services,
+      acceptedTotalCents: 9900,
+      acceptedLines: [
+        { kind: "service", id: "s-1", cents: 9000 },
+        { kind: "discount", cents: 500, reason: "Birthday" },
+      ],
+    },
+    locationId: "l-1",
+    serviceDate: day,
+    petId,
+  };
+}

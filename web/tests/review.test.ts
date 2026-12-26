@@ -3,7 +3,7 @@ import type { Failure } from "@/core/failure";
 import { type FlaggedChange, liveReview } from "@/core/review";
 import { ReviewModel } from "@/core/reviewModel";
 import { ScriptedReview } from "@/core/reviewScripted";
-import { attempted, reviewDayTitle, reviewFacts, whyNot } from "@/core/reviewWords";
+import { attempted, countText, reviewDayTitle, reviewFacts, whyNot } from "@/core/reviewWords";
 import type { VisitDetail, VisitEvent, VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
 import { Session } from "@/core/session";
@@ -126,6 +126,21 @@ describe("reading what waits for a review", () => {
     const many = setup(Array.from({ length: 101 }, (_, index) => change({ id: `c-${index}` })));
     await many.model.count();
     expect(many.model.waiting).toEqual({ count: 100, hasMore: true });
+    expect(countText(many.model)).toBe("100+");
+  });
+
+  it("a count that failed is not the same as none", async () => {
+    const { model, review } = setup([]);
+    expect(countText(model)).toBe("");
+    await model.count();
+    expect(countText(model)).toBe("None");
+    review.fail("waiting", { kind: "offline" });
+    await model.count();
+    // The number from before may be wrong by now, so it does not stay.
+    expect(countText(model)).toBe("Check changes");
+    review.succeed("waiting");
+    await model.count();
+    expect(countText(model)).toBe("None");
   });
 });
 

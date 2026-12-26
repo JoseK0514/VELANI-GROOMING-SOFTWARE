@@ -41,6 +41,7 @@ import { type AlertCode, alertNote, type DocumentKind, nameIn, type PetAlert } f
 import { outcomeName } from "@/core/stepWords";
 import { currentLanguage, type Language, t } from "@/core/words";
 import { ActionRows } from "./actionRows";
+import { SameAsLastTimeRow } from "./bookNextVisitRow";
 import { FileField, fileProgress, redrawInBrowser } from "./clientsFiles";
 import { BackTo, ClientField, ClientsSheet, HeldPage, HeldRows, LanguagePick, MovingRows, Part, progressOf, StoredPicture, Unread } from "./clientsParts";
 import { Arrow, CareIcon } from "./icons";
@@ -200,6 +201,7 @@ export function PetPage({
             ) : model.restFailure ? null : (
               <HeldRows count={2} lines={3} label={t("Getting the last grooms")} />
             )}
+            {isActive && zone && model.client && model.card?.latest ? <SameAsLastTimeRow session={model.session} salon={model.salon} zone={zone} customerId={model.client.id} petId={pet.id} /> : null}
           </Part>
         ) : null}
 
