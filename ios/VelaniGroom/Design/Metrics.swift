@@ -19,7 +19,7 @@ enum Metrics {
 extension View {
     /// The label of a text button, with room for a finger on all sides. It goes
     /// inside the button: a frame around the button leaves the room dead.
-    func fingerRoom(_ alignment: Alignment = .leading) -> some View {
+    nonisolated func fingerRoom(_ alignment: Alignment = .leading) -> some View {
         frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget, alignment: alignment)
             .contentShape(Rectangle())
     }
