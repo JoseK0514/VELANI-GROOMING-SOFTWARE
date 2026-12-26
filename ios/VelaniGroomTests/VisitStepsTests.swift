@@ -516,12 +516,42 @@ struct VisitStepsTests {
         draft.toggleService("s-1")
         #expect(draft.needsOwner)
         draft.toggleService("s-3")
-        // Together they cost what was quoted.
+        // Together they cost what was quoted. An add-on does not make up for a cheaper main service.
         #expect(draft.totalCents == 4500)
-        #expect(!draft.needsOwner)
+        #expect(draft.needsOwner)
         var addOn = offered([Self.groom, Self.teeth])
         addOn.toggleService("s-3")
         #expect(!addOn.needsOwner)
+    }
+
+    @Test("Only an owner takes away from the price the client accepted")
+    func takingAway() {
+        func agreed() -> PriceDraft {
+            var detail = detail(.inProgress)
+            detail.services = [Self.groom]
+            detail.acceptedTotalCents = 7000
+            detail.acceptedLines = [
+                .service(id: "s-1", cents: 5500),
+                .surcharge(id: Self.matting.id, cents: 1500, reason: "Matting"),
+            ]
+            var draft = PriceDraft(detail)
+            draft.offer(Self.offers)
+            // The salon stopped using this charge. What was accepted stands.
+            draft.list([])
+            return draft
+        }
+        var draft = agreed()
+        #expect(draft.surcharges.map(\.amountCents) == [1500])
+        #expect(draft.totalCents == 7000)
+        #expect(!draft.needsOwner)
+        draft.raise("s-1")
+        #expect(!draft.needsOwner)
+        draft.lower("s-1")
+        draft.lower("s-1")
+        #expect(draft.needsOwner)
+        var without = agreed()
+        without.toggle(without.surcharges[0])
+        #expect(without.needsOwner)
     }
 
     @Test("A discount in dollars or percent shows the new total and needs a reason")

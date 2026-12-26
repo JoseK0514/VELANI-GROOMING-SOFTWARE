@@ -13,8 +13,9 @@ struct OfferedService: Equatable, Identifiable, Sendable {
 /// It starts from what was booked, or from what the client accepted before when
 /// the price is agreed again. Services can be added and left out until the pet
 /// is ready. A service quoted as a range can move inside that range and no
-/// further, and an extra charge costs what the salon's price list says. Only an
-/// owner takes something off.
+/// further, and an extra charge costs what the salon's price list says. What the
+/// client accepted before stands when the list changes. Only an owner takes
+/// something off.
 ///
 /// For a pet that is ready, the services and extra charges stay as they were
 /// accepted and the price can only go down.
@@ -58,6 +59,8 @@ struct PriceDraft: Equatable, Sendable {
     private(set) var services: [ServiceLine]
     /// The extra charges on the salon's price list. Until they are read, those accepted before.
     private(set) var surcharges: [Surcharge] = []
+    /// The extra charges the client accepted before.
+    private var agreed: [Surcharge] = []
     /// The ids of the extra charges that apply to this visit.
     private(set) var chosen: Set<String> = []
     var discount: Discount?
@@ -74,7 +77,6 @@ struct PriceDraft: Equatable, Sendable {
     private var offered: [OfferedService]?
     /// The services on the visit, at the price each had when this opened.
     private let booked: [ServiceLine]
-    private let quotedFromCents: Int
     /// What the client already paid and did not get back.
     private let keptCents: Int
 
@@ -86,14 +88,14 @@ struct PriceDraft: Equatable, Sendable {
                 before[id] = cents
             case .surcharge(let id, let cents, let reason):
                 chosen.insert(id)
-                surcharges.append(Surcharge(id: id, name: TwoNames(en: reason, es: reason), amountCents: cents))
+                agreed.append(Surcharge(id: id, name: TwoNames(en: reason, es: reason), amountCents: cents))
             case .discount(let cents, let reason):
                 discount = Discount(way: .dollars, amount: MoneyText.amount(-cents), reason: reason)
             }
         }
+        surcharges = agreed
         booked = detail.services.map { ServiceLine(service: $0, cents: before[$0.id] ?? $0.fromCents) }
         services = booked
-        quotedFromCents = detail.visit.quotedFromCents
         onlyLowers = detail.visit.status == .ready
         beforeCents = detail.acceptedTotalCents
         keptCents = detail.money.map { $0.balance.paidCents - $0.balance.refundedCents } ?? 0
@@ -135,11 +137,18 @@ struct PriceDraft: Equatable, Sendable {
     /// True when the services are not the ones on the visit.
     var changesServices: Bool { Set(services.map(\.id)) != Set(booked.map(\.id)) }
 
-    /// Leaving out a main service for less than was quoted is the owner's call. An add-on is anyone's.
+    /// Taking away from what was agreed is the owner's call. Main services may
+    /// change for others that cost as much together, and anyone may leave out an
+    /// add-on. Everything else stays for as much or more.
     var needsOwner: Bool {
-        let list = offers ?? []
-        let dropsMain = booked.contains { line in !has(line.id) && list.first { $0.id == line.id }?.isAddOn != true }
-        return dropsMain && servicesCents < quotedFromCents
+        let addOns = Set((offers ?? []).filter(\.isAddOn).map(\.id))
+        func mains(_ lines: [ServiceLine]) -> Int {
+            lines.filter { !addOns.contains($0.id) }.reduce(0) { $0 + $1.cents }
+        }
+        let lowersAddOn = booked.contains { line in
+            addOns.contains(line.id) && services.contains { $0.id == line.id && $0.cents < line.cents }
+        }
+        return mains(services) < mains(booked) || lowersAddOn || agreed.contains { !chosen.contains($0.id) }
     }
 
     private func onVisit(_ id: String) -> ServiceLine? { booked.first { $0.id == id } }
@@ -163,14 +172,19 @@ struct PriceDraft: Equatable, Sendable {
 
     // MARK: Extra charges
 
-    /// Takes in the salon's price list, once it is read. When the pet is ready,
-    /// the charges accepted before stand, and the list only gives them their names.
+    /// Takes in the salon's price list, once it is read. The charges accepted
+    /// before stay at their price, also when the salon stopped using one. When
+    /// the pet is ready they are the only ones.
     mutating func list(_ charges: [Surcharge]) {
-        surcharges = onlyLowers
-            ? surcharges.map { one in
-                Surcharge(id: one.id, name: charges.first { $0.id == one.id }?.name ?? one.name, amountCents: one.amountCents)
-            }
-            : charges
+        let named = agreed.map { one in
+            Surcharge(id: one.id, name: charges.first { $0.id == one.id }?.name ?? one.name, amountCents: one.amountCents)
+        }
+        guard !onlyLowers else {
+            surcharges = named
+            return
+        }
+        let listed = charges.map { charge in named.first { $0.id == charge.id } ?? charge }
+        surcharges = listed + named.filter { one in !charges.contains { $0.id == one.id } }
     }
 
     func includes(_ surcharge: Surcharge) -> Bool { chosen.contains(surcharge.id) }

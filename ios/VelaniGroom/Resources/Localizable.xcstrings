@@ -1665,6 +1665,16 @@
         }
       }
     },
+    "An owner has to accept this." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene que aceptarlo un dueño."
+          }
+        }
+      }
+    },
     "Another animal" : {
       "localizations" : {
         "es" : {
@@ -4581,6 +4591,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invitando a %@"
+          }
+        }
+      }
+    },
+    "It costs less than what was agreed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuesta menos de lo acordado."
           }
         }
       }
@@ -10321,16 +10341,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este cliente se unió a otro, con todas sus mascotas y visitas."
-          }
-        }
-      }
-    },
-    "This costs less than what was booked, so an owner has to accept it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esto cuesta menos de lo que se reservó, así que tiene que aceptarlo un dueño."
           }
         }
       }

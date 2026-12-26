@@ -123,7 +123,7 @@ const scenes: Record<string, () => ReactNode> = {
     draft.isChoosing = true;
     draft.toggleService("scene-nails");
   }),
-  /** Front desk swaps the full groom for a bath, which costs less than what was booked. */
+  /** Front desk swaps the full groom for a bath, which costs less than what was agreed. */
   visitPriceNeedsOwner: () =>
     priced(
       sample.maxInFull,

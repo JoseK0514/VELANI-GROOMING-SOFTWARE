@@ -276,6 +276,8 @@ struct SheetPage<Content: View>: View {
     /// For a sheet that says what was saved before it leaves.
     var saving: Saving?
     var notice: Notice?
+    /// The notice asks the person to look, and nothing failed.
+    var noticeIsReview = false
     /// Replaces "Cancel" once something in the sheet was saved.
     let closeTitle: String?
     var info: ScreenInfo?
@@ -296,6 +298,7 @@ struct SheetPage<Content: View>: View {
         working: String? = nil,
         saving: Saving? = nil,
         notice: Notice? = nil,
+        noticeIsReview: Bool = false,
         closeTitle: String? = nil,
         info: ScreenInfo? = nil,
         isSaved: Bool = false,
@@ -310,6 +313,7 @@ struct SheetPage<Content: View>: View {
         self.working = working
         self.saving = saving
         self.notice = notice
+        self.noticeIsReview = noticeIsReview
         self.closeTitle = closeTitle
         self.info = info
         self.isSaved = isSaved
@@ -363,6 +367,7 @@ struct SheetPage<Content: View>: View {
                         working: working,
                         saving: saving,
                         notice: notice,
+                        noticeIsReview: noticeIsReview,
                         action: onAct
                     )
                 }

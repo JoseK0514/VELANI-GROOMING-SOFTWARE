@@ -14,7 +14,7 @@ enum VisitScenes {
                 $0.toggleService("scene-nails")
             }
         },
-        // Front desk swaps the full groom for a bath, which costs less than what was booked.
+        // Front desk swaps the full groom for a bath, which costs less than what was agreed.
         "visitPriceNeedsOwner": {
             priced(SampleDay.maxInFull, .price, as: frontDesk) {
                 $0.isChoosing = true

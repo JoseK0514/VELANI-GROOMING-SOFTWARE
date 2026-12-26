@@ -485,6 +485,7 @@ export function Sheet({
   working,
   saving,
   notice,
+  noticeIsReview,
   info,
   onAct,
   onClose,
@@ -499,6 +500,8 @@ export function Sheet({
   /** For a dialog that says what was saved before it leaves. */
   saving?: Saving;
   notice?: Notice;
+  /** The notice asks the person to look, and nothing failed. */
+  noticeIsReview?: boolean;
   /** What the (i) across from Cancel explains. */
   info?: ScreenInfo;
   onAct: () => void;
@@ -550,7 +553,7 @@ export function Sheet({
           </div>
           {children}
         </div>
-        <ActionBar title={saving ? undefined : action} enabled={canAct} working={working} saving={saving} notice={notice} submit />
+        <ActionBar title={saving ? undefined : action} enabled={canAct} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} submit />
       </form>
     </dialog>
   );

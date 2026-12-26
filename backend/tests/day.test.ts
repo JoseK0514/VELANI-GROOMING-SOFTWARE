@@ -833,13 +833,92 @@ describe("accepting a price", () => {
     }
   });
 
+  it("lets only an owner take away from the price the customer accepted", async () => {
+    const nails = { kind: "service", serviceId: salon.nails, amountCents: 1500 };
+    const matting = { kind: "surcharge", surchargeId: salon.matting, amountCents: 1500, reason: "Matting" };
+    const discount = { kind: "discount", amountCents: -500, reason: "Tenth visit" };
+    const { id } = await visit("checked_in");
+    await ok(await accept(id, price([bathLine(4800), nails, matting, discount])), 201, priceAcceptanceSchema);
+    for (const role of ["groomer", "front_desk"] as const) {
+      for (const lines of [
+        [bathLine(4000), nails, matting, discount], // Inside the quoted range, and still less than was accepted.
+        [bathLine(4800), nails, discount], // Without the extra charge.
+        [bathLine(4800), nails, matting], // Without the owner's discount, as a screen read before it would send.
+      ]) {
+        await refusal(await accept(id, price(lines), as(role)), 403, "owner_approval_required");
+      }
+    }
+    // More is fine, and so is leaving out the add-on.
+    await ok(await accept(id, price([bathLine(5000), nails, matting, discount]), as("groomer")), 201, priceAcceptanceSchema);
+    const without = await ok(await accept(id, price([bathLine(5000), matting, discount]), as("groomer")), 201, priceAcceptanceSchema);
+    expect(without.totalCents).toBe(6000);
+    await refusal(await accept(id, price([bathLine(4900), matting, discount]), as("front_desk")), 403, "owner_approval_required");
+    expect((await read(id)).balance.chargeCents).toBe(6000);
+    // Going back from ready opens no way around it.
+    await ok(await start(id, undefined, { exceptionReason: "Test" }), 200, appointmentSchema);
+    await ok(await ready(id), 200, appointmentSchema);
+    await ok(await back(id, as("front_desk")), 200, appointmentSchema);
+    await refusal(await accept(id, price([bathLine(4500), matting, discount]), as("front_desk")), 403, "owner_approval_required");
+    await ok(await accept(id, price([bathLine(4500)])), 201, priceAcceptanceSchema);
+  });
+
+  it("does not let an add-on hide a cheaper main service", async () => {
+    const [cheap, costly] = [randomUUID(), randomUUID()];
+    await owner.query(
+      "INSERT INTO services (id, business_id, name_en, name_es, kind, finish_minutes) VALUES ($1, $3, 'Tidy up', 'Retoque', 'main', 10), ($2, $3, 'Spa', 'Spa', 'add_on', 10)",
+      [cheap, costly, salon.business],
+    );
+    await owner.query(
+      "INSERT INTO service_prices (business_id, service_id, size, price_from_cents, price_to_cents) SELECT p.business_id, n.id, p.size, n.cents, n.cents FROM service_prices p, (VALUES ($1::uuid, 1000), ($2::uuid, 4000)) n(id, cents) WHERE p.service_id = $3",
+      [cheap, costly, salon.bath],
+    );
+    const swap = [
+      { kind: "service", serviceId: cheap, amountCents: 1000 },
+      { kind: "service", serviceId: costly, amountCents: 4000 },
+    ];
+    const { id } = await visit("checked_in");
+    // Together they cost more than the bath, before there is a price and after.
+    await refusal(await accept(id, price(swap), as("groomer")), 403, "owner_approval_required");
+    await ok(await accept(id, price(), as("groomer")), 201, priceAcceptanceSchema);
+    await refusal(await accept(id, price(swap), as("groomer")), 403, "owner_approval_required");
+    await ok(await accept(id, price(swap)), 201, priceAcceptanceSchema);
+  });
+
+  it("keeps what was accepted when the price list changes afterwards", async () => {
+    const matting = { kind: "surcharge", surchargeId: salon.matting, amountCents: 1500, reason: "Matting" };
+    const { id } = await visit("checked_in");
+    await ok(await accept(id, price([bathLine(), matting])), 201, priceAcceptanceSchema);
+    await ok(await start(id, undefined, { exceptionReason: "Test" }), 200, appointmentSchema);
+    await owner.query("UPDATE surcharges SET retired_at = now() WHERE id = $1", [salon.matting]);
+    try {
+      const more = await ok(await accept(id, price([bathLine(4600), matting]), as("groomer")), 201, priceAcceptanceSchema);
+      expect(more.lines.map((line) => line.approvedBy)).toEqual([null, null]);
+      await ok(await ready(id), 200, appointmentSchema);
+      const lower = [bathLine(4600), matting, { kind: "discount", amountCents: -600, reason: "Waited too long" }];
+      const less = await ok(await accept(id, price(lower)), 201, priceAcceptanceSchema);
+      expect(less.totalCents).toBe(5500);
+    } finally {
+      await owner.query("UPDATE surcharges SET retired_at = NULL WHERE id = $1", [salon.matting]);
+    }
+  });
+
   it("lets an owner lower it while the pet is ready, with the first price kept", async () => {
     const { id } = await visit("ready");
     expect((await read(id, as("owner"))).nextActions).toContain("lower_price");
     expect((await read(id, as("front_desk"))).nextActions).not.toContain("lower_price");
     const lower = (cents: number) => price([bathLine(), { kind: "discount", amountCents: -cents, reason: "Waited too long" }]);
     await outOfTurn(await accept(id, lower(500), as("front_desk")), "ready");
-    await field(await accept(id, price([bathLine(4600)])), "lines", "above_accepted");
+    // The work is done: only a discount, with its reason, changes the price now. Anything else is kept for review.
+    for (const lines of [
+      [bathLine(4600)],
+      [bathLine(4000)],
+      [bathLine(), { kind: "adjustment", amountCents: -500, reason: "Less" }],
+      [bathLine(), { kind: "surcharge", surchargeId: salon.matting, amountCents: 1500, reason: "Mats" }],
+    ]) {
+      const key = randomUUID();
+      await outOfTurn(await accept(id, price(lines), as("owner", { key })), "ready");
+      expect(await kept(key)).toMatchObject([{ operation: "acceptPrice", outcome: "flagged" }]);
+    }
     await ok(await accept(id, lower(500)), 201, priceAcceptanceSchema);
     const after = await read(id);
     expect(after).toMatchObject({ status: "ready", balance: { chargeCents: 4000, dueCents: 4000 } });
@@ -847,7 +926,7 @@ describe("accepting a price", () => {
     expect(after.priceAcceptances[1]!.lines[1]).toMatchObject({ kind: "discount", reason: "Waited too long", approvedBy: people.owner.memberId });
     expect(await audits(id)).toContain("price_lowered");
     // It only goes down: a smaller discount is a higher price.
-    await field(await accept(id, lower(300)), "lines", "above_accepted");
+    await outOfTurn(await accept(id, lower(300)), "ready");
     // A pet that became ready without a price has none to lower.
     const { id: unpriced } = await visit("checked_in");
     await ok(await ready(unpriced, undefined, { outcome: "not_performed", outcomeReason: "Too anxious" }), 200, appointmentSchema);
@@ -1346,6 +1425,15 @@ describe("recording money", () => {
     expect(refund.balance).toMatchObject({ paidCents: 3000, refundedCents: 1000, dueCents: 1500 });
     const undone = await paid(id, money("reversal", 1000, { answersId: refund.payment.id }));
     expect(undone.balance).toMatchObject({ refundedCents: 0, dueCents: 1500 });
+  });
+
+  it("does not make a customer owe again when an owner lowers the price after a refund", async () => {
+    const { id } = await visit("ready");
+    const { payment } = await paid(id, money("payment", 4500));
+    await paid(id, money("refund", 1500, { answersId: payment.id }));
+    await ok(await accept(id, price([bathLine(), { kind: "discount", amountCents: -500, reason: "Uneven cut" }])), 201, priceAcceptanceSchema);
+    expect((await read(id)).balance).toMatchObject({ chargeCents: 4000, paidCents: 4500, refundedCents: 1500, dueCents: 0 });
+    expect((await read(id)).dueCents).toBe(0);
   });
 
   it("charges the whole price after a deposit was returned before it was accepted", async () => {

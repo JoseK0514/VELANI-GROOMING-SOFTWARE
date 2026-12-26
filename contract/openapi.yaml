@@ -9355,23 +9355,25 @@ paths:
         force. The visit follows the price: a service on it that was not booked
         joins the appointment, a booked one left out leaves it, and the expected
         pickup time moves with them. Allowed once the pet is checked in and
-        until it is ready. While the pet is ready an owner can also record a
-        lower total than the one in force, which leaves the services as they
-        are; a higher one is refused on `lines` with `above_accepted`. At any
-        other time it is refused with `invalid_transition` and always kept as a
-        flagged change, so that a customer's acceptance is never lost. A service
-        booked on the appointment is held to the range quoted at booking; a
-        service added during the visit is held to the catalog as it is now for
-        this pet, and must have a price for it. A price that leaves out a main
-        service booked on the appointment, and whose services then cost less
-        than was quoted, counts as outside the rules; an add-on may be left out
-        by anyone. A line outside the catalog rules (an adjustment, a discount,
-        a service amount outside its range for this pet, or a surcharge amount
-        that differs from the catalog) is refused with `owner_approval_required`
-        unless an owner records it. A discount on the price in force, sent again
-        with the same amount and reason, keeps the owner's approval it already
-        has. Open to an owner, front desk and the groomer assigned to the
-        appointment."
+        until it is ready. While the pet is ready an owner can still lower the
+        total with a discount, which leaves the services and the extra charges
+        as they are. Any other price at that point, and any price at any other
+        time, is refused with `invalid_transition` and always kept as a flagged
+        change, so that a customer's acceptance is never lost. A service booked
+        on the appointment is held to the range quoted at booking; a service
+        added during the visit is held to the catalog as it is now for this pet,
+        and must have a price for it. Only an owner takes away from what the
+        visit was going to cost: for anyone else, everything on the price in
+        force stays for as much or more and a discount stays as it was given,
+        except that an add-on may be left out and main services may change for
+        others that cost as much together. Before a price is accepted, the main
+        services are held to what was quoted. A line outside the catalog rules
+        (an adjustment, a discount, a service amount outside its range for this
+        pet, or a surcharge amount that differs from the catalog) is refused
+        with `owner_approval_required` unless an owner records it. A line of the
+        price in force that is sent again unchanged keeps the approval it
+        already has, whatever the catalog says since. Open to an owner, front
+        desk and the groomer assigned to the appointment."
       tags:
         - day
       security:

@@ -50,7 +50,7 @@ const assignedTo = (memberId: string) =>
 
 // ── Money ───────────────────────────────────────────────────────────────────
 
-/** The price in force: what the customer accepted last, and when that was recorded. */
+/** A price the customer accepted, and when that was recorded. */
 export interface Accepted {
   totalCents: number;
   recordedAt: Date;
@@ -62,10 +62,14 @@ export interface Accepted {
  *
  * A refund does not make the customer owe again. Only money returned before
  * the price in force was accepted, such as a deposit given back, still has to
- * be paid: that price was agreed on afterwards.
+ * be paid: that price was agreed on afterwards. Lowering a price agrees on
+ * nothing new to pay, so it never makes the customer owe more.
+ *
+ * `prices` are the ones accepted for the appointment, the first one first.
  */
-export function balanceOf(accepted: Accepted | undefined, entries: PaymentRecord[]): Balance {
-  const chargeCents = accepted?.totalCents ?? 0;
+export function balanceOf(prices: Accepted[], entries: PaymentRecord[]): Balance {
+  const chargeCents = prices.at(-1)?.totalCents ?? 0;
+  const agreed = prices.filter((price, index) => index === 0 || prices[index - 1]!.totalCents <= price.totalCents).at(-1);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   let [paid, tips, refunded, returnedBefore] = [0, 0, 0, 0];
   for (const entry of entries) {
@@ -76,7 +80,7 @@ export function balanceOf(accepted: Accepted | undefined, entries: PaymentRecord
     else if (kind === "tip") tips += amount;
     else if (kind === "refund") {
       refunded += amount;
-      if (accepted && counted!.recordedAt < accepted.recordedAt) returnedBefore += amount;
+      if (agreed && counted!.recordedAt < agreed.recordedAt) returnedBefore += amount;
     }
   }
   [paid, tips, refunded] = [Math.max(0, paid), Math.max(0, tips), Math.max(0, refunded)];
@@ -103,10 +107,10 @@ export function balanceOf(accepted: Accepted | undefined, entries: PaymentRecord
 /** What is owed on each of these appointments. */
 export async function balancesOf(tx: Transaction, businessId: string, ids: string[]): Promise<Map<string, Balance>> {
   const accepted = await tx
-    .selectDistinctOn([s.priceAcceptances.appointmentId])
+    .select()
     .from(s.priceAcceptances)
     .where(and(eq(s.priceAcceptances.businessId, businessId), among(s.priceAcceptances.appointmentId, ids)))
-    .orderBy(s.priceAcceptances.appointmentId, desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id));
+    .orderBy(asc(s.priceAcceptances.recordedAt), asc(s.priceAcceptances.id));
   const payments = await tx
     .select()
     .from(s.payments)
@@ -115,7 +119,7 @@ export async function balancesOf(tx: Transaction, businessId: string, ids: strin
     ids.map((id) => [
       id,
       balanceOf(
-        accepted.find((acceptance) => acceptance.appointmentId === id),
+        accepted.filter((acceptance) => acceptance.appointmentId === id),
         payments.filter((payment) => payment.appointmentId === id),
       ),
     ]),
@@ -272,7 +276,7 @@ function shownRow(record: AppointmentRecord, caller: Caller, all: Related): Appo
   const name = (id: string) => ({ id, name: all.staff.find((member) => member.id === id)!.name });
   const acceptances = all.acceptances.filter((acceptance) => acceptance.appointmentId === record.id);
   const balance = balanceOf(
-    acceptances.at(-1),
+    acceptances,
     all.payments.filter((payment) => payment.appointmentId === record.id),
   );
   return {
@@ -598,7 +602,7 @@ export async function shownAppointment(
     notes: notes.map(shownNote),
     photos: photos.map(shownPhoto),
     payments: all.payments.map(shownPayment),
-    balance: balanceOf(all.acceptances.at(-1), all.payments),
+    balance: balanceOf(all.acceptances, all.payments),
     requirements,
   };
 }

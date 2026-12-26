@@ -53,8 +53,9 @@ export interface PriceSources {
  * It starts from what was booked, or from what the client accepted before when
  * the price is agreed again. Services can be added and left out until the pet
  * is ready. A service quoted as a range can move inside that range and no
- * further, and an extra charge costs what the salon's price list says. Only an
- * owner takes something off.
+ * further, and an extra charge costs what the salon's price list says. What the
+ * client accepted before stands when the list changes. Only an owner takes
+ * something off.
  *
  * Once the pet is ready the work is done, so the lines stay as they were
  * accepted and the price can only go down.
@@ -75,11 +76,12 @@ export class PriceDraft {
   /** What the client accepted before. */
   readonly beforeCents: number | undefined;
 
-  private listed: Surcharge[] = [];
+  private listed: Surcharge[] | undefined;
+  /** The extra charges the client accepted before. */
+  private readonly agreed: Surcharge[] = [];
   private readonly chosen = new Set<string>();
   /** The services on the visit, at the price each had when this opened. */
   private readonly booked: readonly ServiceLine[];
-  private readonly quotedFromCents: number;
   /** What the client already paid and did not get back. */
   private readonly keptCents: number;
 
@@ -93,7 +95,6 @@ export class PriceDraft {
       cents: before.find((line) => line.kind === "service" && line.id === service.id)?.cents ?? service.fromCents,
     }));
     this.services = this.booked.map((line) => ({ ...line }));
-    this.quotedFromCents = detail.visit.quotedFromCents;
     this.onlyLowers = detail.visit.status === "ready";
     this.beforeCents = detail.acceptedTotalCents;
     const balance = detail.money?.balance;
@@ -101,7 +102,7 @@ export class PriceDraft {
     for (const line of before) {
       if (line.kind === "surcharge") {
         this.chosen.add(line.id);
-        this.listed.push({ id: line.id, name: { en: line.reason, es: line.reason }, amountCents: line.cents });
+        this.agreed.push({ id: line.id, name: { en: line.reason, es: line.reason }, amountCents: line.cents });
       } else if (line.kind === "discount") {
         this.discount = { way: "dollars", amount: amountText(-line.cents), reason: line.reason };
       }
@@ -145,11 +146,20 @@ export class PriceDraft {
     this.services = [...this.services, added].sort((one, other) => place(one) - place(other));
   }
 
-  /** Leaving out a main service for less than was quoted is the owner's call. An add-on is anyone's. */
+  /**
+   * Taking away from what was agreed is the owner's call. Main services may
+   * change for others that cost as much together, and anyone may leave out an
+   * add-on. Everything else stays for as much or more.
+   */
   get needsOwner(): boolean {
-    const isMain = (id: string) => !this.offers?.find((offer) => offer.service.id === id)?.isAddOn;
-    const dropped = this.booked.some((line) => !this.has(line.service.id) && isMain(line.service.id));
-    return dropped && this.servicesCents < this.quotedFromCents;
+    const offers = this.offers;
+    const isMain = (line: ServiceLine) => !offers?.find((offer) => offer.service.id === line.service.id)?.isAddOn;
+    const mains = (lines: readonly ServiceLine[]) => lines.filter(isMain).reduce((sum, line) => sum + line.cents, 0);
+    return (
+      mains(this.services) < mains(this.booked) ||
+      this.booked.some((line) => !isMain(line) && (this.line(line.service.id)?.cents ?? line.cents) < line.cents) ||
+      this.agreed.some((extra) => !this.chosen.has(extra.id))
+    );
   }
 
   /** A service with one price has nothing to adjust. */
@@ -178,13 +188,17 @@ export class PriceDraft {
   // ── Extra charges ─────────────────────────────────────────────────────────
 
   /**
-   * The extra charges on the salon's price list. Until they are read, those accepted before.
-   * Once the pet is ready those accepted stand, and the list only gives them their names.
+   * The extra charges on the salon's price list. Those accepted before stay at their price,
+   * also when the salon stopped using one. Once the pet is ready they are the only ones.
    */
   get surcharges(): Surcharge[] {
-    const list = this.sources.surcharges?.();
-    if (!this.onlyLowers) return list ?? this.listed;
-    return this.listed.map((one) => ({ ...one, name: list?.find((other) => other.id === one.id)?.name ?? one.name }));
+    const list = this.sources.surcharges?.() ?? this.listed ?? [];
+    const agreedOn = (id: string) => this.agreed.find((one) => one.id === id);
+    if (this.onlyLowers) return this.agreed.map((one) => ({ ...one, name: list.find((other) => other.id === one.id)?.name ?? one.name }));
+    return [
+      ...list.map((one) => ({ ...one, amountCents: agreedOn(one.id)?.amountCents ?? one.amountCents })),
+      ...this.agreed.filter((one) => !list.some((other) => other.id === one.id)),
+    ];
   }
   set surcharges(list: Surcharge[]) {
     this.listed = list;

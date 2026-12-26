@@ -53,7 +53,10 @@ struct PriceSheet: View {
             action: action,
             canAct: !needsOwner && draft.discountProblem == nil,
             saving: progress.saving,
-            notice: progress.notice,
+            notice: needsOwner
+                ? Notice(head: String(localized: "An owner has to accept this."), detail: String(localized: "It costs less than what was agreed."))
+                : progress.notice,
+            noticeIsReview: needsOwner,
             onAct: save
         ) {
             Group {
@@ -110,9 +113,6 @@ struct PriceSheet: View {
                         }
                     }
                 }
-            }
-            if needsOwner {
-                PartNote(String(localized: "This costs less than what was booked, so an owner has to accept it."))
             }
             if !draft.onlyLowers {
                 LinkButton(draft.isChoosing ? "Done choosing" : "Change the services") {

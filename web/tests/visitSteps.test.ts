@@ -429,12 +429,38 @@ describe("Steps of a visit", () => {
     draft.toggleService("s-1");
     expect(draft.needsOwner).toBe(true);
     draft.toggleService("s-3");
-    // Together they cost what was quoted.
+    // Together they cost what was quoted. An add-on does not make up for a cheaper main service.
     expect(draft.totalCents).toBe(4500);
-    expect(draft.needsOwner).toBe(false);
+    expect(draft.needsOwner).toBe(true);
     const addOn = new PriceDraft({ ...detail("checked_in"), services: [groom, teeth] }, { offers: () => offers });
     addOn.toggleService("s-3");
     expect(addOn.needsOwner).toBe(false);
+  });
+
+  test("Only an owner takes away from the price the client accepted", () => {
+    const before: VisitDetail = {
+      ...detail("in_progress"),
+      services: [groom],
+      acceptedTotalCents: 7000,
+      acceptedLines: [
+        { kind: "service", id: "s-1", cents: 5500 },
+        { kind: "surcharge", id: matting.id, cents: 1500, reason: "Matting" },
+      ],
+    };
+    const agreed = () => new PriceDraft(before, { offers: () => offers, surcharges: () => [] });
+    const draft = agreed();
+    // The salon stopped using this charge, or changed it. What was accepted stands.
+    expect(draft.surcharges.map((one) => one.amountCents)).toEqual([1500]);
+    expect(draft.totalCents).toBe(7000);
+    expect(draft.needsOwner).toBe(false);
+    draft.raise("s-1");
+    expect(draft.needsOwner).toBe(false);
+    draft.lower("s-1");
+    draft.lower("s-1");
+    expect(draft.needsOwner).toBe(true);
+    const without = agreed();
+    without.toggle(without.surcharges[0]!);
+    expect(without.needsOwner).toBe(true);
   });
 
   test("A discount in dollars or percent shows the new total and needs a reason", () => {

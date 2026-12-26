@@ -9,7 +9,6 @@ import {
   appointmentFor,
   balanceOf,
   householdContact,
-  inCatalog,
   shownAcceptance,
   shownPayment,
   wrongStatus,
@@ -36,6 +35,31 @@ interface Line {
   reason: string | null;
   /** Outside the catalog rules, so an owner has to stand behind it. */
   outside: boolean;
+}
+
+/** A line of the price in force, with the owner who stood behind it. */
+type LineInForce = Pick<
+  typeof s.priceAcceptanceLines.$inferSelect,
+  "kind" | "serviceId" | "surchargeId" | "amountCents" | "reason" | "approvedBy"
+>;
+
+/** The line is for the same service, extra charge or reason as this one in force. */
+const sameThing = (line: NewLine, held: LineInForce) =>
+  line.kind === held.kind &&
+  (line.serviceId ?? null) === held.serviceId &&
+  (line.surchargeId ?? null) === held.surchargeId &&
+  (line.serviceId !== undefined || line.surchargeId !== undefined || line.reason === held.reason);
+
+/**
+ * Pairs each line with the same line at the same amount on the price in force.
+ * What the customer already accepted stands, whatever the catalog says since.
+ */
+function carried(lines: NewLine[], inForce: LineInForce[]): (LineInForce | undefined)[] {
+  const left = [...inForce];
+  return lines.map((line) => {
+    const at = left.findIndex((held) => sameThing(line, held) && held.amountCents === line.amountCents);
+    return at < 0 ? undefined : left.splice(at, 1)[0];
+  });
 }
 
 /** What each kind of line must and must not carry. */
@@ -65,13 +89,15 @@ function shape(lines: NewLine[]): void {
  * booked on the appointment is held to the range quoted then. A service
  * added during the visit is held to the catalog as it is now for this pet. A
  * surcharge costs what the catalog says. A discount or an adjustment follows
- * no rule, so it always needs an owner.
+ * no rule, so it always needs an owner. A line carried over from the price in
+ * force was settled when that price was accepted.
  */
 async function priced(
   tx: Transaction,
   businessId: string,
   appointment: AppointmentRecord,
   lines: NewLine[],
+  held: (LineInForce | undefined)[],
 ): Promise<{ lines: Line[]; booked: Quoted[]; fresh: Quoted[] }> {
   shape(lines);
   const booked = await storedServices(tx, businessId, appointment.id);
@@ -104,6 +130,7 @@ async function priced(
 
   const labelled = lines.map((line, index): Line => {
     const base = { kind: line.kind, serviceId: null, surchargeId: null, amountCents: line.amountCents, reason: line.reason ?? null };
+    const isSettled = held[index] !== undefined;
     if (line.serviceId !== undefined) {
       const service = [...booked, ...fresh].find((entry) => entry.serviceId === line.serviceId)!;
       return {
@@ -111,24 +138,24 @@ async function priced(
         serviceId: line.serviceId,
         labelEn: service.nameEn,
         labelEs: service.nameEs,
-        outside: line.amountCents < service.quotedFromCents || line.amountCents > service.quotedToCents,
+        outside: !isSettled && (line.amountCents < service.quotedFromCents || line.amountCents > service.quotedToCents),
       };
     }
     if (line.surchargeId !== undefined) {
       const surcharge = surcharges.find((entry) => entry.id === line.surchargeId);
       if (!surcharge) throw invalid(`lines.${index}.surchargeId`);
-      if (surcharge.retiredAt) throw invalid(`lines.${index}.surchargeId`, "retired");
+      if (surcharge.retiredAt && !isSettled) throw invalid(`lines.${index}.surchargeId`, "retired");
       return {
         ...base,
         surchargeId: line.surchargeId,
         labelEn: surcharge.nameEn,
         labelEs: surcharge.nameEs,
-        outside: line.amountCents !== surcharge.amountCents,
+        outside: !isSettled && line.amountCents !== surcharge.amountCents,
       };
     }
     return line.kind === "discount"
-      ? { ...base, labelEn: "Discount", labelEs: "Descuento", outside: true }
-      : { ...base, labelEn: "Adjustment", labelEs: "Ajuste", outside: true };
+      ? { ...base, labelEn: "Discount", labelEs: "Descuento", outside: !isSettled }
+      : { ...base, labelEn: "Adjustment", labelEs: "Ajuste", outside: !isSettled };
   });
   return { lines: labelled, booked, fresh };
 }
@@ -174,24 +201,46 @@ async function followPrice(
     .where(and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, appointment.id)));
 }
 
-/** The discounts on an accepted price, each with the owner who gave it. */
-const discountsOf = async (tx: Transaction, businessId: string, acceptanceId: string | undefined) =>
-  acceptanceId === undefined
-    ? []
-    : tx
-        .select({
-          amountCents: s.priceAcceptanceLines.amountCents,
-          reason: s.priceAcceptanceLines.reason,
-          approvedBy: s.priceAcceptanceLines.approvedBy,
-        })
-        .from(s.priceAcceptanceLines)
-        .where(
-          and(
-            eq(s.priceAcceptanceLines.businessId, businessId),
-            eq(s.priceAcceptanceLines.acceptanceId, acceptanceId),
-            eq(s.priceAcceptanceLines.kind, "discount"),
-          ),
-        );
+/**
+ * Whether a price takes away from what the visit was going to cost, which is
+ * an owner's call. Everything on the price in force stays, for as much or
+ * more, except an add-on, which anyone may leave out. Main services may change
+ * for others that cost as much together. A discount stays as it was given.
+ * Before there is a price, the main services are held to what was quoted.
+ */
+async function takesAway(
+  tx: Transaction,
+  businessId: string,
+  { lines, booked }: Awaited<ReturnType<typeof priced>>,
+  inForce: LineInForce[],
+): Promise<boolean> {
+  const ids = [...booked, ...lines, ...inForce].flatMap((entry) => (entry.serviceId === null ? [] : [entry.serviceId]));
+  const kinds = ids.length
+    ? await tx
+        .select({ id: s.services.id, kind: s.services.kind })
+        .from(s.services)
+        .where(and(eq(s.services.businessId, businessId), inArray(s.services.id, ids)))
+    : [];
+  const isMain = (id: string | null) => kinds.some((service) => service.id === id && service.kind === "main");
+  const mains = (entries: { serviceId: string | null; amountCents: number }[]) =>
+    entries.filter((entry) => isMain(entry.serviceId)).reduce((total, entry) => total + entry.amountCents, 0);
+  const before = inForce.some((line) => line.serviceId !== null)
+    ? inForce
+    : booked.map((service) => ({ serviceId: service.serviceId, amountCents: service.quotedFromCents }));
+  if (mains(lines) < mains(before)) return true;
+  return inForce.some((held) => {
+    if (isMain(held.serviceId)) return false;
+    const same = lines.filter(
+      (line) =>
+        line.kind === held.kind &&
+        line.serviceId === held.serviceId &&
+        line.surchargeId === held.surchargeId &&
+        (held.serviceId !== null || held.surchargeId !== null || line.reason === held.reason),
+    );
+    if (same.length === 0) return held.serviceId === null;
+    return !same.some((line) => (held.kind === "discount" ? line.amountCents === held.amountCents : line.amountCents >= held.amountCents));
+  });
+}
 
 export const acceptPrice = salonRoute(
   "acceptPrice",
@@ -205,9 +254,33 @@ export const acceptPrice = salonRoute(
       .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.appointmentId, appointment.id)))
       .orderBy(desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id))
       .limit(1);
+    const before = inForce
+      ? await tx
+          .select({
+            kind: s.priceAcceptanceLines.kind,
+            serviceId: s.priceAcceptanceLines.serviceId,
+            surchargeId: s.priceAcceptanceLines.surchargeId,
+            amountCents: s.priceAcceptanceLines.amountCents,
+            reason: s.priceAcceptanceLines.reason,
+            approvedBy: s.priceAcceptanceLines.approvedBy,
+          })
+          .from(s.priceAcceptanceLines)
+          .where(and(eq(s.priceAcceptanceLines.businessId, businessId), eq(s.priceAcceptanceLines.acceptanceId, inForce.id)))
+      : [];
+    const held = carried(body.lines, before);
+    const totalCents = body.lines.reduce((total, line) => total + line.amountCents, 0);
     const inCare = appointment.status === "checked_in" || appointment.status === "in_progress";
-    // At the counter an owner can still take money off the price the customer accepted.
-    const lowering = appointment.status === "ready" && caller.isOwner && inForce !== undefined;
+    // At the counter an owner can still take money off the price the customer
+    // accepted. The work is done, so its lines stand and only a discount, which
+    // carries its reason, brings the total down.
+    const isWork = (line: { kind: NewLine["kind"] }) => line.kind !== "discount";
+    const lowering =
+      appointment.status === "ready" &&
+      caller.isOwner &&
+      inForce !== undefined &&
+      body.lines.every((line, index) => !isWork(line) || held[index] !== undefined) &&
+      body.lines.filter(isWork).length === before.filter(isWork).length &&
+      totalCents <= inForce.totalCents;
     // A customer's yes to a price is never let go of quietly, whatever the visit's status.
     if (!inCare && !lowering) {
       throw new Flagged(await wrongStatus(tx, businessId, appointment), acceptedAt);
@@ -224,37 +297,16 @@ export const acceptPrice = salonRoute(
       throw invalid("acceptedByContactId");
     }
 
-    const price = await priced(tx, businessId, appointment, body.lines);
+    const price = await priced(tx, businessId, appointment, body.lines, held);
     const { lines } = price;
-    // A discount an owner gave stays when the price is agreed again for something else.
-    const approved = await discountsOf(tx, businessId, inForce?.id);
-    const approvers = lines.map((line) => {
-      const at = line.kind === "discount" ? approved.findIndex((given) => given.amountCents === line.amountCents && given.reason === line.reason) : -1;
-      return at < 0 ? null : approved.splice(at, 1)[0]!.approvedBy;
-    });
-    const needsApproval = (line: Line, index: number) => line.outside && approvers[index] === null;
-    // Dropping a main service that was booked for less than was quoted is a discount by another name.
-    const mains = await tx
-      .select({ serviceId: s.appointmentServices.serviceId })
-      .from(s.appointmentServices)
-      .innerJoin(s.services, inCatalog)
-      .where(
-        and(
-          eq(s.appointmentServices.businessId, businessId),
-          eq(s.appointmentServices.appointmentId, appointment.id),
-          eq(s.services.kind, "main"),
-        ),
-      );
-    const dropped = mains.some((main) => !lines.some((line) => line.serviceId === main.serviceId));
-    const forServices = lines.reduce((total, line) => total + (line.kind === "service" ? line.amountCents : 0), 0);
-    const isCheaper = dropped && forServices < appointment.quotedFromCents;
-    if (!caller.isOwner && (isCheaper || lines.some(needsApproval))) throw new Refusal(403, "owner_approval_required");
+    if (!caller.isOwner && (lines.some((line) => line.outside) || (await takesAway(tx, businessId, price, before)))) {
+      throw new Refusal(403, "owner_approval_required");
+    }
     const sum = (kinds: NewLine["kind"][]) =>
       lines.filter((line) => kinds.includes(line.kind)).reduce((total, line) => total + line.amountCents, 0);
     const subtotalCents = sum(["service", "surcharge", "adjustment"]);
     const discountCents = -sum(["discount"]);
     if (subtotalCents < 0 || subtotalCents > most || discountCents > subtotalCents) throw invalid("lines");
-    if (lowering && subtotalCents - discountCents > inForce.totalCents) throw invalid("lines", "above_accepted");
 
     const [acceptance] = await tx
       .insert(s.priceAcceptances)
@@ -281,7 +333,7 @@ export const acceptPrice = salonRoute(
           ...line,
           businessId,
           acceptanceId: body.id,
-          approvedBy: outside ? (approvers[position] ?? caller.id) : null,
+          approvedBy: outside ? caller.id : (held[position]?.approvedBy ?? null),
           position,
         })),
       )
@@ -294,7 +346,7 @@ export const acceptPrice = salonRoute(
       changes: {
         acceptanceId: body.id,
         totalCents: subtotalCents - discountCents,
-        approvedLines: lines.filter(needsApproval).length,
+        approvedLines: lines.filter((line) => line.outside).length,
       },
     });
     return shownAcceptance(acceptance!, stored.sort((a, b) => a.position - b.position));
@@ -363,15 +415,14 @@ export const recordPayment = salonRoute(
     }
     const entry = body.answersId === undefined ? undefined : answered(body, entries, caller);
 
-    const [latest] = await tx
+    const prices = await tx
       .select({ totalCents: s.priceAcceptances.totalCents, recordedAt: s.priceAcceptances.recordedAt })
       .from(s.priceAcceptances)
       .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.appointmentId, appointment.id)))
-      .orderBy(desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id))
-      .limit(1);
-    const before = balanceOf(latest, entries);
+      .orderBy(asc(s.priceAcceptances.recordedAt), asc(s.priceAcceptances.id));
+    const before = balanceOf(prices, entries);
     // Once there is a price, no more comes in than is owed on it. Anything extra is a tip or change.
-    if ((body.kind === "payment" || body.kind === "deposit") && latest && body.amountCents > before.dueCents) {
+    if ((body.kind === "payment" || body.kind === "deposit") && prices.length > 0 && body.amountCents > before.dueCents) {
       throw invalid("amountCents", "above_owed");
     }
     // No more goes back than came in.
@@ -412,6 +463,6 @@ export const recordPayment = salonRoute(
         changes: { paymentId: body.id, amountCents: body.amountCents, answersId: body.answersId ?? null },
       });
     }
-    return { payment: shownPayment(payment!), balance: balanceOf(latest, [...entries, payment!]) };
+    return { payment: shownPayment(payment!), balance: balanceOf(prices, [...entries, payment!]) };
   },
 );
