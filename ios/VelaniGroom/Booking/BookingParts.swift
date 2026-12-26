@@ -84,6 +84,8 @@ private struct KeepsItsPlace: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // The height that was seen is the least the form takes. Offered to a form that has grown since, it would press its rows together.
+            .fixedSize(horizontal: false, vertical: true)
             .frame(minHeight: seen, alignment: .top)
             .onGeometryChange(for: CGFloat.self) { form in
                 // Never more than the form has, or the page would grow as it is pulled past its end.

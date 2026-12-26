@@ -7,7 +7,7 @@
 | Source | `JoseK0514/VELANI-GROOMING-SOFTWARE`, branch `claude/exceptional-pass`. Base `a60b68d9922c65a49a4a4dcc336c9912c4c4e1b9`, which `main` has not moved from. The head SHA goes with the handoff message, as a file cannot name its own commit. Changed files: `git diff --name-only a60b68d <head>` |
 | Environment | Server, web and database on one Linux machine, with made-up salons. iPhone logic and its network code on Linux with Swift 6.2.1. Nothing was deployed: staging still runs `a60b68d`. The contract is `contract/openapi.yaml` |
 | UX | Today, visit and its steps, price, payment and pickup, calendar, booking and next visit, clients, pets and Groom Cards, review, More, account, sign-in, setup, Help, Privacy and Terms, on both apps. Before and after pictures go with the handoff message. No-coaching trial: **pending**, it needs a receptionist and a groomer who have not seen the app |
-| Findings | `02-workflow-tracker.md`, `04-rams-findings.csv` (27 fixed, 2 duplicates, 48 not a defect with the reason), Codex's findings on `c6ff2cc` as C1 to C8 and on `9fe7c95` as PB01 to PB04, R304 and R306 in the workflow tracker, Claude's own findings after it as P1 to P5, all 311 flags in `08-rams-flags-9fe7c95.csv` (12 fixed, 81 duplicates, 214 not a defect, 4 that need a real iPhone), `05-authentication.csv` |
+| Findings | `02-workflow-tracker.md`, `04-rams-findings.csv` (27 fixed, 2 duplicates, 48 not a defect with the reason), Codex's findings on `c6ff2cc` as C1 to C8 and on `9fe7c95` as PB01 to PB04, R304 and R306 in the workflow tracker, Claude's own findings after it as P1 to P6, all 311 flags in `08-rams-flags-9fe7c95.csv` (12 fixed, 81 duplicates, 214 not a defect, 4 that need a real iPhone), `05-authentication.csv` |
 | Verification | Below |
 | Apple | `03-apple-checklist.md` and `docs/app-review/`. Nothing was signed or uploaded |
 | Dependencies | `06-rollout.md` and `docs/app-review/owner-list.md` |
@@ -25,7 +25,7 @@
 | iPhone strings | `python3 scripts/check_strings.py` in `ios` | 1,505, all with Spanish |
 | iPhone logic on Linux, without the screens | A copy of the sources that need no Apple framework, Swift 6.2 | 490 tests passed |
 | iPhone build and unit tests in Xcode | `ios.yml` on GitHub, or Xcode on a Mac | In the handoff message. `9fe7c95` had 604 tests, all passed; this version has 624 |
-| iPhone pictures of every screen | The same run | In the handoff message. Those of `9fe7c95` were looked at: all that changed, and every one of a small iPhone with the largest text. They showed P1 in the workflow tracker, and those of `a18f2d1` showed P4 and P5 |
+| iPhone pictures of every screen | The same run | In the handoff message. Those of `9fe7c95` were looked at: all that changed, and every one of a small iPhone with the largest text. They showed P1 in the workflow tracker, and those of `a18f2d1` showed P4 and P5, and those of `7245859` P6 |
 | What would go to Apple, unsigned | `ios/scripts/preflight.sh` | In the handoff message. Codex ran it on `9fe7c95` and it passed |
 | Migration `0009` on a database of `a60b68d` with data | `06-rollout.md` | Every earlier row unchanged. The server has not changed since `9fe7c95` |
 | Rams | Codex | Not run by Claude in this pass |

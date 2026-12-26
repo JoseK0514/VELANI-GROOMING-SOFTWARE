@@ -235,6 +235,7 @@ struct NewBookingView: View {
                 if hasDay {
                     VStack(alignment: .leading, spacing: Metrics.space24) { when }
                         // What is pressed under it stays where it is while the dates are looked for again.
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: heldDayHeight, alignment: .top)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dayHeight = $0 }
                         .onChange(of: choicesOverServices) { _, _ in heldDayHeight = nil }
