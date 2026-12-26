@@ -157,9 +157,6 @@ export default async function visits({ walk, open, desktop, phone }) {
     if (await page.getByRole("menu").count()) throw new Error("a menu is open before it is asked for");
     await pet.focus();
     await page.keyboard.press("Enter");
-    // The browser says that a menu opened a moment after it shows, and only then does the focus move into it.
-    const inMenu = () => page.waitForFunction(() => document.activeElement?.getAttribute("role") === "menuitem");
-    await inMenu();
     const focused = () => page.evaluate(() => document.activeElement?.textContent);
     await inMenu();
     if ((await focused()) !== "Undo check-in") throw new Error(`the menu starts at ${await focused()}`);
