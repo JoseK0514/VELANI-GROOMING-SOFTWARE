@@ -8,6 +8,13 @@ struct MotionTiming: Equatable, Sendable {
     var animation: Animation {
         .timingCurve(curve.x1, curve.y1, curve.x2, curve.y2, duration: seconds)
     }
+
+    /// The same, for a person who asked for less motion or did not. A row and
+    /// what slides along with it are then in their place at once.
+    func animation(reduced: Bool) -> Animation? {
+        guard reduced else { return animation }
+        return self == Motion.row ? nil : Motion.fade.animation
+    }
 }
 
 /// A cubic curve from 0 to 1, given by its two handles.
@@ -160,7 +167,7 @@ enum Motion {
 }
 
 extension View {
-    /// Animates a change with one of the app's timings, or as a plain fade when Reduce Motion is on.
+    /// Animates a change with one of the app's timings. With Reduce Motion on it is a plain fade, and rows do not slide.
     func motion<Value: Equatable>(_ timing: MotionTiming, value: Value) -> some View {
         modifier(MotionAnimation(timing: timing, value: value))
     }
@@ -180,7 +187,7 @@ private struct MotionAnimation<Value: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.animation((reduceMotion ? Motion.fade : timing).animation, value: value)
+        content.animation(timing.animation(reduced: reduceMotion), value: value)
     }
 }
 

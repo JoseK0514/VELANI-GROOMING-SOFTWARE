@@ -15,6 +15,8 @@ export interface CallOptions {
   idempotencyKey?: string;
 }
 
+const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
 /** How long the app waits for an answer before it says the server did not answer. */
 const patienceMs = 20_000;
 
@@ -52,10 +54,9 @@ export async function call<T>(method: string, path: string, options: CallOptions
   if (options.body !== undefined) headers["content-type"] = "application/json";
   if (options.idempotencyKey) headers["idempotency-key"] = options.idempotencyKey;
 
-  // Known before it is sent. A connection that drops afterwards may have delivered the request.
-  const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
   const { signal } = era;
   let response: Response;
+  const wasOffline = isOffline();
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
@@ -66,7 +67,8 @@ export async function call<T>(method: string, path: string, options: CallOptions
       signal: AbortSignal.any([AbortSignal.timeout(patienceMs), signal]),
     });
   } catch {
-    throw fail(isOffline ? { kind: "offline" } : { kind: "noAnswer" });
+    // A change that left while there was a connection may have arrived, even if the connection is gone now.
+    throw fail(wasOffline || (method === "GET" && isOffline()) ? { kind: "offline" } : { kind: "noAnswer" });
   }
 
   // Some answers carry nothing: 204 always, and 202 when the server only took note, as it does for a sign-in code.

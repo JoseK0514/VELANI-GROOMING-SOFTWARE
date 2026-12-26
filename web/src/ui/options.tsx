@@ -1,30 +1,31 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef } from "react";
-import { t } from "@/core/words";
-import { MoreIcon } from "./icons";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { MoreIcon, PlusIcon } from "./icons";
 
-/** One thing to do with a row. */
-export interface Option {
-  title: string;
-  onChoose: () => void;
-  /** Takes something away. It is red and comes last, whatever its place in the list. */
-  destructive?: boolean;
-}
+/** One choice under the three dots. It opens an address or does something on the page. */
+export type Option = { id: string; title: string; destructive?: boolean } & ({ href: string; newTab?: boolean } | { onAct: () => void });
 
-const gap = 4;
+const gap = 8;
 
 /**
- * The one ⋯ at the side of a row or a block, with what can be done to it.
+ * The three dots at the end of a row, for what can be done with what the row
+ * shows. The row itself stays quiet text. A page's main action never goes in
+ * here, and neither does anything a person must see before they act.
  *
- * It takes the place of two or more secondary text buttons that would repeat
- * on every row. What a page is for stays outside, in its main button.
+ * Each group is a list of choices, with a line between groups. Arrow keys,
+ * Home and End move, and Escape goes back to the button.
  */
-export function OptionsMenu({ name, options, disabled, }: { /** What the options are about, such as a person or a device. */ name: string; options: Option[]; disabled?: boolean }) {
+export function OptionsMenu({ label, groups, disabled = false }: { label: string; groups: Option[][]; disabled?: boolean }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const inOrder = [...options.filter((option) => !option.destructive), ...options.filter((option) => option.destructive)];
+  /** Which end the focus starts at. */
+  const fromEnd = useRef(false);
+  const [open, setOpen] = useState(false);
+  const shown = groups.filter((group) => group.length > 0);
+
+  const choices = () => [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
 
   useEffect(() => {
     const element = menu.current;
@@ -33,68 +34,108 @@ export function OptionsMenu({ name, options, disabled, }: { /** What the options
       const at = button.current?.getBoundingClientRect();
       if (!at || !element.matches(":popover-open")) return;
       const left = Math.max(gap, Math.min(at.right - element.offsetWidth, window.innerWidth - element.offsetWidth - gap));
-      const fitsBelow = at.bottom + gap + element.offsetHeight <= window.innerHeight - gap;
-      const top = Math.max(gap, fitsBelow ? at.bottom + gap : at.top - gap - element.offsetHeight);
-      element.style.setProperty("--options-left", `${left}px`);
-      element.style.setProperty("--options-top", `${top}px`);
+      // Under the button, or above it where there is more room.
+      const fits = at.bottom + element.offsetHeight + gap <= window.innerHeight;
+      const top = fits ? at.bottom : Math.max(gap, at.top - element.offsetHeight);
+      element.style.setProperty("--menu-left", `${left}px`);
+      element.style.setProperty("--menu-top", `${Math.min(top, Math.max(gap, window.innerHeight - element.offsetHeight - gap))}px`);
     };
     const toggled = (event: Event) => {
       const isOpen = (event as ToggleEvent).newState === "open";
-      button.current?.setAttribute("aria-expanded", String(isOpen));
+      setOpen(isOpen);
       if (!isOpen) return;
       place();
-      element.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-    };
-    // The menu belongs to its row. When the row moves, it goes.
-    const scrolled = (event: Event) => {
-      if (event.target !== element && element.matches(":popover-open")) element.hidePopover();
+      const all = [...element.querySelectorAll<HTMLElement>("[role=menuitem]")];
+      all[fromEnd.current ? all.length - 1 : 0]?.focus({ preventScroll: true });
+      fromEnd.current = false;
     };
     element.addEventListener("toggle", toggled);
     window.addEventListener("resize", place);
-    window.addEventListener("scroll", scrolled, { capture: true, passive: true });
+    window.addEventListener("scroll", place, true);
     return () => {
       element.removeEventListener("toggle", toggled);
       window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", scrolled, { capture: true });
+      window.removeEventListener("scroll", place, true);
     };
   }, []);
 
   const close = () => {
     menu.current?.hidePopover();
-    button.current?.focus();
+    button.current?.focus({ preventScroll: true });
   };
-  const move = (event: KeyboardEvent) => {
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const next = event.key === "ArrowDown" ? (at + 1) % items.length : event.key === "ArrowUp" ? (at - 1 + items.length) % items.length : event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : undefined;
-    if (event.key === "Tab") return close();
-    if (next === undefined) return;
+
+  const onButtonKey = (event: KeyboardEvent) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    items[next]?.focus();
+    fromEnd.current = event.key === "ArrowUp";
+    menu.current?.showPopover();
+  };
+
+  const onMenuKey = (event: KeyboardEvent) => {
+    const all = choices();
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const next = { ArrowDown: (at + 1) % all.length, ArrowUp: (at - 1 + all.length) % all.length, Home: 0, End: all.length - 1 }[event.key];
+    if (next !== undefined) {
+      event.preventDefault();
+      all[next]?.focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === "Tab") {
+      // Leaves from the button, so the order of the page holds.
+      close();
+    } else if (event.key === " " && at >= 0) {
+      // A link does not answer to the space bar by itself.
+      event.preventDefault();
+      all[at]?.click();
+    }
   };
 
   return (
-    <>
-      <button ref={button} type="button" className="options" aria-label={t("Options for %@", name)} aria-haspopup="menu" aria-expanded={false} aria-controls={id} popoverTarget={id} disabled={disabled}>
+    <span className="row-options">
+      <button ref={button} type="button" className="mark" aria-label={label} aria-haspopup="menu" aria-expanded={open} popoverTarget={id} disabled={disabled} onKeyDown={onButtonKey}>
         <MoreIcon />
       </button>
-      <div ref={menu} id={id} popover="auto" className="options-menu" role="menu" aria-label={t("Options for %@", name)} onKeyDown={move}>
-        {inOrder.map((option) => (
-          <button
-            key={option.title}
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            className={option.destructive ? "destructive" : undefined}
-            onClick={() => {
-              close();
-              option.onChoose();
-            }}
-          >
-            {option.title}
-          </button>
+      <div ref={menu} id={id} popover="auto" className="options" role="menu" aria-label={label} onKeyDown={onMenuKey}>
+        {shown.map((group, index) => (
+          <div key={group[0]!.id} role="group">
+            {index > 0 ? <hr /> : null}
+            {group.map((option) => {
+              const className = option.destructive ? "destructive" : undefined;
+              return "href" in option ? (
+                <a key={option.id} role="menuitem" tabIndex={-1} className={className} href={option.href} {...(option.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={close}>
+                  {option.title}
+                </a>
+              ) : (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  className={className}
+                  onClick={() => {
+                    // The focus is on the three dots again before a dialog opens, so it comes back to them.
+                    close();
+                    option.onAct();
+                  }}
+                >
+                  {option.title}
+                </button>
+              );
+            })}
+          </div>
         ))}
       </div>
-    </>
+    </span>
+  );
+}
+
+/** Adds one more to the part of a page it stands beside, such as a contact. */
+export function AddButton({ title, onClick }: { title: string; onClick: () => void }) {
+  return (
+    <button type="button" className="mark" aria-label={title} title={title} onClick={onClick}>
+      <PlusIcon />
+    </button>
   );
 }

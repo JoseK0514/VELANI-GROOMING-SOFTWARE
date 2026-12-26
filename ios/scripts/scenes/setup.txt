@@ -22,6 +22,7 @@ setupServiceSaving
 setupServiceSaved
 setupServiceNotSaved
 setupOvertaken
+setupGone
 setupCharges
 setupChargeNew
 setupTeamAlone

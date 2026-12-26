@@ -71,12 +71,31 @@ export default async function desk({ walk, open, desktop, phone }) {
     await page.getByRole("link", { name: "Privacy" }).click();
     const reader = await opened;
     await reader.getByRole("heading", { name: "Privacy", level: 1 }).waitFor();
-    await reader.getByText("Draft. A lawyer has not reviewed it yet.").waitFor();
+    await reader.getByText("This is a draft. A lawyer has yet to review it.").waitFor();
     await reader.getByRole("link", { name: "Español" }).click();
     await reader.getByRole("heading", { name: "Privacidad", level: 1 }).waitFor();
     await reader.getByRole("link", { name: "Ayuda" }).click();
     await reader.getByRole("heading", { name: "Ayuda", level: 1 }).waitFor();
     if ((await reader.getByRole("link", { name: "help@velanigroom.com" }).getAttribute("href")) !== "mailto:help@velanigroom.com") throw new Error("the address does not open an email");
     if ((await page.getByLabel("Email").inputValue()) !== "kiara@patitas.example") throw new Error("the email that was typed is gone");
+  });
+
+  await walk("deleting an account: its section opens by its own address, in both languages, and from Privacy", phone, async (page) => {
+    const inSight = async (title) => {
+      const head = page.getByRole("heading", { name: title, level: 2 });
+      await head.waitFor();
+      await page.waitForTimeout(300);
+      const { y } = await head.boundingBox();
+      if (y < 0 || y > 200) throw new Error(`"${title}" is at ${y}, not at the top of the screen`);
+    };
+    const { origin } = new URL(process.argv[2]);
+    await page.goto(`${origin}/help?lang=en#delete-account`);
+    await inSight("Delete your account");
+    await page.goto("about:blank");
+    await page.goto(`${origin}/help?lang=es#delete-account`);
+    await inSight("Eliminar su cuenta");
+    await page.goto(`${origin}/privacy?lang=es`);
+    await page.getByRole("link", { name: "Cómo eliminar su cuenta" }).click();
+    await inSight("Eliminar su cuenta");
   });
 }

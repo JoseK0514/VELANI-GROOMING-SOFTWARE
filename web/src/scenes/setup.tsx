@@ -221,6 +221,7 @@ export const setupScenes: Record<string, () => ReactNode> = {
   setupServiceSaved: () => page("services", { sheet: newGroom, start: { about: groomName(), saved: { work: "service", about: groomName(), opensBookings: false, count: 1 } } }),
   setupServiceNotSaved: () => page("services", { sheet: newGroom, start: { about: groomName(), trouble: { work: "service", failure: { kind: "noAnswer" }, isPartly: false } } }),
   setupOvertaken: () => page("services", { start: { about: groomName(), trouble: { work: "service", failure: { kind: "conflict" }, isPartly: false } } }),
+  setupGone: () => page("services", { sheet: { kind: "service", id: "gone" } }),
   setupCharges: () => page("charges"),
   setupChargeNew: () => page("charges", { sheet: { kind: "charge", idea: 0 }, book: fresh }),
   setupTeamAlone: () => page("team", { book: { ...fresh, locations: working.locations, services: working.services }, as: soloOwner }),

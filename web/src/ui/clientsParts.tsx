@@ -12,6 +12,7 @@ import { Arrow } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
 import { SavingLine } from "./motion";
 import { LinkButton, PickGroup, PrimaryButton, StatusNote, useDialog, useSteadyHeight } from "./parts";
+import { AddButton } from "./options";
 
 /**
  * A dialog for one change. After the server confirms, the line in the
@@ -116,7 +117,10 @@ export function ClientsSheet({
             </h2>
             {text ? <p>{text}</p> : null}
           </div>
-          {children}
+          {/* It stays as it looks while it is saved, out of reach of the keyboard and of a screen reader. */}
+          <div className="sheet-parts" inert={busy}>
+            {children}
+          </div>
         </div>
         {action || notice ? (
           <div className="action-bar" ref={bar} tabIndex={-1}>
@@ -208,7 +212,7 @@ export function ClientField({
         />
       )}
       {problem ? (
-        <p className="field-note bad arriving" id={`${id}-note`}>
+        <p className="field-note bad arriving" id={`${id}-note`} role="alert">
           {problem}
         </p>
       ) : null}
@@ -228,7 +232,20 @@ export function LanguagePick({ label, chosen, onChoose }: { label: string; chose
 }
 
 /** A part of a page, with its one action beside the title. */
-export function Part({ title, action, onAct, children }: { title: string; action?: string; onAct?: () => void; children: ReactNode }) {
+export function Part({
+  title,
+  action,
+  adds,
+  onAct,
+  children,
+}: {
+  title: string;
+  action?: string;
+  /** The action adds one more of what the part holds, so a plus sign says it. */
+  adds?: string;
+  onAct?: () => void;
+  children: ReactNode;
+}) {
   return (
     <section className="group">
       <div className="part-head">
@@ -236,6 +253,7 @@ export function Part({ title, action, onAct, children }: { title: string; action
           <span>{title}</span>
         </h2>
         {action && onAct ? <LinkButton onClick={onAct}>{action}</LinkButton> : null}
+        {adds && onAct ? <AddButton title={adds} onClick={onAct} /> : null}
       </div>
       {children}
     </section>
@@ -342,6 +360,7 @@ export function StoredPicture({
   file,
   label,
   whole = false,
+  portrait = false,
   onOpen,
 }: {
   clients: ClientsAPI;
@@ -349,6 +368,8 @@ export function StoredPicture({
   file: FileRef;
   label: string;
   whole?: boolean;
+  /** Small, beside a name. One that does not open leaves its place empty, because the same photo is further down with a way to try again. */
+  portrait?: boolean;
   onOpen?: () => void;
 }) {
   const [address, setAddress] = useState<string>();
@@ -371,6 +392,7 @@ export function StoredPicture({
     setAsked(asked + 1);
   };
   const box = `picture${whole ? " whole" : ""} ${state}`;
+  if (portrait && (state === "failed" || state === "notPicture")) return null;
   if (state === "failed") {
     return (
       <div className={box}>

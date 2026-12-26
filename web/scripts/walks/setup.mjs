@@ -186,7 +186,8 @@ export default async function ({ walk, open, desktop, phone }) {
 
   await walk("setup: a day off that is removed says so where the page stays still", desktop, async (page) => {
     await open(page, "setupMember");
-    await page.getByRole("button", { name: /Remove$/ }).first().click();
+    await page.getByRole("button", { name: /^Options for Jan/ }).first().click();
+    await page.getByRole("menuitem", { name: "Remove the days off" }).click();
     await saved(page, "Kiara Vega works those days again.");
     await page.getByText("None planned.").waitFor();
     await page.getByRole("button", { name: "Add days off" }).waitFor();

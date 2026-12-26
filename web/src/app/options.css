@@ -1,74 +1,118 @@
-/* The one ⋯ at the side of a row, and its menu. */
-.options {
-  display: grid;
+/* A mark alone, such as the three dots of a row or the plus of a part: the color of the text and room for a finger. */
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  place-items: center;
-  width: var(--target);
-  height: var(--target);
-  margin-inline-end: calc(-1 * var(--space-8));
+  min-width: var(--target);
+  min-height: var(--target);
   padding: 0;
   border: 0;
+  border-radius: 50%;
   background: none;
-  cursor: pointer;
-  border-radius: var(--space-8);
-  color: var(--secondary);
-}
-.options svg {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-.options[aria-expanded="true"] {
-  background: var(--fill);
   color: var(--text);
+  cursor: pointer;
 }
-.options:disabled {
-  opacity: 0.5;
+.mark svg {
+  width: 1.375rem;
+  height: 1.375rem;
 }
-.options-menu {
-  position: fixed;
-  inset: auto;
-  left: var(--options-left, 0);
-  top: var(--options-top, 0);
-  min-width: 13rem;
-  max-width: min(20rem, calc(100vw - var(--space-16)));
+.mark:disabled {
+  color: var(--on-fill);
+  cursor: default;
+}
+@media (hover: hover) {
+  .mark:not(:disabled):hover {
+    background: var(--fill);
+  }
+}
+/* The plus lines up with the dots of the rows under it. */
+.part-head > .mark {
+  margin-right: var(--space-4);
+}
+
+.row-options {
+  display: inline-flex;
+  flex: none;
+}
+
+/* What the three dots open. */
+.options {
+  inset: var(--menu-top, 0) auto auto var(--menu-left, 0);
+  min-width: min(14rem, calc(100vw - 16px));
+  max-width: min(22rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
   margin: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius);
+  padding: var(--space-4) 0;
+  border: 0;
+  border-radius: var(--radius, 0.875rem);
   background: var(--card);
   color: var(--text);
-  box-shadow: 0 0.5rem 1.75rem rgb(0 0 0 / 0.18);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.22);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.options-menu button {
+.options hr {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--separator);
+}
+.options [role="menuitem"] {
   display: flex;
   align-items: center;
   width: 100%;
   min-height: var(--target);
-  padding: var(--space-8) var(--space-12);
+  padding: var(--space-8) var(--space-16);
   border: 0;
   background: none;
-  cursor: pointer;
-  border-radius: var(--space-8);
   color: inherit;
   font: var(--body);
   text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.options-menu .destructive {
+.options [role="menuitem"].destructive {
   color: var(--danger);
 }
-.options-menu button:focus-visible {
-  outline: 2px solid var(--accent-text);
-  outline-offset: -2px;
+.options [role="menuitem"]:focus-visible {
+  outline-offset: -3px;
 }
 @media (hover: hover) {
-  .options:not(:disabled):hover,
-  .options-menu button:hover {
+  .options [role="menuitem"]:hover {
     background: var(--fill);
   }
 }
 @media (prefers-color-scheme: dark) {
-  .options-menu {
+  .options {
     background: var(--raised-card);
-    border-color: var(--raised-separator);
+  }
+  .options hr {
+    border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  }
+  .options [role="menuitem"]:hover {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+  }
+}
+/* It fades as it closes, and stays drawn until it has. */
+.options {
+  opacity: 0;
+  transition:
+    opacity var(--motion-notice-out),
+    overlay 0.16s allow-discrete,
+    display 0.16s allow-discrete;
+}
+.options:popover-open {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .options:popover-open {
+    animation: options-in var(--motion-notice-in);
+  }
+}
+@keyframes options-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
   }
 }

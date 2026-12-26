@@ -318,7 +318,7 @@ extension SetupModel.Trouble {
                     ? String(localized: "A window is outside your opening hours.")
                     : String(localized: "The server did not accept it. Check what you wrote and try again.")
         case .refused(let refusal): refusal.text
-        default: String(localized: "The server did not answer. Trying again cannot save it twice.")
+        default: Notice.notConfirmed.detail
         }
     }
 
@@ -355,6 +355,6 @@ extension SetupModel.Trouble {
         if isPartly {
             return Notice(head: String(localized: "Partly saved."), detail: "\(reason) \(String(localized: "Save again to send the rest."))")
         }
-        return Notice(head: work.notDone, detail: reason)
+        return failure?.maybeSaved == true ? .notConfirmed : Notice(head: work.notDone, detail: reason)
     }
 }

@@ -36,7 +36,7 @@ extension FileModel {
         switch step {
         case .sending: ClientsProgress(working: String(localized: "Sending the file"))
         case .saving: ClientsProgress(working: work.line)
-        case .failed: ClientsProgress(notice: failure?.fileNotice(for: work))
+        case .failed: ClientsProgress(notice: maybeSaved ? .notConfirmed : failure?.fileNotice(for: work))
         case .empty, .preparing, .ready, .saved: ClientsProgress()
         }
     }
@@ -47,15 +47,24 @@ extension FileModel {
 struct ClientsFileField: View {
     let model: FileModel
     let label: LocalizedStringKey
-    var takesPDF = false
+    let takesPDF: Bool
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var preview: UIImage?
     @State private var picked: PhotosPickerItem?
     @State private var isOpening = false
     @State private var isCameraOpen = false
-    @State private var isCameraOff = false
+    @State private var isCameraOff: Bool
     @State private var isChoosingFile = false
     @Environment(\.openURL) private var openURL
+
+    /// - Parameter isCameraOff: A debug scene opens with the words that say so.
+    init(model: FileModel, label: LocalizedStringKey, takesPDF: Bool = false, isCameraOff: Bool = false) {
+        self.model = model
+        self.label = label
+        self.takesPDF = takesPDF
+        _isCameraOff = State(initialValue: isCameraOff)
+    }
 
     private var isOnItsWay: Bool { model.step == .sending || model.step == .saving || model.step == .saved }
 
@@ -112,6 +121,8 @@ struct ClientsFileField: View {
                 if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
             }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Turn it on in Settings, or close this and choose a photo that is already on the phone.")
         }
     }
 
@@ -148,7 +159,7 @@ struct ClientsFileField: View {
         ProgressView(value: model.progress)
             .tint(Palette.accentText.color)
             .opacity(isOnItsWay ? 1 : 0)
-            .animation(.linear(duration: 0.2), value: model.progress)
+            .animation(reduceMotion ? nil : .linear(duration: 0.2), value: model.progress)
             .accessibilityLabel("Sent")
             .accessibilityHidden(!isOnItsWay)
     }
@@ -164,9 +175,9 @@ struct ClientsFileField: View {
             PhotosPicker(selection: $picked, matching: .images, preferredItemEncoding: .current) {
                 Text(isFirst ? "Choose a photo" : "Choose another photo")
                     .font(.body)
+                    .multilineTextAlignment(.leading)
                     .padding(.horizontal, Metrics.space4)
-                    .frame(minHeight: Metrics.minimumTarget)
-                    .contentShape(Rectangle())
+                    .fingerRoom()
             }
             .tint(Palette.accentText.color)
             ClientsLink(isFirst ? "Choose a file" : "Choose another file") { isChoosingFile = true }
@@ -183,10 +194,9 @@ struct ClientsFileField: View {
 
     private func openCamera() {
         Task {
-            switch AVCaptureDevice.authorizationStatus(for: .video) {
-            case .authorized: isCameraOpen = true
-            case .notDetermined: isCameraOpen = await AVCaptureDevice.requestAccess(for: .video)
-            default: isCameraOff = true
+            switch await CameraDoor.phone.open() {
+            case .camera: isCameraOpen = true
+            case .isOff: isCameraOff = true
             }
         }
     }
@@ -216,6 +226,31 @@ struct ClientsFileField: View {
         let isOpen = url.startAccessingSecurityScopedResource()
         defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
         return try? Data(contentsOf: url)
+    }
+}
+
+/// What "Take a photo" leads to. The first time the phone asks the person. A
+/// no, now or earlier, always leads to the words that say how to turn it on.
+struct CameraDoor: Sendable {
+    enum Way: Equatable, Sendable {
+        case camera, isOff
+    }
+
+    let status: @Sendable () -> AVAuthorizationStatus
+    let ask: @Sendable () async -> Bool
+
+    static let phone = CameraDoor(
+        status: { AVCaptureDevice.authorizationStatus(for: .video) },
+        ask: { await AVCaptureDevice.requestAccess(for: .video) }
+    )
+
+    func open() async -> Way {
+        switch status() {
+        case .authorized: .camera
+        case .notDetermined: await ask() ? .camera : .isOff
+        case .denied, .restricted: .isOff
+        @unknown default: .isOff
+        }
     }
 }
 
@@ -268,6 +303,8 @@ struct ClientsPicture: View {
     let file: FileRef
     let label: String
     var isWhole = false
+    /// Small, beside a name. One that does not open leaves its place empty, because the same photo is further down with a way to try again.
+    var isPortrait = false
     var onOpen: (() -> Void)?
 
     @State private var shown = Shown.waiting
@@ -277,7 +314,7 @@ struct ClientsPicture: View {
     private static let network = URLSession(configuration: .ephemeral)
 
     var body: some View {
-        Palette.fill.color
+        (isLeftOut ? Color.clear : Palette.fill.color)
             .aspectRatio(4 / 3, contentMode: .fit)
             .overlay { inside }
             .clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
@@ -285,7 +322,18 @@ struct ClientsPicture: View {
             .task(id: asked) { await read() }
     }
 
+    private var isLeftOut: Bool {
+        switch shown {
+        case .waiting, .picture: false
+        case .other, .failed: isPortrait
+        }
+    }
+
     @ViewBuilder private var inside: some View {
+        if !isLeftOut { all }
+    }
+
+    @ViewBuilder private var all: some View {
         switch shown {
         case .waiting:
             Color.clear

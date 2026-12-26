@@ -136,14 +136,18 @@ private struct RoleSwitches: View {
     var warning: String?
     @State private var triedOwner = false
 
+    /// What is wrong after a try.
     private var note: String? {
         if tried, !roles.hasOne { return String(localized: "Choose at least one role.") }
-        return triedOwner ? String(localized: "The only owner. Make someone else an owner first.") : nil
+        return triedOwner ? onlyOwner : nil
     }
+
+    /// Said before the person touches the switch, and in red once they did.
+    private var onlyOwner: String { String(localized: "The only owner. Make someone else an owner first.") }
 
     var body: some View {
         FormGroup(title: "Roles") {
-            Noted(note ?? warning, tone: note == nil ? .warning : .bad) {
+            Noted(note ?? warning ?? (keepsOwner ? onlyOwner : nil), tone: note != nil ? .bad : warning != nil ? .warning : .quiet) {
                 EntryCard {
                     SwitchRow(title: String(localized: "Groomer"), isOn: $roles.groomer)
                     EntryDivider()

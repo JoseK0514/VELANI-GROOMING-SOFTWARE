@@ -4,7 +4,7 @@ import type { Language } from "@/core/words";
 import { Wordmark } from "./brand";
 import { AttentionIcon } from "./icons";
 
-const address = (page: PublicPageName, language: Language) => `/${page}?lang=${language}`;
+const address = (page: PublicPageName, language: Language, section?: string) => `/${page}?lang=${language}${section ? `#${section}` : ""}`;
 
 /** Help, privacy or terms, for anyone, in the language of its address. It needs no script to be read. */
 export function PublicPage({ page, language }: { page: PublicPageName; language: Language }) {
@@ -33,10 +33,10 @@ export function PublicPage({ page, language }: { page: PublicPageName; language:
           </p>
         )}
         {text.sections.map((section) => (
-          <section key={section.title}>
+          <section key={section.title} id={section.id}>
             <h2>{section.title}</h2>
             {section.parts.map((part) => (
-              <TextPart key={JSON.stringify(part)} part={part} />
+              <TextPart key={JSON.stringify(part)} part={part} language={language} />
             ))}
           </section>
         ))}
@@ -66,8 +66,17 @@ export function PublicPage({ page, language }: { page: PublicPageName; language:
   );
 }
 
-function TextPart({ part }: { part: Part }) {
+function TextPart({ part, language }: { part: Part; language: Language }) {
   if (typeof part === "string") return <p>{part}</p>;
+  if ("see" in part) {
+    return (
+      <p>
+        <Link className="public-mail" href={address(part.page, language, part.section)}>
+          {part.see}
+        </Link>
+      </p>
+    );
+  }
   if ("steps" in part) {
     return (
       <ol>

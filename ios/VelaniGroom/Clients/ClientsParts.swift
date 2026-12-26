@@ -122,6 +122,7 @@ struct ClientsSheet<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Metrics.space4)
                     content
+                        .rests(isBusy)
                 }
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)
@@ -223,6 +224,21 @@ struct ClientsSheet<Content: View>: View {
 
 // MARK: Fields
 
+extension View {
+    /// Leaves a form as it looks while it is being saved, and out of reach of
+    /// fingers and of VoiceOver. The line in the button's place says what is going on.
+    func rests(_ isBusy: Bool) -> some View {
+        allowsHitTesting(!isBusy).accessibilityHidden(isBusy)
+    }
+
+    /// Reads words aloud as they appear, for a person who does not see them come.
+    func speaks(_ words: String?) -> some View {
+        onChange(of: words) { _, words in
+            if let words, !words.isEmpty { AccessibilityNotification.Announcement(words).post() }
+        }
+    }
+}
+
 /// What is wrong with a field, right under it.
 struct ClientsProblem: View {
     let text: String
@@ -280,11 +296,12 @@ struct ClientsField: View {
                 .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                 .contentShape(Rectangle())
                 .onTapGesture { isFocused = true }
-                .accessibilityLabel(Text(label))
-                .accessibilityHint(Text(verbatim: problem ?? ""))
-            if let problem { ClientsProblem(text: problem) }
+                // What is wrong is part of the name, because a person can turn hints off.
+                .accessibilityLabel(problem.map { Text("\(Text(label)) \(Text(verbatim: "(\($0))"))") } ?? Text(label))
+            if let problem { ClientsProblem(text: problem).accessibilityHidden(true) }
         }
         .motion(Motion.noticeIn, value: problem)
+        .speaks(problem)
         .onChange(of: text) { _, new in
             // A field that wraps takes Return as a new line, and only a note has lines.
             if kind != .lines, new.contains(where: \.isNewline) {
@@ -377,9 +394,8 @@ struct ClientsDateField: View {
                     .accessibilityLabel(label)
                     .accessibilityValue(Text(verbatim: text.isEmpty ? "" : ClientWords.day(text)))
                     if !text.isEmpty {
-                        Button("Clear") { text = "" }
+                        Button { text = "" } label: { Text("Clear").fingerRoom(.trailing) }
                             .tint(Palette.accentText.color)
-                            .frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget)
                     }
                 }
                 .padding(.horizontal, Metrics.space16)
@@ -402,6 +418,7 @@ struct ClientsDateField: View {
         }
         .motion(Motion.row, value: isOpen)
         .motion(Motion.noticeIn, value: problem)
+        .speaks(problem)
     }
 
     @ViewBuilder private var picker: some View {
@@ -462,26 +479,42 @@ struct ClientsLanguage: View {
 struct ClientsPart<Content: View>: View {
     let title: String
     var action: LocalizedStringKey?
+    /// The action adds one more of what the part holds, so a plus sign says it.
+    var adds: LocalizedStringKey?
     var onAct: (() -> Void)?
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space4) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+            if let adds, let onAct {
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
                     GroupTitle(title: title)
                     Spacer(minLength: 0)
-                    link
+                    AddButton(title: adds, action: onAct)
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    GroupTitle(title: title)
-                    link
-                }
+                // It lines up with the marks of the rows under it.
+                .padding(.trailing, Metrics.space4)
+            } else {
+                head
             }
-            .frame(minHeight: Metrics.minimumTarget)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var head: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                GroupTitle(title: title)
+                Spacer(minLength: 0)
+                link
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                GroupTitle(title: title)
+                link
+            }
+        }
+        .frame(minHeight: Metrics.minimumTarget)
     }
 
     @ViewBuilder private var link: some View {
@@ -505,24 +538,9 @@ struct ClientsLink: View {
                 .font(.body)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, Metrics.space4)
-                .frame(minHeight: Metrics.minimumTarget)
-                .contentShape(Rectangle())
+                .fingerRoom()
         }
         .tint(Palette.accentText.color)
-    }
-}
-
-/// A row's words with its button beside them, or under them when the text is at its largest.
-struct ClientsBeside<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Metrics.space12))
-        layout { content }
     }
 }
 
@@ -675,8 +693,6 @@ struct ClientsHeldRows: View {
     let label: LocalizedStringKey
     /// How many lines of text each row has once it is read.
     var lines = 2
-    /// Ends in the line with the ways to reach a person.
-    var hasWays = false
     @State private var isDim = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -689,23 +705,21 @@ struct ClientsHeldRows: View {
                         bar(width: line == 0 ? 180 : 112)
                             .font(line == 0 ? .headline : .subheadline)
                     }
-                    if hasWays {
-                        bar(width: 240)
-                            .font(.body)
-                            .frame(minHeight: Metrics.minimumTarget)
-                    }
                 }
                 .padding(.horizontal, Metrics.space16)
-                .padding(.top, Metrics.space12)
-                .padding(.bottom, hasWays ? Metrics.space4 : Metrics.space12)
+                .padding(.vertical, Metrics.space12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { isDim = true }
+        // Reduce Motion can be turned on while the rows are waiting, and then they come to rest.
+        .onChange(of: reduceMotion, initial: true) { _, isStill in
+            if isStill {
+                withAnimation(.linear(duration: 0)) { isDim = false }
+            } else {
+                withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { isDim = true }
+            }
         }
     }
 
@@ -731,10 +745,8 @@ struct ClientsUnread: View {
         let notice = ClientWords.unread(failure)
         VStack(alignment: .leading, spacing: 0) {
             StatusNote(.review, notice: notice)
-            Button("Try again") { Task { await again() } }
-                .font(.body.weight(.semibold))
+            Button { Task { await again() } } label: { Text("Try again").font(.body.weight(.semibold)).fingerRoom() }
                 .tint(Palette.accentText.color)
-                .frame(minHeight: Metrics.minimumTarget)
         }
         .padding(.horizontal, Metrics.space16)
         .padding(.top, Metrics.space12)
@@ -778,12 +790,27 @@ struct ClientsPage<Content: View>: View {
     }
 }
 
-/// The name at the top of a page and what stands under it.
-struct ClientsHead: View {
+/// The name at the top of a page and what stands under it, with room for a picture beside them.
+struct ClientsHead<Picture: View>: View {
     let title: String
     let lines: [String?]
+    @ViewBuilder let picture: Picture
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // The largest text needs the whole width, and the picture is in its own part further down too.
+        if typeSize.isAccessibilitySize {
+            words
+        } else {
+            HStack(alignment: .top, spacing: Metrics.space12) {
+                words
+                picture
+            }
+        }
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: Metrics.space4) {
             Text(verbatim: title)
                 .font(.largeTitle)
@@ -797,6 +824,13 @@ struct ClientsHead: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Metrics.space4)
+    }
+}
+
+extension ClientsHead where Picture == EmptyView {
+    init(title: String, lines: [String?]) {
+        self.init(title: title, lines: lines) { EmptyView() }
     }
 }

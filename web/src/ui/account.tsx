@@ -98,8 +98,8 @@ export function Account({ session, back, onBack, go, model: given, opening }: { 
                 title={salon.businessName}
                 lines={[rolesText(salon.roles)]}
                 options={[
-                  ...(session.place?.kind === "salon" && session.place.salon.businessId === salon.businessId ? [] : [{ title: t("Open this salon"), onChoose: () => session.choose(salon) }]),
-                  { title: t("Leave the salon"), destructive: true, onChoose: () => go("account", "leave", salon.businessId) },
+                  ...(session.place?.kind === "salon" && session.place.salon.businessId === salon.businessId ? [] : [{ id: "open", title: t("Open this salon"), onAct: () => session.choose(salon) }]),
+                  { id: "leave", title: t("Leave the salon"), destructive: true, onAct: () => go("account", "leave", salon.businessId) },
                 ]}
               />
             ))}
@@ -312,7 +312,7 @@ export function Devices({ session, back, onBack, model: given }: { session: Sess
             key={device.id}
             title={device.name}
             lines={deviceLines(device, now)}
-            options={device.isCurrent ? [] : [{ title: t("Sign out"), destructive: true, onChoose: () => void model.signOut(device.id) }]}
+            options={device.isCurrent ? [] : [{ id: "end", title: t("Sign out"), destructive: true, onAct: () => void model.signOut(device.id) }]}
             working={model.working === "endingOne" && model.endingId === device.id ? t("Signing out") : undefined}
             disabled={model.isBusy}
           />
@@ -461,7 +461,7 @@ export function SharedDevices({ session, salon, back, onBack, model: given, open
               key={device.id}
               title={device.name}
               lines={sharedLines(device, now)}
-              options={[{ title: t("Remove"), destructive: true, onChoose: () => setRemoving(device) }]}
+              options={[{ id: "remove", title: t("Remove"), destructive: true, onAct: () => setRemoving(device) }]}
               working={model.working === "removing" && model.removingId === device.id ? t("Removing it") : undefined}
               disabled={model.isBusy}
             />

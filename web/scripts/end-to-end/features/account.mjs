@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import { join, openSalon, signIn } from "../salon.mjs";
+import { apiOf, join, openSalon, signIn } from "../salon.mjs";
 
 createRequire(import.meta.url)("playwright");
 const [web, shots] = process.argv.slice(2);
@@ -82,7 +82,7 @@ async function walk() {
   await more(page, /^Sonia Rosario/);
   await page.getByRole("button", { name: "Your devices" }).click();
   await heading(page, "Your devices");
-  await page.getByRole("button", { name: /^Options for / }).waitFor();
+  await page.getByRole("button", { name: /^Options for / }).first().waitFor();
   if ((await page.locator(".act-row").count()) !== 3) throw new Error("the list does not show the three browsers");
   if (!(await page.locator(".act-row").first().innerText()).includes("This device")) throw new Error("this device is not first");
   await picture(page, "devices");
@@ -117,7 +117,10 @@ async function walk() {
   await heading(phone, "Today");
   await page.getByRole("button", { name: /^Password/ }).click();
   await page.getByRole("dialog").getByLabel("New password").fill(third);
+  // The words of a save stand ready before its end, so the answer itself says when.
+  const changed = page.waitForResponse((answer) => answer.url().endsWith("/me/password") && answer.ok());
   await click(page, "Save password");
+  await changed;
   await page.getByRole("dialog").getByText("Password saved.").first().waitFor();
   await refusesNext(phone, "the browser with the old password");
   await phone.reload({ waitUntil: "networkidle" });
@@ -294,7 +297,7 @@ async function walk() {
   log("ok   removed by the owner, the computer forgets the salon and says so");
 
   // Leaving one salon keeps the account.
-  const marta = await join(salon, { name: "Marta Ruiz", email: "marta@patitas.example", refusals: [403] });
+  const marta = await join({ ...salon, api: apiOf(phone) }, { name: "Marta Ruiz", email: "marta@patitas.example", refusals: [403] });
   await marta.page.goto(web + "/more/account", { waitUntil: "networkidle" });
   await marta.page.getByRole("button", { name: "Options for Salón Patitas" }).click();
   await marta.page.getByRole("menuitem", { name: "Leave the salon" }).click();

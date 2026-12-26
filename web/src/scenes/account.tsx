@@ -37,7 +37,7 @@ function made(person: Person = sample.person({ salons: [sample.owner] }), script
 /** Opens the ⋯ of one row, as a person would. */
 function Press({ label, children }: { label: string; children: ReactNode }) {
   useEffect(() => {
-    document.querySelector<HTMLButtonElement>(`.options[aria-label*="${label}"]`)?.click();
+    document.querySelector<HTMLButtonElement>(`.mark[aria-label*="${label}"]`)?.click();
   }, [label]);
   return children;
 }

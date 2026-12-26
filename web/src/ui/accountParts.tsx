@@ -134,7 +134,7 @@ export function OptionsRow({ title, lines, options = [], working, disabled }: { 
           {working}
         </span>
       ) : options.length > 0 ? (
-        <OptionsMenu name={title} options={options} disabled={disabled} />
+        <OptionsMenu label={t("Options for %@", title)} groups={[options]} disabled={disabled} />
       ) : null}
     </li>
   );

@@ -36,10 +36,8 @@ struct SetupPage<Content: View, Foot: View>: View {
                         VStack(alignment: .leading, spacing: 0) {
                             StatusNote(.review, notice: overtaken.notice)
                                 .padding(.top, Metrics.space4)
-                            Button("OK") { model.settle() }
-                                .font(.body.weight(.semibold))
+                            Button { model.settle() } label: { Text("OK").font(.body.weight(.semibold)).fingerRoom() }
                                 .tint(Palette.accentText.color)
-                                .frame(minHeight: Metrics.minimumTarget)
                         }
                     }
                     .announces(overtaken.notice)
@@ -108,9 +106,7 @@ struct SetupPage<Content: View, Foot: View>: View {
                 Text("Try again in a moment.")
             }
         } actions: {
-            Button("Try again") { Task { await model.load() } }
-                .font(.body.weight(.semibold))
-                .frame(minHeight: Metrics.minimumTarget)
+            Button { Task { await model.load() } } label: { Text("Try again").font(.body.weight(.semibold)).fingerRoom(.center) }
                 .disabled(model.isLoading)
         }
         .padding(.top, Metrics.space24)
@@ -270,8 +266,7 @@ struct TextAction: View {
         Button(action: action) {
             Text(title)
                 .multilineTextAlignment(.leading)
-                .frame(minHeight: Metrics.minimumTarget)
-                .contentShape(Rectangle())
+                .fingerRoom()
         }
         .font(.body)
         .tint(isDestructive ? Palette.danger.color : Palette.accentText.color)

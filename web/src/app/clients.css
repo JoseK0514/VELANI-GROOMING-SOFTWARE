@@ -75,6 +75,14 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.sheet-parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+.sheet-parts:empty {
+  display: none;
+}
 .clients .fact dt {
   min-width: 0;
 }
@@ -165,19 +173,15 @@
   gap: 0 var(--space-16);
   min-height: var(--target);
 }
+/* The words end where the card under them does. */
+.part-head > .link {
+  justify-content: flex-end;
+}
+.no-shows::before {
+  content: "\200b";
+}
 .under-card {
   align-self: flex-start;
-}
-.head-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--space-16);
-  min-height: var(--target);
-}
-.head-line > .link {
-  margin-left: calc(-1 * var(--space-4));
 }
 .plain-name {
   font: var(--body);
@@ -222,11 +226,6 @@
   margin: 0.25rem 0;
   border-radius: 0.25rem;
   background: var(--fill);
-}
-.held-ways {
-  display: flex;
-  align-items: center;
-  min-height: var(--target);
 }
 .held .bar.short,
 .held-page .bar.short {
@@ -278,37 +277,21 @@
 
 .person {
   display: flex;
-  flex-direction: column;
-  padding: var(--space-12) var(--space-16) var(--space-4);
-}
-.person-head {
-  display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--space-12);
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-4) var(--space-12) var(--space-16);
 }
-/* A name keeps a readable width, and the button goes under it where there is none left beside it. */
-.person-head > .row-main {
-  flex-basis: min(9rem, 100%);
+/* The dots stand on the line of the name. */
+.person > .row-options,
+.clients .alert > .row-options {
+  margin-block: calc((1.375rem - var(--target)) / 2);
 }
-.person-head > .link {
-  flex: none;
-  margin-top: -0.5rem;
-  margin-left: calc(-1 * var(--space-4));
-}
-.person-ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-16);
-  margin-left: calc(-1 * var(--space-4));
-}
-.person-ways .link {
-  gap: 0.35em;
+.anywhere {
   overflow-wrap: anywhere;
 }
 .clients .alert {
-  flex-wrap: wrap;
   align-items: flex-start;
+  padding-right: var(--space-4);
 }
 /* The words keep a readable width beside the mark. Where there is none left for the button, it goes under them. */
 .clients .alert > div {
@@ -381,6 +364,34 @@
   object-fit: contain;
 }
 
+/* The newest photo beside a pet's name. The largest text needs the whole width, and the photo is further down too. */
+.pet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.visit-head:has(> .pet-head) {
+  container-type: inline-size;
+}
+.pet-head > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portrait {
+  flex: none;
+  width: 104px;
+  aspect-ratio: 4 / 3;
+}
+@container (max-width: 14rem) {
+  .portrait {
+    display: none;
+  }
+}
+
 /* Choosing and sending a file */
 
 .file-box {
@@ -429,7 +440,11 @@
 .file-box progress::-webkit-progress-value {
   background: var(--accent-text);
   border-radius: 1rem;
-  transition: inline-size 0.2s linear;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .file-box progress::-webkit-progress-value {
+    transition: inline-size 0.2s linear;
+  }
 }
 .file-box progress::-moz-progress-bar {
   background: var(--accent-text);

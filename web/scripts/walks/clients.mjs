@@ -91,7 +91,8 @@ export default async function add({ walk, open, desktop, phone }) {
 
   await walk("clients: a contact is saved, said so in place, and the page shows it", desktop, async (page) => {
     await open(page, "clientsClient");
-    await page.getByRole("button", { name: "Edit Carlos Santiago" }).click();
+    await page.getByRole("button", { name: "Options for Carlos Santiago" }).click();
+    await page.getByRole("menuitem", { name: "Edit the contact" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Carlos Santiago Ruiz");
     const button = dialog.getByRole("button", { name: "Save" });
@@ -103,7 +104,66 @@ export default async function add({ walk, open, desktop, phone }) {
     const after = await dialog.locator(".motion-saving").boundingBox();
     if (Math.abs(before.y - after.y) > 1 || before.height !== after.height || before.width !== after.width) throw new Error("the line does not take the button's place");
     await gone(page);
-    await page.getByRole("button", { name: "Edit Carlos Santiago Ruiz" }).waitFor();
+    await page.getByRole("button", { name: "Options for Carlos Santiago Ruiz" }).waitFor();
+  });
+
+  await walk("clients: the options of a contact open from the keyboard, move with the arrows and give the focus back", phone, async (page) => {
+    await open(page, "clientsClient");
+    const dots = page.getByRole("button", { name: "Options for Carlos Santiago" });
+    const focused = () => page.evaluate(() => document.activeElement?.textContent || document.activeElement?.getAttribute("aria-label"));
+    const at = async (words) => {
+      if ((await focused()) !== words) throw new Error(`the focus is on ${await focused()} and not on ${words}`);
+    };
+    await dots.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu", { name: "Options for Carlos Santiago" });
+    await menu.waitFor();
+    const names = await menu.getByRole("menuitem").allTextContents();
+    const wanted = ["Call (787) 555-0177", "Send a text message", "Email carlos@santiago.example", "Copy the number", "Edit the contact", "Remove the contact"];
+    if (names.join("|") !== wanted.join("|")) throw new Error(`the options are ${names.join(", ")}`);
+    await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "menuitem");
+    await at(wanted[0]);
+    await page.keyboard.press("ArrowUp");
+    await at(wanted[5]);
+    await page.keyboard.press("ArrowDown");
+    await at(wanted[0]);
+    await page.keyboard.press("End");
+    await at(wanted[5]);
+    const box = await menu.boundingBox();
+    const size = page.viewportSize();
+    if (box.x < 0 || box.y < 0 || box.x + box.width > size.width || box.y + box.height > size.height) throw new Error("the menu leaves the screen");
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await at("Options for Carlos Santiago");
+    // From the bottom with the up arrow, and into the question, which gives the focus back when it closes.
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction(() => document.activeElement?.textContent === "Remove the contact");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog").getByRole("heading", { name: /Remove Carlos Santiago/ }).waitFor();
+    await page.keyboard.press("Escape");
+    await gone(page);
+    await at("Options for Carlos Santiago");
+  });
+
+  await walk("clients: a number is copied, and said so only when it was", desktop, async (page) => {
+    await page.addInitScript(() => {
+      const copied = [];
+      window.copied = copied;
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: (text) => (window.refuses ? Promise.reject(new Error("no")) : (copied.push(text), Promise.resolve())) } });
+    });
+    await open(page, "clientsClient");
+    const copy = async () => {
+      await page.getByRole("button", { name: "Options for Carlos Santiago" }).click();
+      await page.getByRole("menuitem", { name: "Copy the number" }).click();
+    };
+    await page.evaluate(() => void (window.refuses = true));
+    await copy();
+    await page.locator(".bad", { hasText: "The number could not be copied." }).waitFor();
+    await page.evaluate(() => void (window.refuses = false));
+    await copy();
+    await page.locator(".phone-number", { hasText: "Number copied" }).waitFor();
+    if ((await page.evaluate(() => window.copied.join())) !== "(787) 555-0177") throw new Error("another number was copied");
+    await page.locator(".phone-number", { hasText: "(787) 555-0177" }).waitFor();
   });
 
   await walk("clients: a pet's alert is added and removed", desktop, async (page) => {
@@ -115,12 +175,13 @@ export default async function add({ walk, open, desktop, phone }) {
     await dialog.getByRole("button", { name: "Add alert" }).click();
     await says(page, "Alert added");
     await gone(page);
-    await page.getByRole("button", { name: "Remove Seizures" }).click();
+    await page.getByRole("button", { name: "Options for Seizures" }).click();
+    await page.getByRole("menuitem", { name: "Remove the alert" }).click();
     dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Remove alert" }).click();
     await says(page, "Alert removed");
     await gone(page);
-    await page.getByRole("button", { name: "Remove Seizures" }).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Options for Seizures" }).waitFor({ state: "detached" });
   });
 
   await walk("clients: a document is chosen, sent and waits for review", desktop, async (page) => {
@@ -176,13 +237,18 @@ export default async function add({ walk, open, desktop, phone }) {
 
   await walk("clients: a groomer gets no action the server refuses", desktop, async (page) => {
     await open(page, "clientsClientGroomer");
-    await page.getByRole("link", { name: "Call María Santiago" }).waitFor();
-    for (const name of ["Edit", "Add a contact", "Add a pet", "Merge with a duplicate", "Archive the client", "Add a client"]) {
+    await page.getByRole("button", { name: "Options for María Santiago" }).click();
+    await page.getByRole("menuitem", { name: "Call (787) 555-0142" }).waitFor();
+    for (const name of ["Edit the contact", "Remove the contact"]) {
+      if (await page.getByRole("menuitem", { name }).isVisible()) throw new Error(`${name} is offered`);
+    }
+    await page.keyboard.press("Escape");
+    for (const name of ["Edit", "Change the name", "Add a contact", "Add a pet", "Merge with a duplicate", "Archive the client", "Add a client"]) {
       if (await page.getByRole("button", { name, exact: true }).isVisible()) throw new Error(`${name} is offered`);
     }
     await open(page, "clientsPetGroomer");
     await page.getByRole("button", { name: "Add an alert" }).waitFor();
-    for (const name of ["Edit", "Remove Bites"]) {
+    for (const name of ["Edit", "Options for Bites"]) {
       if (await page.getByRole("button", { name, exact: true }).first().isVisible()) throw new Error(`${name} is offered`);
     }
   });
@@ -232,7 +298,7 @@ export default async function add({ walk, open, desktop, phone }) {
     await page.evaluate(() => window.scrollTo(0, 260));
     const client = await press(page.locator("main").getByRole("button", { name: /^Max/ }).first());
     await title("Max");
-    const pet = await press(page.getByRole("button", { name: /Oct 30, 2026/ }).first());
+    const pet = await press(page.getByRole("button", { name: /Last visit/ }).first());
     await page.locator(".visit-inside").waitFor();
     if ((await at()) !== 0) throw new Error("the visit did not open at its top");
     await page.locator(".back").first().click();

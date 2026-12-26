@@ -89,7 +89,7 @@ struct ClientPage: View {
             } else if let failure = model.failure {
                 ClientsUnread(failure: failure, again: model.load)
             } else {
-                ClientsHeldRows(count: 1, label: "Getting the client", lines: 3, hasWays: true)
+                ClientsHeldRows(count: 1, label: "Getting the client", lines: 4)
                 ClientsHeldRows(count: 2, label: "Getting the client")
                     .accessibilityHidden(true)
             }
@@ -129,38 +129,19 @@ struct ClientPage: View {
             ClientsHead(title: name, lines: [
                 model.client?.isArchived ?? known?.isArchived == true ? String(localized: "Archived") : nil,
             ])
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
-                    rename
-                    Spacer(minLength: 0)
-                    noShows
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    rename
-                    noShows
-                }
-            }
+            noShows
         }
     }
 
-    /// Holds its place before the client is read, so the contacts under it stay where they are.
-    @ViewBuilder private var rename: some View {
-        if model.salon.isOffice, model.client?.mergedInto == nil {
-            ClientsLink("Change the name") { sheet = .name }
-                .opacity(model.canEdit ? 1 : 0)
-                .disabled(!model.canEdit)
-                .accessibilityHidden(!model.canEdit)
-        }
-    }
-
-    @ViewBuilder private var noShows: some View {
-        if let count = model.client?.noShows, count > 0 {
-            Text("No-shows: \(count)")
-                .font(.body)
-                .monospacedDigit()
-                .foregroundStyle(Palette.secondaryText.color)
-                .padding(.horizontal, Metrics.space4)
-        }
+    /// The line keeps its height with nothing to say, so the contacts under it stay where they are once the client is read.
+    private var noShows: some View {
+        let count = model.client?.noShows ?? 0
+        return (count > 0 ? Text("No-shows: \(count)") : Text(verbatim: " "))
+            .font(.body)
+            .monospacedDigit()
+            .foregroundStyle(Palette.secondaryText.color)
+            .padding(.horizontal, Metrics.space4)
+            .accessibilityHidden(count == 0)
     }
 
     private func merged(into other: String) -> some View {
@@ -179,21 +160,25 @@ struct ClientPage: View {
     }
 
     private var contacts: some View {
-        ClientsPart(title: String(localized: "Contacts"), action: "Add a contact", onAct: edit(.contact(nil))) {
+        ClientsPart(title: String(localized: "Contacts"), adds: "Add a contact", onAct: edit(.contact(nil))) {
             if model.client != nil {
                 ClientsRows(model.contacts) { contact in
-                    ClientContactRow(contact: contact, onEdit: edit(.contact(contact)))
+                    ClientContactRow(
+                        contact: contact,
+                        onEdit: edit(.contact(contact)),
+                        onRemove: contact.isPrimary ? nil : edit(.removeContact(contact))
+                    )
                 }
             } else if let failure = model.failure {
                 ClientsUnread(failure: failure, again: model.load)
             } else {
-                ClientsHeldRows(count: 1, label: "Getting the client", lines: 3, hasWays: true)
+                ClientsHeldRows(count: 1, label: "Getting the client", lines: 4)
             }
         }
     }
 
     private var petList: some View {
-        ClientsPart(title: String(localized: "Pets"), action: "Add a pet", onAct: edit(.newPet)) {
+        ClientsPart(title: String(localized: "Pets"), adds: "Add a pet", onAct: edit(.newPet)) {
             if pets.isEmpty {
                 ClientsLine("No pets yet.")
             } else {
@@ -319,9 +304,10 @@ struct ClientPage: View {
     }
 
     private func more(_ client: ClientDetail) -> some View {
+        let name = ActionRow(id: "name", title: "Change the name") { sheet = .name }
         let merge = ActionRow(id: "merge", title: "Merge with a duplicate") { sheet = .merge }
         let archive = ActionRow(id: "archive", title: client.isArchived ? "Restore the client" : "Archive the client") { sheet = .archive }
-        return ActionRows(rows: client.isArchived ? [archive] : [merge, archive])
+        return ActionRows(rows: client.isArchived ? [name, archive] : [name, merge, archive])
     }
 
     // MARK: Sheets
@@ -351,78 +337,97 @@ struct ClientPage: View {
 
 // MARK: Rows
 
+/// One person of the household: who they are, what they may do and how to
+/// reach them. Everything that can be done is under the three dots.
 private struct ClientContactRow: View {
     let contact: ClientContact
     let onEdit: (() -> Void)?
+    /// Nil for the main contact, who is not removed.
+    let onRemove: (() -> Void)?
+
+    /// The number was just copied, said for a moment where the number stands.
+    @State private var hasCopied = false
+    /// What this device could not open.
+    @State private var unopened: ContactWay?
+    @Environment(\.openURL) private var openURL
+
+    private var ways: [ContactWay] { ContactWay.all(for: contact) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ClientsBeside {
-                ClientsLines(title: contact.name, lines: [
-                    .init(text: ClientWords.roles(contact)),
-                    .init(text: "\(ClientWords.channel(contact.channel)), \(contact.language.name)"),
-                ])
-                .padding(.top, Metrics.space8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                if let onEdit {
-                    Button("Edit", action: onEdit)
-                        .tint(Palette.accentText.color)
-                        .frame(minHeight: Metrics.minimumTarget)
-                        .accessibilityLabel(Text("Edit \(contact.name)"))
-                }
+        HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: contact.name)
+                    .font(.headline)
+                    .foregroundStyle(Palette.text.color)
+                line(ClientWords.roles(contact))
+                reach
+                line("\(ClientWords.channel(contact.channel)), \(contact.language.name)")
             }
-            ways
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            if !ways.isEmpty || onEdit != nil || onRemove != nil { menu }
         }
-        .padding(.horizontal, Metrics.space16)
-        .padding(.top, Metrics.space4)
-        .padding(.bottom, Metrics.space4)
+        .padding(.leading, Metrics.space16)
+        .padding(.trailing, Metrics.space4)
+        .padding(.bottom, Metrics.space12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .alert(
+            Text("This device could not open it"),
+            isPresented: Binding { unopened != nil } set: { if !$0 { unopened = nil } },
+            presenting: unopened
+        ) { _ in
+            Button("OK") {}
+        } message: { way in
+            Text(verbatim: way.copied)
+        }
     }
 
-    @ViewBuilder private var ways: some View {
+    private func line(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.subheadline)
+            .foregroundStyle(Palette.secondaryText.color)
+    }
+
+    /// The number, to be read out loud. A person with no phone shows their email.
+    @ViewBuilder private var reach: some View {
         if let phone = contact.phone {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Metrics.space16) {
-                    call(phone)
-                    message(phone)
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    call(phone)
-                    message(phone)
-                }
-            }
-        }
-        if let email = contact.email {
-            way("mailto:\(email)") { Text(verbatim: email) }
+            line(hasCopied ? String(localized: "Number copied") : ClientWords.unbroken(DayWords.phone(phone)))
+                .monospacedDigit()
+        } else if let email = contact.email {
+            line(email)
         }
     }
 
-    private func call(_ phone: String) -> some View {
-        way("tel:\(phone)") { Text("Call \(ClientWords.unbroken(DayWords.phone(phone)))").monospacedDigit() }
-            // At the largest text "Call" and the number take a line each.
-            .lineLimit(2)
-            .minimumScaleFactor(0.6)
-            .accessibilityLabel(Text("Call \(contact.name)"))
-    }
-
-    private func message(_ phone: String) -> some View {
-        way("sms:\(phone)") { Text("Send a text message") }
-            .accessibilityLabel(Text("Send \(contact.name) a text message"))
-    }
-
-    @ViewBuilder
-    private func way(_ address: String, @ViewBuilder label: () -> some View) -> some View {
-        if let url = URL(string: address) {
-            Link(destination: url) {
-                label()
-                    .font(.body)
-                    .multilineTextAlignment(.leading)
-                    .padding(.vertical, Metrics.space8)
-                    .frame(minHeight: Metrics.minimumTarget)
-                    .contentShape(Rectangle())
+    private var menu: some View {
+        OptionsMenu(label: String(localized: "Options for \(contact.name)")) {
+            Section {
+                ForEach(ways) { way in
+                    Button(way.title) { take(way) }
+                }
             }
-            .tint(Palette.accentText.color)
+            Section {
+                if let onEdit { Button("Edit the contact", action: onEdit) }
+                if let onRemove { Button("Remove the contact", role: .destructive, action: onRemove) }
+            }
+        }
+    }
+
+    private func take(_ way: ContactWay) {
+        guard let address = way.address else {
+            UIPasteboard.general.string = way.written
+            AccessibilityNotification.Announcement(String(localized: "Number copied")).post()
+            Task {
+                hasCopied = true
+                try? await Task.sleep(for: .seconds(2))
+                hasCopied = false
+            }
+            return
+        }
+        openURL(address) { isOpen in
+            guard !isOpen else { return }
+            UIPasteboard.general.string = way.written
+            unopened = way
         }
     }
 }

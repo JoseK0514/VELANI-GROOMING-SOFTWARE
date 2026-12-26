@@ -51,8 +51,8 @@
 .setup-sheet .warning {
   font-weight: 400;
 }
-.row-act {
-  flex: none;
+.row > .row-options {
+  margin-right: calc(var(--space-4) - var(--space-16));
 }
 
 /* The browser's own look for a set of fields is not wanted. */

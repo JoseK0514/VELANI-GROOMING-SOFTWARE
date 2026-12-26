@@ -121,6 +121,7 @@ function SignaturePad({ model, name }: { model: FileModel; name: string }) {
   const strokes = useRef<Point[][]>([]);
   const drawing = useRef(false);
   const [isEmpty, setIsEmpty] = useState(true);
+  const [touched, setTouched] = useState(false);
   const locked = model.step === "sending" || model.step === "saving" || model.step === "saved";
 
   const redraw = useCallback(() => {
@@ -175,6 +176,10 @@ function SignaturePad({ model, name }: { model: FileModel; name: string }) {
           {t("Clear")}
         </LinkButton>
       </div>
+      {/* Said when the first line is written and when the pad is cleared. */}
+      <span className="hidden-words" role="status">
+        {touched ? (isEmpty ? t("Signature pad, empty") : t("Signature pad, signed")) : ""}
+      </span>
       <canvas
         ref={canvas}
         className="signature"
@@ -186,6 +191,7 @@ function SignaturePad({ model, name }: { model: FileModel; name: string }) {
           drawing.current = true;
           strokes.current.push([at(event)]);
           setIsEmpty(false);
+          setTouched(true);
           redraw();
         }}
         onPointerMove={(event) => {

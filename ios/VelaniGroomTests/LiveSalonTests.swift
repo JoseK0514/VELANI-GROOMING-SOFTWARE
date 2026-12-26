@@ -336,6 +336,12 @@ struct LiveSalonTests {
         #expect(await failure { _ = try await salon.apply(.checkIn, to: "a-1", of: "b-1", attempt: Self.attempt) } == .offline)
     }
 
+    @Test("A step whose connection was lost on the way may have arrived, so it is not reported as never sent")
+    func stepLostOnTheWay() async {
+        let (salon, _) = salon(.error(URLError(.networkConnectionLost)))
+        #expect(await failure { _ = try await salon.apply(.checkIn, to: "a-1", of: "b-1", attempt: Self.attempt) } == .noAnswer)
+    }
+
     @Test("No connection is reported as no connection")
     func offline() async {
         let (salon, _) = salon(.error(URLError(.notConnectedToInternet)))

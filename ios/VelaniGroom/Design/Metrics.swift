@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// Sizes shared by every screen, in points.
 enum Metrics {
@@ -14,4 +14,13 @@ enum Metrics {
     static let controlHeight: CGFloat = 52
     /// The smallest area a finger can be asked to hit.
     static let minimumTarget: CGFloat = 44
+}
+
+extension View {
+    /// The label of a text button, with room for a finger on all sides. It goes
+    /// inside the button: a frame around the button leaves the room dead.
+    nonisolated func fingerRoom(_ alignment: Alignment = .leading) -> some View {
+        frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget, alignment: alignment)
+            .contentShape(Rectangle())
+    }
 }

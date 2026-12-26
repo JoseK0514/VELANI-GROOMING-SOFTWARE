@@ -7,8 +7,8 @@ import OpenAPIURLSession
 /// generated from the contract at build time, so the app cannot call an
 /// operation the server does not have.
 enum Backend {
-    /// The staging server. Production does not exist yet.
-    static let staging = URL(string: "https://api-staging.velanigroom.com")!
+    /// The server this build talks to. `POMBOP_API_HOST` in `project.yml` names it for each configuration.
+    static let server = Address.of("PomBopAPIHost")
 
     /// The three operations a person can call before they are signed in.
     static let openOperations: Set<String> = ["getHealth", "requestSignInCode", "signIn"]
@@ -17,7 +17,7 @@ enum Backend {
     ///   - token: Returns the signed-in person's session token, or nil.
     ///   - transport: What sends the request. Tests pass their own.
     static func client(
-        server: URL = staging,
+        server: URL = server,
         token: @escaping @Sendable () async -> String?,
         transport: any ClientTransport = URLSessionTransport()
     ) -> Client {
@@ -32,6 +32,24 @@ enum Backend {
                 RateLimitMiddleware(),
             ]
         )
+    }
+}
+
+/// The addresses a build was made with. They come from its settings, through
+/// `Config/Info.plist`, so no address is written in the code and a build for
+/// the App Store cannot carry a test address by accident.
+enum Address {
+    static func of(_ key: String, in info: [String: Any]? = Bundle.main.infoDictionary) -> URL {
+        guard let address = read(key, in: info) else {
+            // `scripts/check_addresses.sh` stops such a build before it exists.
+            fatalError("This build has no address in \(key). See project.yml.")
+        }
+        return address
+    }
+
+    static func read(_ key: String, in info: [String: Any]?) -> URL? {
+        guard let host = info?[key] as? String, !host.isEmpty, !host.contains("/") else { return nil }
+        return URL(string: "https://\(host)")
     }
 }
 

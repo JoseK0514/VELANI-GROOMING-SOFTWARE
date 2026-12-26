@@ -515,6 +515,16 @@
         }
       }
     },
+    "%@'s pet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mascota de %@"
+          }
+        }
+      }
+    },
     "%@'s visit owes %@. Add anything extra as a tip." : {
       "localizations" : {
         "es" : {
@@ -1885,6 +1895,16 @@
         }
       }
     },
+    "Alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerta"
+          }
+        }
+      }
+    },
     "Alert added" : {
       "localizations" : {
         "es" : {
@@ -1941,6 +1961,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya reservadas"
+          }
+        }
+      }
+    },
+    "Already changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya cambió"
           }
         }
       }
@@ -3605,6 +3635,16 @@
         }
       }
     },
+    "Copy the number" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar el número"
+          }
+        }
+      }
+    },
     "Correction: %@" : {
       "localizations" : {
         "es" : {
@@ -4091,6 +4131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Correo"
+          }
+        }
+      }
+    },
+    "Email %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un correo a %@"
           }
         }
       }
@@ -7905,6 +7955,16 @@
         }
       }
     },
+    "Number copied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número copiado"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "es" : {
@@ -8481,6 +8541,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se guardó la foto."
+          }
+        }
+      }
+    },
+    "Photo of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto de %@"
           }
         }
       }
@@ -9075,16 +9145,6 @@
         }
       }
     },
-    "Remove %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar: %@"
-          }
-        }
-      }
-    },
     "Remove %@?" : {
       "localizations" : {
         "es" : {
@@ -9115,12 +9175,32 @@
         }
       }
     },
+    "Remove the alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar el aviso"
+          }
+        }
+      }
+    },
     "Remove the contact" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitar el contacto"
+          }
+        }
+      }
+    },
+    "Remove the days off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar los días libres"
           }
         }
       }
@@ -9835,12 +9915,12 @@
         }
       }
     },
-    "Send %@ a text message" : {
+    "Send a WhatsApp message" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviar un mensaje de texto a %@"
+            "value" : "Enviar mensaje de WhatsApp"
           }
         }
       }
@@ -10925,6 +11005,16 @@
         }
       }
     },
+    "The address was copied. You can use it on another device." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dirección se copió. Puede usarla en otro dispositivo."
+          }
+        }
+      }
+    },
     "The answer about photos covers the report card and the salon's posts. Each answer can change later on the client's page." : {
       "localizations" : {
         "es" : {
@@ -11321,6 +11411,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El número debajo de un día"
+          }
+        }
+      }
+    },
+    "The number was copied. You can use it on another device." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El número se copió. Puede usarlo en otro dispositivo."
           }
         }
       }
@@ -12105,6 +12205,16 @@
         }
       }
     },
+    "This device could not open it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo no pudo abrirlo"
+          }
+        }
+      }
+    },
     "This device is no longer shared." : {
       "localizations" : {
         "es" : {
@@ -12641,6 +12751,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intente de nuevo o reciba un código por correo."
+          }
+        }
+      }
+    },
+    "Turn it on in Settings, or close this and choose a photo that is already on the phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívela en Ajustes, o cierre este aviso y elija una foto que ya esté en el teléfono."
           }
         }
       }
