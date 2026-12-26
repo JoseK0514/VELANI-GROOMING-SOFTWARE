@@ -61,6 +61,12 @@ export async function withUser<T>(
   });
 }
 
+/** The salons that closed more than 30 days ago. Their ids and nothing else. */
+export async function salonsToErase(): Promise<string[]> {
+  const { rows } = await db().execute<{ id: string }>(sql`select salons_to_erase() as id`);
+  return rows.map((row) => row.id);
+}
+
 /** Confirms the database answers. Reads no business data. */
 export async function pingDatabase(): Promise<void> {
   await db().execute(sql`select 1`);

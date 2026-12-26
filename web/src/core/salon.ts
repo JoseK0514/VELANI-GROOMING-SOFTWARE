@@ -107,7 +107,7 @@ export function occupancyLevel(occupancy: Occupancy): OccupancyLevel {
 }
 
 /** Most urgent first. Today lists them in this order. */
-export const attentionKinds = ["stillHereAfterClosing", "messageNotSent", "changeToReview", "notConfirmed"] as const;
+export const attentionKinds = ["stillHereAfterClosing", "messageNotSent", "groomerLeft", "changeToReview", "notConfirmed"] as const;
 export type AttentionKind = (typeof attentionKinds)[number];
 
 /** One thing on the day that needs a person. */
@@ -115,6 +115,8 @@ export interface AttentionItem {
   kind: AttentionKind;
   /** The visit it is about, when there is one. */
   visitId?: string;
+  /** The visit itself, for one that can be on a later day. */
+  visit?: DayVisit;
 }
 
 /** Everything Today shows for one location on one date. */
@@ -273,6 +275,7 @@ const attentionFrom: Record<Schemas["AttentionKind"], AttentionKind> = {
   failed_message: "messageNotSent",
   flagged_change: "changeToReview",
   pet_on_site_after_closing: "stillHereAfterClosing",
+  groomer_left: "groomerLeft",
 };
 
 export function visitFrom(row: Schemas["AppointmentRow"]): DayVisit {
@@ -369,6 +372,7 @@ export const liveSalon: SalonAPI = {
       attention: answer.body.attention.map((item) => ({
         kind: attentionFrom[item.kind],
         visitId: item.appointmentId ?? undefined,
+        ...(item.appointment ? { visit: visitFrom(item.appointment) } : {}),
       })),
     };
   },

@@ -1,15 +1,18 @@
 import { betterAuth } from "better-auth";
-import { bearer, emailOTP } from "better-auth/plugins";
-import { Pool } from "pg";
+import { emailOTP } from "better-auth/plugins";
+import { Pool, type PoolClient } from "pg";
 import { env } from "@/server/env";
 import { Refusal } from "@/server/http/problem";
-
-const DAY = 60 * 60 * 24;
 
 /**
  * Sign-in runs inside this backend through Better Auth, and only through its
  * server functions. Its own HTTP handler is never mounted, so the routes
  * under /api/v1/auth are the only way in, and their limits cannot be passed.
+ *
+ * The library makes the emailed codes, creates the person on a first sign-in
+ * and hashes passwords. How long a session lasts, and everything else about
+ * passwords, PINs and devices, is in the files beside this one, which write
+ * to the library's tables.
  */
 function build(pool: Pool, secret: string) {
   return betterAuth({
@@ -17,11 +20,8 @@ function build(pool: Pool, secret: string) {
     baseURL: "http://localhost",
     secret,
     database: pool,
-    // No passwords: a person is whoever can read the code sent to an email.
+    // Passwords are checked in passwords.ts, not by the library's own routes.
     emailAndPassword: { enabled: false },
-    // A session ends 30 days after its last use. Using it renews it, at most
-    // once a day so that most requests only read.
-    session: { expiresIn: 30 * DAY, updateAge: DAY },
     advanced: { database: { generateId: "uuid" } },
     plugins: [
       emailOTP({
@@ -34,8 +34,6 @@ function build(pool: Pool, secret: string) {
           throw new Error("sign-in codes are sent by the route, not the library");
         },
       }),
-      // The phone sends the session token as `Authorization: Bearer`.
-      bearer(),
     ],
   });
 }
@@ -64,21 +62,24 @@ export function auth(): ReturnType<typeof build> {
   return instance;
 }
 
-export interface SignedIn {
-  userId: string;
-  email: string;
-  /** The caller's token, in the form the library's functions take. */
-  headers: Headers;
-}
-
-/** The person a request's token belongs to. Refuses anything else. */
-export async function signedIn(request: Request): Promise<SignedIn> {
-  const token = request.headers.get("authorization");
-  if (!token) throw new Refusal(401, "unauthorized");
-  const headers = new Headers({ authorization: token });
-  const found = await auth().api.getSession({ headers });
-  if (!found?.user.emailVerified) throw new Refusal(401, "unauthorized");
-  return { userId: found.user.id, email: found.user.email, headers };
+/**
+ * Runs `work` in one transaction on the sign-in tables. It is written when
+ * `work` returns, and undone when it throws. A refusal that has to leave a
+ * trace, such as a wrong try that is counted, is returned and thrown after.
+ */
+export async function authTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await authPool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await work(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /** Closes the pool. Used by tests so the process can exit. */
