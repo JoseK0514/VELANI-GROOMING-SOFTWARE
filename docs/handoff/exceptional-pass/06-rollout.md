@@ -2,7 +2,7 @@
 
 ## Order
 
-1. The server, which brings the database up to date (`0009_access.sql`) as it starts.
+1. The server, which brings the database up to date (`0009_access.sql`) while it is being deployed.
 2. The web app.
 3. The iPhone app.
 
@@ -31,4 +31,4 @@ People keep old versions of an app for months. The iPhone app cannot read an ans
 
 ## Going back
 
-Vercel can put the earlier server and web app back at once. The database stays as it is. PINs, shared devices, passwords and emergency codes made meanwhile are kept and are not used by the old version. A salon that was closed in the new version would look open in the old one.
+Vercel can put the earlier server and web app back at once. The database stays as it is. PINs, shared devices, passwords and emergency codes made meanwhile are kept and are not used by the old version. The old version knows nothing about salons that closed.
