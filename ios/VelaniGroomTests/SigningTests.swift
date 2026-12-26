@@ -37,8 +37,13 @@ struct SigningTests {
     }
 
     private func draw(_ model: SigningModel) async {
-        model.strokes = [[CGPoint(x: 1, y: 1), CGPoint(x: 9, y: 9)]]
-        await model.drawn.choose(Self.photo, type: FileType.png.rawValue)
+        await add([(1, 1), (40, 30)], to: model)
+    }
+
+    /// One line, as the pad hands it over when the finger leaves.
+    private func add(_ points: [(CGFloat, CGFloat)], to model: SigningModel) async {
+        model.strokes.append(points.map { CGPoint(x: $0.0, y: $0.1) })
+        await model.keep(picture: Self.photo)
     }
 
     private func photograph(_ model: SigningModel) async {
@@ -172,6 +177,76 @@ struct SigningTests {
         model.clearPad()
         #expect(model.strokes.isEmpty)
         #expect(!model.canSave)
+    }
+
+    // MARK: A line drawn on purpose
+
+    enum Small: CaseIterable, Sendable {
+        case tap, tremble, tooShort, dots
+
+        var strokes: [[(CGFloat, CGFloat)]] {
+            switch self {
+            case .tap: [[(50, 50)]]
+            case .tremble: [(0..<200).map { (CGFloat(50 + $0 % 5), CGFloat(50 + $0 % 3)) }]
+            case .tooShort: [[(50, 50), (73, 50)]]
+            case .dots: [[(10, 50)], [(60, 50)], [(110, 50)], [(160, 50)]]
+            }
+        }
+    }
+
+    @Test("A tap, a finger that rests, a line that is too short and dots are not a signature", arguments: Small.allCases)
+    func tooSmall(_ small: Small) async {
+        let made = signing()
+        for stroke in small.strokes { await add(stroke, to: made.model) }
+        #expect(made.model.mark == .tooSmall)
+        #expect(made.model.drawn.file == nil)
+        #expect(!made.model.canSave)
+        #expect(await made.model.save(for: "c-1") == nil)
+        #expect(made.api.received.isEmpty)
+    }
+
+    enum Simple: CaseIterable, Sendable {
+        case line, cross, initial, loop
+
+        var strokes: [[(CGFloat, CGFloat)]] {
+            switch self {
+            case .line: [[(50, 50), (74, 50)]]
+            case .cross: [[(50, 50), (70, 70)], [(70, 50), (50, 70)]]
+            case .initial: [[(50, 80), (50, 50), (60, 65), (70, 50), (70, 80)]]
+            case .loop: [[(50, 50), (70, 45), (70, 65), (50, 65), (50, 50)]]
+            }
+        }
+    }
+
+    @Test("A short line, an X, an initial and a small loop are a signature", arguments: Simple.allCases)
+    func simple(_ simple: Simple) async {
+        let model = signing().model
+        for stroke in simple.strokes { await add(stroke, to: model) }
+        #expect(model.mark == .signed)
+        #expect(model.canSave)
+    }
+
+    @Test("A line can follow a dot, and the dots that belong to it stay")
+    func dotted() async {
+        let model = signing().model
+        await add([(50, 50)], to: model)
+        await add([(50, 60), (50, 90)], to: model)
+        #expect(model.canSave)
+        await add([(80, 50)], to: model)
+        #expect(model.mark == .signed)
+        #expect(model.strokes.count == 3)
+        #expect(model.canSave)
+        model.clearPad()
+        #expect(model.mark == .empty)
+        #expect(!model.canSave)
+    }
+
+    @Test("A signed paper asks for no line")
+    func paperNeedsNoLine() async {
+        let model = signing().model
+        await add([(50, 50)], to: model)
+        await photograph(model)
+        #expect(model.canSave)
     }
 
     private actor Gate {

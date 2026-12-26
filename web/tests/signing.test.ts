@@ -30,8 +30,8 @@ function signing({ redraw = async () => undefined as Blob | undefined } = {}) {
 
 const draw = async (model: SigningModel, what = "a line") => {
   model.startStroke({ x: 1, y: 1 });
-  model.addToStroke({ x: 9, y: 9 });
-  await model.endStroke(Promise.resolve(picture(what)));
+  model.addToStroke({ x: 40, y: 30 });
+  await model.endStroke(() => Promise.resolve(picture(what)));
 };
 
 beforeEach(() => setLanguage("en"));
@@ -82,7 +82,8 @@ describe("What was signed belongs to the person who signed it", () => {
     let made: (picture: Blob) => void = () => undefined;
     const { model } = signing();
     model.startStroke({ x: 1, y: 1 });
-    const ending = model.endStroke(new Promise((resolve) => (made = resolve)));
+    model.addToStroke({ x: 40, y: 30 });
+    const ending = model.endStroke(() => new Promise((resolve) => (made = resolve)));
     model.chooseContact(carlos);
     made(picture("María's line"));
     await ending;
@@ -167,10 +168,68 @@ describe("The pad shows what would be saved", () => {
     let made: (picture: Blob) => void = () => undefined;
     const { model } = signing();
     model.startStroke({ x: 1, y: 1 });
-    const ending = model.endStroke(new Promise((resolve) => (made = resolve)));
+    model.addToStroke({ x: 40, y: 30 });
+    const ending = model.endStroke(() => new Promise((resolve) => (made = resolve)));
     model.clearPad();
     made(picture("a line"));
     await ending;
     expect([model.strokes.length, model.drawn.file, model.canSave]).toEqual([0, undefined, false]);
+  });
+});
+
+describe("A signature is a line drawn on purpose", () => {
+  const line = async (model: SigningModel, ...points: [number, number][]) => {
+    const [first, ...rest] = points.map(([x, y]) => ({ x, y }));
+    model.startStroke(first!);
+    for (const point of rest) model.addToStroke(point);
+    await model.endStroke(async () => picture("the pad"));
+  };
+
+  it.each<[string, [number, number][]]>([
+    ["a tap", [[50, 50]]],
+    ["a finger that rests and trembles", Array.from({ length: 200 }, (_, index) => [50 + (index % 5), 50 + (index % 3)] as [number, number])],
+    ["a line that is just too short", [[50, 50], [73, 50]]],
+  ])("is not %s", async (_, points) => {
+    const { model, api } = signing();
+    await line(model, ...points);
+    expect([model.mark, model.drawn.file, model.canSave]).toEqual(["tooSmall", undefined, false]);
+    expect(await model.save("c-1")).toBeUndefined();
+    expect(api.received).toEqual([]);
+  });
+
+  it("is not many dots", async () => {
+    const { model } = signing();
+    for (const x of [10, 60, 110, 160]) await line(model, [x, 50]);
+    expect([model.mark, model.canSave]).toEqual(["tooSmall", false]);
+  });
+
+  it.each<[string, [number, number][][]]>([
+    ["a short line", [[[50, 50], [74, 50]]]],
+    ["an X", [[[50, 50], [70, 70]], [[70, 50], [50, 70]]]],
+    ["an initial", [[[50, 80], [50, 50], [60, 65], [70, 50], [70, 80]]]],
+    ["a small loop", [[[50, 50], [70, 45], [70, 65], [50, 65], [50, 50]]]],
+  ])("is %s", async (_, strokes) => {
+    const { model } = signing();
+    for (const stroke of strokes) await line(model, ...stroke);
+    expect([model.mark, model.canSave]).toEqual(["signed", true]);
+  });
+
+  it("can follow a dot, and keeps the dots that belong to it", async () => {
+    const { model } = signing();
+    await line(model, [50, 50]);
+    await line(model, [50, 60], [50, 90]);
+    expect([model.mark, model.canSave]).toEqual(["signed", true]);
+    await line(model, [80, 50]);
+    expect([model.mark, model.strokes.length, model.canSave]).toEqual(["signed", 3, true]);
+    model.clearPad();
+    expect([model.mark, model.canSave]).toEqual(["empty", false]);
+  });
+
+  it("is not asked of a signed paper", async () => {
+    const { model } = signing();
+    await line(model, [50, 50]);
+    model.chooseMethod("paper");
+    await model.paper.choose(photoOf("María"), "image/jpeg");
+    expect(model.canSave).toBe(true);
   });
 });

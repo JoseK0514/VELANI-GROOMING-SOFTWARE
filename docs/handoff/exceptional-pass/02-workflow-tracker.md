@@ -55,7 +55,7 @@ From `PomBop-review.md`, December 26, 2026. Each was checked in the code of `a4f
 
 Of the flags Codex picked out of the 136: R015, R061, R071 and R095 fixed on the web; R048 and R056 fixed on both apps. R075 is dismissed, as Codex says. R100 stays: the title asks the question and the line under it says what saving does. R107 stays: an agreement that was retired can be used again on the same page. R099 and R133 need VoiceOver on a real iPhone. The other flags marked "needs verification" are not in the review file, only in its CSV, which was not handed over.
 
-**Open question for José:** one tap counts as a signature on both apps.
+**Decided by José on December 26, 2026:** one tap is not a signature. One drawn line has to reach across 24 points; simple marks count, no full name is asked for, and paper stays as the other way. Same rule and cases on both apps: `signing.test.ts`, `SigningTests.swift`, walk "a dot is not a signature". The rule and its reason are in `docs/decisions/0011`.
 
 ## Kept apart, not built
 

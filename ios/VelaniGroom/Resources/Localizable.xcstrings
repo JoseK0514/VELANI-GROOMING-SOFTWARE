@@ -4445,6 +4445,16 @@
         }
       }
     },
+    "Draw a line to sign. A dot is not enough." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haga un trazo para firmar. Un punto no basta."
+          }
+        }
+      }
+    },
     "Drop-off" : {
       "localizations" : {
         "es" : {
@@ -11251,6 +11261,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espacio para firmar, vacío"
+          }
+        }
+      }
+    },
+    "Signature pad, not signed yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio para firmar, falta la firma"
           }
         }
       }

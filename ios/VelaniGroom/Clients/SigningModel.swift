@@ -10,6 +10,15 @@ import Observation
 @MainActor
 @Observable
 final class SigningModel {
+    /// What stands on the pad: nothing, marks too small to be a signature, or a signature.
+    enum Mark {
+        case empty, tooSmall, signed
+    }
+
+    /// How far one line has to reach, in points, to be meant as a signature. An
+    /// X or an initial does; a tap or a hand that rests does not.
+    static let shortestStroke: CGFloat = 24
+
     let agreement: AgreementToSign
     private(set) var contact: ClientContact?
     private(set) var language: AppLanguage
@@ -18,6 +27,8 @@ final class SigningModel {
     private(set) var paper: FileModel
     /// The lines on the pad. They stay while the person looks at the other way to sign.
     var strokes: [[CGPoint]] = []
+    /// A finger is on the pad.
+    var isWriting = false
     /// Grows with each new start, so the page begins its pad and its file field again too.
     private(set) var turn = 0
 
@@ -35,7 +46,22 @@ final class SigningModel {
 
     var file: FileModel { method == .onDevice ? drawn : paper }
 
-    var canSave: Bool { contact != nil && file.file != nil && !file.isBusy && file.step != .saved }
+    /// What the lines that were finished add up to.
+    var mark: Mark {
+        if strokes.isEmpty { return .empty }
+        return strokes.contains { Self.reach($0) >= Self.shortestStroke } ? .signed : .tooSmall
+    }
+
+    var canSave: Bool {
+        if method == .onDevice, mark != .signed { return false }
+        return contact != nil && file.file != nil && !file.isBusy && file.step != .saved
+    }
+
+    /// Keeps the picture of the pad once it holds a signature.
+    func keep(picture: Data) async {
+        guard mark == .signed else { return }
+        await drawn.choose(picture, type: FileType.png.rawValue)
+    }
 
     /// Another person can read another language, and has not signed yet.
     func choose(contact other: ClientContact) {
@@ -78,6 +104,14 @@ final class SigningModel {
             )
         }
         return isSaved ? contact.name : nil
+    }
+
+    /// How far apart the ends of the space a line covers are. A trembling finger
+    /// draws a long line in one place, and that stays small.
+    private static func reach(_ stroke: [CGPoint]) -> CGFloat {
+        let (xs, ys) = (stroke.map(\.x), stroke.map(\.y))
+        guard let left = xs.min(), let right = xs.max(), let top = ys.min(), let bottom = ys.max() else { return 0 }
+        return hypot(right - left, bottom - top)
     }
 
     /// It is on its way or saved, so nothing about it changes any more.

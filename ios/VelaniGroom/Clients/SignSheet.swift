@@ -44,7 +44,7 @@ struct SignSheet: View {
             ClientsChoice("How they sign", SignatureMethod.allCases, name: name, chosen: signing.method) { signing.choose(method: $0) }
             // Another person or another language begins with an empty pad and no photo.
             Group {
-                if signing.method == .onDevice { pad } else { ClientsFileField(model: signing.paper, label: "The signed paper") }
+                if signing.method == .onDevice { SignatureField(signing: signing) } else { ClientsFileField(model: signing.paper, label: "The signed paper") }
             }
             .id(signing.turn)
         }
@@ -65,34 +65,6 @@ struct SignSheet: View {
         }
     }
 
-    private var pad: some View {
-        let drawn = signing.drawn
-        let isLocked = drawn.step == .sending || drawn.step == .saving || drawn.step == .saved
-        return VStack(alignment: .leading, spacing: Metrics.space8) {
-            HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
-                FieldTitle("Signature of \(signing.contact?.name ?? "")")
-                Spacer(minLength: 0)
-                ClientsLink("Clear", action: signing.clearPad)
-                    .disabled(signing.strokes.isEmpty || isLocked)
-            }
-            SignaturePad(strokes: $signing.strokes, isLocked: isLocked) { picture in
-                Task { await drawn.choose(picture, type: FileType.png.rawValue) }
-            }
-            .frame(height: 176)
-            .clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous)
-                    .strokeBorder(Palette.separator.color)
-            }
-            .accessibilityElement()
-            .accessibilityLabel(signing.strokes.isEmpty ? Text("Signature pad, empty") : Text("Signature pad, signed"))
-            .accessibilityHint("Sign with a finger. If that is hard, sign on paper and add a photo of it.")
-            .accessibilityAddTraits(.allowsDirectInteraction)
-            // Said when the first line is written and when the pad is cleared, not for every line.
-            .speaks(signing.strokes.isEmpty ? String(localized: "Signature pad, empty") : String(localized: "Signature pad, signed"))
-        }
-    }
-
     private func save() async {
         guard let name = await signing.save(for: model.clientId) else { return }
         done = String(localized: "Signed by \(name)")
@@ -100,10 +72,76 @@ struct SignSheet: View {
     }
 }
 
+/// The pad with the name of who signs, and what is missing after a mark that is too small.
+struct SignatureField: View {
+    @Bindable var signing: SigningModel
+
+    var body: some View {
+        let drawn = signing.drawn
+        let isLocked = drawn.step == .sending || drawn.step == .saving || drawn.step == .saved
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
+                FieldTitle("Signature of \(signing.contact?.name ?? "")")
+                Spacer(minLength: 0)
+                ClientsLink("Clear", action: signing.clearPad)
+                    .disabled(signing.mark == .empty || isLocked)
+            }
+            SignaturePad(strokes: $signing.strokes, isWriting: $signing.isWriting, isLocked: isLocked) { picture in
+                Task { await signing.keep(picture: picture) }
+            }
+            .frame(height: 176)
+            .overlay(alignment: .bottom) { hint }
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous)
+                    .strokeBorder(Palette.separator.color)
+            }
+            .accessibilityElement()
+            .accessibilityLabel(name)
+            .accessibilityHint("Sign with a finger. If that is hard, sign on paper and add a photo of it.")
+            .accessibilityAddTraits(.allowsDirectInteraction)
+            // Said when the pad is signed, when a mark is too small, and when the pad is cleared. Not for every line.
+            .speaks(spoken)
+        }
+    }
+
+    /// On the pad, so nothing moves under the finger. It is not part of the picture, and it leaves while the person writes.
+    @ViewBuilder private var hint: some View {
+        if signing.mark == .tooSmall, !signing.isWriting {
+            Text("Draw a line to sign. A dot is not enough.")
+                .font(.subheadline)
+                .foregroundStyle(Palette.secondaryText.color)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Metrics.space16)
+                .padding(.bottom, Metrics.space12)
+                // The pad is white paper in the dark too.
+                .environment(\.colorScheme, .light)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var name: Text {
+        switch signing.mark {
+        case .empty: Text("Signature pad, empty")
+        case .tooSmall: Text("Signature pad, not signed yet")
+        case .signed: Text("Signature pad, signed")
+        }
+    }
+
+    private var spoken: String {
+        switch signing.mark {
+        case .empty: String(localized: "Signature pad, empty")
+        case .tooSmall: String(localized: "Draw a line to sign. A dot is not enough.")
+        case .signed: String(localized: "Signature pad, signed")
+        }
+    }
+}
+
 /// White paper to sign on with a finger. The page behind it does not scroll
 /// while the finger writes.
 private struct SignaturePad: UIViewRepresentable {
     @Binding var strokes: [[CGPoint]]
+    @Binding var isWriting: Bool
     let isLocked: Bool
     let onSigned: (Data) -> Void
 
@@ -112,6 +150,7 @@ private struct SignaturePad: UIViewRepresentable {
     func updateUIView(_ paper: Paper, context: Context) {
         paper.isUserInteractionEnabled = !isLocked
         paper.onChange = { strokes = $0 }
+        paper.onWriting = { isWriting = $0 }
         paper.onSigned = onSigned
         // A page that reads itself again does not wipe a line that is being written.
         if !paper.isWriting, paper.strokes != strokes { paper.strokes = strokes }
@@ -121,7 +160,8 @@ private struct SignaturePad: UIViewRepresentable {
         var strokes: [[CGPoint]] = [] { didSet { setNeedsDisplay() } }
         var onChange: ([[CGPoint]]) -> Void = { _ in }
         var onSigned: (Data) -> Void = { _ in }
-        private(set) var isWriting = false
+        var onWriting: (Bool) -> Void = { _ in }
+        private(set) var isWriting = false { didSet { onWriting(isWriting) } }
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -153,8 +193,8 @@ private struct SignaturePad: UIViewRepresentable {
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { finish() }
 
         private func finish() {
-            isWriting = false
             onChange(strokes)
+            isWriting = false
             let picture = UIGraphicsImageRenderer(bounds: bounds).pngData { _ in paint() }
             onSigned(picture)
         }

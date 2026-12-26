@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SalonAgreement } from "@/core/clients";
 import type { ClientModel } from "@/core/clientsPage";
 import { nameIn } from "@/core/salon";
-import { type Point, SigningModel } from "@/core/signingModel";
+import { type PadMark, type Point, SigningModel } from "@/core/signingModel";
 import { t } from "@/core/words";
 import { fileProgress, FileField, redrawInBrowser } from "./clientsFiles";
 import { ClientsSheet, LanguagePick } from "./clientsParts";
@@ -79,6 +79,8 @@ export function SignSheet({
   );
 }
 
+const padName = (mark: PadMark) => (mark === "signed" ? t("Signature pad, signed") : mark === "empty" ? t("Signature pad, empty") : t("Signature pad, not signed yet"));
+
 /** Draws one stroke as a smooth line through its points. A single press is a dot. */
 function drawStroke(context: CanvasRenderingContext2D, points: Point[]): void {
   const [first] = points;
@@ -99,7 +101,8 @@ function SignaturePad({ signing, name }: { signing: SigningModel; name: string }
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [touched, setTouched] = useState(false);
-  const isEmpty = signing.strokes.length === 0;
+  const { mark } = signing;
+  const needsLine = mark === "tooSmall";
   const model = signing.drawn;
   const locked = model.step === "sending" || model.step === "saving" || model.step === "saved";
 
@@ -140,7 +143,7 @@ function SignaturePad({ signing, name }: { signing: SigningModel; name: string }
     if (!drawing.current) return;
     drawing.current = false;
     const element = canvas.current;
-    if (element) void signing.endStroke(new Promise((resolve) => element.toBlob(resolve, "image/png")));
+    if (element) void signing.endStroke(() => new Promise((resolve) => element.toBlob(resolve, "image/png")));
   };
   const clear = () => {
     signing.clearPad();
@@ -150,35 +153,43 @@ function SignaturePad({ signing, name }: { signing: SigningModel; name: string }
     <div className="group">
       <div className="part-head">
         <h3 className="field-label group-note">{t("Signature of %@", name)}</h3>
-        <LinkButton disabled={isEmpty || locked} onClick={clear}>
+        <LinkButton disabled={mark === "empty" || locked} onClick={clear}>
           {t("Clear")}
         </LinkButton>
       </div>
-      {/* Said when the first line is written and when the pad is cleared. */}
+      {/* Said when the pad is signed, when a mark is too small, and when the pad is cleared. */}
       <span className="hidden-words" role="status">
-        {touched ? (isEmpty ? t("Signature pad, empty") : t("Signature pad, signed")) : ""}
+        {touched ? (needsLine ? t("Draw a line to sign. A dot is not enough.") : padName(mark)) : ""}
       </span>
-      <canvas
-        ref={canvas}
-        className="signature"
-        role="img"
-        aria-label={isEmpty ? t("Signature pad, empty") : t("Signature pad, signed")}
-        onPointerDown={(event) => {
-          if (locked || (event.pointerType === "mouse" && event.button !== 0)) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drawing.current = true;
-          signing.startStroke(at(event));
-          setTouched(true);
-          redraw();
-        }}
-        onPointerMove={(event) => {
-          if (!drawing.current) return;
-          signing.addToStroke(at(event));
-          redraw();
-        }}
-        onPointerUp={end}
-        onPointerCancel={end}
-      />
+      <div className="signature-pad">
+        <canvas
+          ref={canvas}
+          className="signature"
+          role="img"
+          aria-label={padName(mark)}
+          onPointerDown={(event) => {
+            if (locked || (event.pointerType === "mouse" && event.button !== 0)) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            drawing.current = true;
+            signing.startStroke(at(event));
+            setTouched(true);
+            redraw();
+          }}
+          onPointerMove={(event) => {
+            if (!drawing.current) return;
+            signing.addToStroke(at(event));
+            redraw();
+          }}
+          onPointerUp={end}
+          onPointerCancel={end}
+        />
+        {/* On the pad, so nothing moves under the finger. It is not part of the picture, and it leaves while the person writes. */}
+        {needsLine && !signing.isWriting ? (
+          <p className="signature-hint" aria-hidden="true">
+            {t("Draw a line to sign. A dot is not enough.")}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

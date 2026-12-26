@@ -22,6 +22,8 @@ clientsContactSaving
 clientsContactSaved large
 clientsAnswer
 clientsSign small
+clientsSignDot large small
+clientsSignDrawn
 clientsSigned
 clientsMerge
 clientsPet large small

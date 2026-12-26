@@ -489,6 +489,18 @@
   touch-action: none;
   cursor: crosshair;
 }
+.signature-pad {
+  position: relative;
+}
+/* The pad is white paper in the dark too, so these words are dark in both. */
+.signature-hint {
+  position: absolute;
+  inset: auto var(--space-16) var(--space-12);
+  color: #595959;
+  font: var(--sub);
+  text-align: center;
+  pointer-events: none;
+}
 
 /* Dialogs */
 

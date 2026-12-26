@@ -36,6 +36,11 @@ alerts, facts, groom card, photos, documents, notes and prices.
   not on screen and goes along unchanged.
 - **HEIC is drawn again as a JPEG**, because most browsers cannot show it.
   So is a photo over 20 MB. If the device cannot draw it, it goes as it is.
+- **A tap is not a signature.** On the pad, one line has to reach across 24
+  points. An X or an initial counts, and so does any other mark drawn on
+  purpose; a dot or a finger that rests does not. Until then "Save the
+  signature" stays off and the pad says what is missing. Signing on paper and
+  adding a photo stays there for whoever cannot draw.
 - **Merging goes one way.** The open client stays and the chosen duplicate
   disappears into it.
 - **The web page talks to storage directly**, so its content policy names

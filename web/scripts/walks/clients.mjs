@@ -272,6 +272,30 @@ export default async function add({ walk, open, desktop, phone }) {
     await says(page, "Signed by María Santiago");
   });
 
+  await walk("clients: a dot is not a signature, and the pad says what is missing without moving", phone, async (page) => {
+    for (const [lang, hint, button] of [["en", "Draw a line to sign. A dot is not enough.", "Save the signature"], ["es", "Haga un trazo para firmar. Un punto no basta.", "Guardar la firma"]]) {
+      await open(page, "clientsSign", lang);
+      const dialog = page.getByRole("dialog");
+      const save = dialog.getByRole("button", { name: button });
+      const pad = dialog.locator("canvas");
+      await pad.scrollIntoViewIfNeeded();
+      const box = await pad.boundingBox();
+      await page.mouse.click(box.x + 150, box.y + 80);
+      await dialog.locator(".signature-hint", { hasText: hint }).waitFor();
+      await dialog.getByRole("status").filter({ hasText: hint }).waitFor();
+      if (!(await save.isDisabled())) throw new Error("a dot can be saved");
+      const after = await pad.boundingBox();
+      if (after.y !== box.y || after.height !== box.height) throw new Error("the pad moved");
+      await page.mouse.move(box.x + 100, box.y + 60);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 125, box.y + 60, { steps: 4 });
+      if (await dialog.locator(".signature-hint").count()) throw new Error("the words stay under the pen");
+      await page.mouse.up();
+      await page.waitForFunction((name) => [...document.querySelectorAll("dialog button")].some((one) => one.textContent === name && !one.disabled), button);
+      if (await dialog.locator(".signature-hint").count()) throw new Error("the words stay after a signature");
+    }
+  });
+
   await walk("clients: the arrow keys choose the duplicate to merge with", desktop, async (page) => {
     await open(page, "clientsClient");
     await page.getByRole("button", { name: "Merge with a duplicate" }).click();

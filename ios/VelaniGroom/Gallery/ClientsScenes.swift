@@ -35,6 +35,8 @@ enum ClientsScenes {
         "clientsSigned": {
             scene(maria, client: .sign(SampleClients.waiver), done: String(localized: "Signed by \(SampleClients.maria.name)"))
         },
+        "clientsSignDot": { signing([[CGPoint(x: 150, y: 80)]]) },
+        "clientsSignDrawn": { signing([[CGPoint(x: 40, y: 90), CGPoint(x: 110, y: 40), CGPoint(x: 160, y: 120), CGPoint(x: 250, y: 60)]]) },
         "clientsMerge": { scene([.client(SampleClients.twin.id)], client: .merge) },
         // A pet's page
         "clientsPet": { scene(max) },
@@ -96,6 +98,20 @@ enum ClientsScenes {
             session: session, salon: DebugScene.ownerSalon, purpose: purpose, redraw: { _, _ in nil },
             file: file, step: step, progress: progress, problem: problem, failure: failure
         )
+    }
+
+    /// The pad after a dot, or after a line. Only a finger can draw on the real page.
+    private static func signing(_ strokes: [[CGPoint]]) -> AnyView {
+        let model = SigningModel(
+            session: DebugScene.session(), salon: DebugScene.ownerSalon, agreement: SampleClients.waiver, contact: SampleClients.maria.contacts.first,
+            redraw: { _, _ in nil }
+        )
+        model.strokes = strokes
+        return AnyView(Color.clear.sheet(isPresented: .constant(true)) {
+            ClientsSheet(title: model.agreement.name.text(in: model.language), action: String(localized: "Save the signature"), canAct: model.mark == .signed) {
+                SignatureField(signing: model)
+            }
+        })
     }
 
     /// What "Take a photo" says once the person told the phone no. A simulator has no camera, so it opens by itself.

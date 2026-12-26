@@ -18,12 +18,12 @@
 | --- | --- | --- |
 | Server tests | `npm test` in `backend` | 1,418 passed, 2 skipped: they need real file storage |
 | Server and web types, lint, build, contract | `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm run contract:check` | Pass |
-| Web unit tests | `npx vitest run` in `web` | 652 passed |
-| Web walks in a real browser, English and Spanish, 160 px to desktop, light and dark, keyboard, reduced motion | `web/scripts/walk.mjs` | 155 passed |
+| Web unit tests | `npx vitest run` in `web` | 662 passed |
+| Web walks in a real browser, English and Spanish, 160 px to desktop, light and dark, keyboard, reduced motion | `web/scripts/walk.mjs` | 156 passed |
 | Web against the real server | `web/scripts/end-to-end/run.sh` | 112 checks passed, in four parts |
 | iPhone network code against the real server | `ios/scripts/live-server/run.sh` | 24 passed |
-| iPhone strings | `python3 scripts/check_strings.py` in `ios` | 1,501, all with Spanish |
-| iPhone logic on Linux, without the screens | A copy of the sources that need no Apple framework, Swift 6.2 | 471 tests passed |
+| iPhone strings | `python3 scripts/check_strings.py` in `ios` | 1,503, all with Spanish |
+| iPhone logic on Linux, without the screens | A copy of the sources that need no Apple framework, Swift 6.2 | 475 tests passed |
 | iPhone build and unit tests in Xcode | `ios.yml` on GitHub, or Xcode on a Mac | 600 tests in 78 suites passed on `60ae419`, GitHub run 51969630838 |
 | iPhone pictures of every screen | The same run | **open**: being taken, and then looked at |
 | What would go to Apple, unsigned | `ios/scripts/preflight.sh` | **open** for this version |
