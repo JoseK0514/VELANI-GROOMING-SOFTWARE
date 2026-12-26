@@ -131,7 +131,7 @@ final class ScriptedAccount: AccountAPI, @unchecked Sendable {
                 let answer = try change(&state)
                 return state.lost.remove(call) == nil ? .success(answer) : .failure(.noAnswer)
             } catch {
-                return .failure(error)
+                return .failure(APIFailure(caught: error))
             }
         }
         return try result.get()

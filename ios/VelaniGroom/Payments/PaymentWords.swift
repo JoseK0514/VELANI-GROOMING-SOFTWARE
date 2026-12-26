@@ -190,7 +190,7 @@ extension PaymentsModel.Trouble {
             return refusal.text
         case .booking(let refusal):
             return refusal.text(pet: "")
-        case .noAnswer, .unexpected, .signedOut, .wrongCode, .tooManyTries:
+        case .noAnswer, .unexpected, .signedOut, .wrongCode, .tooManyTries, .account:
             return isUnconfirmed
                 ? String(localized: "The server did not answer. Trying again cannot save it twice.")
                 : String(localized: "The server did not answer. Try again.")
