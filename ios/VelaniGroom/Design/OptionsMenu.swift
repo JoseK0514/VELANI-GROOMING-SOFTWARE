@@ -41,6 +41,8 @@ private struct RowMark: View {
     var body: some View {
         Image(systemName: symbol)
             .font(.body.weight(.medium))
+            // Any larger, the mark is wider than its room and touches the edge of its card.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .foregroundStyle(isEnabled ? Palette.text.color : Palette.onFill.color)
             .fingerRoom(.center)
     }
