@@ -105,23 +105,34 @@ async function walk() {
   await page.getByRole("dialog").getByLabel("Password", { exact: true }).fill(first);
   await click(page, "Confirm");
   await page.getByRole("heading", { name: "Save this code now" }).waitFor();
-  const emergency = (await page.locator(".recovery-code span").allInnerTexts()).join("-");
+  const shownCode = async (on) => (await on.locator(".recovery-code span").allInnerTexts()).join("-");
+  const firstEmergency = await shownCode(page);
   await click(page, "I saved it");
   await page.getByText(/^Made on /).waitFor();
   log("ok   the server asked who it was, and the emergency code came after the password");
 
-  // A changed password ends every other device.
+  // A changed password ends every other device, and the emergency code with them.
   await phone.getByLabel("Email").fill(email);
   await phone.getByLabel("Password", { exact: true }).fill(first);
   await click(phone, "Sign in");
   await heading(phone, "Today");
   await page.getByRole("button", { name: /^Password/ }).click();
+  await page.getByRole("dialog").getByText("Your other devices are signed out and your emergency code stops working.").waitFor();
   await page.getByRole("dialog").getByLabel("New password").fill(third);
   // The words of a save stand ready before its end, so the answer itself says when.
   const changed = page.waitForResponse((answer) => answer.url().endsWith("/me/password") && answer.ok());
   await click(page, "Save password");
   await changed;
-  await page.getByRole("dialog").getByText("Password saved.").first().waitFor();
+  await page.getByRole("heading", { name: "Make a new emergency code" }).waitFor();
+  await picture(page, "new-code");
+  await click(page, "Not now");
+  await page.getByRole("button", { name: /^Emergency code\s*Not set/ }).waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Emergency code\s*Not set/ }).waitFor();
+  await page.getByRole("button", { name: /^Password/ }).click();
+  await page.getByRole("dialog").getByText("Your other devices are signed out when it changes.").waitFor();
+  await click(page, "Cancel");
+  log("ok   the password says that the emergency code ends, offers a new one, and the account shows none");
   await refusesNext(phone, "the browser with the old password");
   await phone.reload({ waitUntil: "networkidle" });
   await phone.getByLabel("Email").fill(email);
@@ -147,6 +158,14 @@ async function walk() {
   await phone.getByLabel("New password").fill(second);
   await click(phone, "Save and sign in");
   await heading(phone, "Your new password works");
+  await phone.getByText(/If you had an emergency code, it no longer works\.$/).waitFor();
+  await click(phone, "Make an emergency code");
+  await click(phone, "Make the code");
+  await phone.getByRole("heading", { name: "Save this code now" }).waitFor();
+  const emergency = await shownCode(phone);
+  if (emergency === firstEmergency) throw new Error("the new code is the old one");
+  await click(phone, "I saved it");
+  await phone.getByRole("button", { name: "Make an emergency code" }).waitFor({ state: "detached" });
   await click(phone, "Continue");
   await heading(phone, "Today");
   await page.reload({ waitUntil: "networkidle" });
@@ -176,6 +195,9 @@ async function walk() {
   await click(page, "Forgot password?");
   await click(page, "I cannot open my email");
   await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Emergency code").fill(firstEmergency);
+  await click(page, "Sign in");
+  await page.getByText("That emergency code did not work.").waitFor();
   await page.getByLabel("Emergency code").fill(emergency.toLowerCase().replaceAll("-", " "));
   await click(page, "Sign in");
   await heading(page, "You are in");
@@ -191,11 +213,52 @@ async function walk() {
   await click(again, "Sign in");
   await again.getByText("That emergency code did not work.").waitFor();
   await again.context().close();
-  log("ok   the emergency code signs in once, offers new ways in, and is refused the second time");
+  log("ok   the code that a password ended opens nothing, and the one made after it signs in once, offers new ways in, and is refused the second time");
 
   // 6. The computer becomes one the staff share.
   await salon.makeBookable();
   const luis = await join(salon, { name: "Luis Vega", email: "luis@patitas.example", refusals: [403] });
+  // An owner is invited only by somebody who just proved who they are, and what was typed is sent then.
+  const old = () => execFileSync("psql", [database, "-q", "-c", "update sign_in.session set \"confirmedAt\" = now() - interval '1 hour'"]);
+  const people = async () => (await must("GET members", api("GET", `${base}/members`))).items;
+  const proof = async (on) => {
+    await on.getByRole("heading", { name: "Confirm it is you" }).waitFor();
+    await on.getByLabel("Password", { exact: true }).fill(second);
+    await click(on, "Confirm");
+  };
+  old();
+  await more(page, "Team");
+  await click(page, "Invite someone");
+  await page.getByLabel("Name", { exact: true }).fill("Nora Díaz");
+  await page.getByLabel("Email", { exact: true }).fill("nora@patitas.example");
+  await page.getByRole("dialog").getByRole("switch", { name: "Owner" }).click();
+  await page.getByRole("dialog").getByRole("switch", { name: "Groomer" }).click();
+  await click(page, "Invite");
+  await page.getByRole("heading", { name: "Confirm it is you" }).waitFor();
+  await picture(page, "owner-proof");
+  await page.getByRole("button", { name: "Cancel" }).last().click();
+  await page.getByRole("heading", { name: "Confirm it is you" }).waitFor({ state: "detached" });
+  if ((await page.getByLabel("Name", { exact: true }).inputValue()) !== "Nora Díaz") throw new Error("closing the question lost what was typed");
+  if ((await people()).some((one) => one.name === "Nora Díaz")) throw new Error("an owner was invited without a proof");
+  await click(page, "Invite");
+  await proof(page);
+  await page.getByRole("button", { name: /^Nora Díaz/ }).waitFor();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  const nora = (await people()).find((one) => one.name === "Nora Díaz");
+  if (!nora?.isOwner || !nora.invitationSentAt) throw new Error("the owner was not invited after the proof");
+  old();
+  await page.getByRole("button", { name: /^Nora Díaz/ }).click();
+  await click(page, "Send the email again");
+  await proof(page);
+  await page.getByText("Sent.", { exact: false }).first().waitFor();
+  old();
+  await page.goto(`${web}/more/team/${nora.id}`, { waitUntil: "networkidle" });
+  await click(page, "Remove from the team");
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await proof(page);
+  await heading(page, "Team");
+  if ((await people()).find((one) => one.name === "Nora Díaz")?.status !== "removed") throw new Error("the owner is still on the team");
+  log("ok   inviting, emailing and removing an owner each ask who it is, and go on with what was typed");
   await more(page, "Shared devices");
   await click(page, "Share this computer");
   await page.getByLabel("Name of this device").fill("Front desk");
@@ -220,6 +283,38 @@ async function walk() {
   await page.goto(web + "/more/account", { waitUntil: "networkidle" });
   if (await page.getByRole("button", { name: "Delete account" }).count()) throw new Error("a PIN opens the account page");
   log("ok   a wrong PIN is refused, the right one opens the salon, and the account stays closed to it");
+
+  // What controls the salon is there to read, with one line that says why and the way to the owner's own sign-in.
+  const byPin = await must("GET me", api("GET", "/me"));
+  if (byPin.email !== null || byPin.memberships.length !== 1) throw new Error("a PIN reads the owner's email or another salon");
+  for (const [place, title] of [["team", "Team"], ["services", "Services and prices"], ["hours", "Hours"], ["agreements", "Agreements"], ["rules", "Rules"], ["salon", "Salon"]]) {
+    await page.goto(`${web}/more/${place}`, { waitUntil: "networkidle" });
+    await heading(page, title);
+    await page.getByText(/^To change (this|the team), sign in with your email\. A PIN is not enough\.$/).waitFor();
+    for (const name of ["Invite someone", "Save", "Save rules", "Add agreement", "Change the hours"]) if (await page.getByRole("button", { name, exact: true }).count()) throw new Error(`a PIN is offered ${name}`);
+  }
+  await page.goto(`${web}/more/team`, { waitUntil: "networkidle" });
+  await picture(page, "team-by-pin");
+  const named = await api("PATCH", "/me", { version: byPin.version, name: "Otra Persona" });
+  if (named.status !== 403) throw new Error(`a PIN changes the name: ${named.status}`);
+  const spoken = await must("the language", api("PATCH", "/me", { version: byPin.version, language: byPin.language === "es" ? "en" : "es" }));
+  await must("the language back", api("PATCH", "/me", { version: spoken.version, language: byPin.language }));
+  await click(page, "Sign in with email");
+  await heading(page, "Sign in");
+  if ((await api("GET", "/me")).status !== 401) throw new Error("the PIN's session is still open under the sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(second);
+  await click(page, "Sign in");
+  await heading(page, "Today");
+  await page.goto(`${web}/more/team`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Invite someone" }).waitFor();
+  if (await page.getByText("A PIN is not enough.").count()) throw new Error("the owner's own sign-in is told about PINs");
+  await page.locator(".side").getByRole("button", { name: "Switch person" }).click();
+  await heading(page, "Who is working?");
+  await page.getByRole("button", { name: /^Sonia Rosario/ }).click();
+  await page.getByLabel("PIN").pressSequentially("4826");
+  await heading(page, "Today");
+  log("ok   a PIN reads the settings and changes only its language, and one press leads to the owner's own sign-in, which changes them");
 
   // 8. From one person to the next, on the page and on the server.
   const client = crypto.randomUUID();
@@ -295,6 +390,38 @@ async function walk() {
   await page.reload({ waitUntil: "networkidle" });
   await page.getByText("This device is no longer shared.").waitFor();
   log("ok   removed by the owner, the computer forgets the salon and says so");
+
+  // Signing out while the server is away: the page lets go at once, says so, and the server is told later.
+  const away = await newWindow();
+  await away.getByLabel("Email").fill(email);
+  await away.getByLabel("Password", { exact: true }).fill(second);
+  await click(away, "Sign in");
+  await heading(away, "Today");
+  await away.goto(`${web}/more`, { waitUntil: "networkidle" });
+  const theirsBefore = await away.context().cookies();
+  const server = -Number(process.env.API_GROUP);
+  process.kill(server, "SIGSTOP");
+  try {
+    await click(away, "Sign out");
+    await away.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
+    await heading(away, "Sign in");
+    await away.getByText("You signed out without a connection.").waitFor();
+    if (await cookie(away.context(), "velani_session")) throw new Error("the browser still opens the session");
+    await picture(away, "not-told");
+  } finally {
+    process.kill(server, "SIGCONT");
+  }
+  // Another browser with the same cookie is still let in until the server is told, and never after.
+  const copy = await browser.newContext();
+  await copy.addCookies(theirsBefore);
+  const still = async () => (await copy.request.get(`${web}/api/v1/me`)).status();
+  await away.reload({ waitUntil: "networkidle" });
+  await heading(away, "Sign in");
+  for (let turn = 0; turn < 60 && (await still()) !== 401; turn += 1) await new Promise((done) => setTimeout(done, 250));
+  if ((await still()) !== 401) throw new Error("the server was never told that they left");
+  await copy.close();
+  await away.context().close();
+  log("ok   signing out while the server is away lets go at once, says so, and ends the session once it is back");
 
   // Leaving one salon keeps the account.
   const marta = await join({ ...salon, api: apiOf(phone) }, { name: "Marta Ruiz", email: "marta@patitas.example", refusals: [403] });
