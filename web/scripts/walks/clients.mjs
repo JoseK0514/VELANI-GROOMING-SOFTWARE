@@ -298,7 +298,7 @@ export default async function add({ walk, open, desktop, phone }) {
     await page.evaluate(() => window.scrollTo(0, 260));
     const client = await press(page.locator("main").getByRole("button", { name: /^Max/ }).first());
     await title("Max");
-    const pet = await press(page.getByRole("button", { name: /Oct 30, 2026/ }).first());
+    const pet = await press(page.getByRole("button", { name: /Last visit/ }).first());
     await page.locator(".visit-inside").waitFor();
     if ((await at()) !== 0) throw new Error("the visit did not open at its top");
     await page.locator(".back").first().click();
