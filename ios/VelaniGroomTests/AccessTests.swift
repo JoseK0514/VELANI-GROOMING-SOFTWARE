@@ -15,6 +15,7 @@ private struct Stage {
     let tokens: MemoryTokenStore
     let leaving = MemoryTokenStore()
     let device: MemoryTokenStore
+    let lock = MemoryTokenStore()
     let defaults = Fixture.defaults()
     let clock = Clock()
 
@@ -23,7 +24,8 @@ private struct Stage {
         _ script: AccessScript = AccessScript(),
         isShared: Bool = false,
         signedIn: Bool = true,
-        setup: ScriptedSetup? = nil
+        setup: ScriptedSetup? = nil,
+        clients: ScriptedClients? = nil
     ) {
         account = ScriptedAccount(person: person, script: script)
         tokens = MemoryTokenStore(token: signedIn ? "stored-token" : nil)
@@ -31,10 +33,11 @@ private struct Stage {
         let hand = self.clock
         session = Session(
             account: account,
-            desk: setup.map { Desk(setup: $0) } ?? Desk(),
+            desk: Desk(clients: (clients as (any ClientsAPI)?) ?? NoClients(), setup: (setup as (any SetupAPI)?) ?? NoSetup()),
             tokens: tokens,
             leaving: leaving,
             device: device,
+            lock: lock,
             defaults: defaults,
             phase: signedIn ? .signedIn(person) : .signedOut,
             now: { hand.now }
@@ -45,7 +48,13 @@ private struct Stage {
     /// The app closed and opened again on the same phone.
     func reopened() -> Session {
         let hand = self.clock
-        return Session(account: account, tokens: tokens, leaving: leaving, device: device, defaults: defaults, now: { hand.now })
+        return Session(account: account, tokens: tokens, leaving: leaving, device: device, lock: lock, defaults: defaults, now: { hand.now })
+    }
+
+    /// The app deleted and installed again: iOS keeps the Keychain and nothing else.
+    func reinstalled() -> Session {
+        let hand = self.clock
+        return Session(account: account, tokens: tokens, leaving: leaving, device: device, lock: lock, defaults: Fixture.defaults(), now: { hand.now })
     }
 
     func values(of call: ScriptedAccount.Call, _ index: Int) -> [String] {
@@ -652,6 +661,28 @@ struct NextPersonTests {
         #expect(first == nil)
     }
 
+    @Test("A file still on its way when the person changes is never saved under the next one's name")
+    func slowUpload() async {
+        let clients = ScriptedClients()
+        let stage = Stage(Stage.sonia, AccessScript(sharedPlace: Stage.place), isShared: true, clients: clients)
+        let model = FileModel(session: stage.session, salon: Fixture.salon, purpose: .photo, redraw: { _, _ in nil })
+        await model.choose(Data(count: 100), type: "image/jpeg")
+        clients.hold(.sendFile)
+        let sending = Task { await model.send { .addPhoto(petId: "p-1", photo: .condition, uploadId: $0, visitId: nil) } }
+        await wait { model.step == .sending && clients.calls.contains(.openUpload) }
+        await stage.session.switchPerson()
+        stage.session.signedIn(SignedIn(token: "next", person: Fixture.person(salons: [Fixture.salon])))
+        clients.release(.sendFile)
+        #expect(await sending.value == false)
+        #expect(!clients.calls.contains(.apply))
+        // Nothing of the file stays, and the next person stays signed in.
+        #expect(model.file == nil)
+        #expect(stage.session.person?.id == Fixture.person().id)
+        // Trying again from the old page does nothing either.
+        #expect(await model.send { .addPhoto(petId: "p-1", photo: .condition, uploadId: $0, visitId: nil) } == false)
+        #expect(!clients.calls.contains(.apply))
+    }
+
     @Test("An answer about the first person that comes late is let go")
     func lateAnswer() async {
         let stage = Stage(Stage.sonia, AccessScript(sharedPlace: Stage.place), isShared: true)
@@ -851,6 +882,26 @@ struct AppLockTests {
         #expect(lock.refusal == refusal)
         #expect(!lock.isShut)
         #expect(stage.reopened().hasLock == isOn)
+    }
+
+    @Test("Deleting the app and installing it again keeps the lock with the sign-in it guards")
+    func reinstalled() async {
+        let stage = Stage()
+        stage.session.setLock(true)
+        let session = stage.reinstalled()
+        #expect(session.hasLock)
+        await session.start()
+        #expect(session.person != nil)
+        #expect(AppLock(session: session, owner: ScriptedOwner()).isShut)
+    }
+
+    @Test("An update of the app signs nobody out and turns no lock on")
+    func updated() async {
+        let stage = Stage()
+        let session = stage.reinstalled()
+        await session.start()
+        #expect(session.person != nil)
+        #expect(!session.hasLock)
     }
 
     @Test("Face ID that is not set up or not allowed is explained without asking", arguments: [

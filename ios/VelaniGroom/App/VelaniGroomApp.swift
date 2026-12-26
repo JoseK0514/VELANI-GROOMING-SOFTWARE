@@ -49,6 +49,7 @@ extension Session {
             tokens: tokens,
             leaving: CachedTokenStore(KeychainTokenStore(service: KeychainTokenStore.leaving)),
             device: device,
+            lock: CachedTokenStore(KeychainTokenStore(service: KeychainTokenStore.lock)),
             requests: requests
         )
     }

@@ -95,6 +95,8 @@ final class FileModel {
     let purpose: FilePurpose
 
     @ObservationIgnored private let session: Session
+    /// Whose file this is. On a shared phone somebody else may be signed in before it has left.
+    @ObservationIgnored private let turn: Int
     @ObservationIgnored private let redraw: ReadyFile.Redraw
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var uploadId = UUID().uuidString.lowercased()
@@ -117,6 +119,7 @@ final class FileModel {
         now: @escaping () -> Date = Date.init
     ) {
         self.session = session
+        self.turn = session.turn
         self.salon = salon
         self.purpose = purpose
         self.redraw = redraw
@@ -184,7 +187,7 @@ final class FileModel {
 
     /// Sends the file, then saves the record that keeps it. True once the server confirmed the record.
     func send(_ record: (_ uploadId: String) -> ClientsChange) async -> Bool {
-        guard let file, !isBusy, step != .saved else { return false }
+        guard isMine, let file, !isBusy, step != .saved else { return false }
         let clients = session.desk.clients
         let businessId = salon.businessId
         failure = nil
@@ -197,6 +200,8 @@ final class FileModel {
                 try await clients.sendFile(file.data, to: ticket) { [weak self] share in
                     Task { @MainActor in self?.moved(to: share) }
                 }
+                // The bytes go straight to storage, so nothing else notices that the person left meanwhile.
+                guard isMine else { return letGo() }
                 isStored = true
             }
             step = .saving
@@ -208,9 +213,19 @@ final class FileModel {
             step = .saved
             return true
         } catch {
+            guard isMine else { return letGo() }
             fell(error)
             return false
         }
+    }
+
+    private var isMine: Bool { session.turn == turn }
+
+    /// Whoever chose the file left before it was saved, so it is not kept and nothing is said about it.
+    private func letGo() -> Bool {
+        step = .empty
+        clear()
+        return false
     }
 
     /// The address works for a few minutes. The margin covers a clock that is a little off.
