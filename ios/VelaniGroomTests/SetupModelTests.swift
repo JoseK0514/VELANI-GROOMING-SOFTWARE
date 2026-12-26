@@ -225,7 +225,7 @@ struct SetupSavingTests {
         #expect(SetupModel.shared(session, Fixture.salon) === first)
         var other = Fixture.person(salons: [Fixture.salon])
         other.id = "p-2"
-        session.update(other)
+        session.signedIn(SignedIn(token: "second-token", person: other))
         #expect(SetupModel.shared(session, Fixture.salon) !== first)
     }
 }
