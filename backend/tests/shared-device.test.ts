@@ -176,6 +176,45 @@ describe("a PIN", () => {
     expect(devices.map((one) => one.isShared)).toEqual([false, true]);
   });
 
+  it("does not let an owner's session hand the salon over", async () => {
+    await setPin(boss, "2580");
+    const { deviceToken, sharedDevice } = await authorize();
+    const staff = await staffSession(deviceToken, boss.memberId, "2580");
+    const attempts: [string, string, unknown?][] = [
+      ["POST", "/members", { id: randomUUID(), email: address(), name: "Outsider", isOwner: true, isFrontDesk: false, isGroomer: false }],
+      ["POST", `/members/${salon.groomer}/invitation`],
+      ["PATCH", `/members/${ana.memberId}`, { version: 1, isOwner: true }],
+      ["POST", `/members/${boss.memberId}/remove`],
+      ["DELETE", `/members/${ana.memberId}/pin`],
+      ["DELETE", `/shared-devices/${sharedDevice.id}`],
+      ["PATCH", "", { version: 1, name: "Another name" }],
+    ];
+    const members = async () => (await owner.query("SELECT * FROM memberships WHERE business_id = $1 ORDER BY id", [salon.business])).rows;
+    const was = await members();
+    for (const [method, path, body] of attempts) {
+      const answer = await api(method, inSalon(path), { token: staff.token, ...(body ? { body } : {}) });
+      await refusal(answer, 403, "personal_sign_in_required");
+    }
+    expect(await members()).toEqual(was);
+    // The day goes on from the same session.
+    expect((await as(staff, "GET", inSalon("/customers"))).status).toBe(200);
+  });
+
+  it("shows no email of the account and changes only the language", async () => {
+    await setPin(ana, "2580");
+    const { deviceToken } = await authorize();
+    const staff = await staffSession(deviceToken, ana.memberId, "2580");
+    // She never wrote her own name, so the shared screen shows the salon's.
+    expect(staff.me).toMatchObject({ email: null, name: "Ana" });
+    const patch = (person: { token: string }, body: unknown) => api("PATCH", "/me", { token: person.token, body });
+    await refusal(await patch(staff, { version: staff.me.version, name: "Renamed" }), 403, "personal_sign_in_required");
+    await refusal(await patch(staff, { version: staff.me.version, name: "Renamed", language: "es" }), 403, "personal_sign_in_required");
+    const changed = meSchema.parse(await (await patch(staff, { version: staff.me.version, language: "es" })).json());
+    expect(changed).toMatchObject({ email: null, language: "es" });
+    const own = meSchema.parse(await (await as(ana, "GET", "/me")).json());
+    expect(own).toMatchObject({ email: ana.email, name: "", language: "es" });
+  });
+
   it("lasts twelve hours from the start, however much the session is used", async () => {
     await setPin(ana, "2580");
     const { deviceToken } = await authorize();

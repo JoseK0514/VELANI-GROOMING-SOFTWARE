@@ -17,7 +17,9 @@ These are four different things, and the app names each one.
 
 **The last owner decides first.** A salon always has an owner. Its last one
 hands it over or closes it, and can then leave or delete the account in the
-same place, without writing to anyone.
+same place, without writing to anyone. Handing it over asks again who it is.
+Opening a closed salon holds it first and then checks that the person still
+owns it, so leaving at the same moment never opens a salon without an owner.
 
 **What stays.** Who groomed a pet, took a payment or recorded a consent is the
 salon's own record. It keeps the name the salon wrote for that person and
@@ -34,6 +36,9 @@ else still gives that person's appointments away first.
 
 How long a salon's records are kept after closing, and whether the law asks
 for longer. Thirty days is the app's starting value, not legal advice.
+
+When one salon cannot be erased the job goes on with the others, ends with an
+error that the host shows, and tries that salon again the next day.
 
 Erasing on time needs a daily job on the host, which is not switched on
 (`docs/environments.md`).

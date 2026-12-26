@@ -93,7 +93,9 @@ To switch it on:
 Run it once by hand first with `npm run daily` in `backend`, with the
 environment of the running app. It erases for good. A run that stops halfway
 is finished by the next one. With a closed salon to erase and no file storage
-configured it stops with an error, so that no file is left without a record.
+configured it answers with an error, so that no file is left without a record.
+A part that fails does not stop the others. The job then answers 500, and the
+log names the part and the salon's id, so have the scheduler report a failure.
 
 ## Creating the login roles for a new environment
 

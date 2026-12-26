@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { authTransaction } from "@/server/auth/auth";
-import { accountAt, hashPassword, storeSecret, tooCommon } from "@/server/auth/passwords";
+import { accountAt, hashPassword, storePassword, tooCommon } from "@/server/auth/passwords";
 import { endSessions } from "@/server/auth/sessions";
 import { type Transaction, withBusiness, withUser } from "@/server/db/client";
 import * as s from "@/server/db/schema";
@@ -56,8 +56,7 @@ export async function resetReviewerSalon({ email: typed, password }: ReviewerAcc
     await client.query(`INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, '', $2, true) ON CONFLICT (id) DO NOTHING`, [reviewerId, email]);
     const { rows } = await client.query<{ moved: string }>("SELECT sign_in.move_email($1, $2) AS moved", [reviewerId, email]);
     if (rows[0]!.moved === "taken") throw new NotAllowed("that email belongs to someone else's account");
-    await storeSecret(client, reviewerId, "credential", hash);
-    await client.query(`DELETE FROM account WHERE "userId" = $1 AND "providerId" = 'recovery'`, [reviewerId]);
+    await storePassword(client, reviewerId, hash);
     await endSessions(client, reviewerId);
   });
   for (const person of [

@@ -22,8 +22,13 @@ export const limits = {
    * emailed code, which is counted apart.
    */
   passwordTriesPerEmail: 10,
-  /** Emergency codes tried for one email. */
-  recoveryTriesPerEmail: 10,
+  /**
+   * Passwords chosen by one signed-in person. There is no limit like it on
+   * emergency codes tried for one email: twenty random letters cannot be
+   * guessed, and a limit would let anyone who knows the email lock its owner
+   * out of the last way in.
+   */
+  passwordChangesPerPerson: 10,
   /** Wrong answers when a signed-in person confirms it is them. */
   identityTriesPerPerson: 10,
   /** Invitations sent to one email, whichever salons send them. */

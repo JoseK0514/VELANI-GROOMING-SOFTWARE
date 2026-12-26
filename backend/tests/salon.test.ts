@@ -38,6 +38,7 @@ import {
 } from "@/contract/schemas";
 import { closeAuth } from "@/server/auth/auth";
 import { closeDatabase } from "@/server/db/client";
+import { unconfirm } from "./fixtures/app";
 import { call, type CallOptions, refusal } from "./fixtures/http";
 import { type Attempt, contract, describeRoles, peopleMaker, type Person, type Role } from "./fixtures/roles";
 import { type Salon, seedSalon } from "./fixtures/salon";
@@ -907,6 +908,39 @@ describe("staff", () => {
     const gone = await refusal(await remove(person.memberId, scope), 422, "validation_failed");
     expect(gone.fields).toEqual([{ path: "memberId", code: "last_owner" }]);
     // An invited owner has not joined yet, so they do not count.
+  });
+
+  it("asks who it is before the owner role is given, taken or removed, and for nothing else in the team", async () => {
+    const place = await seedSalon("roles", "en");
+    const person = await memberWith("owner", place.business);
+    const scope = { token: person.token, business: place.business };
+    const invited = invitation({ isOwner: true, email: `${randomUUID()}@invited.example` });
+    const send = (id: string) => at(invitationRoutes.POST, "POST", `/members/${id}/invitation`, { ...scope, params: { memberId: id } });
+    const ownerChanges = [
+      () => invite(invited, scope),
+      () => edit(place.groomer, { version: 1, isOwner: true }, scope),
+      () => edit(place.owner, { version: 1, isOwner: false, isGroomer: true }, scope),
+      () => remove(place.owner, scope),
+    ];
+    await unconfirm(owner, person.token);
+    const list = async () => (await owner.query("SELECT * FROM memberships WHERE business_id = $1 ORDER BY id", [place.business])).rows;
+    const was = await list();
+    for (const change of ownerChanges) await refusal(await change(), 403, "identity_required");
+    expect(await list()).toEqual(was);
+
+    const plain = invitation();
+    expect((await invite(plain, scope)).status).toBe(201);
+    expect((await send(plain.id)).status).toBe(200);
+    expect((await edit(plain.id, { version: await versionOf("memberships", plain.id), isFrontDesk: true }, scope)).status).toBe(200);
+    // An owner's name or limits are not their role.
+    expect((await edit(place.owner, { version: 1, name: "Another name", isOwner: true }, scope)).status).toBe(200);
+    expect((await remove(plain.id, scope)).status).toBe(200);
+
+    await owner.query('UPDATE sign_in.session SET "confirmedAt" = now() WHERE token = $1', [person.token]);
+    expect((await invite(invited, scope)).status).toBe(201);
+    await unconfirm(owner, person.token);
+    await refusal(await send(invited.id), 403, "identity_required");
+    await refusal(await remove(invited.id, scope), 403, "identity_required");
   });
 
   it("lets only one of two owners step down when both try at once", async () => {

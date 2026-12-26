@@ -3,6 +3,7 @@ import type { Device } from "@/contract/schemas";
 import { env } from "@/server/env";
 import { Refusal } from "@/server/http/problem";
 import { authPool, authTransaction } from "./auth";
+import { holdSession, type SignedIn } from "./sessions";
 
 /**
  * A salon's shared devices and its staff's PINs. Both are ways in, so they
@@ -60,11 +61,13 @@ export async function deviceWith(token: string): Promise<SharedDeviceRow | undef
  * sessions it opened.
  */
 export function authorizeDevice(
+  person: SignedIn,
   businessId: string,
   { id, name, device, authorizedBy }: { id: string; name: string; device: Device; authorizedBy: string },
 ): Promise<{ row: SharedDeviceRow; token: string; added: boolean }> {
   const token = randomBytes(32).toString("base64url");
   return authTransaction(async (client) => {
+    await holdSession(client, person);
     const { rows } = await client.query<SharedDeviceRow & { added: boolean }>(
       `INSERT INTO shared_device (business_id, id, name, device_kind, device_name, token_hash, authorized_by)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -137,10 +140,12 @@ export async function pinsOf(businessId: string): Promise<Set<string>> {
 
 const endStaffSessions = `DELETE FROM session WHERE "businessId" = $1 AND "userId" = $2`;
 
-/** Sets a person's PIN at a salon and ends the staff sessions opened with an earlier one. */
-export async function storePin(businessId: string, memberId: string, userId: string, pin: string): Promise<void> {
+/** Sets the signed-in person's PIN at a salon and ends the staff sessions opened with an earlier one. */
+export async function storePin(person: SignedIn, businessId: string, memberId: string, pin: string): Promise<void> {
+  const { userId } = person;
   const hash = await pinHash(memberId, pin);
   await authTransaction(async (client) => {
+    await holdSession(client, person);
     await client.query(
       `INSERT INTO staff_pin (business_id, member_id, user_id, hash) VALUES ($1, $2, $3, $4)
        ON CONFLICT (business_id, member_id) DO UPDATE SET user_id = EXCLUDED.user_id, hash = EXCLUDED.hash, created_at = now()`,

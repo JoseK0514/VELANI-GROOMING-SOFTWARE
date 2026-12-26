@@ -12,8 +12,8 @@ import {
 import { authPool, authTransaction } from "@/server/auth/auth";
 import { makeCode, makeRecoveryCode, movingTo, recoveryCodeMadeAt, takeCode } from "@/server/auth/codes";
 import { requireSender, sendCode } from "@/server/auth/mailer";
-import { hashPassword, matches, passwordOf, requireUncommon, storeSecret } from "@/server/auth/passwords";
-import { confirmSession, endSession, endSessions, type SignedIn, signedIn, trustSession } from "@/server/auth/sessions";
+import { hashPassword, matches, passwordOf, requireUncommon, storePassword } from "@/server/auth/passwords";
+import { confirmSession, endSession, endSessions, holdSession, type SignedIn, signedIn, trustSession } from "@/server/auth/sessions";
 import { count, forget, limits } from "@/server/auth/throttle";
 import { Refusal } from "@/server/http/problem";
 import { loadMe } from "./me";
@@ -63,22 +63,30 @@ export const confirmIdentity = personRoute("confirmIdentity", { body: confirmIde
 export const setPassword = personRoute("setPassword", { body: setPasswordBodySchema }, async ({ person, body }) => {
   const { userId, email, session } = person;
   requireUncommon(body.newPassword, email);
-  const before = await passwordOf(userId);
-  // The password they already have changes nothing. A lost answer is sent
-  // again this way, and must not end the sessions that a first password left.
-  if (await matches(body.newPassword, before?.hash)) return securityOf(person);
-  const hash = await hashPassword(body.newPassword);
-  await authTransaction(async (client) => {
-    await storeSecret(client, userId, "credential", hash);
+  // Each one costs a slow hash and an email.
+  await count("password-change:person", userId, limits.passwordChangesPerPerson);
+  const changed = await authTransaction(async (client) => {
+    await holdSession(client, person);
+    const before = await passwordOf(userId, client);
+    // The password they already have changes nothing. A lost answer is sent
+    // again this way, and must not end the sessions that a first password left.
+    if (await matches(body.newPassword, before?.hash)) return false;
+    await storePassword(client, userId, await hashPassword(body.newPassword));
     if (before) await endSessions(client, userId, session.id);
+    return true;
   });
+  if (!changed) return securityOf(person);
   await forget("password:email", email);
   await tell("passwordChanged", userId, email);
   return securityOf(person);
 });
 
 export const createRecoveryCode = personRoute("createRecoveryCode", {}, async ({ person }) => {
-  const { code, createdAt } = await makeRecoveryCode(person.userId);
+  const { code, createdAt } = await authTransaction(async (client) => {
+    await holdSession(client, person);
+    return makeRecoveryCode(client, person.userId);
+  });
+  await tell("recoveryMade", person.userId, person.email);
   return { recoveryCode: code, createdAt: createdAt.toISOString() };
 });
 
@@ -103,6 +111,7 @@ export const changeEmail = personRoute("changeEmail", { body: changeEmailBodySch
   if (email === person.email) return loadMe(person);
   await count("email-try:person", person.userId, limits.identityTriesPerPerson);
   const outcome = await authTransaction(async (client) => {
+    await holdSession(client, person);
     const refused = await takeCode(client, "email", movingTo(person.userId, email), body.code);
     if (refused) return refused;
     const { rows } = await client.query<{ outcome: "moved" | "taken" }>("SELECT move_email($1, $2) AS outcome", [person.userId, email]);
@@ -154,18 +163,27 @@ async function devicesOf({ userId, session }: SignedIn): Promise<z.infer<typeof 
 export const listSignedInDevices = personRoute("listSignedInDevices", {}, async ({ person }) => ({ items: await devicesOf(person) }));
 
 export const setDeviceTrust = personRoute("setDeviceTrust", { body: setTrustBodySchema }, async ({ request, person, body }) => {
-  await trustSession(person.session.id, body.trusted && !request.headers.has(sharedDeviceHeader));
+  await authTransaction(async (client) => {
+    await holdSession(client, person);
+    await trustSession(client, person.session.id, body.trusted && !request.headers.has(sharedDeviceHeader));
+  });
   return (await devicesOf(person))[0];
 });
 
 export const signOutOtherDevices = personRoute("signOutOtherDevices", {}, async ({ person }) => ({
-  signedOut: await endSessions(authPool(), person.userId, person.session.id),
+  signedOut: await authTransaction(async (client) => {
+    await holdSession(client, person);
+    return endSessions(client, person.userId, person.session.id);
+  }),
 }));
 
 export const signOutDevice = personRoute("signOutDevice", { ids: ["deviceId"] }, async ({ person, ids }) => {
-  await endSession(person.userId, ids.deviceId);
+  await authTransaction(async (client) => {
+    await holdSession(client, person);
+    await endSession(client, person.userId, ids.deviceId);
+  });
 });
 
 export const signOut = personRoute("signOut", {}, async ({ person }) => {
-  await endSession(person.userId, person.session.id);
+  await endSession(authPool(), person.userId, person.session.id);
 });

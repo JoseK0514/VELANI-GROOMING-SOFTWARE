@@ -26,7 +26,7 @@ the accounts yet.** It is an owner item below.
 | What | Where | Who sees it | How long | How it goes |
 | --- | --- | --- | --- | --- |
 | Name, email, language of the account | `users`, `sign_in.user` | The person. The salon sees the name and email on its own record of them | While the account exists | Deleting the account erases it at once |
-| Password, emergency code, staff PIN, sign-in codes | `sign_in` tables, as a one-way hash | Nobody. The emergency code is shown once | Until changed, used or replaced. A sign-in code works 5 minutes | With the account. The daily job clears old codes |
+| Password, emergency code, staff PIN, sign-in codes | `sign_in` tables, as a one-way hash | Nobody. The emergency code is shown once | Until changed, used or replaced. A new password erases the emergency code. A sign-in code works 5 minutes | With the account. The daily job clears old codes |
 | Sessions: kind of device, such as iPhone or browser, and last use | `sign_in.session` | The person, in Account | 12 hours after the last use, or up to 90 days on a device they chose to trust, ending after 30 days unused | Signing out, signing out everywhere, or deleting the account |
 | Shared devices: the name an owner gives them | `sign_in.shared_device` | The salon's owners | Until removed, or 90 days unused | An owner removes it, or the salon is erased |
 | Tries at a code or password, by email and network address, as a one-way hash | `sign_in` counters | Nobody | About a day | Cleared when somebody asks for a code, and by the daily job |

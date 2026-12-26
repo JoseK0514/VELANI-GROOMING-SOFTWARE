@@ -34,13 +34,32 @@ export function route<A extends unknown[]>(
  * which hold names, emails and whole request bodies, so only the database's
  * own code and the object it names are kept.
  */
-function loggable(error: unknown): unknown {
-  const cause = (error as { cause?: unknown }).cause;
-  const pg = (cause ?? error) as { code?: unknown; table?: unknown; constraint?: unknown; routine?: unknown };
-  if (typeof pg.code === "string" && /^[0-9A-Z]{5}$/.test(pg.code)) {
-    return { database: pg.code, table: pg.table, constraint: pg.constraint, routine: pg.routine };
+export function loggable(error: unknown): unknown {
+  interface Failure {
+    name?: unknown;
+    message?: unknown;
+    cause?: unknown;
+    code?: unknown;
+    query?: unknown;
+    table?: unknown;
+    constraint?: unknown;
+    routine?: unknown;
   }
-  return error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error;
+  const chain: Failure[] = [];
+  for (let link = error; link instanceof Error && chain.length < 10; link = link.cause) chain.push(link as Failure);
+  if (chain.length === 0) return { name: `not an error but ${typeof error}` };
+
+  const pg = chain.find(({ code }) => typeof code === "string" && /^[0-9A-Z]{5}$/.test(code));
+  if (pg) return { database: pg.code, table: pg.table, constraint: pg.constraint, routine: pg.routine };
+  // The connection can also drop with no code from the database. The message
+  // and the stack then repeat the query with everything it was sent with.
+  const queried = chain.some(({ query, message }) => query !== undefined || String(message).includes("Failed query"));
+  if (queried) {
+    const { name, code } = chain.at(-1)!;
+    return { database: "no answer", name, code };
+  }
+  const { name, message, stack } = error as Error;
+  return { name, message, stack };
 }
 
 /** A NUL, or half of a surrogate pair on its own: text PostgreSQL refuses. */

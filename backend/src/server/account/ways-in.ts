@@ -10,8 +10,8 @@ import type { z } from "zod";
 import { auth, authTransaction } from "@/server/auth/auth";
 import { makeCode, takeCode, takeRecoveryCode } from "@/server/auth/codes";
 import { type Notice, requireSender, sendCode, sendNotice } from "@/server/auth/mailer";
-import { accountAt, hashPassword, matches, requireUncommon, stillThePassword, storeSecret } from "@/server/auth/passwords";
-import { describeSession, endSessions, openSession, openingOf, personOf } from "@/server/auth/sessions";
+import { accountAt, hashPassword, matches, requireUncommon, stillThePassword, storePassword } from "@/server/auth/passwords";
+import { describeSession, endSessions, holdPerson, openSession, openingOf, personOf } from "@/server/auth/sessions";
 import { count, forget, limits, requestedLanguage } from "@/server/auth/throttle";
 import { withUser } from "@/server/db/client";
 import * as s from "@/server/db/schema";
@@ -118,12 +118,16 @@ export async function resetPassword(request: Request, body: z.infer<typeof reset
   requireUncommon(body.newPassword, email);
   const hash = await hashPassword(body.newPassword);
   const outcome = await authTransaction(async (client) => {
+    // The code first: until it is right, nothing here may depend on whether
+    // the email has an account. The person is held before anything of theirs
+    // is read or changed, so a change already running finishes or is refused.
     const refused = await takeCode(client, "password", email, body.code);
     if (refused) return { refused };
-    const { rows } = await client.query<{ id: string }>(`SELECT id FROM "user" WHERE email = $1 FOR KEY SHARE`, [email]);
+    const { rows } = await client.query<{ id: string }>(`SELECT id FROM "user" WHERE email = $1`, [email]);
     const userId = rows[0]?.id;
     if (!userId) return { refused: "invalid_code" as const };
-    await storeSecret(client, userId, "credential", hash);
+    await holdPerson(client, userId);
+    await storePassword(client, userId, hash);
     await endSessions(client, userId);
     return { userId, token: await openSession(client, userId, openingFor(request, body)) };
   });
@@ -139,7 +143,6 @@ export async function signInWithRecoveryCode(
 ): Promise<SignedInBody> {
   const email = body.email.toLowerCase();
   await countAddress("recovery", request, limits.triesPerAddress);
-  await count("recovery:email", email, limits.recoveryTriesPerEmail);
   const opened = await authTransaction(async (client) => {
     const userId = await takeRecoveryCode(client, email, body.recoveryCode);
     if (!userId) return undefined;
@@ -147,7 +150,6 @@ export async function signInWithRecoveryCode(
     return { userId, token: await openSession(client, userId, openingFor(request, body)) };
   });
   if (!opened) throw new Refusal(401, "invalid_recovery_code");
-  await forget("recovery:email", email);
   await tell("recoveryUsed", opened.userId, email);
   return welcome(opened.userId, email, opened.token);
 }
