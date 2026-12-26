@@ -8,6 +8,9 @@
 # velani_e2e, and drops the one from the last run first. E2E_DATABASE, API_PORT
 # and WEB_PORT let two runs go on at the same time.
 #
+# RUN is a command to run against the server alone, in place of the browser's
+# walks. The iPhone's check uses it: ios/scripts/live-server/run.sh.
+#
 # Every password and secret below is made up for this run and opens nothing
 # outside this machine. No email leaves it: the stand-in keeps the last
 # one in a file.
@@ -31,7 +34,9 @@ psql "$owner" -q -c "drop database if exists $name" -c "create database $name"
 
 set -m
 stop() {
-  kill -- -"${files_pid:-0}" -"${api_pid:-0}" -"${web_pid:-0}" 2>/dev/null || true
+  for pid in "${files_pid:-}" "${api_pid:-}" "${web_pid:-}"; do
+    [ -z "$pid" ] || kill -- -"$pid" 2>/dev/null || true
+  done
 }
 trap stop EXIT
 
@@ -47,16 +52,27 @@ files_pid=$!
   CAPTURE_FILE="$work/mail.json" NODE_OPTIONS="--require $here/emailStandIn.cjs" \
   npx next start -p "$api_port") > "$work/api.log" 2>&1 &
 api_pid=$!
+if [ -z "${RUN:-}" ]; then
 (cd "$web" && exec env API_ORIGIN="http://localhost:$api_port" WEB_PROXY_SECRET="$shared" \
   FILES_ORIGIN="http://localhost:$files_port" npx next start -p "$web_port") > "$work/web.log" 2>&1 &
 web_pid=$!
+fi
 
+asked="http://localhost:$web_port"
+[ -z "${RUN:-}" ] || asked="http://localhost:$api_port"
 for _ in $(seq 1 60); do
-  if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$web_port/api/v1/me")" = "401" ]; then ready=1; break; fi
+  if [ "$(curl -s -o /dev/null -w '%{http_code}' "$asked/api/v1/me")" = "401" ]; then ready=1; break; fi
   sleep 1
 done
 if [ -z "${ready:-}" ]; then
-  echo "The two servers did not start. Their logs:"; tail -n 20 "$work/api.log" "$work/web.log"; exit 1
+  echo "The servers did not start. Their logs:"; tail -n 20 "$work"/*.log; exit 1
+fi
+
+if [ -n "${RUN:-}" ]; then
+  API_ORIGIN="$asked" CAPTURE_FILE="$work/mail.json" E2E_DATABASE_URL="$database" bash -c "$RUN" || {
+    echo "The server's log:"; tail -n 20 "$work/api.log"; exit 1
+  }
+  exit 0
 fi
 
 # The visit first, then each feature's own walk. WALKS picks some, such as "clients".

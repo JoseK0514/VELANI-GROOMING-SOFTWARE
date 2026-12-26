@@ -66,6 +66,25 @@ A simulator shows layout, color, text and translation. It does not show how
 the app feels in a hand, in a wet salon, or on a slow connection. Those need
 a real iPhone.
 
+### Against the real server
+
+`scripts/live-server/run.sh` builds the app's network code on Linux, with the
+client generated from the contract at the versions in `project.yml`, and runs it
+against the server and a new database on the same machine. It covers signing in,
+the account, shared phones, devices, invitations, leaving, closing and deleting.
+It needs Swift 6.2, PostgreSQL and Node:
+
+```
+(cd backend && npm ci && npm run build)
+ios/scripts/live-server/run.sh                      # everything
+ios/scripts/live-server/run.sh --filter Devices     # one part
+```
+
+The first build takes some minutes. Emails go to a file and everybody is made
+up. It does not cover the screens, the Keychain or how iOS itself sends a
+request: the Keychain is replaced by memory, and `StandIns.swift` holds the few
+other things Linux does not have.
+
 ## Three ways to build
 
 | Configuration | For | Servers |

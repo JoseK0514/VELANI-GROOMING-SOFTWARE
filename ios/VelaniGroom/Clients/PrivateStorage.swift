@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// The salon's private file storage, which takes a file at an address the server made for it.
 enum PrivateStorage {

@@ -155,7 +155,9 @@ export default async function visits({ walk, open, desktop, phone }) {
     if (await page.getByRole("menu").count()) throw new Error("a menu is open before it is asked for");
     await pet.focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("menuitem").first().waitFor();
+    // The browser says that a menu opened a moment after it shows, and only then does the focus move into it.
+    const inMenu = () => page.waitForFunction(() => document.activeElement?.getAttribute("role") === "menuitem");
+    await inMenu();
     const focused = () => page.evaluate(() => document.activeElement?.textContent);
     if ((await focused()) !== "Undo check-in") throw new Error(`the menu starts at ${await focused()}`);
     await page.keyboard.press("Escape");
@@ -165,6 +167,7 @@ export default async function visits({ walk, open, desktop, phone }) {
     const person = page.getByRole("button", { name: "Options for María Santiago" });
     await person.focus();
     await page.keyboard.press("Enter");
+    await inMenu();
     const names = await page.getByRole("menuitem").allTextContents();
     if (names.join() !== "Call (787) 555-0142,Send a text message,Edit") throw new Error(`the menu has ${names}`);
     if (!/^tel:/.test(await page.getByRole("menuitem", { name: /^Call / }).getAttribute("href"))) throw new Error("Call has no number");
