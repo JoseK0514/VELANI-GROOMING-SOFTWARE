@@ -1,5 +1,8 @@
 # 0003. Sign-in runs inside the backend, with an emailed code and one token
 
+Decision 0017 adds passwords, an emergency code, PINs and shorter sessions.
+What is written here about codes, limits, tables and roles still holds.
+
 ## Decision
 
 Staff sign in with their email and an eight-digit code. There are no passwords.

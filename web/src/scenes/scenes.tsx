@@ -104,6 +104,7 @@ const scenes: Record<string, () => ReactNode> = {
   todayNotOnToday: () => today({ search: "Canela" }),
   todayStale: () => today({ stale: { kind: "offline" } }),
   attentionList: () => today({ path: "/today/attention/notConfirmed" }),
+  attentionGroomerLeft: () => today({ day: sample.groomerLeft, path: "/today/attention/groomerLeft" }),
 
   visit: () => today({ path: visitPath(sample.maxInFull) }),
   visitArriving: () => today({ path: visitPath(sample.cocoInFull) }),

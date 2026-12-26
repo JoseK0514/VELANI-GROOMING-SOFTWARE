@@ -199,6 +199,8 @@ export const salonClosurePreviewSchema = z
   })
   .openapi("SalonClosurePreview");
 
+export type SalonClosurePreview = z.infer<typeof salonClosurePreviewSchema>;
+
 export const closeSalonBodySchema = z
   .object({
     businessName: nameSchema.openapi({ description: "The salon's name as the person typed it. It has to match, ignoring capitals." }),

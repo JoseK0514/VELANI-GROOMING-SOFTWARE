@@ -9,12 +9,11 @@ separate decision.
 
 | What | Where | What a change needs |
 | --- | --- | --- |
-| Sign-in and invitation emails say VELANI, in English and Spanish. The invitation says "Open VELANI" | `backend/src/server/auth/mailer.ts` | A text change, the tests that read those emails, and a staging deployment |
-| The sender's name and address | `SIGN_IN_EMAIL_FROM` in Vercel | The name alone is one setting. A new address needs a new domain verified in Resend first |
+| The sender's name and address | `SIGN_IN_EMAIL_FROM` in Vercel | The name alone is one setting: `VELANI <…>` becomes `PomBop <…>`. A new address needs a new domain verified in Resend first |
 | The web address on `velanigroom.com` | Vercel | Buy a domain, connect it, redirect the old one, and update the settings that name it |
 
-An invited groomer who gets the email looks for an app called VELANI and finds
-PomBop. The email texts should change before the first salon.
+The texts of every email say PomBop. Until the sender's name changes too, they
+arrive from VELANI, so change it before the first salon.
 
 ## Decide before the App Store
 

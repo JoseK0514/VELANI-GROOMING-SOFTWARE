@@ -605,7 +605,7 @@ describe("a step that is out of turn", () => {
       200,
       daySchema,
     );
-    expect(day.attention).toContainEqual({ kind: "flagged_change", appointmentId: null, messageId: null, changeId: key });
+    expect(day.attention).toContainEqual({ kind: "flagged_change", appointmentId: null, messageId: null, changeId: key, appointment: null });
   });
 
   it("gives the same refusal when the app sends it again, and keeps it once", async () => {

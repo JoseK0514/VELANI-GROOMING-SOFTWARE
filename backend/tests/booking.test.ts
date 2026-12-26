@@ -1333,7 +1333,7 @@ describe("one day at a location", () => {
     expect(seen.groomers).toHaveLength(2);
     expect(seen.groomers.find((entry) => entry.groomer.id === first)).toMatchObject({ bookedPlaces: 2, maxPetsPerDay: 4, inCarePlaces: 1, maxPetsAtOnce: 2 });
     expect(seen.groomers.find((entry) => entry.groomer.id === second)).toMatchObject({ bookedPlaces: 1, maxPetsPerDay: null, inCarePlaces: 0 });
-    expect(seen.attention).toEqual([{ kind: "unconfirmed_appointment", appointmentId: c.id, messageId: null, changeId: null }]);
+    expect(seen.attention).toEqual([{ kind: "unconfirmed_appointment", appointmentId: c.id, messageId: null, changeId: null, appointment: null }]);
 
     // A groomer receives their own rows, their own count and the items about their own assignments.
     const own = await ok(await dayAt(day, as("groomer")), 200, daySchema);

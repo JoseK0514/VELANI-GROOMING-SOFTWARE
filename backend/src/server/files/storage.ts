@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "@/server/env";
 import { Refusal } from "@/server/http/problem";
@@ -131,6 +131,30 @@ export async function opening(key: string): Promise<Opening | undefined> {
     console.error("file storage did not answer", (error as { name?: string }).name);
     throw new Refusal(503, "service_unavailable", { detail: "file storage did not answer" });
   }
+}
+
+export interface StoredFile {
+  key: string;
+  savedAt: Date;
+}
+
+/** Every stored file whose name begins this way, a page at a time. */
+export async function* filesUnder(prefix: string): AsyncGenerator<StoredFile[]> {
+  const { client, bucket } = storage();
+  let next: string | undefined;
+  do {
+    const page = await client.send(
+      new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ...(next ? { ContinuationToken: next } : {}) }),
+    );
+    yield (page.Contents ?? []).flatMap(({ Key: key, LastModified: savedAt }) => (key && savedAt ? [{ key, savedAt }] : []));
+    next = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (next);
+}
+
+/** Removes one file for good. A file that is already gone is no error. */
+export async function removeFile(key: string): Promise<void> {
+  const { client, bucket } = storage();
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
 const starts = (bytes: Uint8Array, ...expected: number[]) => expected.every((byte, index) => bytes[index] === byte);

@@ -128,6 +128,14 @@ enum SampleDay {
         return day
     }()
 
+    /// A groomer left: two of the pets they had are here today and one comes next week.
+    static let groomerLeft: SalonDay = {
+        let later = visit("Canela", "Iris Colón", .scheduled, from: at(9, daysAgo: -7), groomer: sonia)
+        var day = busyDay
+        day.attention = [luna, nala, later].map { AttentionItem(kind: .groomerLeft, visitId: $0.id, visit: $0) }
+        return day
+    }()
+
     /// What a groomer sees: their own pets.
     static let ownDay = SalonDay(
         serviceDate: "",

@@ -48,6 +48,12 @@ The app decides these:
   amount.** What needs explaining is behind the screen's one (i).
 - **The button can always be pressed.** If an answer is missing, nothing is
   sent, and the screen moves to that field and says what it needs.
+- **ATH Móvil, cash and card come first, as large choices.** The other ways
+  open under one line. Recording ATH Móvil says to check the transfer in the
+  salon's own ATH Móvil, because the app does not verify it.
+- **A pickup that was not finished is kept on the device,** as described in
+  0008. When the visit opens again it is read first, and only the part that
+  is missing is offered.
 - **A payment cannot be more than what is owed.** Anything extra is a tip or
   change.
 - **A reference with 13 or more digits in a row is refused,** with spaces,

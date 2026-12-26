@@ -4004,11 +4004,18 @@ components:
             - "null"
           format: uuid
           description: Set for `flagged_change`.
+        appointment:
+          anyOf:
+            - $ref: "#/components/schemas/AppointmentRow"
+            - type: "null"
+          description: Set for `groomer_left`, because the appointment can be on another
+            day than the one asked for.
       required:
         - kind
         - appointmentId
         - messageId
         - changeId
+        - appointment
     AttentionKind:
       type: string
       enum:
@@ -4016,6 +4023,10 @@ components:
         - failed_message
         - flagged_change
         - pet_on_site_after_closing
+        - groomer_left
+      description: "`groomer_left`: the groomer or the bather has left the salon and
+        someone else has to take the appointment, with `reassignAppointment`.
+        Today's list also has the ones on later days."
     AppointmentRowPage:
       type: object
       properties:
@@ -4704,7 +4715,8 @@ components:
             - string
             - "null"
           format: uuid
-          description: Left out, the bather stays. Null removes the bather.
+          description: Left out, the bather stays, unless they have left the salon. Null
+            removes the bather.
       required:
         - serviceDate
         - dropOff

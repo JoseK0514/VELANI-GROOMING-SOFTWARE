@@ -425,7 +425,7 @@ export const rescheduleAppointmentBodySchema = z
       description: "A different groomer for the new time. Left out, the groomer stays.",
     }),
     batherId: idSchema.nullable().optional().openapi({
-      description: "Left out, the bather stays. Null removes the bather.",
+      description: "Left out, the bather stays, unless they have left the salon. Null removes the bather.",
     }),
   })
   .openapi("RescheduleAppointmentBody");
@@ -562,8 +562,12 @@ export const attentionKindSchema = z
     "failed_message",
     "flagged_change",
     "pet_on_site_after_closing",
+    "groomer_left",
   ])
-  .openapi("AttentionKind");
+  .openapi("AttentionKind", {
+    description:
+      "`groomer_left`: the groomer or the bather has left the salon and someone else has to take the appointment, with `reassignAppointment`. Today's list also has the ones on later days.",
+  });
 
 /** Something on the day that needs a person to look at it. */
 export const attentionItemSchema = z
@@ -574,6 +578,9 @@ export const attentionItemSchema = z
     }),
     messageId: idSchema.nullable().openapi({ description: "Set for `failed_message`." }),
     changeId: idSchema.nullable().openapi({ description: "Set for `flagged_change`." }),
+    appointment: orNull(appointmentRowSchema).openapi({
+      description: "Set for `groomer_left`, because the appointment can be on another day than the one asked for.",
+    }),
   })
   .openapi("AttentionItem");
 

@@ -170,6 +170,20 @@ struct TodayModelTests {
         #expect(model.attention[2].visits.map(\.id) == ["a-1", "a-2"])
     }
 
+    @Test("A visit whose groomer left is listed even when it is on a later day")
+    func groomerLeft() async {
+        let later = Fixture.visit("z-1", pet: "Nala")
+        let today = Fixture.visit("a-1")
+        let salon = ScriptedSalon(locations: [Fixture.sanJuan], day: Fixture.day([today], attention: [
+            AttentionItem(kind: .groomerLeft, visitId: today.id, visit: today),
+            AttentionItem(kind: .groomerLeft, visitId: later.id, visit: later),
+        ]))
+        let (model, _, _) = make(salon)
+        await model.load()
+        #expect(model.attention.map(\.count) == [2])
+        #expect(model.attention[0].visits.map(\.id) == ["a-1", "z-1"])
+    }
+
     @Test("Rows name the groomer only for owners and front desk in a salon with several groomers", arguments: [
         (Roles(owner: true), [Fixture.kiara, Fixture.sonia], true),
         (Roles(frontDesk: true), [Fixture.kiara, Fixture.sonia, Fixture.deskOnly], true),

@@ -130,6 +130,7 @@ extension AttentionItem.Kind {
         switch self {
         case .stillHereAfterClosing: String(localized: "In the salon after closing")
         case .messageNotSent: String(localized: "Messages not sent")
+        case .groomerLeft: String(localized: "Another groomer needed")
         case .changeToReview: String(localized: "Changes to review")
         case .notConfirmed: String(localized: "Not confirmed")
         }

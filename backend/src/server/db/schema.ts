@@ -190,6 +190,8 @@ export const businesses = pgTable(
     requiresVaccinationRecord: boolean("requires_vaccination_record").notNull().default(false),
     /** Past this many no-shows a household needs a deposit or manual approval. */
     noShowLimit: smallint("no_show_limit"),
+    /** When an owner closed the salon. It can be opened again for 30 days, then its records are erased. */
+    closedAt: instant("closed_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     version: version(),

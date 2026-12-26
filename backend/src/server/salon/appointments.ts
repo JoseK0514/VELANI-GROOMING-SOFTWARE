@@ -33,7 +33,7 @@ type PaymentRecord = typeof s.payments.$inferSelect;
 /** Statuses that take no place: the customer cancelled or never came. */
 export const freed: Status[] = ["cancelled", "no_show"];
 /** The pet is in the salon. */
-const onSite: Status[] = ["checked_in", "in_progress", "ready"];
+export const onSite: Status[] = ["checked_in", "in_progress", "ready"];
 
 const oneAppointment = (businessId: string, id: string) =>
   and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, id));
@@ -883,6 +883,28 @@ export const getDay = salonRoute(
             .orderBy(asc(s.clientChanges.receivedAt), asc(s.clientChanges.id))
             .limit(100)
         : [];
+    // Someone who left still has appointments. The ones of later days show on today's too, or nobody would look in time.
+    const left = tx
+      .select({ id: s.memberships.id })
+      .from(s.memberships)
+      .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.status, "removed")));
+    const orphaned =
+      caller.isOffice && serviceDate >= now.day
+        ? await tx
+            .select()
+            .from(s.appointments)
+            .where(
+              and(
+                eq(s.appointments.businessId, businessId),
+                eq(s.appointments.locationId, location.id),
+                serviceDate === now.day ? gte(s.appointments.serviceDate, serviceDate) : eq(s.appointments.serviceDate, serviceDate),
+                inArray(s.appointments.status, ["scheduled", "checked_in", "in_progress"]),
+                or(inArray(s.appointments.groomerId, left), inArray(s.appointments.batherId, left)),
+              ),
+            )
+            .orderBy(asc(s.appointments.dropOffFrom), asc(s.appointments.id))
+            .limit(100)
+        : [];
     const [hours] = await tx
       .select({ closesAt: s.locationHours.closesAt })
       .from(s.locationHours)
@@ -899,6 +921,7 @@ export const getDay = salonRoute(
       appointmentId,
       messageId: null,
       changeId: null,
+      appointment: null,
     });
 
     return {
@@ -932,6 +955,7 @@ export const getDay = salonRoute(
         ...records
           .filter((record) => closing && now.instant > closing && onSite.includes(record.status))
           .map((record) => item("pet_on_site_after_closing", record.id)),
+        ...(await shownRows(tx, businessId, caller, orphaned)).map((row) => ({ ...item("groomer_left", row.id), appointment: row })),
       ],
     };
   },

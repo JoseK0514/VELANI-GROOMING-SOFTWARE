@@ -313,7 +313,7 @@ extension SalonDay {
                 occupiedPlaces: day.occupancy.occupiedPlaces
             ),
             attention: day.attention.map {
-                AttentionItem(kind: AttentionItem.Kind($0.kind), visitId: $0.appointmentId)
+                AttentionItem(kind: AttentionItem.Kind($0.kind), visitId: $0.appointmentId, visit: $0.appointment.map(DayVisit.init))
             }
         )
     }
@@ -450,6 +450,7 @@ extension AttentionItem.Kind {
         case .failedMessage: self = .messageNotSent
         case .flaggedChange: self = .changeToReview
         case .petOnSiteAfterClosing: self = .stillHereAfterClosing
+        case .groomerLeft: self = .groomerLeft
         }
     }
 }

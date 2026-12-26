@@ -22,6 +22,7 @@ todayUnread
 todayTwoLunas large small
 todayNotOnToday large small
 attentionList
+attentionGroomerLeft
 visit large small
 visitUnread
 visitReady

@@ -209,6 +209,14 @@ describe("Today", () => {
     expect(salon.calls.filter((call) => call === "day")).toHaveLength(2);
   });
 
+  test("A visit whose groomer left is listed even when it is on a later day", async () => {
+    const [here, later] = [fx.visit("a-1"), fx.visit("z-1")];
+    const attention: AttentionItem[] = [here, later].map((visit) => ({ kind: "groomerLeft", visitId: visit.id, visit }));
+    const { model } = make(new ScriptedSalon({ locations: [fx.sanJuan], day: fx.day([here], 0, attention) }));
+    await model.load();
+    expect(model.attention).toEqual([{ kind: "groomerLeft", count: 2, visits: [here, later] }]);
+  });
+
   test("How full the salon is has three levels", () => {
     expect(occupancyLevel({ holdingPlaces: 8, occupiedPlaces: 3 })).toBe("room");
     expect(occupancyLevel({ holdingPlaces: 8, occupiedPlaces: 8 })).toBe("full");

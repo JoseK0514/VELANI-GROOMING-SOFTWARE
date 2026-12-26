@@ -23,6 +23,7 @@ todayTwoLunas
 todayNotOnToday
 todayStale
 attentionList
+attentionGroomerLeft
 visit
 visitArriving
 visitCheckingIn

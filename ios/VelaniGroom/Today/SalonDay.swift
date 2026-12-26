@@ -158,6 +158,7 @@ struct AttentionItem: Equatable, Sendable {
         // Most urgent first. Today lists them in this order.
         case stillHereAfterClosing
         case messageNotSent
+        case groomerLeft
         case changeToReview
         case notConfirmed
     }
@@ -165,6 +166,8 @@ struct AttentionItem: Equatable, Sendable {
     var kind: Kind
     /// The visit it is about, when there is one.
     var visitId: String?
+    /// The visit itself, for one that can be on a later day.
+    var visit: DayVisit?
 }
 
 /// Everything Today shows for one location on one date.

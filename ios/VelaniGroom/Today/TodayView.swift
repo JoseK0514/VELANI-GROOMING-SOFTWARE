@@ -542,6 +542,21 @@ struct AttentionListView: View {
         model.attention.first { $0.kind == kind }?.visits ?? []
     }
 
+    private var zone: TimeZone { model.location?.timeZone ?? .current }
+
+    /// Visits that need another groomer can be on later days, so each day says its name.
+    private var days: [(name: String, visits: [DayVisit])] {
+        guard kind == .groomerLeft else { return [("", visits)] }
+        return visits.reduce(into: []) { days, visit in
+            let name = DayWords.dateLine(visit.dropOffFrom, in: zone)
+            if days.last?.name == name {
+                days[days.count - 1].visits.append(visit)
+            } else {
+                days.append((name, [visit]))
+            }
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space24) {
@@ -551,18 +566,23 @@ struct AttentionListView: View {
                         .foregroundStyle(Palette.secondaryText.color)
                         .padding(.horizontal, Metrics.space4)
                 } else {
-                    RowCard {
-                        ForEach(Array(visits.enumerated()), id: \.element.id) { index, visit in
-                            if index > 0 { EntryDivider() }
-                            NavigationLink(value: TodayRoute.visit(visit.id)) {
-                                DayRow(
-                                    visit: visit,
-                                    zone: model.location?.timeZone ?? .current,
-                                    showsGroomer: model.showsGroomers,
-                                    faces: faces
-                                )
+                    ForEach(days, id: \.name) { day in
+                        VStack(alignment: .leading, spacing: Metrics.space8) {
+                            if !day.name.isEmpty { GroupTitle(title: day.name, count: day.visits.count) }
+                            RowCard {
+                                ForEach(Array(day.visits.enumerated()), id: \.element.id) { index, visit in
+                                    if index > 0 { EntryDivider() }
+                                    NavigationLink(value: TodayRoute.visit(visit.id)) {
+                                        DayRow(
+                                            visit: visit,
+                                            zone: zone,
+                                            showsGroomer: model.showsGroomers || kind == .groomerLeft,
+                                            faces: faces
+                                        )
+                                    }
+                                    .buttonStyle(RowPressStyle())
+                                }
                             }
-                            .buttonStyle(RowPressStyle())
                         }
                     }
                 }

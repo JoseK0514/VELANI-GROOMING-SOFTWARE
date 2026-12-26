@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
+import { after } from "next/server";
 import { z } from "zod";
 import { env } from "@/server/env";
 import { problem, Refusal } from "./problem";
@@ -137,10 +138,34 @@ export function callerAddress(request: Request): string | undefined {
   const connected = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined;
   const claimed = request.headers.get(clientAddressHeader)?.trim();
   if (!claimed || !isIP(claimed)) return connected;
+  return fromWebServer(request) ? claimed : connected;
+}
+
+/** Whether the web app's own server is calling, which it proves with the secret the two servers share. */
+export function fromWebServer(request: Request): boolean {
   const secret = env().WEB_PROXY_SECRET;
   const shown = request.headers.get(proxySecretHeader);
-  if (!secret || !shown) return connected;
-  // Compared as hashes, so the comparison takes the same time whatever was sent.
+  return Boolean(secret && shown && sameText(shown, secret));
+}
+
+/** Compared as hashes, so the comparison takes the same time whatever was sent. */
+export function sameText(shown: string, expected: string): boolean {
   const digest = (text: string) => createHash("sha256").update(text).digest();
-  return timingSafeEqual(digest(shown), digest(secret)) ? claimed : connected;
+  return timingSafeEqual(digest(shown), digest(expected));
+}
+
+/**
+ * Runs `work` once the answer is on its way, so that the time an answer takes
+ * says nothing about whether there was anything to do. A failure goes to the
+ * log, which `work` keeps free of names. Outside the server, in a test or a
+ * script, it runs at once.
+ */
+export async function afterAnswering(what: string, work: () => Promise<void>): Promise<void> {
+  const quietly = () =>
+    work().catch((error: unknown) => console.error(`${what} did not finish`, error instanceof Error ? error.name : "unknown"));
+  try {
+    after(quietly);
+  } catch {
+    await quietly();
+  }
 }
