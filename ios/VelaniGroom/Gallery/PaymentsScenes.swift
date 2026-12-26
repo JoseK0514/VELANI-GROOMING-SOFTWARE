@@ -374,7 +374,7 @@ enum PaymentsScenes {
         salon.set(detail)
         let payments = ScriptedPayments(salon, me: membership.memberId, isOwner: membership.roles.owner)
         return AnyView(
-            DebugScene.visitScreen(detail.visit, as: membership, salon: salon, desk: Desk(clients: SampleDay.clients(), payments: payments), detail: detail, payments: start)
+            DebugScene.visitScreen(detail.visit, as: membership, salon: salon, desk: Desk(payments: payments, clients: SampleDay.clients()), detail: detail, payments: start)
         )
     }
 

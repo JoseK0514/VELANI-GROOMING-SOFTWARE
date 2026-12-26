@@ -68,7 +68,7 @@ enum VisitScenes {
     private static let priceLost = VisitModel.Trouble(work: .savingPrice, failure: .noAnswer)
 
     /// María says yes at the counter.
-    private static func agreed(_ draft: inout PriceDraft) {
+    private nonisolated static func agreed(_ draft: inout PriceDraft) {
         draft.type("52.50", for: "scene-groom")
         draft.acceptedBy = draft.people[0]
         draft.method = .inPerson
