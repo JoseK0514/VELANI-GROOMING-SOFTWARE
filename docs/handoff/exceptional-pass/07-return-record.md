@@ -1,6 +1,6 @@
 # Return record
 
-**State: not yet READY FOR CODEX RAMS.** The iPhone app of this version has not been built and tested in Xcode. The lines that wait for that say **open**.
+**State: not yet READY FOR CODEX RAMS.** The corrections to Codex's review are in and tested on both apps. The iPhone pictures of this version and the check of what would go to Apple are left. Those lines say **open**.
 
 | Field | Evidence |
 | --- | --- |
@@ -24,7 +24,8 @@
 | iPhone network code against the real server | `ios/scripts/live-server/run.sh` | 24 passed |
 | iPhone strings | `python3 scripts/check_strings.py` in `ios` | 1,501, all with Spanish |
 | iPhone logic on Linux, without the screens | A copy of the sources that need no Apple framework, Swift 6.2 | 471 tests passed |
-| iPhone build, unit tests and pictures | `ios.yml` on GitHub, or Xcode on a Mac | **open** |
+| iPhone build and unit tests in Xcode | `ios.yml` on GitHub, or Xcode on a Mac | 600 tests in 78 suites passed on `60ae419`, GitHub run 51969630838 |
+| iPhone pictures of every screen | The same run | **open**: being taken, and then looked at |
 | What would go to Apple, unsigned | `ios/scripts/preflight.sh` | **open** for this version |
 | Migration `0009` on a database of `a60b68d` with data | `06-rollout.md` | Every earlier row unchanged |
 | Rams | Codex | Not run by Claude in this pass |
