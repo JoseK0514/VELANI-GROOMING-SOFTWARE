@@ -149,13 +149,13 @@ async function fill(tx: Transaction, email: string): Promise<void> {
     await tx.insert(s.customerContacts).values({
       ...b, id: client.contactId, customerId: client.id, name: contact, phone, language: "en", isPrimary: true, mayPickUp: true,
     });
-    return Promise.all(
-      pets.map(async ({ size, ...pet }): Promise<Pet> => {
-        const id = randomUUID();
-        await tx.insert(s.pets).values({ ...b, ...pet, id, customerId: client.id, size });
-        return { id, size, client };
-      }),
-    );
+    const made: Pet[] = [];
+    for (const { size, ...pet } of pets) {
+      const id = randomUUID();
+      await tx.insert(s.pets).values({ ...b, ...pet, id, customerId: client.id, size });
+      made.push({ id, size, client });
+    }
+    return made;
   };
   // 555-01xx numbers belong to nobody, and no contact has a channel, so no message can go out.
   const [luna, coco] = await household("Marisol Vega", "+17875550123", [
