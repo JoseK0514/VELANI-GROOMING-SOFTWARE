@@ -503,7 +503,8 @@ function WhichDate({ model, zone }: { model: BookingModel; zone: string }) {
           {noDates(model)}
         </p>
       ) : (
-        <div className={isFindingDays ? "reading" : undefined} aria-busy={isFindingDays}>
+        // Dates of the weeks before cannot be chosen any more while the new ones are looked for.
+        <div className={isFindingDays ? "reading" : undefined} aria-busy={isFindingDays} inert={isFindingDays}>
           <PickGroup
             label={t("The next dates with room")}
             hidesLabel
