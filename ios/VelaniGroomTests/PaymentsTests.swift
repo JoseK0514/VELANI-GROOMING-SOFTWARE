@@ -514,15 +514,17 @@ struct FinishingPickupTests {
         ]
         let client = ClientDetail(id: "c-1", name: "Ana Rivera", version: 1, contacts: [], pets: [], unpaid: owed)
         let groomer = Membership(businessId: "b-1", businessName: "Salón Patitas", memberId: "m-1", roles: Roles(groomer: true))
-        for (membership, expected) in [(Fixture.salon, ["a-0"]), (Pay.frontDesk, ["a-0"]), (groomer, nil)] {
+        let people: [(Membership, [String]?)] = [(Fixture.salon, ["a-0"]), (Pay.frontDesk, ["a-0"]), (groomer, nil)]
+        for (membership, expected) in people {
             let clients = ScriptedClients(.init(clients: [client]))
             let start = Pay.detail()
             let (session, _) = Fixture.session(
-                ScriptedAccount(person: Fixture.person(salons: [membership])), salon: ScriptedSalon(visits: [start]), desk: Desk(clients: clients)
+                ScriptedAccount(person: Fixture.person(salons: [membership])), salon: ScriptedSalon(locations: [Fixture.sanJuan], visits: [start]),
+                desk: Desk(clients: clients)
             )
             let visit = VisitModel(session: session, salon: membership, visitId: "a-1", detail: start)
             await visit.payments.loadEarlier()
-            #expect(visit.payments.earlier?.map(\.id) == expected)
+            #expect(visit.payments.earlier?.map { $0.id } == expected)
             #expect(clients.calls.count == (expected == nil ? 0 : 1))
         }
     }
