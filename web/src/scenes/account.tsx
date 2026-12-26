@@ -11,6 +11,7 @@ import type { AccessScript } from "@/core/scripted";
 import type { Phase, Session } from "@/core/session";
 import { ScriptedSetup } from "@/core/setupScripted";
 import { SignInModel, type SignInStep } from "@/core/signInModel";
+import { t } from "@/core/words";
 import { Account, type AccountSheetName, Devices, MakePin, MyPin, Recovered, SharedDevices } from "@/ui/account";
 import { Chooser } from "@/ui/chooser";
 import { Goodbye, InvitationPage, NoSalon, OfferPassword, PasswordChanged, SignIn, Unreachable } from "@/ui/entry";
@@ -60,14 +61,14 @@ function account(start: ConstructorParameters<typeof AccountModel>[1] = {}, open
   const { session } = made(person);
   const model = new AccountModel(session, { security, ...start });
   if (pose) model.pose(pose);
-  return inSalon(session, sample.owner, <Account session={session} back="More" onBack={nothing} go={nothing} model={model} opening={opening} />);
+  return inSalon(session, sample.owner, <Account session={session} back={t("More")} onBack={nothing} go={nothing} model={model} opening={opening} />);
 }
 
 function identity(some: { way: "password" | "code"; isSent?: boolean; code?: string; password?: string; problem?: { kind: "wrongPassword" | "wrongCode" } }): ReactNode {
   const { session } = made();
   const model = new AccountModel(session, { security, password: "tres perros azules" });
   Object.assign(model.gate, { isOpen: true, hasPassword: true, ...some });
-  return inSalon(session, sample.owner, <Account session={session} back="More" onBack={nothing} go={nothing} model={model} opening="password" />);
+  return inSalon(session, sample.owner, <Account session={session} back={t("More")} onBack={nothing} go={nothing} model={model} opening="password" />);
 }
 
 const signedIn: SignedInDevice[] = [
@@ -81,7 +82,7 @@ function devices(start: ConstructorParameters<typeof DevicesModel>[1] = {}, pose
   const { session } = made();
   const model = new DevicesModel(session, { devices: signedIn, ...start });
   if (pose) model.pose(pose);
-  return inSalon(session, sample.owner, <Devices session={session} back="Account" onBack={nothing} model={model} />);
+  return inSalon(session, sample.owner, <Devices session={session} back={t("Account")} onBack={nothing} model={model} />);
 }
 
 const place: SharedPlace = {
@@ -108,7 +109,7 @@ const shared = [
 function sharing(some: { devices?: typeof shared; hasPin?: boolean; opening?: boolean; name?: string; pin?: string } = {}): ReactNode {
   const { session } = made();
   const model = new SharingModel(session, sample.owner, { devices: some.devices ?? shared, name: some.name ?? "" }, new PinModel(session, sample.owner.businessId, { hasPin: some.hasPin ?? true, pin: some.pin ?? "" }));
-  return inSalon(session, sample.owner, <SharedDevices session={session} salon={sample.owner} back="More" onBack={nothing} model={model} opening={some.opening} />);
+  return inSalon(session, sample.owner, <SharedDevices session={session} salon={sample.owner} back={t("More")} onBack={nothing} model={model} opening={some.opening} />);
 }
 
 const staffPerson = (as: Membership) => sample.person({ salons: [as], session: { id: "staff-session", isStaff: true, businessId: as.businessId } });
@@ -125,9 +126,9 @@ function leaving(start: ConstructorParameters<typeof LeavingModel>[2], view: { i
     session,
     sample.owner,
     view.leaves ? (
-      <LeaveSalon session={session} businessId={sample.owner.businessId} back="Account" onBack={nothing} model={model} opening={view.opening} />
+      <LeaveSalon session={session} businessId={sample.owner.businessId} back={t("Account")} onBack={nothing} model={model} opening={view.opening} />
     ) : (
-      <DeleteAccount session={session} back="Account" onBack={nothing} onLast={nothing} isLast={view.isLast ?? false} model={model} opening={view.opening} />
+      <DeleteAccount session={session} back={t("Account")} onBack={nothing} onLast={nothing} isLast={view.isLast ?? false} model={model} opening={view.opening} />
     ),
   );
 }
@@ -194,7 +195,7 @@ export const accountScenes: Record<string, () => ReactNode> = {
   },
   accountPin: () => {
     const { session } = made();
-    return inSalon(session, sample.owner, <MyPin session={session} salon={sample.owner} back="More" onBack={nothing} model={new PinModel(session, "b", { hasPin: false, pin: "1234" })} />);
+    return inSalon(session, sample.owner, <MyPin session={session} salon={sample.owner} back={t("More")} onBack={nothing} model={new PinModel(session, "b", { hasPin: false, pin: "1234" })} />);
   },
   accountShared: () => sharing(),
   accountSharedNone: () => sharing({ devices: [] }),

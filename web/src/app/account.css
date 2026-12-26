@@ -150,6 +150,31 @@
   overflow-wrap: anywhere;
   text-align: end;
 }
+/* With little room, such as on a narrow phone or in large text, how something stands goes under its name. */
+.account-page .setup-links,
+.entry .setup-links {
+  container-type: inline-size;
+}
+@container (max-width: 19rem) {
+  .account-page .row:has(> .row-side),
+  .entry .row:has(> .row-side) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0;
+  }
+  .account-page .row > .row-side,
+  .entry .row > .row-side {
+    grid-row: 2;
+    justify-content: flex-start;
+    justify-self: start;
+    max-width: none;
+    text-align: start;
+  }
+  .account-page .row:has(> .row-side) > .arrow,
+  .entry .row:has(> .row-side) > .arrow {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
 .act-row {
   align-items: center;
 }

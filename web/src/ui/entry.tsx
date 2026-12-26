@@ -26,6 +26,11 @@ function EntryNote({ notice, children }: { notice: Notice; children?: ReactNode 
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
     showNote(place.current);
+    // A phone's keyboard covers the page without making it shorter, so the part that is seen is asked for too.
+    const seen = window.visualViewport;
+    const at = place.current?.getBoundingClientRect();
+    const hidden = seen && at ? Math.min(at.bottom + 8 - (seen.offsetTop + seen.height), at.top - seen.offsetTop) : 0;
+    if (hidden > 1) window.scrollBy({ top: hidden });
   }, [notice.head, notice.detail]);
   return (
     <div ref={place}>

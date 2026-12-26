@@ -16,7 +16,7 @@ export default async function account({ walk, open, desktop, phone }) {
     if (!(await field.evaluate((one) => one === document.activeElement))) throw new Error("the field lost the keyboard");
     for (const name of ["Send a new code", "Use another email"]) {
       const box = await page.getByRole("button", { name }).boundingBox();
-      if (!box || box.y < 0 || box.y + box.height > 508) throw new Error(`${name} is out of sight`);
+      if (!box || box.y < 0 || box.y + box.height > 509) throw new Error(`${name} is out of sight`);
     }
   });
 

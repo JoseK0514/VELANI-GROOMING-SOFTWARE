@@ -124,10 +124,10 @@ function WaysIn({ model, open }: { model: AccountModel; open: (sheet: AccountShe
   return (
     <ul className="card setup-links">
       <li>
-        <SetupRow title={t("Password")} side={security ? (security.hasPassword ? t("Set") : t("None yet")) : ""} onOpen={() => open("password")} />
+        <SetupRow title={t("Password")} side={security ? (security.hasPassword ? t("Set") : t("Not set")) : ""} onOpen={() => open("password")} />
       </li>
       <li>
-        <SetupRow title={t("Emergency code")} side={security ? (made ? t("Made on %@", plainDay(made, new Date())) : t("None yet")) : ""} onOpen={() => open("code")} />
+        <SetupRow title={t("Emergency code")} side={security ? (made ? t("Made on %@", plainDay(made, new Date())) : t("Not set")) : ""} onOpen={() => open("code")} />
       </li>
     </ul>
   );
@@ -271,10 +271,10 @@ export function Recovered({ session, model: given }: { session: Session; model?:
           <SetupRow title={t("Email")} side={person.email} onOpen={() => open("email")} />
         </li>
         <li>
-          <SetupRow title={t("Password")} side={model.security ? (model.security.hasPassword ? t("Set") : t("None yet")) : ""} onOpen={() => open("password")} />
+          <SetupRow title={t("Password")} side={model.security ? (model.security.hasPassword ? t("Set") : t("Not set")) : ""} onOpen={() => open("password")} />
         </li>
         <li>
-          <SetupRow title={t("Emergency code")} side={model.security ? (model.security.recoveryCodeAt ? t("Made on %@", plainDay(model.security.recoveryCodeAt, new Date())) : t("None yet")) : ""} onOpen={() => open("code")} />
+          <SetupRow title={t("Emergency code")} side={model.security ? (model.security.recoveryCodeAt ? t("Made on %@", plainDay(model.security.recoveryCodeAt, new Date())) : t("Not set")) : ""} onOpen={() => open("code")} />
         </li>
       </ul>
       <PrimaryButton onClick={() => session.arrived()}>{t("Continue")}</PrimaryButton>
