@@ -145,6 +145,7 @@ struct LiveAccount: AccountAPI {
             guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
             return Person(body)
         case .unauthorized: throw .signedOut
+        case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
         case .conflict: throw .conflict
         case .unprocessableContent(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 422)
         case .undocumented(let status, _): throw .unexpected(status: status)
@@ -267,6 +268,7 @@ struct LiveAccount: AccountAPI {
         case .unauthorized(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 401)
         case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
         case .unprocessableContent(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 422)
+        case .tooManyRequests: throw .wait(seconds: nil)
         case .undocumented(let status, _): throw .unexpected(status: status)
         }
     }
