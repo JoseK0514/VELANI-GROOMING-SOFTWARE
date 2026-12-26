@@ -72,6 +72,37 @@ export default async function account({ walk, open, desktop, phone }) {
     for (const name of ["Sign out", "My PIN", "Shared devices", "Switch salon"]) if (await page.getByRole("button", { name }).count()) throw new Error(`${name} shows`);
   });
 
+  await walk("an owner's PIN: every setting says why it does not open and offers their own sign-in, before any form", phone, async (page) => {
+    for (const scene of ["setupTeamByPin", "setupMemberByPin", "setupServicesByPin", "setupRulesByPin", "setupSalonByPin"]) {
+      await open(page, scene);
+      await page.getByText(/^To change (this|the team), sign in with your email\. A PIN is not enough\.$/).waitFor();
+      if ((await page.getByRole("button", { name: "Sign in with email" }).count()) !== 1) throw new Error(`${scene} offers no sign-in`);
+      for (const name of ["Invite someone", "Remove from the team", "Save", "Save rules", /^Name and roles/]) if (await page.getByRole("button", { name, exact: true }).count()) throw new Error(`${scene} still offers ${name}`);
+      if (await page.locator(".main input:not([type=hidden]):enabled").count()) throw new Error(`${scene} has a field to fill in`);
+    }
+    await open(page, "setupMemberByPin");
+    await page.getByRole("button", { name: "Add days off" }).waitFor();
+    await open(page, "setupTeam");
+    if (await page.getByRole("button", { name: "Sign in with email" }).count()) throw new Error("the personal sign-in is told about PINs");
+  });
+
+  await walk("a new password: says that the emergency code ends, offers a new one, and the account shows none after Not now", phone, async (page) => {
+    const save = async () => {
+      await open(page, "accountPassword");
+      await page.getByRole("dialog").getByText("Your other devices are signed out and your emergency code stops working.").waitFor();
+      await page.getByRole("dialog").getByRole("button", { name: "Save password" }).click();
+      await page.getByRole("heading", { name: "Make a new emergency code" }).waitFor();
+    };
+    await save();
+    await page.getByRole("dialog").getByRole("button", { name: "Not now" }).click();
+    await page.getByRole("button", { name: /^Emergency code\s*Not set/ }).waitFor();
+    await save();
+    await page.getByRole("dialog").getByRole("button", { name: "Make a new code" }).click();
+    await page.getByRole("heading", { name: "Save this code now" }).waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: "I saved it" }).click();
+    await page.getByRole("button", { name: /^Emergency code\s*Made on/ }).waitFor();
+  });
+
   await walk("closing a salon: the button waits for its name", phone, async (page) => {
     await open(page, "accountClose");
     const act = page.getByRole("dialog").getByRole("button", { name: "Close the salon" });
@@ -81,7 +112,7 @@ export default async function account({ walk, open, desktop, phone }) {
   });
 
   await walk("account: every page fits 320 px, also with its text at twice the size", { width: 320, height: 568 }, async (page) => {
-    for (const scene of ["signIn", "accountNewPassword", "account", "accountTwoSalons", "accountDevices", "accountCodeShown", "accountShare", "accountChooser", "accountEnterPin", "accountDelete", "accountClose", "accountDeleteLast"]) {
+    for (const scene of ["signIn", "accountNewPassword", "account", "accountTwoSalons", "accountDevices", "accountCodeShown", "accountShare", "accountChooser", "accountEnterPin", "accountDelete", "accountClose", "accountDeleteLast", "accountNewCode", "accountPasswordChanged", "accountByPin", "setupTeamByPin", "setupMemberByPin", "setupRulesByPin", "setupRemoveOwner"]) {
       await open(page, scene);
       await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
       await page.waitForTimeout(150);

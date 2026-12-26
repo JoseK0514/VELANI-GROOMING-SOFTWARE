@@ -4,19 +4,19 @@ import { useEffect, useMemo, useState } from "react";
 import type { Membership } from "@/core/account";
 import type { SharedDevice, SignedInDevice } from "@/core/access";
 import { AccountModel, DevicesModel, PinModel, SharingModel } from "@/core/accountModel";
-import { accountNotice, accountWorkLine, endedNotice, lastUsed, plainDay, sharedPin } from "@/core/accountWords";
+import { accountNotice, accountWorkLine, codeEndsText, endedNotice, lastUsed, plainDay, sharedPin } from "@/core/accountWords";
 import { rolesText } from "@/core/dayWords";
 import type { Session } from "@/core/session";
 import { t } from "@/core/words";
 import { CodeField, HiddenEmail, PasswordField, PinField } from "./accessFields";
-import { AccountPage, OptionsRow, ErrandSheet } from "./accountParts";
+import { AccountPage, OptionsRow, ErrandSheet, RecoverySheet } from "./accountParts";
 import { ClosedSalons, EntryPage } from "./entry";
 import { ConfirmIdentity } from "./identity";
 import type { ScreenInfo } from "./info";
 import { DeleteAccount, LeaveSalon } from "./leaving";
 import { Ask, Field, GroupTitle, LinkButton, PrimaryButton, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 import type { Router } from "./router";
-import { SetupRow } from "./setupParts";
+import { OwnSignIn, SetupRow } from "./setupParts";
 
 /** The person's own account and the devices their salon shares, on their own pages under More. */
 
@@ -42,15 +42,24 @@ export function AccountPlace({ session, salon, router }: { session: Session; sal
 function NeedsOwnSignIn({ session, back, onBack }: { session: Session; back: string; onBack: () => void }) {
   return (
     <AccountPage title={t("Account")} back={back} onBack={onBack}>
-      <p className="account-text">{t("Your account opens with your own sign-in, not with a PIN. Use your own phone or computer.")}</p>
-      <LinkButton onClick={() => void session.switchPerson()}>{t("Switch person")}</LinkButton>
+      <OwnSignIn text={t("Your account opens with your email, not with a PIN.")} onSignIn={() => void session.signInWithOwnEmail()} />
     </AccountPage>
   );
 }
 
 // ── The account ─────────────────────────────────────────────────────────────
 
-export type AccountSheetName = "name" | "email" | "password" | "code";
+/** "newCode" follows a password that ended the code the person had. */
+export type AccountSheetName = "name" | "email" | "password" | "code" | "newCode";
+
+/** Closes a form. After a password that ended the emergency code, the offer of a new one takes its place. */
+function closing(model: AccountModel, setSheet: (sheet: AccountSheetName | undefined) => void): () => void {
+  return () => {
+    const next = model.endedCode ? "newCode" : undefined;
+    model.reset();
+    setSheet(next);
+  };
+}
 
 export function Account({ session, back, onBack, go, model: given, opening }: { session: Session; back: string; onBack: () => void; go: (...to: string[]) => void; model?: AccountModel; opening?: AccountSheetName }) {
   const model = useModel(useMemo(() => given ?? new AccountModel(session), [given, session]));
@@ -64,10 +73,7 @@ export function Account({ session, back, onBack, go, model: given, opening }: { 
     model.reset();
     setSheet(next);
   };
-  const close = () => {
-    setSheet(undefined);
-    model.reset();
-  };
+  const close = closing(model, setSheet);
   return (
     <AccountPage title={t("Account")} back={back} onBack={onBack}>
       <ul className="card setup-links">
@@ -150,7 +156,7 @@ function AccountSheets({ model, email, sheet, onClose }: { model: AccountModel; 
           model={model}
           work={["savingPassword"]}
           title={isChange ? t("Change password") : t("Make a password")}
-          text={isChange ? t("Your other devices are signed out when it changes.") : t("It is quicker than waiting for a code. Codes keep working.")}
+          text={codeEndsText(model.security)}
           action={t("Save password")}
           canAct={model.canSavePassword}
           done={{ head: t("Password saved."), detail: "" }}
@@ -164,6 +170,8 @@ function AccountSheets({ model, email, sheet, onClose }: { model: AccountModel; 
     }
     case "code":
       return <RecoverySheet model={model} onClose={onClose} />;
+    case "newCode":
+      return <RecoverySheet model={model} isAfterPassword onClose={onClose} />;
     default:
       return null;
   }
@@ -202,53 +210,6 @@ function EmailSheet({ model, email, onClose }: { model: AccountModel; email: str
   );
 }
 
-/** Makes the emergency code and shows it once. Closing is always possible, because another can be made. */
-export function RecoverySheet({ model, onClose }: { model: AccountModel; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const code = model.recoveryCode;
-  const has = model.security?.recoveryCodeAt !== undefined;
-  if (!code) {
-    const trouble = model.trouble?.work === "makingCode" && !model.working ? model.trouble : undefined;
-    return (
-      <>
-        <Sheet
-          title={t("Emergency code")}
-          text={has ? t("It opens your account when you cannot open your email. A new one replaces the one you have.") : t("It opens your account when you cannot open your email. Keep it on paper or with your passwords.")}
-          action={has ? t("Make a new code") : t("Make the code")}
-          working={model.working ? accountWorkLine("makingCode") : undefined}
-          notice={trouble ? accountNotice(trouble) : undefined}
-          onAct={() => void model.makeRecoveryCode()}
-          onClose={onClose}
-        />
-        <ConfirmIdentity gate={model.gate} />
-      </>
-    );
-  }
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-    } catch {
-      // The code stays on the screen to be written down.
-    }
-  };
-  return (
-    <Sheet title={t("Save this code now")} text={t("We show it only once. It works once, and it opens only your account.")} action={t("I saved it")} onAct={onClose} onClose={onClose} closeTitle={t("Close")}>
-      <p className="recovery-code">
-        {code.split("-").map((part) => (
-          <span key={part}>{part}</span>
-        ))}
-      </p>
-      <div className="ways" role="status">
-        <LinkButton onClick={() => void copy()}>{copied ? t("Copied") : t("Copy")}</LinkButton>
-        <a className="link" download="PomBop.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(`${t("PomBop emergency code")}\n${code}\n`)}`}>
-          {t("Save as a file")}
-        </a>
-      </div>
-    </Sheet>
-  );
-}
-
 // ── After the emergency code ────────────────────────────────────────────────
 
 /** The emergency code is used up and the email may be out of reach, so the three ways in are offered again on one page. */
@@ -282,10 +243,7 @@ export function Recovered({ session, model: given }: { session: Session; model?:
         model={model}
         email={person.email}
         sheet={sheet}
-        onClose={() => {
-          setSheet(undefined);
-          model.reset();
-        }}
+        onClose={closing(model, setSheet)}
       />
     </EntryPage>
   );

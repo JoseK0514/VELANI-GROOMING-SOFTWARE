@@ -265,6 +265,8 @@ function reason(trouble: SetupTrouble): string {
           : t("The server did not accept it. Check what you wrote and try again.");
     case "refused":
       return refusalText(failure.reason);
+    case "account":
+      return t("The rest needs you to confirm it is you.");
     default:
       return notConfirmed().detail;
   }
@@ -296,6 +298,7 @@ function emailNotice(trouble: SetupTrouble): Notice {
       return { head: t("The email was not sent."), detail: `${kept} ${t("Several emails went out this hour, so try again later.")}` };
     case "offline":
     case "refused":
+    case "account":
       return { head: t("The email was not sent."), detail: `${kept} ${reason(trouble)}` };
     default:
       return { head: t("The email was not sent."), detail: `${kept} ${t("Try again in a moment.")}` };

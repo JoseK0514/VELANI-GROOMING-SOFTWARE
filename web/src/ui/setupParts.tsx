@@ -216,6 +216,7 @@ export function SetupPage({
   model,
   isSheetOpen,
   foot,
+  isTeam = false,
   children,
 }: {
   title: string;
@@ -227,6 +228,8 @@ export function SetupPage({
   isSheetOpen: boolean;
   /** A save bar that stays in view. */
   foot?: ReactNode;
+  /** The page is about the people of the salon. */
+  isTeam?: boolean;
   children: ReactNode;
 }) {
   const trouble = model.trouble;
@@ -255,10 +258,21 @@ export function SetupPage({
             </div>
           ) : null}
         </Rooms>
+        {model.book && model.needsOwnSignIn ? <OwnSignIn text={isTeam ? t("To change the team, sign in with your email. A PIN is not enough.") : t("To change this, sign in with your email. A PIN is not enough.")} onSignIn={() => void model.signInWithOwnEmail()} /> : null}
         {model.book ? children : model.failure ? <FirstReadFailed model={model} /> : <Waiting />}
       </div>
       {model.book && foot ? <div className="visit-foot">{foot}</div> : null}
     </div>
+  );
+}
+
+/** What a PIN does not open, said before anything is filled in, with the way to the sign-in that does. */
+export function OwnSignIn({ text, onSignIn }: { text: string; onSignIn: () => void }) {
+  return (
+    <section className="group">
+      <p className="group-note">{text}</p>
+      <LinkButton onClick={onSignIn}>{t("Sign in with email")}</LinkButton>
+    </section>
   );
 }
 

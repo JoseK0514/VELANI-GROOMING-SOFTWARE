@@ -1,4 +1,4 @@
-import type { ClosurePreview, DeletionSalon, SignedInDevice } from "./access";
+import type { ClosurePreview, DeletionSalon, Security, SignedInDevice } from "./access";
 import type { AccountTrouble } from "./accountErrands";
 import type { AccountWork, DevicesWork, PinWork, SharingWork } from "./accountModel";
 import type { PinProblem } from "./chooserModel";
@@ -113,6 +113,15 @@ export function accountWorkLine(work: AnyAccountWork): string {
     case "deleting":
       return t("Deleting your account");
   }
+}
+
+/** Under "New password": what saving it does to the person's other ways in. The code is named only when there is one. */
+export function codeEndsText(security: Security | undefined): string {
+  const hasCode = security?.recoveryCodeAt !== undefined;
+  if (security?.hasPassword) {
+    return hasCode ? t("Your other devices are signed out and your emergency code stops working.") : t("Your other devices are signed out when it changes.");
+  }
+  return hasCode ? t("Your emergency code stops working when you save it.") : t("It is quicker than waiting for a code. Codes keep working.");
 }
 
 function notDone(work: AnyAccountWork): string {

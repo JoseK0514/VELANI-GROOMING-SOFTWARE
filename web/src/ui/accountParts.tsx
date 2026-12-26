@@ -1,7 +1,8 @@
 "use client";
 
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { AccountErrands } from "@/core/accountErrands";
+import type { AccountModel } from "@/core/accountModel";
 import { accountNotice, accountWorkLine, type AnyAccountWork } from "@/core/accountWords";
 import type { Failure } from "@/core/failure";
 import { confirmationHold } from "@/core/motion";
@@ -137,5 +138,53 @@ export function OptionsRow({ title, lines, options = [], working, disabled }: { 
         <OptionsMenu label={t("Options for %@", title)} groups={[options]} disabled={disabled} />
       ) : null}
     </li>
+  );
+}
+
+/** Makes the emergency code and shows it once. Closing is always possible, because another can be made. */
+export function RecoverySheet({ model, isAfterPassword = false, onClose }: { model: AccountModel; /** A new password just ended the code there was. */ isAfterPassword?: boolean; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const code = model.recoveryCode;
+  const has = model.security?.recoveryCodeAt !== undefined;
+  if (!code) {
+    const trouble = model.trouble?.work === "makingCode" && !model.working ? model.trouble : undefined;
+    return (
+      <>
+        <Sheet
+          title={isAfterPassword ? t("Make a new emergency code") : t("Emergency code")}
+          text={isAfterPassword ? t("Your password is saved. The emergency code you had no longer works.") : has ? t("It opens your account when you cannot open your email. A new one replaces the one you have.") : t("It opens your account when you cannot open your email. Keep it on paper or with your passwords.")}
+          action={has || isAfterPassword ? t("Make a new code") : t("Make the code")}
+          closeTitle={isAfterPassword ? t("Not now") : undefined}
+          working={model.working ? accountWorkLine("makingCode") : undefined}
+          notice={trouble ? accountNotice(trouble) : undefined}
+          onAct={() => void model.makeRecoveryCode()}
+          onClose={onClose}
+        />
+        <ConfirmIdentity gate={model.gate} />
+      </>
+    );
+  }
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+    } catch {
+      // The code stays on the screen to be written down.
+    }
+  };
+  return (
+    <Sheet title={t("Save this code now")} text={t("We show it only once. It works once, and it opens only your account.")} action={t("I saved it")} onAct={onClose} onClose={onClose} closeTitle={t("Close")}>
+      <p className="recovery-code">
+        {code.split("-").map((part) => (
+          <span key={part}>{part}</span>
+        ))}
+      </p>
+      <div className="ways" role="status">
+        <LinkButton onClick={() => void copy()}>{copied ? t("Copied") : t("Copy")}</LinkButton>
+        <a className="link" download="PomBop.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(`${t("PomBop emergency code")}\n${code}\n`)}`}>
+          {t("Save as a file")}
+        </a>
+      </div>
+    </Sheet>
   );
 }

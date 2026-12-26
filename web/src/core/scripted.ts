@@ -136,6 +136,7 @@ export class ScriptedAccount implements AccountAPI {
     return this.run(
       "resetPassword",
       () => {
+        this.endCode();
         this.script.password = given[2];
         return this.person;
       },
@@ -245,6 +246,12 @@ export class ScriptedAccount implements AccountAPI {
 
   // ── The person's own access ──────────────────────────────────────────────
 
+  /** Setting, changing or resetting the password ends the emergency code. */
+  private endCode(): void {
+    this.script.recoveryCode = undefined;
+    this.script.recoveryCodeAt = undefined;
+  }
+
   private get secured(): Security {
     return { hasPassword: this.script.password !== undefined, recoveryCodeAt: this.script.recoveryCodeAt };
   }
@@ -272,6 +279,7 @@ export class ScriptedAccount implements AccountAPI {
     return this.sensitive(
       "setPassword",
       () => {
+        if (password !== this.script.password) this.endCode();
         this.script.password = password;
         return this.secured;
       },

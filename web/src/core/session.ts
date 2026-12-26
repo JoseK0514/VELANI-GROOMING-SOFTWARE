@@ -306,6 +306,12 @@ export class Session extends Model {
     this.changed();
   }
 
+  /** From what a PIN may not do to the sign-in that may. The PIN's session ends first, as when anybody leaves. */
+  async signInWithOwnEmail(): Promise<void> {
+    await this.switchPerson();
+    this.openSignIn(false);
+  }
+
   /** Back from the sign-in page to the names. */
   async closeSignIn(): Promise<void> {
     if (this.phase.kind !== "signedOut" || !this.isShared) return;

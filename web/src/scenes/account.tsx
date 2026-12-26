@@ -160,6 +160,7 @@ export const accountScenes: Record<string, () => ReactNode> = {
     return <Recovered session={session} model={new AccountModel(session, { security: { hasPassword: false } })} />;
   },
   accountOffer: () => <OfferPassword session={made().session} />,
+  accountOfferWithCode: () => <OfferPassword session={made(undefined, { recoveryCode: "x", recoveryCodeAt: security.recoveryCodeAt }).session} />,
   accountJoiningSlowly: () => {
     const { session } = made(sample.person({ invitations: [sample.invitation] }));
     return <InvitationPage session={session} invitation={sample.invitation} model={new InvitationModel(session, { work: "joining", isSlow: true })} />;
@@ -176,6 +177,8 @@ export const accountScenes: Record<string, () => ReactNode> = {
   accountPassword: () => account({ password: "tres perros azules" }, "password"),
   accountPasswordUnsure: () => account({ password: "tres perros azules" }, "password", { trouble: { work: "savingPassword", failure: { kind: "noAnswer" } } }),
   accountPasswordSaved: () => account({}, "password", { saved: "savingPassword" }),
+  accountPasswordFirst: () => account({ security: { hasPassword: false, recoveryCodeAt: security.recoveryCodeAt } }, "password"),
+  accountNewCode: () => account({ security: { hasPassword: true } }, "newCode"),
   accountCodeMake: () => account({ security: { hasPassword: true } }, "code"),
   accountCodeShown: () => account({ recoveryCode: "K7QM2-9XTRB-4HWDN-P6VCA" }, "code"),
   accountConfirmPassword: () => identity({ way: "password", problem: { kind: "wrongPassword" } }),
@@ -192,6 +195,11 @@ export const accountScenes: Record<string, () => ReactNode> = {
     const { session } = made(staffPerson(sample.frontDesk));
     session.memory.write("device.shared", "yes");
     return inSalon(session, sample.frontDesk, undefined, "/more");
+  },
+  accountByPin: () => {
+    const { session } = made(staffPerson(sample.owner));
+    session.memory.write("device.shared", "yes");
+    return inSalon(session, sample.owner, undefined, "/more/account");
   },
   accountPin: () => {
     const { session } = made();

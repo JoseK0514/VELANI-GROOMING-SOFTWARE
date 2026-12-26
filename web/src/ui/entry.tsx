@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { ClosedSalon, Invitation } from "@/core/account";
 import { AccountModel } from "@/core/accountModel";
-import { accountNotice, plainDay, signInNotice, signInWorkLine } from "@/core/accountWords";
+import { accountNotice, codeEndsText, plainDay, signInNotice, signInWorkLine } from "@/core/accountWords";
 import { CreateSalonModel } from "@/core/createSalonModel";
 import { rolesText } from "@/core/dayWords";
 import { type Failure, failureOf } from "@/core/failure";
@@ -13,6 +13,7 @@ import { SignInModel } from "@/core/signInModel";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
 import { CodeField, HiddenEmail, PasswordField, QuietCheck } from "./accessFields";
+import { RecoverySheet } from "./accountParts";
 import { ConfirmIdentity } from "./identity";
 import { Arrow, NoAnswerIcon, NoConnectionIcon } from "./icons";
 import { StartingLogo, Wordmark } from "./brand";
@@ -255,17 +256,20 @@ function LeftNote({ session }: { session: Session }) {
 /** Offers a password to someone who came in with a code. Saying no is as easy as saying yes, and it is not asked again here. */
 export function OfferPassword({ session, model: given }: { session: Session; model?: AccountModel }) {
   const model = useModel(useMemo(() => given ?? new AccountModel(session), [given, session]));
+  useEffect(() => {
+    if (!given) void model.load();
+  }, [model, given]);
   const person = session.person;
   if (!person) return null;
   const notice = model.trouble && !model.working ? accountNotice(model.trouble) : undefined;
   return (
-    <EntryPage welcomes={session} title={t("Want a password?")} text={t("It is quicker than waiting for a code. Codes keep working.")}>
+    <EntryPage welcomes={session} title={t("Want a password?")} text={codeEndsText(model.security)}>
       <form
         className="stack"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          void model.savePassword().then((isSaved) => isSaved && session.arrived());
+          void model.savePassword().then((isSaved) => isSaved && !model.endedCode && session.arrived());
         }}
       >
         <HiddenEmail email={person.email} />
@@ -282,16 +286,34 @@ export function OfferPassword({ session, model: given }: { session: Session; mod
           {t("Not now")}
         </button>
       </form>
-      <ConfirmIdentity gate={model.gate} />
+      {model.endedCode || model.recoveryCode ? <RecoverySheet model={model} isAfterPassword onClose={() => session.arrived()} /> : <ConfirmIdentity gate={model.gate} />}
     </EntryPage>
   );
 }
 
 /** The new password works, and what it did to the person's other devices. */
-export function PasswordChanged({ session }: { session: Session }) {
+export function PasswordChanged({ session, model: given }: { session: Session; model?: AccountModel }) {
+  const model = useModel(useMemo(() => given ?? new AccountModel(session), [given, session]));
+  const [isMaking, setMaking] = useState(false);
   return (
-    <EntryPage title={t("Your new password works")} text={t("You are signed in here. Every other device was signed out, so use the new password there.")}>
-      <PrimaryButton onClick={() => session.arrived()}>{t("Continue")}</PrimaryButton>
+    <EntryPage title={t("Your new password works")} text={t("You are signed in here, and every other device was signed out. If you had an emergency code, it no longer works.")}>
+      <div className="stack">
+        <PrimaryButton onClick={() => session.arrived()}>{t("Continue")}</PrimaryButton>
+        {model.security?.recoveryCodeAt ? null : (
+          <button type="button" className="second" onClick={() => setMaking(true)}>
+            {t("Make an emergency code")}
+          </button>
+        )}
+      </div>
+      {isMaking ? (
+        <RecoverySheet
+          model={model}
+          onClose={() => {
+            setMaking(false);
+            model.reset();
+          }}
+        />
+      ) : null}
     </EntryPage>
   );
 }

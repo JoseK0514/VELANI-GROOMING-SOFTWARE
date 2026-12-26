@@ -12,6 +12,7 @@ accountNoLongerShared
 accountPasswordChanged
 accountRecovered
 accountOffer
+accountOfferWithCode
 accountJoiningSlowly
 account
 accountNew
@@ -24,6 +25,8 @@ accountEmailTaken
 accountPassword
 accountPasswordUnsure
 accountPasswordSaved
+accountPasswordFirst
+accountNewCode
 accountCodeMake
 accountCodeShown
 accountConfirmPassword
@@ -35,6 +38,7 @@ accountDevicesEnded
 accountDevicesUnsure
 accountDevicesNoAnswer
 accountMoreStaff
+accountByPin
 accountPin
 accountShared
 accountSharedNone
