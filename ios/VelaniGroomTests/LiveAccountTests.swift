@@ -17,7 +17,9 @@ struct LiveAccountTests {
        {"businessId":"b-2","businessName":"Otro Salón","memberId":"m-2","status":"removed","isOwner":false,"isFrontDesk":false,"isGroomer":true}],
      "invitations":[
        {"businessId":"b-9","businessName":"Peluquería Luna","memberId":"m-9","isOwner":false,"isFrontDesk":false,"isGroomer":true,
-        "invitedBy":{"name":"Sonia Rosario","email":"sonia@luna.example"},"invitedAt":"2026-12-20T14:03:22.512Z"}]}
+        "invitedBy":{"name":"Sonia Rosario","email":"sonia@luna.example"},"invitedAt":"2026-12-20T14:03:22.512Z"}],
+     "closedSalons":[{"businessId":"b-3","businessName":"Salón Viejo","erasedAfter":"2027-01-20T14:03:22.512Z"}],
+     "session":{"id":"s-1","kind":"personal","businessId":null,"trustedUntil":"2027-03-26T12:00:00.000Z"}}
     """#
 
     private func account(_ answer: StubTransport.Answer) -> (LiveAccount, StubTransport) {
