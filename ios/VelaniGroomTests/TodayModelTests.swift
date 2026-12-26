@@ -48,6 +48,7 @@ struct TodayModelTests {
         large.petSize = .large
         large.customerName = "Marta Peña"
         #expect([poodle, large].map(\.kindName) == ["Poodle", "Large"])
+        #expect(["Luna", "Max de la Vega", "Maximiliano Fernando"].map { Fixture.visit("a-3", pet: $0).hasLongWord } == [false, false, true])
         let (model, _, _) = make(ScriptedSalon(locations: [Fixture.sanJuan], staff: [Fixture.kiara], day: Fixture.day([poodle, large])))
         await model.load()
         model.search = "luna"

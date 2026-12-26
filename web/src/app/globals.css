@@ -1391,6 +1391,30 @@ dialog.ask .link {
   flex: 1;
   min-width: 0;
 }
+/* With a long word, or at the largest text, the names go under the photo with the whole width, so none breaks inside a word. */
+.visit-head {
+  container-type: inline-size;
+}
+@container (max-width: 16rem) {
+  .visit-who {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .visit-who > div:not(.options-menu) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+}
+@container (max-width: 26rem) {
+  .visit-who.long {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .visit-who.long > div:not(.options-menu) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+}
 /* One quiet button for what else can be done, and the list it opens over the page. */
 .options {
   flex: none;

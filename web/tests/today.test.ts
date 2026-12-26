@@ -530,6 +530,7 @@ describe("The words of a day", () => {
       fx.visit("a-2", "scheduled", { petName: "Luna", petSize: "large", customerName: "Marta Peña" }),
     ];
     expect(lunas.map(words.kindName)).toEqual(["Poodle", "Large"]);
+    expect(["Luna", "Max de la Vega", "Maximiliano Fernando"].map(words.hasLongWord)).toEqual([false, false, true]);
     const { model } = make(new ScriptedSalon({ locations: [fx.sanJuan], staff: [fx.kiara], day: fx.day(lunas) }));
     await model.load();
     model.find("luna");

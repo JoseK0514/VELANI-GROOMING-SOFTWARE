@@ -258,6 +258,9 @@ export function sizeName(size: PetSize): string {
 /** What tells two pets with one name apart: the breed, or the size when the salon did not write one. */
 export const kindName = (visit: Pick<DayVisit, "breed" | "petSize">): string => visit.breed ?? sizeName(visit.petSize);
 
+/** A word of the pet's name is too long to stand beside the photo on a phone. The name then goes under it. */
+export const hasLongWord = (name: string): boolean => name.split(/\s+/).some((word) => [...word].length > 7);
+
 export function documentName(kind: DocumentKind): string {
   return kind === "vaccination_record" ? t("Vaccination record") : t("Another document");
 }

@@ -173,6 +173,9 @@ extension DayVisit {
     /// What tells two pets with one name apart: the breed, or the size when the salon did not write one.
     var kindName: String { breed ?? petSize.shortName }
 
+    /// A word of the pet's name is too long to stand beside the photo on a phone. The name then goes under it.
+    var hasLongWord: Bool { petName.split(whereSeparator: \.isWhitespace).contains { $0.count > 7 } }
+
     /// What the client still owes, for a pet that is ready or already gone.
     var owedCents: Int? {
         dueCents > 0 && (status == .ready || status == .completed) ? dueCents : nil

@@ -243,30 +243,20 @@ struct VisitView: View {
     private func top(_ visit: DayVisit) -> some View {
         let line = visit.statusLine(in: zone)
         return VStack(alignment: .leading, spacing: Metrics.space8) {
-            HStack(alignment: .top, spacing: Metrics.space12) {
-                PetFace(
-                    name: visit.petName, photoId: visit.photoId,
-                    faces: .of(model.session, model.salon.businessId), isLarge: true
-                )
-                VStack(alignment: .leading, spacing: 0) {
-                    name(opens: .pet(client: visit.customerId, pet: visit.petId)) {
-                        Text(verbatim: visit.petName)
-                            .font(.largeTitle)
-                            .fontWeight(.bold)
-                            .foregroundStyle(Palette.text.color)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    Text(verbatim: visit.kindName)
-                        .font(.body)
-                        .foregroundStyle(Palette.secondaryText.color)
-                    name(opens: .client(visit.customerId)) {
-                        Text(verbatim: visit.customerName)
-                            .font(.body)
-                            .foregroundStyle(Palette.secondaryText.color)
-                    }
+            if typeSize.isAccessibilitySize || visit.hasLongWord {
+                // The names have the whole width, so none breaks inside a word.
+                HStack(alignment: .top, spacing: Metrics.space12) {
+                    face(visit)
+                    Spacer(minLength: 0)
+                    corrections(visit)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                corrections(visit)
+                names(visit)
+            } else {
+                HStack(alignment: .top, spacing: Metrics.space12) {
+                    face(visit)
+                    names(visit)
+                    corrections(visit)
+                }
             }
             Text(verbatim: line.text)
                 .font(.body)
@@ -275,6 +265,34 @@ struct VisitView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Metrics.space4)
+    }
+
+    private func face(_ visit: DayVisit) -> some View {
+        PetFace(
+            name: visit.petName, photoId: visit.photoId,
+            faces: .of(model.session, model.salon.businessId), isLarge: true
+        )
+    }
+
+    private func names(_ visit: DayVisit) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            name(opens: .pet(client: visit.customerId, pet: visit.petId)) {
+                Text(verbatim: visit.petName)
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Palette.text.color)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Text(verbatim: visit.kindName)
+                .font(.body)
+                .foregroundStyle(Palette.secondaryText.color)
+            name(opens: .client(visit.customerId)) {
+                Text(verbatim: visit.customerName)
+                    .font(.body)
+                    .foregroundStyle(Palette.secondaryText.color)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A name that opens its own page. The arrow after it says so.

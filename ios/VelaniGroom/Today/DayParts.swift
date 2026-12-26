@@ -139,7 +139,11 @@ struct DayRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Metrics.space12) {
-            HStack(alignment: .top, spacing: Metrics.space12) {
+            // At the largest text the photo goes above the words, so a name keeps the width of the row.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.space8))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.space12))
+            layout {
                 if let faces {
                     PetFace(name: visit.petName, photoId: visit.photoId, faces: faces)
                 }

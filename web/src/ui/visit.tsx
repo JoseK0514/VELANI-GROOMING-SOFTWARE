@@ -180,7 +180,7 @@ export function Visit({
       <div className="visit-body">
         <BackLink onBack={onBack} title={backTitle} />
         <header className="visit-head">
-          <div className="visit-who">
+          <div className={words.hasLongWord(visit.petName) ? "visit-who long" : "visit-who"}>
             <PetFace visit={visit} faces={facesOf(model.session.desk.clients, model.salon.businessId)} large />
             <div>
               <h1 ref={title} tabIndex={-1}>
