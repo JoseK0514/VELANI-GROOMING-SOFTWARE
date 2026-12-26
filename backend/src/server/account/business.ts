@@ -92,7 +92,8 @@ function create(userId: string, key: string, body: CreateBusinessBody): Promise<
       const [existing] = await tx.select({ id: s.businesses.id }).from(s.businesses).where(eq(s.businesses.id, body.id));
       if (existing) return answerForExisting(tx, userId, key, body);
 
-      const [user] = await tx.select().from(s.users).where(eq(s.users.id, userId));
+      // Held, so that an account being deleted at this moment does not leave a salon without an owner.
+      const [user] = await tx.select().from(s.users).where(eq(s.users.id, userId)).for("key share");
       if (!user) throw new Refusal(401, "unauthorized");
       if (user.name === "") {
         throw new Refusal(422, "validation_failed", { fields: [{ path: "me.name", code: "required" }] });

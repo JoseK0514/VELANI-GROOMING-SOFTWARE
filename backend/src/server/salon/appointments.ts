@@ -33,7 +33,7 @@ type PaymentRecord = typeof s.payments.$inferSelect;
 /** Statuses that take no place: the customer cancelled or never came. */
 export const freed: Status[] = ["cancelled", "no_show"];
 /** The pet is in the salon. */
-const onSite: Status[] = ["checked_in", "in_progress", "ready"];
+export const onSite: Status[] = ["checked_in", "in_progress", "ready"];
 
 const oneAppointment = (businessId: string, id: string) =>
   and(eq(s.appointments.businessId, businessId), eq(s.appointments.id, id));
