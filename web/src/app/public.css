@@ -50,6 +50,10 @@
   gap: var(--space-8);
   padding: 0 var(--space-4);
 }
+/* Opened by its own address, the section starts a little under the top of the screen. */
+.public section[id] {
+  scroll-margin-top: var(--space-24);
+}
 .public h2 {
   font: var(--title);
 }
