@@ -27,6 +27,17 @@ Scenes are pictures the iPhone app draws from fictional data; walks press throug
 | G4 Return visit | Book next visit, same as last time | See `docs/decisions/0019`. 4, 6 or 8 weeks, three dates with room for every pet, today's prices, nothing accepted or paid copied, and an abandoned booking leaves the finished visit alone. | Repeating appointments and dates beyond 28 days from the first one asked for. |
 | G5 Access and trust | Switch person, switch salon and sign out apart | Three separate actions. Changing person clears pages, drafts, photos and unfinished uploads before the names show. Mail, invitations, help and legal pages say PomBop in both languages. | Internal identifiers keep their names until José decides. |
 
+## Found by the independent review of the finished code
+
+| ID | Found | What changed | Evidence | State |
+| --- | --- | --- | --- | --- |
+| R1 | A booking was saved and its answer lost. After choosing another time, leaving and coming back, the pet could be booked twice. | Once sent, a booking stays "Not sure" until the server says otherwise, whatever is changed. It is looked up before a new one can exist. | `web/tests/lostAnswer.test.ts`, `LostAnswerTests.swift`: failed before, pass now | Fixed in both apps |
+| R2 | A visit that a colleague had cancelled was shown as booked. | The state of the visit is read. Cancelled and no-show are not bookings. | The same files; end-to-end `nextVisit.mjs`, "cancelled after a lost answer" | Fixed in both apps |
+| R3 | For several pets, "no dates" could depend on which pet was named first. | The pet with the fewest ways to come chooses first, and a choice that leaves another out is changed. | `backend/tests/booking.test.ts`: "finds a place for every pet in whatever order they are named", "moves the first pet to another time…" | Fixed |
+| R4 | An iPhone app from `a60b68d` cannot read a day with a visit whose groomer left. | Not changed: nobody outside the project has that app. The rule for later versions is written down. | `06-rollout.md` | Accepted |
+| R5 | Apps from `a60b68d` stay signed in 12 hours in place of 30 days. | Not changed, same reason. | `06-rollout.md` | Accepted |
+| R6 | On the web, at 200% text on a phone, words broke inside in Today, More and the next visit. Found by looking. | A row's words take the whole width when there is little room. | Walk "large text: no word of Today, More or the next visit breaks inside" | Fixed. Long names and emails still break, as nothing else fits |
+
 ## Kept apart, not built
 
 One opt-in "Ready" message, commissions checked against a real week, appointment requests, intake forms, report cards, full offline use, Android, payroll and mandatory payments. Each needs what the first salon shows, or a decision on cost.
