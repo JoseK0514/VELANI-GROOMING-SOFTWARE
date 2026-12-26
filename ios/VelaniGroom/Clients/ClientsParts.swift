@@ -122,6 +122,7 @@ struct ClientsSheet<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Metrics.space4)
                     content
+                        .rests(isBusy)
                 }
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)
@@ -223,6 +224,21 @@ struct ClientsSheet<Content: View>: View {
 
 // MARK: Fields
 
+extension View {
+    /// Leaves a form as it looks while it is being saved, and out of reach of
+    /// fingers and of VoiceOver. The line in the button's place says what is going on.
+    func rests(_ isBusy: Bool) -> some View {
+        allowsHitTesting(!isBusy).accessibilityHidden(isBusy)
+    }
+
+    /// Reads words aloud as they appear, for a person who does not see them come.
+    func speaks(_ words: String?) -> some View {
+        onChange(of: words) { _, words in
+            if let words, !words.isEmpty { AccessibilityNotification.Announcement(words).post() }
+        }
+    }
+}
+
 /// What is wrong with a field, right under it.
 struct ClientsProblem: View {
     let text: String
@@ -280,11 +296,12 @@ struct ClientsField: View {
                 .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                 .contentShape(Rectangle())
                 .onTapGesture { isFocused = true }
-                .accessibilityLabel(Text(label))
-                .accessibilityHint(Text(verbatim: problem ?? ""))
-            if let problem { ClientsProblem(text: problem) }
+                // What is wrong is part of the name, because a person can turn hints off.
+                .accessibilityLabel(problem.map { Text("\(Text(label)) \(Text(verbatim: "(\($0))"))") } ?? Text(label))
+            if let problem { ClientsProblem(text: problem).accessibilityHidden(true) }
         }
         .motion(Motion.noticeIn, value: problem)
+        .speaks(problem)
         .onChange(of: text) { _, new in
             // A field that wraps takes Return as a new line, and only a note has lines.
             if kind != .lines, new.contains(where: \.isNewline) {
@@ -377,9 +394,8 @@ struct ClientsDateField: View {
                     .accessibilityLabel(label)
                     .accessibilityValue(Text(verbatim: text.isEmpty ? "" : ClientWords.day(text)))
                     if !text.isEmpty {
-                        Button("Clear") { text = "" }
+                        Button { text = "" } label: { Text("Clear").fingerRoom(.trailing) }
                             .tint(Palette.accentText.color)
-                            .frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget)
                     }
                 }
                 .padding(.horizontal, Metrics.space16)
@@ -402,6 +418,7 @@ struct ClientsDateField: View {
         }
         .motion(Motion.row, value: isOpen)
         .motion(Motion.noticeIn, value: problem)
+        .speaks(problem)
     }
 
     @ViewBuilder private var picker: some View {
@@ -505,8 +522,7 @@ struct ClientsLink: View {
                 .font(.body)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, Metrics.space4)
-                .frame(minHeight: Metrics.minimumTarget)
-                .contentShape(Rectangle())
+                .fingerRoom()
         }
         .tint(Palette.accentText.color)
     }
@@ -703,9 +719,13 @@ struct ClientsHeldRows: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { isDim = true }
+        // Reduce Motion can be turned on while the rows are waiting, and then they come to rest.
+        .onChange(of: reduceMotion, initial: true) { _, isStill in
+            if isStill {
+                withAnimation(.linear(duration: 0)) { isDim = false }
+            } else {
+                withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { isDim = true }
+            }
         }
     }
 
@@ -731,10 +751,8 @@ struct ClientsUnread: View {
         let notice = ClientWords.unread(failure)
         VStack(alignment: .leading, spacing: 0) {
             StatusNote(.review, notice: notice)
-            Button("Try again") { Task { await again() } }
-                .font(.body.weight(.semibold))
+            Button { Task { await again() } } label: { Text("Try again").font(.body.weight(.semibold)).fingerRoom() }
                 .tint(Palette.accentText.color)
-                .frame(minHeight: Metrics.minimumTarget)
         }
         .padding(.horizontal, Metrics.space16)
         .padding(.top, Metrics.space12)
@@ -778,12 +796,27 @@ struct ClientsPage<Content: View>: View {
     }
 }
 
-/// The name at the top of a page and what stands under it.
-struct ClientsHead: View {
+/// The name at the top of a page and what stands under it, with room for a picture beside them.
+struct ClientsHead<Picture: View>: View {
     let title: String
     let lines: [String?]
+    @ViewBuilder let picture: Picture
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // The largest text needs the whole width, and the picture is in its own part further down too.
+        if typeSize.isAccessibilitySize {
+            words
+        } else {
+            HStack(alignment: .top, spacing: Metrics.space12) {
+                words
+                picture
+            }
+        }
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: Metrics.space4) {
             Text(verbatim: title)
                 .font(.largeTitle)
@@ -797,6 +830,13 @@ struct ClientsHead: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Metrics.space4)
+    }
+}
+
+extension ClientsHead where Picture == EmptyView {
+    init(title: String, lines: [String?]) {
+        self.init(title: title, lines: lines) { EmptyView() }
     }
 }

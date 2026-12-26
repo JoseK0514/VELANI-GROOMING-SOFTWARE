@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { newId } from "@/core/http";
 import { nameIn } from "@/core/salon";
 import { agreementKinds, type DropOffWindow, type SetupLocation, type TeamMember } from "@/core/setup";
@@ -9,7 +9,7 @@ import type { SetupModel } from "@/core/setupModel";
 import * as setupWords from "@/core/setupWords";
 import { currentLanguage, t } from "@/core/words";
 import { MinusIcon } from "./icons";
-import { Card, CheckRow, Field, PickGroup } from "./parts";
+import { Card, CheckRow, Field, PickGroup, PrimaryButton, useDialog } from "./parts";
 import { Noted, Rooms, showMissing } from "./rooms";
 import * as info from "./setupInfo";
 import { LineField, LocationPicker, LongField, NamesCard, type SecondSave, SetupSheet, SwitchRow, TimeSpan, WeekEditor } from "./setupParts";
@@ -32,6 +32,9 @@ export interface SheetProps {
 /** Draws the form that is open. */
 export function OpenSheet({ sheet, ...props }: SheetProps & { sheet: SetupSheetName }) {
   const member = "memberId" in sheet ? props.model.book?.members.find((one) => one.id === sheet.memberId) : undefined;
+  // Checked as the form opens. A form that is open keeps what was typed, and saving it says what changed.
+  const [isGone] = useState(() => !props.model.has(sheet));
+  if (isGone) return <Gone onClose={props.onClose} />;
   switch (sheet.kind) {
     case "opening":
       return <OpeningSheet {...props} />;
@@ -66,6 +69,22 @@ export function OpenSheet({ sheet, ...props }: SheetProps & { sheet: SetupSheetN
   }
 }
 
+
+/** Someone else took it away between the last reading and the press. */
+function Gone({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useDialog(dialog);
+  return (
+    <dialog ref={dialog} className="ask" aria-labelledby={heading} onCancel={(event) => (event.preventDefault(), onClose())}>
+      <h2 id={heading}>{t("Already changed")}</h2>
+      <p>{t("Someone else changed this first. This screen shows what the salon has now.")}</p>
+      <div className="stack">
+        <PrimaryButton onClick={onClose}>{t("Close")}</PrimaryButton>
+      </div>
+    </dialog>
+  );
+}
 
 // ── Hours and arrivals ──────────────────────────────────────────────────────
 
@@ -565,12 +584,15 @@ function PerformsSheet({ model, member, location, onClose }: MemberSheetProps) {
 
 function RoleSwitches({ roles, tried, onChange, keepsOwner = false, warning }: { roles: TeamMember["roles"]; tried: boolean; onChange: (roles: TeamMember["roles"]) => void; keepsOwner?: boolean; /** What these roles would change for the person who sets them. */ warning?: string }) {
   const [triedOwner, setTriedOwner] = useState(false);
+  // Said before the person touches the switch, and in red once they did.
+  const onlyOwner = t("The only owner. Make someone else an owner first.");
+  const note = tried && !drafts.hasARole(roles) ? t("Choose at least one role.") : triedOwner ? onlyOwner : undefined;
   return (
     <div className="group">
       <h3 className="field-label group-note">{t("Roles")}</h3>
       <Noted
-        tone={warning && !triedOwner ? "warning" : "bad"}
-        note={triedOwner ? t("The only owner. Make someone else an owner first.") : tried && !drafts.hasARole(roles) ? t("Choose at least one role.") : warning}
+        tone={note ? "bad" : warning ? "warning" : "quiet"}
+        note={note ?? warning ?? (keepsOwner ? onlyOwner : undefined)}
       >
         <Card>
           <SwitchRow title={t("Groomer")} isOn={roles.groomer} onToggle={() => onChange({ ...roles, groomer: !roles.groomer })} />

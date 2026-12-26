@@ -110,10 +110,25 @@ struct SetupSavingTests {
         api.loseAnswer(.change(.service))
         #expect(await model.save([retired], as: .serviceRetired) == .notSaved)
         #expect(model.trouble == SetupModel.Trouble(work: .serviceRetired, failure: .noAnswer))
+        #expect(model.trouble?.notice == .notConfirmed)
         #expect(await model.save([retired], as: .serviceRetired) == .saved)
         #expect(api.received.count == 2)
         #expect(Set(api.received.map(\.key)).count == 1)
         #expect(model.book?.services[0].version == 2)
+    }
+
+    @Test("a form about something someone else took away does not open")
+    func gone() {
+        let (model, _, _) = Fx.setup(Fx.ready)
+        #expect(model.has(.service(id: Fx.ready.services[0].id)))
+        #expect(model.has(.newService(nil)))
+        #expect(model.has(.roles(memberId: Fx.ready.members[0].id)))
+        #expect(model.has(.hours(locationId: Fx.ready.locations[0].id)))
+        #expect(!model.has(.service(id: "gone")))
+        #expect(!model.has(.charge(id: "gone")))
+        #expect(!model.has(.agreement(id: "gone")))
+        #expect(!model.has(.pay(memberId: "gone")))
+        #expect(!model.has(.arrival(locationId: "gone")))
     }
 
     @Test("a save that stops halfway says so and sends only the rest")

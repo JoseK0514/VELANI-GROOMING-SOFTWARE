@@ -485,6 +485,16 @@
         }
       }
     },
+    "%@'s pet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mascota de %@"
+          }
+        }
+      }
+    },
     "%@'s visit owes %@. Add anything extra as a tip." : {
       "localizations" : {
         "es" : {
@@ -1565,6 +1575,16 @@
         }
       }
     },
+    "Alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerta"
+          }
+        }
+      }
+    },
     "Alert added" : {
       "localizations" : {
         "es" : {
@@ -1621,6 +1641,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya reservadas"
+          }
+        }
+      }
+    },
+    "Already changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya cambió"
           }
         }
       }
@@ -7225,6 +7255,16 @@
         }
       }
     },
+    "Photo of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto de %@"
+          }
+        }
+      }
+    },
     "Photo or PDF" : {
       "localizations" : {
         "es" : {
@@ -10811,6 +10851,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intente de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "Turn it on in Settings, or close this and choose a photo that is already on the phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívela en Ajustes, o cierre este aviso y elija una foto que ya esté en el teléfono."
           }
         }
       }

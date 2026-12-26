@@ -366,9 +366,8 @@ private struct ClientContactRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 if let onEdit {
-                    Button("Edit", action: onEdit)
+                    Button(action: onEdit) { Text("Edit").fingerRoom(.trailing) }
                         .tint(Palette.accentText.color)
-                        .frame(minHeight: Metrics.minimumTarget)
                         .accessibilityLabel(Text("Edit \(contact.name)"))
                 }
             }

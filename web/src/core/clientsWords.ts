@@ -3,7 +3,7 @@ import type { FileProblem } from "./clientsFile";
 import { type Answer, poundsFrom } from "./clientsForms";
 import type { ClientsTrouble, ClientsWork } from "./clientsSend";
 import { documentName, type Line, money } from "./dayWords";
-import type { Failure } from "./failure";
+import { type Failure, mayBeSaved } from "./failure";
 import { type Notice, refusalText } from "./stepWords";
 import { currentLanguage, currentLocale, type Language, t } from "./words";
 
@@ -275,8 +275,11 @@ export function clientsNotice(trouble: ClientsTrouble): Notice {
   if (isClientsOvertaken(trouble)) {
     return { head: t("Already changed."), detail: t("Someone else changed this first. Close this to see how it stands now.") };
   }
-  return { head: notDone(trouble.work), detail: reason(trouble.failure) };
+  return mayBeSaved(trouble.failure) ? notConfirmed() : { head: notDone(trouble.work), detail: reason(trouble.failure) };
 }
+
+/** The answer was lost, so nobody knows whether it is saved. */
+export const notConfirmed = (): Notice => ({ head: t("Not confirmed."), detail: t("The server did not answer. Trying again cannot save it twice.") });
 
 function reason(failure: Failure): string {
   switch (failure.kind) {
@@ -289,7 +292,7 @@ function reason(failure: Failure): string {
     case "refused":
       return refusalText(failure.reason);
     default:
-      return t("The server did not answer. Trying again cannot save it twice.");
+      return notConfirmed().detail;
   }
 }
 

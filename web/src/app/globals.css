@@ -380,6 +380,16 @@ a {
   font: var(--body);
   border-radius: var(--space-8);
 }
+/* A short word such as "Edit" is narrower than a finger. The room around it is there to press, and moves nothing. */
+.link {
+  position: relative;
+}
+.link::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: min(0px, calc((100% - var(--target)) / 2));
+}
 .link.destructive {
   color: var(--danger);
 }

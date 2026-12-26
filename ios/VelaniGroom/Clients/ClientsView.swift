@@ -56,6 +56,7 @@ final class ClientsShelf {
             petId: id,
             facts: facts,
             known: client.client?.pets.first { $0.id == id } ?? list.rows?.flatMap(\.pets).first { $0.id == id },
+            knownClient: client.client?.name ?? list.rows?.first { $0.id == clientId }?.name,
             onChange: { [list] in
                 Task {
                     await client.load()

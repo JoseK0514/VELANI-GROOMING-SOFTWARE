@@ -173,7 +173,8 @@ extension APIFailure {
             self = .wait(seconds: limited.seconds)
         } else if let url = cause as? URLError {
             switch url.code {
-            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed: self = .offline
+            // A connection lost on the way is not among these: what was sent may have arrived.
+            case .notConnectedToInternet, .dataNotAllowed: self = .offline
             default: self = .noAnswer
             }
         } else if let status = client?.response?.status.code {

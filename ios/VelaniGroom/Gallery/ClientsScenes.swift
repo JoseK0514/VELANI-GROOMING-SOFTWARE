@@ -17,6 +17,7 @@ enum ClientsScenes {
         "clientsNewSamePhone": { scene(form: elena(phone: "787 555 0142")) },
         "clientsNewSaving": { scene(form: elena(), formWorking: .addingClient) },
         "clientsNewSaved": { scene(form: elena(), done: String(localized: "\("Elena Cruz Vega") is a client now")) },
+        "clientsNewNotConfirmed": { scene(form: elena(), formTrouble: .noAnswer) },
         "clientsNewAnswersLeft": { scene(form: elena(), answersLeft: true) },
         // A client's page
         "clientsClient": { scene(maria) },
@@ -57,6 +58,7 @@ enum ClientsScenes {
         "clientsDocumentFailed": { scene(max, file: .document) { file($0, .document, record, step: .failed, failure: .noAnswer) } },
         "clientsDocumentTooLarge": { scene(max, file: .document) { file($0, .document, nil, problem: .tooLarge) } },
         "clientsPhoto": { scene(max, file: .photo) { file($0, .photo, snapshot) } },
+        "clientsCameraOff": { cameraOff() },
         "clientsPhotoSaved": {
             scene(max, done: String(localized: "Photo saved"), file: .photo) { file($0, .photo, snapshot, step: .saved, progress: 1) }
         },
@@ -96,6 +98,16 @@ enum ClientsScenes {
         )
     }
 
+    /// What "Take a photo" says once the person told the phone no. A simulator has no camera, so it opens by itself.
+    private static func cameraOff() -> AnyView {
+        let model = file(DebugScene.session(), .photo, nil)
+        return AnyView(Color.clear.sheet(isPresented: .constant(true)) {
+            ClientsSheet(title: String(localized: "Add a photo"), action: String(localized: "Save the photo"), canAct: false) {
+                ClientsFileField(model: model, label: "Photo", isCameraOff: true)
+            }
+        })
+    }
+
     /// The same screen further down, for what does not fit in one picture.
     private static func atPart(_ screen: AnyView, _ share: CGFloat) -> AnyView {
         AnyView(screen.defaultScrollAnchor(UnitPoint(x: 0.5, y: share)))
@@ -112,6 +124,7 @@ enum ClientsScenes {
         search: String? = nil,
         form: ClientDraft? = nil,
         formWorking: ClientsWork? = nil,
+        formTrouble: APIFailure? = nil,
         answersLeft: Bool = false,
         client: ClientSheet? = nil,
         pet: PetSheet? = nil,
@@ -138,6 +151,7 @@ enum ClientsScenes {
             let created = answersLeft ? SampleClients.created(named: form.name) : nil
             let model = NewClientModel(session: session, salon: membership, draft: form, created: created)
             model.sender.working = formWorking
+            if let formTrouble { model.sender.trouble = ClientsTrouble(work: .addingClient, failure: formTrouble) }
             if answersLeft { model.sender.trouble = ClientsTrouble(work: .savingAnswers, failure: .noAnswer) }
             start.form = model
         }

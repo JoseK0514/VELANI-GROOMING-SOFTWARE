@@ -468,7 +468,7 @@ private struct RulesForm: View {
                 }
             }
             .disabled(!model.canEdit)
-            .allowsHitTesting(model.working == nil)
+            .rests(model.working != nil)
             .motion(Motion.row, value: salon.noShowLimit == nil)
         } foot: {
             SaveBar(

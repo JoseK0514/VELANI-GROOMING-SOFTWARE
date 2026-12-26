@@ -286,9 +286,7 @@ struct MemberPage: View {
                 Button {
                     saveOnPage(model) { await model.save([.endTimeOff(id: timeOff.id)], as: .timeOffEnded, about: member.name) }
                 } label: {
-                    Text("Remove")
-                        .frame(minHeight: Metrics.minimumTarget)
-                        .contentShape(Rectangle())
+                    Text("Remove").fingerRoom(.trailing)
                 }
                 .tint(Palette.accentText.color)
                 .disabled(model.working != nil)

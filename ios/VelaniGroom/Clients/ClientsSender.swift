@@ -25,6 +25,14 @@ enum Sent<Value> {
 }
 
 extension APIFailure {
+    /// It may have reached the server before the answer was lost.
+    var maybeSaved: Bool {
+        switch self {
+        case .noAnswer, .unexpected: true
+        default: false
+        }
+    }
+
     /// The server answered and saved nothing. Sending the same thing later is a new try.
     var isFinal: Bool {
         switch self {

@@ -92,7 +92,10 @@ struct SignSheet: View {
             }
             .accessibilityElement()
             .accessibilityLabel(strokes.isEmpty ? Text("Signature pad, empty") : Text("Signature pad, signed"))
+            .accessibilityHint("Sign with a finger. If that is hard, sign on paper and add a photo of it.")
             .accessibilityAddTraits(.allowsDirectInteraction)
+            // Said when the first line is written and when the pad is cleared, not for every line.
+            .speaks(strokes.isEmpty ? String(localized: "Signature pad, empty") : String(localized: "Signature pad, signed"))
         }
     }
 

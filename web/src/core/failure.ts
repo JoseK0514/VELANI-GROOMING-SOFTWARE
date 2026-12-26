@@ -25,6 +25,9 @@ export type Refusal =
   | "notToday";
 
 /** Why a request did not do what the person asked. */
+/** It may have reached the server before the answer was lost. */
+export const mayBeSaved = (failure: Failure): boolean => failure.kind === "noAnswer" || failure.kind === "unexpected";
+
 export type Failure =
   /** The browser has no connection. */
   | { kind: "offline" }

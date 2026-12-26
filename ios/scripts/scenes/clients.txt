@@ -8,6 +8,7 @@ clientsNew small keyboard=2
 clientsNewSamePhone large small keyboard=2
 clientsNewSaving
 clientsNewSaved large
+clientsNewNotConfirmed
 clientsNewAnswersLeft
 clientsClient small large
 clientsClientEnd large
@@ -42,3 +43,4 @@ clientsDocumentFailed
 clientsDocumentTooLarge
 clientsPhoto
 clientsPhotoSaved
+clientsCameraOff large

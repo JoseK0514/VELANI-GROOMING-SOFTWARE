@@ -33,6 +33,8 @@ interface Scene extends Partial<Omit<Opened, "now" | "list" | "form" | "file">> 
   fails?: [ClientsCall, Failure][];
   form?: Partial<ClientDraft>;
   formWorking?: ClientsWork;
+  /** Why the new client did not go through. */
+  formTrouble?: Failure;
   /** The client is saved and one answer is not. */
   answersLeft?: boolean;
   file?: { purpose: "document" | "photo"; start: FileStart };
@@ -67,6 +69,7 @@ function clients(path: string, scene: Scene = {}): ReactNode {
 function form(session: Session, as: Membership, scene: Scene): NewClientModel {
   const model = new NewClientModel(session, as, { draft: { ...emptyClient, ...scene.form } });
   model.sender.working = scene.formWorking;
+  if (scene.formTrouble) model.sender.trouble = { work: "addingClient", failure: scene.formTrouble };
   if (scene.answersLeft) {
     model.created = { client: { ...some.maria, name: scene.form?.name ?? "" }, pet: some.maxRow };
     model.sender.trouble = { work: "savingAnswers", failure: { kind: "noAnswer" } };
@@ -94,6 +97,7 @@ export const clientsScenes: Record<string, () => ReactNode> = {
   clientsNewSamePhone: () => clients("/clients/new", { form: { ...elena, phone: "787 555 0142" } }),
   clientsNewSaving: () => clients("/clients/new", { form: elena, formWorking: "addingClient" }),
   clientsNewSaved: () => clients("/clients/new", { form: elena, done: t("%@ is a client now", "Elena Cruz Vega") }),
+  clientsNewNotConfirmed: () => clients("/clients/new", { form: elena, formTrouble: { kind: "noAnswer" } }),
   clientsNewAnswersLeft: () => clients("/clients/new", { form: elena, answersLeft: true }),
   // A client's page
   clientsClient: () => clients(maria),

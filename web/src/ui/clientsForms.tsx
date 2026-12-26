@@ -90,7 +90,11 @@ export function NewClientForm({
             kind="phone"
             value={draft.phone}
             onChange={(text) => model.change({ phone: text })}
-            onEnter={() => setInPhone(true)}
+            onEnter={() => {
+              setInPhone(true);
+              // What was wrong is not said over a number that is being put right.
+              setLeft(false);
+            }}
             onLeave={() => {
               setInPhone(false);
               setLeft(true);

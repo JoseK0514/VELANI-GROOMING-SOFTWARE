@@ -15,6 +15,8 @@ export interface CallOptions {
   idempotencyKey?: string;
 }
 
+const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
 /** How long the app waits for an answer before it says the server did not answer. */
 const patienceMs = 20_000;
 
@@ -29,6 +31,7 @@ export async function call<T>(method: string, path: string, options: CallOptions
   if (options.idempotencyKey) headers["idempotency-key"] = options.idempotencyKey;
 
   let response: Response;
+  const wasOffline = isOffline();
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
@@ -39,7 +42,8 @@ export async function call<T>(method: string, path: string, options: CallOptions
       signal: AbortSignal.timeout(patienceMs),
     });
   } catch {
-    throw fail(typeof navigator !== "undefined" && navigator.onLine === false ? { kind: "offline" } : { kind: "noAnswer" });
+    // A change that left while there was a connection may have arrived, even if the connection is gone now.
+    throw fail(wasOffline || (method === "GET" && isOffline()) ? { kind: "offline" } : { kind: "noAnswer" });
   }
 
   // Some answers carry nothing: 204 always, and 202 when the server only took note, as it does for a sign-in code.

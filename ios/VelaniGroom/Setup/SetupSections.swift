@@ -92,7 +92,7 @@ struct SetupSteps<Header: View>: View {
             guard isInFront, steps?.isDone == true else { return }
             try? await Task.sleep(for: .seconds(Motion.confirmationHold))
             guard !Task.isCancelled else { return }
-            withAnimation((reduceMotion ? Motion.fade : Motion.row).animation) { model.closeSteps() }
+            withAnimation(Motion.row.animation(reduced: reduceMotion)) { model.closeSteps() }
         }
     }
 }

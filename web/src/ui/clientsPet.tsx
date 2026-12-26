@@ -118,6 +118,7 @@ export function PetPage({
   const preferences = facts?.preferences ? translated(facts.preferences, facts.preferencesLanguage, facts.preferencesTranslation) : undefined;
   const missing = detail?.required.filter((one) => one.state === "missing") ?? [];
   const isActive = pet.status === "active";
+  const latest = model.photos?.[0];
   return (
     <article className="visit">
       <div className="visit-body">
@@ -136,8 +137,29 @@ export function PetPage({
               }}
             />
           </div>
-          <p className="client">{petLine(facts ?? pet)}</p>
-          {status ? <p className="quiet">{status}</p> : null}
+          <div className="pet-head">
+            <div>
+              {/* Whose pet it is. Two clients can each have a Luna. */}
+              {model.client ? <p className="client">{t("%@'s pet", model.client.name)}</p> : null}
+              <p className="client">{petLine(facts ?? pet)}</p>
+              {status ? <p className="quiet">{status}</p> : null}
+            </div>
+            {/* The newest photo. Its room is kept while the photos are read. */}
+            {model.photos?.length !== 0 && !model.restFailure && !model.failure ? (
+              <div className="portrait">
+                {latest ? (
+                  <StoredPicture
+                    portrait
+                    clients={model.session.desk.clients}
+                    businessId={model.salon.businessId}
+                    file={{ kind: "photo", id: latest.id }}
+                    label={t("Photo of %@", pet.name)}
+                    onOpen={() => setSheet({ kind: "picture", photo: latest })}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </header>
         {model.failure ? <Unread failure={model.failure} onAgain={() => void model.load()} /> : null}
 
@@ -335,12 +357,15 @@ function Original({ text }: { text: string }) {
 
 function AlertRow({ alert, onRemove }: { alert: PetAlert; onRemove?: () => void }) {
   const note = alertNote(alert, currentLanguage());
-  const name = words.alertName(alert.code);
+  const name = alert.code === "other" && note ? note.main : words.alertName(alert.code);
   return (
     <div className="alert">
       <CareIcon />
       <div>
-        <strong>{alert.code === "other" && note ? note.main : name}</strong>
+        <strong>
+          <span className="hidden-words">{t("Alert")}: </span>
+          {name}
+        </strong>
         {alert.code !== "other" && note ? <span>{note.main}</span> : null}
         {note?.original ? <Original text={note.original} /> : null}
       </div>

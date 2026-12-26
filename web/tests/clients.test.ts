@@ -312,6 +312,8 @@ describe("A new client", () => {
     api.loseAnswers(1);
     expect(await model.save()).toBe(false);
     expect(model.created).toBeUndefined();
+    // It may be saved, so the form does not say it was not.
+    expect(clientsNotice(model.sender.trouble!).head).toBe("Not confirmed.");
     model.change({ name: "Elena Cruz Vega" });
     expect(await model.save()).toBe(true);
     expect(api.allClients.size).toBe(2);
@@ -586,6 +588,8 @@ describe("Files", () => {
     expect(await model.send(document)).toBe(false);
     expect(model.step).toBe("failed");
     expect(model.file).toBeDefined();
+    // The file never arrived whole, so nothing was saved.
+    expect(model.maybeSaved).toBe(false);
     api.succeed("sendFile");
     expect(await model.send(document)).toBe(true);
     // The address still worked, so it was asked for once.
@@ -596,6 +600,7 @@ describe("Files", () => {
     const { model, api } = await chosen();
     api.loseAnswers(1);
     expect(await model.send(document)).toBe(false);
+    expect(model.maybeSaved).toBe(true);
     expect(await model.send(document)).toBe(true);
     expect(api.calls.filter((call) => call === "sendFile")).toHaveLength(1);
     expect(api.received[0]?.attempt).toEqual(api.received[1]?.attempt);

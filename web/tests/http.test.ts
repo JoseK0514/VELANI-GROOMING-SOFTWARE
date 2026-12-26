@@ -76,5 +76,19 @@ describe("a call to the server", () => {
     answerWith(new TypeError("fetch failed"));
     vi.stubGlobal("navigator", { onLine: false });
     expect(await failureOf(call("GET", "/me"))).toEqual({ kind: "offline" });
+    expect(await failureOf(call("POST", "/auth/codes", { body: {} }))).toEqual({ kind: "offline" });
+  });
+
+  it("does not say a change was never sent when the connection was lost on the way", async () => {
+    const browser = { onLine: true };
+    vi.stubGlobal("navigator", browser);
+    vi.stubGlobal("fetch", async () => {
+      browser.onLine = false;
+      throw new TypeError("fetch failed");
+    });
+    expect(await failureOf(call("POST", "/auth/codes", { body: {} }))).toEqual({ kind: "noAnswer" });
+    // Reading changes nothing, so there the lost connection is all there is to say.
+    browser.onLine = true;
+    expect(await failureOf(call("GET", "/me"))).toEqual({ kind: "offline" });
   });
 });

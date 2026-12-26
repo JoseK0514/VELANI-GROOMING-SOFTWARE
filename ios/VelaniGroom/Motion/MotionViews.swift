@@ -199,6 +199,10 @@ struct SavingLine: View {
         .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: isDone ? spoken : working))
+        // The button it replaces is gone, so a person who does not see the line hears that the work began and how it ended.
+        .onAppear {
+            if !isDone, !working.isEmpty { AccessibilityNotification.Announcement(working).post() }
+        }
         .onChange(of: isDone) { _, now in
             if now { AccessibilityNotification.Announcement(spoken).post() }
         }

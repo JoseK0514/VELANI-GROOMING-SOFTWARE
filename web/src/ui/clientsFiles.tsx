@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { type FileModel, type Redraw, typeOf } from "@/core/clientsFile";
 import type { ClientsWork } from "@/core/clientsSend";
-import { clientsWorkLine, fileNotice, problemNotice } from "@/core/clientsWords";
+import { clientsWorkLine, fileNotice, notConfirmed, problemNotice } from "@/core/clientsWords";
 import type { Notice } from "@/core/stepWords";
 import { currentLocale, t } from "@/core/words";
 import { LinkButton, Paw, StatusNote, useModel } from "./parts";
@@ -98,6 +98,6 @@ export function FileField({ model: given, label, takesPDF = false }: { model: Fi
 export function fileProgress(model: FileModel, work: ClientsWork): { working?: string; notice?: Notice } {
   return {
     working: model.step === "sending" ? t("Sending the file") : model.step === "saving" ? clientsWorkLine(work) : undefined,
-    notice: model.step === "failed" && model.failure ? fileNotice(model.failure, work) : undefined,
+    notice: model.step === "failed" && model.failure ? (model.maybeSaved ? notConfirmed() : fileNotice(model.failure, work)) : undefined,
   };
 }
