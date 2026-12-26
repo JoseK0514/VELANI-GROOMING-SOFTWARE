@@ -7,57 +7,46 @@ struct SalonPickerView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    // As on every page on the way into a salon: the logo, then the title.
-                    VStack(alignment: .leading, spacing: Metrics.space24) {
-                        EntryLogo(welcomes: session)
-                            .padding(.bottom, Metrics.space8)
-                        Text("Choose a salon")
-                            .font(.largeTitle)
-                            .fontWeight(.bold)
-                            .foregroundStyle(Palette.text.color)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    .listRowInsets(EdgeInsets(top: Metrics.space8, leading: Metrics.space4, bottom: 0, trailing: Metrics.space4))
-                    .listRowBackground(Color.clear)
-                }
-                Section {
+            EntryPage(
+                title: Text("Choose a salon"),
+                text: session.closedName.map { Text("\($0) is closed") },
+                welcomes: session
+            ) {
+                RowCard {
                     ForEach(salons) { salon in
-                        Button {
-                            session.choose(salon)
-                        } label: {
-                            HStack(spacing: Metrics.space12) {
-                                VStack(alignment: .leading, spacing: Metrics.space4) {
-                                    Text(verbatim: salon.businessName)
-                                        .font(.headline)
-                                        .foregroundStyle(Palette.text.color)
-                                    Text(verbatim: salon.roles.text)
-                                        .font(.subheadline)
-                                        .foregroundStyle(Palette.secondaryText.color)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.forward")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Palette.secondaryText.color)
-                                    .accessibilityHidden(true)
-                            }
-                            .contentShape(Rectangle())
-                        }
+                        if salon != salons.first { EntryDivider() }
+                        EditRow(title: salon.businessName, lines: [salon.roles.text]) { session.choose(salon) }
                     }
-                    .listRowBackground(Surfaces.brand.card.color)
-                    .listRowSeparatorTint(Surfaces.brand.separator.color)
                 }
-                Section {
-                    SignOutButton(session: session)
-                        .listRowBackground(Surfaces.brand.card.color)
+                ClosedSalons(session: session)
+                VStack(alignment: .leading, spacing: 0) {
+                    NavigationLink {
+                        AccountView(session: session)
+                    } label: {
+                        Text("Your account").fingerRoom()
+                    }
+                    .font(.body)
+                    .tint(Palette.accentText.color)
+                    .foregroundStyle(Palette.accentText.color)
+                    .padding(.horizontal, Metrics.space4)
+                    LeaveButton(session: session)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Surfaces.brand.screen.color)
-            .navigationTitle("Choose a salon")
             .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+}
+
+/// The way out: to the names on a phone the staff share, and signing out on any other.
+struct LeaveButton: View {
+    let session: Session
+
+    var body: some View {
+        if session.isShared {
+            TextAction("Switch person") { Task { await session.switchPerson() } }
+        } else {
+            SignOutButton(session: session)
+                .padding(.horizontal, Metrics.space4)
         }
     }
 }

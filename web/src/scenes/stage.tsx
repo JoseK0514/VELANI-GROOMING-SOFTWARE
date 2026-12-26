@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect } from "react";
 import type { Membership, Person } from "@/core/account";
+import { ScriptedClients } from "@/core/clientsScripted";
 import { type Desk, liveDesk } from "@/core/desk";
 import type { Failure } from "@/core/failure";
 import { PlainMemory } from "@/core/memory";
@@ -39,7 +40,7 @@ export function world(person: Person, phase?: Phase, day: SalonDay = sample.busy
   markPlayed(memory, "welcome", person.id);
   const me = person.salons[0];
   const payments = new ScriptedPayments(salon, me?.memberId ?? "", me?.roles.owner ?? false, me ? me.roles.owner || me.roles.frontDesk : false);
-  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, setup: noSetup, review: new ScriptedReview(), booking: new ScriptedBooking({ rules, files }), ...desk }), salon, account, memory };
+  return { session: new Session(account, salon, memory, phase ?? { kind: "signedIn", person }, { ...liveDesk, payments, clients: new ScriptedClients(sample.clients), setup: noSetup, review: new ScriptedReview(), booking: new ScriptedBooking({ rules, files }), ...desk }), salon, account, memory };
 }
 
 export interface TodayScene {
@@ -50,6 +51,8 @@ export interface TodayScene {
   visit?: VisitDetail;
   visitStart?: VisitStart;
   opening?: VisitSheet;
+  /** What is typed over the list. */
+  search?: string;
   /** Nothing has been read yet and the first read fails, or never answers. */
   first?: Failure | "waiting";
   /** The list is on screen and reading it again fails. */
@@ -60,6 +63,8 @@ export interface TodayScene {
   then?: SalonDay;
   /** Scripts for payments, clients, booking or setup. */
   desk?: Partial<Desk>;
+  /** The next answers that are lost on the way back, after the salon saved the step. */
+  loses?: number;
 }
 
 /** Reads the day again once the person has had a look at the list, as its own clock does later. */
@@ -88,12 +93,13 @@ export function today(scene: TodayScene = {}): ReactNode {
     api.answerNext(day);
     api.setDay(scene.then);
   }
+  if (scene.loses) api.loseAnswers(scene.loses);
   if (scene.visitFails) api.fail("visit", scene.visitFails);
   const model = new TodayModel(
     session,
     salon,
     made.memory,
-    scene.first ? { now: sample.now } : { now: sample.now, location: sample.location, day, staff: sample.staff, loadedAt: scene.then ? sample.now() : sample.at(10, 48) },
+    scene.first ? { now: sample.now } : { now: sample.now, search: scene.search, location: sample.location, day, staff: sample.staff, loadedAt: scene.then ? sample.now() : sample.at(10, 48) },
   );
   const router = new Router(scene.path ?? "/today");
   return (

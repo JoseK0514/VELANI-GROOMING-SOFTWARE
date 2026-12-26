@@ -12,31 +12,34 @@ const must = async (what, answer, ...ok) => {
   return got.json;
 };
 
+/** Calls the server from a page the way the app does, with the cookie of whoever is signed in there. */
+export const apiOf = (page) => (method, path, body) =>
+  page.evaluate(
+    async ([method, path, body, key]) => {
+      const response = await fetch(`/api/v1${path}`, {
+        method,
+        headers: { ...(body ? { "content-type": "application/json" } : {}), ...(method === "GET" ? {} : { "idempotency-key": key }) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const text = await response.text();
+      return { status: response.status, json: text ? JSON.parse(text) : undefined };
+    },
+    [method, path, body, randomUUID()],
+  );
+
 /** Signs a person in through the screens, in a browser window of their own. */
-async function signIn(browser, { web, mail, viewport, email, refusals = [] }) {
+export async function signIn(browser, { web, mail, viewport, email, refusals = [] }) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 2, locale: "en-US", timezoneId: "America/Puerto_Rico" });
   const page = await context.newPage();
   const errors = [];
   // Asking who is signed in while nobody is gets a 401, and the browser logs it.
   const expected = [401, ...refusals].map((status) => `status of ${status}`);
-  page.on("console", (m) => m.type() === "error" && !expected.some((one) => m.text().includes(one)) && errors.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && !expected.some((one) => m.text().includes(one)) && errors.push(`${m.text()} ${m.location().url}`));
   page.on("pageerror", (e) => errors.push(e.message));
-  const api = (method, path, body) =>
-    page.evaluate(
-      async ([method, path, body, key]) => {
-        const response = await fetch(`/api/v1${path}`, {
-          method,
-          headers: { ...(body ? { "content-type": "application/json" } : {}), ...(method === "GET" ? {} : { "idempotency-key": key }) },
-          body: body ? JSON.stringify(body) : undefined,
-        });
-        const text = await response.text();
-        return { status: response.status, json: text ? JSON.parse(text) : undefined };
-      },
-      [method, path, body, randomUUID()],
-    );
+  const api = apiOf(page);
   await page.goto(web + "/", { waitUntil: "networkidle" });
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByRole("heading", { name: "Enter your code" }).waitFor();
   await page.getByLabel("Code").fill(JSON.parse(fs.readFileSync(mail, "utf8")).subject.match(/\d{8}/)[0]);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -44,11 +47,13 @@ async function signIn(browser, { web, mail, viewport, email, refusals = [] }) {
 }
 
 /** Invites a groomer, who signs in with their own browser window and joins. `finish` fails if that window logged an error. */
-export async function join({ page, web, mail, api, base }, { name, email }) {
+export async function join({ page, web, mail, api, base }, { name, email, refusals }) {
   const id = randomUUID();
   await must("invite", api("POST", `${base}/members`, { id, name, email, isOwner: false, isFrontDesk: false, isGroomer: true }));
-  const theirs = await signIn(page.context().browser(), { web, mail, viewport: { width: 390, height: 844 }, email });
+  const theirs = await signIn(page.context().browser(), { web, mail, viewport: { width: 390, height: 844 }, email, refusals });
   await theirs.page.getByRole("button", { name: /^Join / }).click();
+  // Offered once, after the first code. These walks are about something else.
+  await theirs.page.getByRole("button", { name: "Not now" }).click();
   await theirs.page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
   const { version } = await must("GET member", api("GET", `${base}/members/${id}`));
   const finish = async () => {
@@ -67,14 +72,22 @@ export async function join({ page, web, mail, api, base }, { name, email }) {
  * `refusals` are the statuses the walk makes the server refuse with, which the
  * browser logs too.
  */
-export async function openSalon({ web, mail, viewport = { width: 1440, height: 900 }, name = "Salón Patitas", refusals = [] }) {
+export async function openSalon({ web, mail, viewport = { width: 1440, height: 900 }, name = "Salón Patitas", refusals = [], password }) {
   const browser = await chromium.launch();
-  const { context, page, errors, api } = await signIn(browser, { web, mail, viewport, email: `owner-${randomUUID().slice(0, 8)}@patitas.example`, refusals });
+  const email = `owner-${randomUUID().slice(0, 8)}@patitas.example`;
+  const { context, page, errors, api } = await signIn(browser, { web, mail, viewport, email, refusals });
   const log = (line) => console.log(line);
   await page.getByRole("button", { name: "Create a new salon" }).click();
   await page.getByLabel("Your name").fill("Sonia Rosario");
   await page.getByLabel("Salon name").fill(name);
   await page.getByRole("button", { name: "Create salon" }).click();
+  await page.getByRole("heading", { name: "Want a password?" }).waitFor();
+  if (password) {
+    await page.getByLabel("New password").fill(password);
+    await page.getByRole("button", { name: "Save password" }).click();
+  } else {
+    await page.getByRole("button", { name: "Not now" }).click();
+  }
   await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
 
   const me = await must("GET me", api("GET", "/me"));
@@ -107,5 +120,5 @@ export async function openSalon({ web, mail, viewport = { width: 1440, height: 9
     if (errors.length) throw new Error("the browser reported: " + errors.join(" | "));
     log("ok   the browser reported no errors");
   };
-  return { web, mail, page, context, api, must, log, base, businessId, location, member, makeBookable, finish };
+  return { web, mail, email, browser, page, context, api, must, log, base, businessId, location, member, makeBookable, finish };
 }

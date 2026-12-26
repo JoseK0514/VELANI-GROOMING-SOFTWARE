@@ -1,6 +1,6 @@
 import { notConfirmed } from "./clientsWords";
 import { money, price, serviceDate, serviceNames, timeWindow } from "./dayWords";
-import { mayBeSaved } from "./failure";
+import { mayHaveArrived } from "./failure";
 import type { DayHours, DropOffWindow, PetSize, SalonService, TeamMember } from "./setup";
 import { type ServiceGap, weekOrder, windowDays } from "./setupDrafts";
 import type { SetupTrouble, SetupWork } from "./setupModel";
@@ -282,7 +282,7 @@ export function setupNotice(trouble: SetupTrouble): Notice {
   }
   if (trouble.work === "invitation") return emailNotice(trouble);
   if (trouble.isPartly) return { head: t("Partly saved."), detail: `${reason(trouble)} ${t("Save again to send the rest.")}` };
-  if (trouble.failure && mayBeSaved(trouble.failure)) return notConfirmed();
+  if (trouble.failure && mayHaveArrived(trouble.failure)) return notConfirmed();
   return { head: setupNotDone(trouble.work), detail: reason(trouble) };
 }
 

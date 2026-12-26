@@ -39,12 +39,17 @@ extension Session {
     /// The session of the real app: the server of this build and the Keychain.
     static func live() -> Session {
         let tokens = CachedTokenStore(KeychainTokenStore())
-        let client = Backend.client(token: { tokens.read() })
+        let device = CachedTokenStore(KeychainTokenStore(service: KeychainTokenStore.device))
+        let requests = Requests()
+        let client = Backend.client(token: { tokens.read() }, device: { device.read() }, requests: requests)
         return Session(
-            account: LiveAccount(client: client),
+            account: LiveAccount(client: client, device: ThisDevice(name: UIDevice.current.name)),
             salon: LiveSalon(client: client),
             desk: .live(client),
-            tokens: tokens
+            tokens: tokens,
+            leaving: CachedTokenStore(KeychainTokenStore(service: KeychainTokenStore.leaving)),
+            device: device,
+            requests: requests
         )
     }
 }

@@ -115,6 +115,11 @@ final class SetupModel {
         return model
     }
 
+    /// Lets go of what was read for the person who leaves this phone.
+    static func forget() {
+        last = nil
+    }
+
     // MARK: What the screens read
 
     /// The person's place in the salon as it stands now. An owner can change their own roles here.

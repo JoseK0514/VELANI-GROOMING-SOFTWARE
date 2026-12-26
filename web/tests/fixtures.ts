@@ -35,6 +35,8 @@ export function person(some: Partial<Person> = {}): Person {
     version: 1,
     salons: [],
     invitations: [],
+    closedSalons: [],
+    session: { id: "s-1", isStaff: false },
     ...some,
   };
 }

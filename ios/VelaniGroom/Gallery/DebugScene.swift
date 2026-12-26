@@ -25,6 +25,8 @@ enum DebugScene: String, CaseIterable {
     case todayAllGone
     case todayReading
     case todayUnread
+    case todayTwoLunas
+    case todayNotOnToday
     case attentionList
     case attentionGroomerLeft
     case visit
@@ -39,7 +41,6 @@ enum DebugScene: String, CaseIterable {
     case visitNotSaved
     case visitOvertaken
     case visitPrice
-    case visitPriceNotSaved
     case visitStart
     case visitUndo
     case visitOwnerStart
@@ -55,11 +56,11 @@ enum DebugScene: String, CaseIterable {
     @MainActor @ViewBuilder var view: some View {
         switch self {
         case .signInEmail:
-            SignInView(model: SignInModel(session: Self.session(), email: "kiara@salonpatitas.example"))
+            Self.signIn(SignInModel(session: Self.session(), email: "kiara@salonpatitas.example"))
         case .signInCode:
-            SignInView(model: SignInModel(session: Self.session(), email: "kiara@salonpatitas.example", code: "4827", step: .code))
+            Self.signIn(SignInModel(session: Self.session(), email: "kiara@salonpatitas.example", code: "4827", step: .code))
         case .signInWrongCode:
-            SignInView(model: SignInModel(
+            Self.signIn(SignInModel(
                 session: Self.session(),
                 email: "kiara@salonpatitas.example",
                 step: .code,
@@ -67,7 +68,7 @@ enum DebugScene: String, CaseIterable {
                 failed: .checkingCode
             ))
         case .signInChecking:
-            SignInView(model: SignInModel(
+            Self.signIn(SignInModel(
                 session: Self.session(),
                 email: "kiara@salonpatitas.example",
                 code: "48271930",
@@ -75,7 +76,7 @@ enum DebugScene: String, CaseIterable {
                 work: .checkingCode
             ))
         case .signInOffline:
-            SignInView(model: SignInModel(
+            Self.signIn(SignInModel(
                 session: Self.session(),
                 email: "kiara@salonpatitas.example",
                 problem: .offline,
@@ -113,6 +114,10 @@ enum DebugScene: String, CaseIterable {
             Self.tabs(salon: SlowSalon())
         case .todayUnread:
             Self.tabs(salon: SampleDay.salon(failing: .locations))
+        case .todayTwoLunas:
+            Self.tabs(salon: SampleDay.salon(day: SampleDay.twoLunas), loaded: SampleDay.twoLunas, search: "luna")
+        case .todayNotOnToday:
+            Self.tabs(salon: SampleDay.salon(), loaded: SampleDay.busyDay, search: "Canela")
         case .attentionList:
             let session = Self.session(Self.person(salons: [Self.sampleSalon]), salon: SampleDay.salon())
             NavigationStack {
@@ -123,7 +128,8 @@ enum DebugScene: String, CaseIterable {
                         location: SampleDay.location,
                         day: SampleDay.busyDay
                     ),
-                    kind: .notConfirmed
+                    kind: .notConfirmed,
+                    faces: PetFaces(clients: SampleDay.clients(), businessId: Self.sampleSalon.businessId)
                 )
             }
         case .attentionGroomerLeft:
@@ -136,7 +142,8 @@ enum DebugScene: String, CaseIterable {
                         location: SampleDay.location,
                         day: SampleDay.groomerLeft
                     ),
-                    kind: .groomerLeft
+                    kind: .groomerLeft,
+                    faces: PetFaces(clients: SampleDay.clients(), businessId: Self.sampleSalon.businessId)
                 )
             }
         case .visit:
@@ -166,7 +173,7 @@ enum DebugScene: String, CaseIterable {
             Self.visitScreen(
                 SampleDay.coco,
                 salon: SampleDay.salon(),
-                trouble: VisitModel.Trouble(work: .checkingIn, failure: .offline)
+                trouble: VisitModel.Trouble(work: .checkingIn, failure: .wait(seconds: nil))
             )
         case .visitOvertaken:
             Self.visitScreen(
@@ -179,13 +186,6 @@ enum DebugScene: String, CaseIterable {
             )
         case .visitPrice:
             Self.visitScreen(salon: SampleDay.salon(), detail: SampleDay.maxInFull, opening: .price)
-        case .visitPriceNotSaved:
-            Self.visitScreen(
-                salon: SampleDay.salon(),
-                detail: SampleDay.maxInFull,
-                trouble: VisitModel.Trouble(work: .savingPrice, failure: .noAnswer),
-                opening: .price
-            )
         case .visitStart:
             Self.visitScreen(SampleDay.luna, salon: SampleDay.salon())
         case .visitUndo:
@@ -213,19 +213,21 @@ enum DebugScene: String, CaseIterable {
     static func tabs(
         as membership: Membership = sampleSalon,
         salon: any SalonAPI,
-        desk: Desk = Desk(),
+        desk: Desk = Desk(clients: SampleDay.clients()),
         start: MainTabs.Place = .today,
-        loaded: SalonDay? = nil
+        loaded: SalonDay? = nil,
+        search: String = ""
     ) -> some View {
         let session = Self.session(Self.person(salons: [membership, secondSalon]), salon: salon, desk: desk)
-        // A list that was read a few minutes ago, for the scene where the reload fails.
+        // A list that was read a few minutes ago, for a reload that fails or a search already typed.
         let model = loaded.map {
             TodayModel(
                 session: session,
                 salon: membership,
                 location: SampleDay.location,
                 day: $0,
-                loadedAt: Date.now.addingTimeInterval(-240)
+                loadedAt: Date.now.addingTimeInterval(-240),
+                search: search
             )
         }
         return MainTabs(session: session, salon: membership, start: start, today: model)
@@ -237,7 +239,7 @@ enum DebugScene: String, CaseIterable {
         _ visit: DayVisit = SampleDay.max,
         as membership: Membership = sampleSalon,
         salon: any SalonAPI,
-        desk: Desk = Desk(),
+        desk: Desk = Desk(clients: SampleDay.clients()),
         detail: VisitDetail? = nil,
         working: VisitModel.Work? = nil,
         done: VisitModel.Work? = nil,
@@ -321,10 +323,17 @@ enum DebugScene: String, CaseIterable {
         )
     }
 
+    @MainActor
+    private static func signIn(_ model: SignInModel) -> SignInView {
+        SignInView(session: session(), model: model)
+    }
+
     /// A session that never touches the server or the Keychain.
     @MainActor
     static func session(_ person: Person? = nil, salon: any SalonAPI = NoSalon(), desk: Desk = Desk()) -> Session {
         let defaults = UserDefaults(suiteName: "scenes") ?? .standard
+        // A picture never starts from what another one left on a visit.
+        defaults.removeObject(forKey: Unfinished.key)
         // The motion scenes show the first sign-in. Everywhere else the person has been here before.
         if let person { Motion.markPlayed(.welcome, whose: person.id, in: defaults) }
         return Session(

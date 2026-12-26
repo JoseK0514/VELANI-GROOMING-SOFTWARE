@@ -370,3 +370,8 @@ export function setupOf(session: Session, salon: Membership, start?: SetupStart)
   byPlace.set(key, model);
   return model;
 }
+
+/** Lets go of every salon read in this session, when the person who read them leaves. */
+export function forgetSetups(session: Session): void {
+  models.delete(session);
+}

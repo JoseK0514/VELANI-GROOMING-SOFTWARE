@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Membership } from "@/core/account";
+import type { ClientDetail, ClientsAPI } from "@/core/clients";
+import { ScriptedClients } from "@/core/clientsScripted";
 import { liveDesk } from "@/core/desk";
 import { PlainMemory } from "@/core/memory";
 import { DayMoneyModel } from "@/core/dayMoneyModel";
 import { livePayments } from "@/core/payments";
 import { PaymentDraft, someoneElse } from "@/core/paymentsDraft";
-import { amountText, centsFrom, inCountingOrder, looksLikeCard, type MoneyEntry, noMoney, refundable, undoOf, undoRule, type VisitMoney } from "@/core/paymentsMoney";
+import { amountText, centsFrom, inCountingOrder, looksLikeCard, mainMethods, type MoneyEntry, noMoney, otherMethods, paymentMethods, refundable, undoOf, undoRule, type VisitMoney } from "@/core/paymentsMoney";
 import { isPast } from "@/core/paymentsModel";
 import { balanceOf, ScriptedPayments } from "@/core/paymentsScript";
-import { amountNote, doneNotice, finishTitle, moneyNotice, needText, signedMoney } from "@/core/paymentsWords";
+import { aboutDraft, amountNote, doneNotice, finishTitle, moneyNotice, needText, signedMoney } from "@/core/paymentsWords";
+import { PetFaces } from "@/core/petFaces";
 import { type DayVisit, liveSalon, type VisitContact, type VisitDetail, type VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
 import { Session } from "@/core/session";
@@ -526,6 +529,165 @@ describe("Paying in parts", () => {
     expect(s.model.sheet?.kind).toBe("pickUp");
     expect(s.model.draft?.dueCents).toBe(2500);
     expect(entriesOf(s)).toEqual(["payment 3000"]);
+  });
+});
+
+describe("A pickup that was not finished", () => {
+  /** The app is closed and the same visit opened again on this device. */
+  const reopened = (s: Setup) => new VisitModel(s.session, fx.salon, "a-1", { now: s.clock.read });
+
+  test("The payment that was saved is known after the app was closed, and only the pet is handed over", async () => {
+    const s = setup();
+    openPickup(s);
+    s.api.fail("handOver", { kind: "noAnswer" });
+    expect(await s.model.finish()).toBe("notSaved");
+    s.api.succeed("handOver");
+
+    const visit = reopened(s);
+    expect(visit.payments.stuck?.parts.map((one) => one.state)).toEqual(["saved", "notConfirmed"]);
+    expect(moneyNotice(visit.payments.trouble!, 0, "Max", "UTC").head).toBe("Handover not confirmed.");
+    await visit.load();
+    // The visit was read: the money is there and the pet is still here.
+    expect(visit.payments.stuck?.parts.map((one) => one.state)).toEqual(["saved", "waiting"]);
+    expect(moneyNotice(visit.payments.trouble!, 0, "Max", "UTC")).toEqual({ head: "Not handed over.", detail: "Payment of $55.00 saved. The app closed before this was finished." });
+    visit.payments.open({ kind: "pickUp" }, staff);
+    expect(await visit.payments.retry()).toBe("saved");
+    expect(entriesOf(s)).toEqual(["payment 5500"]);
+    expect(visit.visit?.status).toBe("completed");
+    expect(reopened(s).payments.stuck).toBeUndefined();
+  });
+
+  test("The app closed while the pet was handed over: the visit shows it, and it is said once", async () => {
+    const s = setup();
+    openPickup(s);
+    s.api.loseAnswers("handOver");
+    expect(await s.model.finish()).toBe("notSaved");
+    const visit = reopened(s);
+    await visit.load();
+    expect(visit.payments.stuck).toBeUndefined();
+    expect(doneNotice(visit.payments.done!, "Max").head).toBe("Max handed over.");
+    expect(reopened(s).payments.stuck).toBeUndefined();
+  });
+
+  test("Going back to the answers after the app was closed brings them back", async () => {
+    const s = setup();
+    openPickup(s, (draft) => {
+      draft.choice = "ath_movil";
+      draft.amount = "30";
+      draft.tip = "8";
+      draft.taker = someoneElse;
+      draft.takerName = "Carla Nieves";
+      draft.authorizedBy = "Ana Rivera";
+    });
+    s.api.fail("record", { kind: "noAnswer" });
+    expect(await s.model.finish()).toBe("notSaved");
+    s.api.succeed("record");
+    const visit = reopened(s);
+    await visit.load();
+    visit.payments.open({ kind: "pickUp" }, staff);
+    await visit.payments.edit();
+    const draft = visit.payments.draft!;
+    expect([draft.choice, draft.amount, draft.tip, draft.tipFor]).toEqual(["ath_movil", "30.00", "8.00", "m-1"]);
+    expect(draft.release).toEqual({ name: "Carla Nieves", authorizedBy: "Ana Rivera" });
+  });
+
+  test("Checking says what the visit has, and sends nothing", async () => {
+    const s = setup();
+    openPickup(s);
+    s.api.fail("record", { kind: "noAnswer" });
+    await s.model.finish();
+    s.salon.fail("visit", { kind: "offline" });
+    await s.model.check();
+    expect(s.model.trouble?.isUnconfirmed).toBe(true);
+    s.salon.succeed("visit");
+    await s.model.check();
+    expect(moneyNotice(s.model.trouble!, 5500, "Max", "UTC")).toEqual({
+      head: "Payment not saved.",
+      detail: "The visit was checked and does not show it. What you chose is still here.",
+    });
+    expect(entriesOf(s)).toEqual([]);
+    s.api.succeed("record");
+    s.api.loseAnswers("record");
+    expect(await s.model.retry()).toBe("notSaved");
+    await s.model.check();
+    expect(s.model.stuck?.parts.map((one) => one.state)).toEqual(["saved", "waiting"]);
+    expect(entriesOf(s)).toEqual(["payment 5500"]);
+    expect(await s.model.retry()).toBe("saved");
+    expect(entriesOf(s)).toEqual(["payment 5500"]);
+  });
+});
+
+describe("At pickup", () => {
+  test("ATH Móvil, cash and card come first, and the rest open when asked for or chosen", () => {
+    expect([...mainMethods, ...otherMethods].sort()).toEqual([...paymentMethods].sort());
+    expect(mainMethods).toEqual(["ath_movil", "cash", "card"]);
+    const draft = new PaymentDraft(detail(), staff, true);
+    expect(draft.showsOtherWays).toBe(false);
+    draft.choice = "check";
+    expect(draft.showsOtherWays).toBe(true);
+    draft.choice = "cash";
+    draft.hasOtherWaysOpen = true;
+    expect(draft.showsOtherWays).toBe(true);
+    expect(aboutDraft(draft)?.items[0]).toEqual({ head: "ATH Móvil", text: "Check that the transfer shows in the salon's own ATH Móvil. The app does not verify it." });
+  });
+
+  test("Who takes the pet is chosen, also when one person is listed", async () => {
+    const s = setup();
+    const draft = openPickup(s, (one) => (one.taker = undefined));
+    expect(draft.takers.map((one) => one.name)).toEqual(["Ana Rivera"]);
+    expect(await s.model.finish()).toBe("notSaved");
+    expect(draft.missing).toBe("taker");
+    expect(entriesOf(s)).toEqual([]);
+  });
+
+  test("What the client owes from other visits is for owners and front desk", async () => {
+    const owed = [
+      { id: "a-1", serviceDate: "2026-12-24", petName: "Max", dueCents: 5500 },
+      { id: "a-0", serviceDate: "2026-11-02", petName: "Max", dueCents: 2000 },
+    ];
+    const client = { id: "c-1", unpaid: owed } as ClientDetail;
+    for (const [membership, expected] of [
+      [fx.salon, ["a-0"]],
+      [fx.frontDesk, ["a-0"]],
+      [fx.groomer, undefined],
+    ] as const) {
+      const clients = new ScriptedClients({ clients: [client] });
+      const { session } = fx.session(new ScriptedAccount(fx.person({ salons: [membership] })), new ScriptedSalon({ visits: [detail()] }), true, { clients });
+      const { payments } = new VisitModel(session, membership, "a-1", { detail: detail() });
+      await payments.loadEarlier();
+      expect(payments.earlier?.map((one) => one.id)).toEqual(expected);
+      expect(clients.calls).toHaveLength(expected ? 1 : 0);
+    }
+  });
+});
+
+describe("The small photos of the list", () => {
+  test("An address is asked for once while it works, a few at a time, and again when it failed or grew old", async () => {
+    let now = 0;
+    let open = 0;
+    let most = 0;
+    const asked: string[] = [];
+    const clients = {
+      fileAddress: async ({ id }: { id: string }) => {
+        asked.push(id);
+        open += 1;
+        most = Math.max(most, open);
+        await new Promise((resolve) => setTimeout(resolve));
+        open -= 1;
+        if (id === "bad") throw new Error("no answer");
+        return `https://files.example/${id}`;
+      },
+    } as unknown as ClientsAPI;
+    const faces = new PetFaces(clients, "b-1", () => now);
+    const all = await Promise.all(["1", "2", "3", "4", "5", "1"].map((id) => faces.address(id)));
+    expect(all.at(-1)).toBe("https://files.example/1");
+    expect(asked).toEqual(["1", "2", "3", "4", "5"]);
+    expect(most).toBe(3);
+    await expect(faces.address("bad")).rejects.toThrow();
+    await expect(faces.address("bad")).rejects.toThrow();
+    now = 5 * 60_000;
+    await faces.address("1");
+    expect(asked.slice(5)).toEqual(["bad", "bad", "1"]);
   });
 });
 

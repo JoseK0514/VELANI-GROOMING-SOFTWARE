@@ -53,13 +53,13 @@ async function walk() {
   await page.goto(web + "/", { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
   await page.getByLabel("Email").fill(`sonia-${Date.now()}@patitas.example`);
-  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByRole("heading", { name: "Enter your code" }).waitFor();
   const code = JSON.parse(fs.readFileSync(mail, "utf8")).subject.match(/\d{8}/)[0];
   log("ok   the server made a code and handed it to the email stand-in");
   await page.getByLabel("Code").fill("00000000");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByText("That code is not right.").waitFor();
+  await page.getByText("That code did not work.").waitFor();
   log("ok   a wrong code is refused, in the app's own words");
   await page.getByLabel("Code").fill(code);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -82,6 +82,8 @@ async function walk() {
   await page.getByLabel("Your name").fill("Sonia Rosario");
   await page.getByLabel("Salon name").fill("Salón Patitas");
   await page.getByRole("button", { name: "Create salon" }).click();
+  await page.getByRole("heading", { name: "Want a password?" }).waitFor();
+  await page.getByRole("button", { name: "Not now" }).click();
   await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
   await page.waitForLoadState("networkidle");
   await picture("1-first-day.png");
@@ -140,6 +142,8 @@ async function walk() {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /Raise/ }).click();
   await picture("3-price.png");
+  await dialog.getByRole("radio", { name: "In person" }).click();
+  await dialog.getByText("Ana Rivera accepts $50.00 in person.").waitFor();
   await dialog.getByRole("button", { name: "Accept $50.00" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.getByRole("button", { name: /Start/ }).waitFor();
@@ -157,17 +161,20 @@ async function walk() {
   await page.getByText(/Ready since/).first().waitFor();
   await page.waitForLoadState("networkidle");
   await picture("4-ready.png");
-  log("ok   Mark ready: confirmed. The list shows: " + (await page.locator("button.row", { hasText: "Coco" }).innerText()).replace(/\n/g, " | "));
+  log("ok   Mark ready: confirmed. The list shows: " + (await page.locator("button.row", { hasText: "Coco" }).first().innerText()).replace(/\n/g, " | "));
 
   // The owner lowers the price of a ready pet, sends it back to grooming, and marks it ready again.
-  await page.getByRole("button", { name: "Lower the price" }).click();
+  await page.getByRole("button", { name: /^Options for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Lower the price" }).click();
   await dialog.getByLabel("Take off").fill("5");
   await dialog.getByLabel("Reason").fill("Waited too long");
+  await dialog.getByRole("radio", { name: "By phone" }).click();
   await dialog.getByRole("button", { name: "Lower to $45.00" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.locator(".visit-body, main").getByText("$45.00").first().waitFor();
   log("ok   Lower the price: $45.00 saved after the pet was ready");
-  await page.getByRole("button", { name: "Return to grooming" }).click();
+  await page.getByRole("button", { name: /^Options for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Return to grooming" }).click();
   await dialog.getByRole("radio", { name: "Needs more work" }).click();
   await dialog.getByRole("button", { name: "Return to grooming" }).click();
   await dialog.waitFor({ state: "detached" });

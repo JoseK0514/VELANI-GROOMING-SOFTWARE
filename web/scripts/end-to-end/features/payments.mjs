@@ -9,8 +9,8 @@ async function payments() {
   const picture = async (name) => pictures && page.screenshot({ path: `${pictures}/${name}` });
   const { serviceId } = await makeBookable();
 
-  /** A pet brought to ready through the server, so the walk starts where this feature does. */
-  const ready = async (petName, client) => {
+  /** A pet checked in through the server, whose price is still to be accepted. */
+  const arrived = async (petName, client) => {
     const [id, contactId, petId] = [randomUUID(), randomUUID(), randomUUID()];
     await must("client", api("POST", `${base}/customers`, {
       id: randomUUID(),
@@ -26,6 +26,11 @@ async function payments() {
     const visit = `${base}/appointments/${id}`;
     const now = () => new Date().toISOString();
     await must("check in", api("POST", `${visit}/check-in`, { occurredAt: now() }));
+    return { visit, contactId, now };
+  };
+  /** A pet brought to ready, so the walk starts where the pickup does. */
+  const ready = async (petName, client) => {
+    const { visit, contactId, now } = await arrived(petName, client);
     await must("price", api("POST", `${visit}/price-acceptances`, {
       id: randomUUID(), lines: [{ kind: "service", serviceId, amountCents: 5000 }],
       acceptedByContactId: contactId, acceptedByName: client, method: "in_person", acceptedAt: now(),
@@ -141,6 +146,75 @@ async function payments() {
     throw new Error("the server holds " + JSON.stringify([once.status, once.payments.length, once.balance]));
   }
   log("ok   a lost answer is said, and trying again records the money once");
+
+  // The payment is saved and the handover is not. The page is opened again, and only the handover is sent.
+  const bella = await ready("Bella", "Pedro Morales");
+  await show("Bella");
+  await page.route("**/pickup", (route) => route.abort("connectionreset"));
+  await page.getByRole("button", { name: "Hand over Bella" }).click();
+  await dialog.getByRole("radio", { name: "ATH Móvil" }).click();
+  await dialog.locator(".group-note", { hasText: "The app does not verify it." }).waitFor();
+  await dialog.getByLabel("Tip (optional)").fill("5");
+  await dialog.getByRole("radio", { name: "Pedro Morales" }).click();
+  await dialog.getByRole("button", { name: "Hand over Bella" }).click();
+  await dialog.getByText("Handover not confirmed.").waitFor({ timeout: 8000 });
+  await dialog.getByText("Payment of $50.00").first().waitFor();
+  await page.unroute("**/pickup");
+  await show("Bella");
+  await said("Payment of $50.00 saved.");
+  await picture("payments-5-after-reopening.png");
+  await page.getByRole("button", { name: /^(Try again|Check the visit)$/ }).first().click();
+  await dialog.getByText("Pickup by Pedro Morales").waitFor();
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await closed();
+  await said("Bella handed over.");
+  const split = await must("visit", api("GET", bella));
+  if (split.status !== "completed" || split.payments.length !== 2 || split.balance.paidCents !== 5000 || split.balance.tipCents !== 500 || split.release?.releasedToName !== "Pedro Morales") {
+    throw new Error("the server holds " + JSON.stringify([split.status, split.payments.length, split.balance, split.release]));
+  }
+  log("ok   a pickup saved in part is finished after the page is opened again, and the money is there once");
+
+  // The answer to the price is lost after the server saved it. Looking at the visit finds it.
+  const priced = async (petName, amount) => {
+    await page.getByRole("button", { name: "Confirm price" }).click();
+    await dialog.getByRole("textbox", { name: /Full groom/ }).fill(amount);
+    await dialog.getByRole("radio", { name: "By phone" }).click();
+    await dialog.getByRole("button", { name: `Accept $${amount}` }).click();
+    await dialog.getByText("Price not confirmed.").waitFor({ timeout: 8000 });
+    if (await page.getByText("Price not saved.").count()) throw new Error("a lost answer is called unsaved");
+  };
+  const max = await arrived("Max", "María Santiago");
+  await show("Max");
+  await page.route("**/price-acceptances", async (route) => {
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await priced("Max", "47.25");
+  await page.unroute("**/price-acceptances");
+  await dialog.getByRole("button", { name: "Check price" }).click();
+  await closed();
+  await said("María Santiago, by phone");
+  if ((await must("visit", api("GET", max.visit))).priceAcceptances.length !== 1) throw new Error("the price was accepted twice");
+  log("ok   a price whose answer was lost is found on the visit, with who accepted it and how");
+
+  // The price never reached the server. After the page is opened again it can still be sent, once.
+  const kira = await arrived("Kira", "Ángel Torres");
+  await show("Kira");
+  await page.route("**/price-acceptances", (route) => route.abort("connectionreset"));
+  await priced("Kira", "48.75");
+  await page.unroute("**/price-acceptances");
+  await show("Kira");
+  // Opening the visit reads it, which settles the question without another press.
+  await said("Price not saved.");
+  await picture("payments-6-price-not-there.png");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await dialog.getByText("Ángel Torres accepts $48.75 by phone.").waitFor();
+  await dialog.getByRole("button", { name: /^(Accept \$48\.75|Try again)$/ }).click();
+  await closed();
+  await said("Ángel Torres, by phone");
+  const sent = await must("visit", api("GET", kira.visit));
+  if (sent.priceAcceptances.length !== 1 || sent.balance.dueCents !== 4875) throw new Error("the server holds " + JSON.stringify([sent.priceAcceptances.length, sent.balance]));
+  log("ok   a price that never arrived is said so after a look, keeps what was typed, and is saved once");
 
   // The browser logs the answer this walk dropped on purpose.
   await finish().catch((error) => {

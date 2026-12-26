@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import * as words from "@/core/dayWords";
-import { type DiscountWay, PriceDraft } from "@/core/priceDraft";
+import { facesOf } from "@/core/petFaces";
+import { type DiscountWay, PriceDraft, type PriceNeed } from "@/core/priceDraft";
 import {
   type AcceptanceMethod,
   acceptanceMethods,
   alertNote,
   type DayVisit,
+  inUrgency,
   nameIn,
+  noteFor,
   type ServiceOutcome,
   serviceOutcomes,
   type StaffMember,
@@ -16,14 +19,33 @@ import {
   type VisitDetail,
 } from "@/core/salon";
 import { confirmationHold } from "@/core/motion";
-import { discountText, doneLine, isOvertaken, methodName, type Notice, outcomeName, returnReasons, troubleNotice, undoReasons, workLine } from "@/core/stepWords";
-import type { MainStep, VisitModel, Work } from "@/core/visitModel";
+import {
+  acceptanceLine,
+  agreementLine,
+  checkTitle,
+  discountText,
+  doneLine,
+  isOvertaken,
+  methodName,
+  type Notice,
+  outcomeName,
+  ownerNotice,
+  ownersText,
+  returnReasons,
+  troubleNotice,
+  typedPriceText,
+  undoReasons,
+  workLine,
+} from "@/core/stepWords";
+import { isUnconfirmed, type MainStep, type Outcome, type VisitModel, type Work } from "@/core/visitModel";
 import { currentLanguage, t } from "@/core/words";
-import { Arrow, AttentionIcon, CareIcon } from "./icons";
+import { Arrow, AttentionIcon, CareIcon, MinusIcon, PlusIcon } from "./icons";
 import { Segments } from "./bookingParts";
+import { type Option, OptionsMenu } from "./options";
+import { PetFace } from "./petFace";
 import { AmountRow, MoneySheets, MoneyStep, VisitMoney } from "./payments";
 import { ServiceChoices, VisitChanges, type VisitChangesStart } from "./visitChanges";
-import { ActionBar, AmountStepper, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, Owed, PickGroup, type Saving, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
+import { ActionBar, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, Owed, PickGroup, type Saving, type Second, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 
 export type VisitSheet = "price" | "ready" | "undoCheckIn" | "startAnyway" | "lowerPrice" | "returning";
 
@@ -62,6 +84,7 @@ export function Visit({
   onClient,
   backTitle,
   changes,
+  nextVisit,
 }: {
   model: VisitModel;
   zone: string;
@@ -74,6 +97,8 @@ export function Visit({
   backTitle?: string;
   /** For scenes: how the changes to the booking start. */
   changes?: VisitChangesStart;
+  /** The place at the end of a completed visit for booking the next one. */
+  nextVisit?: ReactNode;
 }) {
   const model = useModel(given);
   const [sheet, setSheet] = useState<VisitSheet | undefined>(opening);
@@ -112,12 +137,18 @@ export function Visit({
   // A step taken with one press shows its trouble above the button. A step taken in a dialog shows it there.
   const direct = model.trouble && (!sheet || isOvertaken(model.trouble)) ? model.trouble : undefined;
   const retry = direct !== undefined && !isOvertaken(direct);
+  // Nobody knows yet whether it was saved, so the way on is to look.
+  const lost = direct !== undefined && isUnconfirmed(direct);
+  const isPriceTrouble = direct?.work === "savingPrice" || direct?.work === "loweringPrice";
   const open = (one: VisitSheet) => {
     model.settle();
     setSheet(one);
   };
 
   const act = () => {
+    if (lost) return void model.check();
+    if (retry && isPriceTrouble) return open(direct.work === "savingPrice" ? "price" : "lowerPrice");
+    if (retry && model.canSendAgain) return void model.sendAgain();
     switch (step) {
       case "checkIn":
         return void model.checkIn();
@@ -137,28 +168,40 @@ export function Visit({
     if (model.trouble && !isOvertaken(model.trouble)) model.dismissTrouble();
   };
   const status = words.statusLine(visit, zone);
+  // What sets a visit right. The main step is the button under the page.
+  const corrections: Option[] = [
+    ...(model.canChangePrice ? [{ id: "price", title: t("Change price or services"), onAct: () => open("price") }] : []),
+    ...(model.canLowerPrice ? [{ id: "lowerPrice", title: t("Lower the price"), onAct: () => open("lowerPrice") }] : []),
+    ...(model.canReturnToGrooming ? [{ id: "returning", title: t("Return to grooming"), onAct: () => open("returning") }] : []),
+    ...(model.canUndoCheckIn ? [{ id: "undoCheckIn", title: t("Undo check-in"), onAct: () => open("undoCheckIn"), destructive: true }] : []),
+  ];
 
   return (
     <article className="visit">
       <div className="visit-body">
         <BackLink onBack={onBack} title={backTitle} />
         <header className="visit-head">
-          <h1 ref={title} tabIndex={-1}>
-            <NameLink onOpen={() => onPet(visit)}>{visit.petName}</NameLink>
-          </h1>
-          <p className="client">
-            <NameLink onOpen={() => onClient(visit)}>{visit.customerName}</NameLink>
-          </p>
+          <div className={words.hasLongWord(visit.petName) ? "visit-who long" : "visit-who"}>
+            <PetFace visit={visit} faces={facesOf(model.session.desk.clients, model.salon.businessId)} large />
+            <div>
+              <h1 ref={title} tabIndex={-1}>
+                <NameLink onOpen={() => onPet(visit)}>{visit.petName}</NameLink>
+              </h1>
+              <p className="client">{words.kindName(visit)}</p>
+              <p className="client">
+                <NameLink onOpen={() => onClient(visit)}>{visit.customerName}</NameLink>
+              </p>
+            </div>
+            {corrections.length > 0 ? <OptionsMenu label={t("Options for %@", visit.petName)} groups={[corrections]} disabled={model.working !== undefined || model.isChecking} /> : null}
+          </div>
           <p className={`status ${status.tone}`}>{status.text}</p>
         </header>
-
-        {visit.status === "ready" && model.detail ? <Contacts detail={model.detail} readyPet={visit.petName} /> : null}
 
         {visit.alerts.length > 0 ? (
           <section className="group">
             <GroupTitle title={t("Handle with care")} />
             <Card>
-              {visit.alerts.map((alert, index) => {
+              {inUrgency(visit.alerts).map((alert, index) => {
                 const note = alertNote(alert, currentLanguage());
                 return (
                   <div className="alert" key={`${alert.code}-${index}`}>
@@ -175,14 +218,18 @@ export function Visit({
           </section>
         ) : null}
 
+        {model.detail ? <GroomCard detail={model.detail} zone={zone} onPet={() => onPet(visit)} /> : null}
+
+        {visit.status === "ready" && model.detail ? <Contacts detail={model.detail} onEdit={() => onClient(visit)} /> : null}
+
         {model.detail && isWaiting(visit) && missingNames(model.detail).length > 0 ? (
           <section className="group">
             <GroupTitle title={t("Missing")} />
-            <MissingCard detail={model.detail} />
+            <MissingCard detail={model.detail} onAgreement={() => onClient(visit)} onDocument={() => onPet(visit)} />
             <p className="group-note">
               {model.salon.roles.owner
                 ? t("Grooming cannot start until the salon has these.")
-                : t("Grooming cannot start until the salon has these. An owner can start without them, with a reason.")}
+                : [t("Grooming cannot start until the salon has these."), t("%@ can start without them, with a reason.", ownersText(staff))].join(" ")}
             </p>
           </section>
         ) : null}
@@ -192,7 +239,7 @@ export function Visit({
           <Card list>
             <Fact label={t("Services")} value={words.serviceNames(visit.services)} />
             {model.detail?.acceptedTotalCents !== undefined ? (
-              <Fact label={t("Price accepted")} value={words.money(model.detail.acceptedTotalCents)} />
+              <Fact label={t("Price accepted")} value={words.money(model.detail.acceptedTotalCents)} note={model.detail.acceptance && acceptanceLine(model.detail.acceptance, visit.dropOffFrom, zone)} />
             ) : (
               <Fact label={t("Estimate")} value={words.price(visit.quotedFromCents, visit.quotedToCents)} />
             )}
@@ -203,8 +250,9 @@ export function Visit({
               />
             ) : null}
             {words.serviceDate(visit.dropOffFrom, zone) === words.serviceDate(model.now(), zone) ? null : <Fact label={t("Day")} value={words.dateLine(visit.dropOffFrom, zone)} />}
-            <Fact label={t("Drop-off")} value={words.timeWindow(visit.dropOffFrom, visit.dropOffTo, zone)} />
-            <Fact label={t("Pickup, about")} value={words.time(visit.expectedPickupAt, zone)} />
+            {/* What was planned stops mattering once it happened. The history says when it did. */}
+            {visit.status === "completed" ? null : <Fact label={t("Drop-off")} value={words.timeWindow(visit.dropOffFrom, visit.dropOffTo, zone)} />}
+            {visit.status === "ready" || visit.status === "completed" ? null : <Fact label={t("Pickup, about")} value={words.time(visit.expectedPickupAt, zone)} />}
             <Fact label={t("Groomer")} value={visit.groomer?.name ?? t("No groomer")} />
             {visit.bather ? <Fact label={t("Bather")} value={visit.bather.name} /> : null}
             {visit.status === "scheduled" ? <Fact label={t("Confirmed")} value={visit.isConfirmed ? t("Yes") : t("Not yet")} /> : null}
@@ -215,7 +263,7 @@ export function Visit({
         <VisitChanges visit={model} zone={zone} start={changes} />
         <VisitMoney model={model} staff={staff} zone={zone} />
 
-        {visit.status !== "ready" && model.detail ? <Contacts detail={model.detail} /> : null}
+        {visit.status !== "ready" && model.detail ? <Contacts detail={model.detail} onEdit={() => onClient(visit)} /> : null}
 
         {model.detail && model.detail.events.length > 0 ? (
           <section className="group">
@@ -238,51 +286,31 @@ export function Visit({
           </section>
         ) : null}
 
-        {!model.detail ? model.failure ? <RestFailed model={model} /> : <WorkingLine>{t("Getting the rest of the visit")}</WorkingLine> : null}
+        {/* "Book next visit" goes here: <BookNextVisitRow /> from bookNextVisitRow.tsx, the one thing left to do once the pet is home. */}
+        {visit.status === "completed" && nextVisit ? nextVisit : null}
 
-        {model.canChangePrice || model.canUndoCheckIn || model.canLowerPrice || model.canReturnToGrooming ? (
-          <div className="more-steps">
-            {model.canChangePrice ? (
-              <LinkButton onClick={() => open("price")} disabled={model.working !== undefined}>
-                {t("Change price or services")}
-              </LinkButton>
-            ) : null}
-            {model.canLowerPrice ? (
-              <LinkButton onClick={() => open("lowerPrice")} disabled={model.working !== undefined}>
-                {t("Lower the price")}
-              </LinkButton>
-            ) : null}
-            {model.canReturnToGrooming ? (
-              <LinkButton onClick={() => open("returning")} disabled={model.working !== undefined}>
-                {t("Return to grooming")}
-              </LinkButton>
-            ) : null}
-            {model.canUndoCheckIn ? (
-              <LinkButton onClick={() => open("undoCheckIn")} disabled={model.working !== undefined}>
-                {t("Undo check-in")}
-              </LinkButton>
-            ) : null}
-          </div>
-        ) : null}
+        {!model.detail ? model.failure ? <RestFailed model={model} /> : <WorkingLine>{t("Getting the rest of the visit")}</WorkingLine> : null}
       </div>
 
       <div className="visit-foot">
         <ActionBar
-          title={retry ? t("Try again") : step ? stepLabel(step) : undefined}
+          title={lost ? checkTitle(direct.work) : retry ? t("Try again") : step ? stepLabel(step) : undefined}
+          second={lost ? { title: t("Send it again"), onAct: () => void model.sendAgain() } : undefined}
+          working={!sheet && model.isChecking ? t("Checking the visit") : undefined}
           saving={sheet ? undefined : saving(model, visit.petName)}
           notice={direct ? troubleNotice(direct, zone) : undefined}
-          noticeIsReview={direct ? isOvertaken(direct) : false}
+          noticeIsReview={direct ? isOvertaken(direct) || lost : false}
           onAct={act}
         />
-        <MoneyStep model={model} staff={staff} zone={zone} />
+        {lost || model.isChecking ? null : <MoneyStep model={model} staff={staff} zone={zone} />}
       </div>
 
       <MoneySheets model={model} staff={staff} zone={zone} />
-      {(sheet === "price" || sheet === "lowerPrice") && model.detail ? <PriceSheet model={model} detail={model.detail} zone={zone} onClose={close} sheet={sheet} /> : null}
+      {(sheet === "price" || sheet === "lowerPrice") && model.detail ? <PriceSheet model={model} detail={model.detail} staff={staff} zone={zone} onClose={close} sheet={sheet} /> : null}
       {sheet === "ready" ? <ReadySheet model={model} visit={visit} zone={zone} onClose={close} /> : null}
       {sheet === "undoCheckIn" ? <UndoSheet model={model} visit={visit} zone={zone} onClose={close} /> : null}
       {sheet === "returning" ? <ReturnSheet model={model} visit={visit} zone={zone} onClose={close} /> : null}
-      {sheet === "startAnyway" ? <StartAnywaySheet model={model} visit={visit} zone={zone} onClose={close} /> : null}
+      {sheet === "startAnyway" ? <StartAnywaySheet model={model} zone={zone} onClose={close} /> : null}
     </article>
   );
 }
@@ -322,7 +350,33 @@ function RestFailed({ model }: { model: VisitModel }) {
   );
 }
 
-function Contacts({ detail, readyPet }: { detail: VisitDetail; readyPet?: string }) {
+/** How this pet is groomed, whatever the visit, and the way to what the salon keeps about it. */
+function GroomCard({ detail, zone, onPet }: { detail: VisitDetail; zone: string; onPet: () => void }) {
+  const { visit, groomPreference: card } = detail;
+  const text = card && noteFor(card.text, card.language, card.translation, currentLanguage());
+  return (
+    <section className="group">
+      <GroupTitle title={t("Groom card")} />
+      <div className="card">
+        {card && text ? (
+          <div className="groom-card">
+            <p>{text.main}</p>
+            {text.original ? <small>{text.original}</small> : null}
+            <small>{t("Written %@", words.dayInYear(card.writtenAt, zone))}</small>
+          </div>
+        ) : null}
+        <button type="button" className="row" onClick={onPet}>
+          <span className="row-main">
+            <span>{t("%@'s earlier notes and photos", visit.petName)}</span>
+          </span>
+          <Arrow />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Contacts({ detail, onEdit }: { detail: VisitDetail; /** Opens the client, where their contacts are kept. */ onEdit: () => void }) {
   if (detail.contacts.length === 0) return null;
   return (
     <section className="group">
@@ -333,19 +387,28 @@ function Contacts({ detail, readyPet }: { detail: VisitDetail; readyPet?: string
             <span className="row-main">
               <strong>{contact.name}</strong>
               {role(contact) ? <small>{role(contact)}</small> : null}
+              {contact.phone ? <small className="numbers phone-number">{words.phone(contact.phone)}</small> : null}
             </span>
-            {contact.phone ? (
-              <a className="call" href={`tel:${contact.phone.replace(/[^0-9+]/g, "")}`} aria-label={`${t("Call %@", contact.name)}, ${words.phone(contact.phone)}`}>
-                {words.phone(contact.phone)}
-              </a>
-            ) : null}
+            <OptionsMenu label={t("Options for %@", contact.name)} groups={contactOptions(contact, onEdit)} />
           </li>
         ))}
       </ul>
-      {readyPet ? <p className="group-note">{t("The app does not message clients yet. Call to say %@ is ready.", readyPet)}</p> : null}
     </section>
   );
 }
+
+const contactOptions = ({ phone }: VisitContact, onEdit: () => void): Option[][] => {
+  const number = phone?.replace(/[^0-9+]/g, "");
+  return [
+    number
+      ? [
+          { id: "call", title: t("Call %@", words.phone(phone!)), href: `tel:${number}` },
+          { id: "message", title: t("Send a text message"), href: `sms:${number}` },
+        ]
+      : [],
+    [{ id: "edit", title: t("Edit"), onAct: onEdit }],
+  ];
+};
 
 /** What the salon still needs matters until grooming starts. */
 const isWaiting = (visit: DayVisit) => visit.status === "scheduled" || visit.status === "checked_in";
@@ -356,15 +419,27 @@ const missingNames = (detail: VisitDetail) => [
 ];
 
 /** What the salon still needs before grooming may start. */
-function MissingCard({ detail }: { detail: VisitDetail }) {
+function MissingCard({ detail, onAgreement, onDocument }: { detail: VisitDetail; /** Opens where it is signed. */ onAgreement?: () => void; /** Opens where it is added. */ onDocument?: () => void }) {
+  const rows = [
+    ...detail.missingDocuments.map((kind) => ({ name: words.documentName(kind), open: onDocument })),
+    ...detail.missingAgreements.map((name) => ({ name: nameIn(name, currentLanguage()), open: onAgreement })),
+  ];
   return (
     <Card>
-      {missingNames(detail).map((name) => (
-        <p className="missing" key={name}>
-          <AttentionIcon />
-          <span>{name}</span>
-        </p>
-      ))}
+      {rows.map(({ name, open }) =>
+        open ? (
+          <button type="button" className="missing" key={name} onClick={open}>
+            <AttentionIcon />
+            <span>{name}</span>
+            <Arrow />
+          </button>
+        ) : (
+          <p className="missing" key={name}>
+            <AttentionIcon />
+            <span>{name}</span>
+          </p>
+        ),
+      )}
     </Card>
   );
 }
@@ -379,30 +454,60 @@ function saving(model: VisitModel, pet: string): Saving | undefined {
   return work ? { working: workLine(work, pet), done: doneLine(work, pet), isDone: model.working === undefined } : undefined;
 }
 
-/** What a dialog shows about its own step: what is being saved, what was, or why it was not. */
-function progress(model: VisitModel, sheet: VisitSheet, pet: string, zone: string): { saving?: Saving; notice?: Notice } {
+interface Foot {
+  action: string;
+  canAct: boolean;
+  onAct: () => void;
+  saving?: Saving;
+  working?: string;
+  notice?: Notice;
+  /** Nothing failed as far as anyone knows. */
+  noticeIsReview?: boolean;
+  second?: Second;
+}
+
+/**
+ * The foot of a dialog: its button, what is being saved, what was, or why it
+ * was not. While nobody knows whether it was saved, the button looks.
+ */
+function footOf(model: VisitModel, sheet: VisitSheet, zone: string, onClose: () => void, { action, canAct = true, send }: { action: string; canAct?: boolean; send: () => Promise<Outcome> }): Foot {
   const mine = sheetWork[sheet];
-  return {
-    saving: (model.working ?? model.done) === mine ? saving(model, pet) : undefined,
-    notice: model.trouble && model.trouble.work === mine && !isOvertaken(model.trouble) ? troubleNotice(model.trouble, zone) : undefined,
+  const trouble = model.trouble?.work === mine && !isOvertaken(model.trouble) ? model.trouble : undefined;
+  // Someone else changed the visit first. The page behind says where it stands.
+  const run = (work: () => Promise<Outcome>) => () => void work().then((outcome) => outcome === "overtaken" && onClose());
+  const foot = {
+    saving: (model.working ?? model.done) === mine ? saving(model, model.visit?.petName ?? "") : undefined,
+    working: model.isChecking ? t("Checking the visit") : undefined,
+    notice: trouble && troubleNotice(trouble, zone),
   };
+  if (trouble && isUnconfirmed(trouble)) {
+    return { ...foot, action: checkTitle(mine), canAct: true, noticeIsReview: true, onAct: run(() => model.check()), second: { title: t("Send it again"), onAct: run(() => model.sendAgain()) } };
+  }
+  return { ...foot, action: trouble && mine !== "savingPrice" && mine !== "loweringPrice" ? t("Try again") : action, canAct, onAct: run(send) };
 }
 
 interface PriceProps {
   model: VisitModel;
   detail: VisitDetail;
+  staff: StaffMember[];
   zone: string;
   onClose: () => void;
   sheet: "price" | "lowerPrice";
 }
 
-function PriceSheet({ model, detail, zone, onClose, sheet }: PriceProps) {
-  // The draft lives as long as the dialog: the person's choices stay while the visit reads itself again.
-  const [draft] = useState(() => model.startingPrice ?? new PriceDraft(detail, { surcharges: () => model.surcharges, offers: () => model.offers }));
+/** The price while it is agreed. The visit keeps it, so it is still there after another visit, or after the agreements are signed. */
+function PriceSheet({ model, detail, staff, zone, onClose, sheet }: PriceProps) {
+  const [draft] = useState(() => model.openPrice() ?? new PriceDraft(detail));
   const [, redraw] = useState(0);
   const change = (work: () => void) => {
     work();
+    model.priceEdited();
     redraw((count) => count + 1);
+  };
+  const goTo = (need: PriceNeed) => {
+    const place = document.querySelector(`dialog.sheet[open] [data-need="${need}"]`);
+    place?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    place?.querySelector<HTMLElement>("[aria-invalid=true], [role=radio][tabindex='0'], input")?.focus({ preventScroll: true });
   };
   const { onlyLowers, discount, isChoosing } = draft;
   useEffect(() => {
@@ -410,14 +515,23 @@ function PriceSheet({ model, detail, zone, onClose, sheet }: PriceProps) {
   }, [model]);
 
   const pet = detail.visit.petName;
-  const state = progress(model, sheet, pet, zone);
   const language = currentLanguage();
   const isOwner = model.salon.roles.owner;
   const total = words.money(draft.totalCents);
   const needsOwner = !isOwner && draft.needsOwner;
-  const save = async () => {
-    if ((await model.accept(draft.accepted(language))) === "overtaken") onClose();
+  const save = async (): Promise<Outcome> => {
+    const { need } = draft;
+    if (!need) return model.accept(draft.accepted(language));
+    change(() => (draft.asks += 1));
+    requestAnimationFrame(() => goTo(need));
+    return "notSaved";
   };
+  const foot = footOf(model, sheet, zone, onClose, {
+    action: !onlyLowers ? t("Accept %@", total) : draft.discountProblem ? t("Lower the price") : t("Lower to %@", total),
+    canAct: !needsOwner,
+    send: save,
+  });
+  const asked = draft.missing;
   const choose = () => {
     void model.loadOffers();
     change(() => (draft.isChoosing = true));
@@ -426,141 +540,199 @@ function PriceSheet({ model, detail, zone, onClose, sheet }: PriceProps) {
   return (
     <Sheet
       title={onlyLowers ? t("Lower the price for %@", pet) : t("Price for %@", pet)}
-      action={!onlyLowers ? t("Accept %@", total) : draft.discountProblem ? t("Lower the price") : t("Lower to %@", total)}
-      canAct={!needsOwner && draft.discountProblem === undefined}
-      saving={state.saving}
-      notice={needsOwner ? { head: t("An owner has to accept this."), detail: t("Part of it costs less than what was agreed.") } : state.notice}
-      noticeIsReview={needsOwner}
-      onAct={() => void save()}
+      {...foot}
+      notice={needsOwner && !foot.second ? ownerNotice(draft, staff) : foot.notice}
+      noticeIsReview={needsOwner || foot.noticeIsReview}
+      before={needsOwner || foot.second ? undefined : <Agreement draft={draft} onEdit={() => goTo("person")} />}
       onClose={onClose}
+      closeTitle={foot.saving?.isDone === false ? undefined : t("Close")}
     >
-      <div className="group">
-        <h3 className="field-label group-note">{t("Services")}</h3>
-        {isChoosing ? (
-          <ServiceChoices visit={model} draft={draft} onToggle={(id) => change(() => draft.toggleService(id))} />
-        ) : (
-          <div className="card">
-            {draft.services.map((line) =>
-              PriceDraft.isRange(line) && !onlyLowers ? (
-                <AmountStepper
-                  key={line.service.id}
-                  title={nameIn(line.service.name, language)}
-                  note={t("Quoted %@ to %@", words.money(line.service.fromCents), words.money(line.service.toCents))}
-                  value={words.money(line.cents)}
-                  canLower={draft.canLower(line.service.id)}
-                  canRaise={draft.canRaise(line.service.id)}
-                  onLower={() => change(() => draft.lower(line.service.id))}
-                  onRaise={() => change(() => draft.raise(line.service.id))}
-                />
-              ) : (
-                <Amount key={line.service.id} title={nameIn(line.service.name, language)} cents={line.cents} />
-              ),
-            )}
-            {onlyLowers ? extras.map((extra) => <Amount key={extra.id} title={nameIn(extra.name, language)} cents={extra.amountCents} />) : null}
-          </div>
-        )}
-        {onlyLowers ? null : (
-          <LinkButton className="under-card" onClick={isChoosing ? () => change(() => (draft.isChoosing = false)) : choose}>
-            {isChoosing ? t("Done choosing") : t("Change the services")}
-          </LinkButton>
-        )}
-      </div>
-
-      {!onlyLowers && model.surcharges === undefined ? (
-        model.surchargesFailure ? (
-          <div className="stale">
-            <StatusNote
-              kind="review"
-              notice={{ head: t("Extra charges not read."), detail: t("The price can be saved without them.") }}
-              actionTitle={t("Try again")}
-              onAction={() => void model.loadSurcharges()}
-            />
-          </div>
-        ) : (
-          <WorkingLine>{t("Getting the extra charges")}</WorkingLine>
-        )
-      ) : null}
-      {!onlyLowers && extras.length > 0 ? (
+      <div className="price-form">
         <div className="group">
-          <h3 className="field-label group-note">{t("Extra charges")}</h3>
-          <div className="card" role="group" aria-label={t("Extra charges")}>
-            {extras.map((surcharge) => (
-              <CheckRow
-                key={surcharge.id}
-                title={nameIn(surcharge.name, language)}
-                value={words.money(surcharge.amountCents)}
-                checked={draft.includes(surcharge)}
-                onToggle={() => change(() => draft.toggle(surcharge))}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {isOwner && discount ? (
-        <div className="group">
-          <h3 className="field-label group-note">{t("Discount")}</h3>
-          <Segments<DiscountWay>
-            label={t("Discount")}
-            options={[
-              { id: "dollars", title: t("Dollars") },
-              { id: "percent", title: t("Percent") },
-            ]}
-            chosen={discount.way}
-            onChoose={(way) =>
-              change(() => {
-                if (way !== discount.way) Object.assign(discount, { way, amount: "" });
-              })
-            }
-          />
-          <div className="card">
-            <AmountRow
-              label={t("Take off")}
-              unit={discount.way === "percent" ? "%" : "$"}
-              value={discount.amount}
-              placeholder="0"
-              problem={discountText(draft)}
-              onChange={(amount) => change(() => (discount.amount = amount))}
-            />
-          </div>
-          <Field label={t("Reason")} placeholder={t("Why it costs less")} value={discount.reason} onChange={(reason) => change(() => (discount.reason = reason))} maxLength={500} />
+          <h3 className="field-label group-note">{t("Services")}</h3>
+          {isChoosing ? (
+            <ServiceChoices visit={model} draft={draft} onToggle={(id) => change(() => draft.toggleService(id))} />
+          ) : (
+            <div className="card">
+              {draft.services.map((line) =>
+                PriceDraft.isRange(line) && !onlyLowers ? (
+                  <PriceRow key={line.service.id} draft={draft} id={line.service.id} change={change} />
+                ) : (
+                  <Amount key={line.service.id} title={nameIn(line.service.name, language)} cents={line.cents} />
+                ),
+              )}
+              {onlyLowers ? extras.map((extra) => <Amount key={extra.id} title={nameIn(extra.name, language)} cents={extra.amountCents} />) : null}
+            </div>
+          )}
           {onlyLowers ? null : (
-            <LinkButton className="under-card" onClick={() => change(() => (draft.discount = undefined))}>
-              {t("Remove the discount")}
+            <LinkButton className="under-card" onClick={isChoosing ? () => change(() => (draft.isChoosing = false)) : choose}>
+              {isChoosing ? t("Done choosing") : t("Change the services")}
             </LinkButton>
           )}
         </div>
-      ) : null}
-      {isOwner && !discount ? (
-        <LinkButton className="under-card" onClick={() => change(() => (draft.discount = { way: "dollars", amount: "", reason: "" }))}>
-          {t("Give a discount")}
-        </LinkButton>
-      ) : null}
 
-      <div className="card" aria-live="polite">
-        {onlyLowers && draft.beforeCents !== undefined ? <Amount title={t("Price accepted")} cents={draft.beforeCents} /> : null}
-        {draft.discountCents > 0 ? <Amount title={t("Discount")} cents={-draft.discountCents} /> : null}
-        <Amount title={onlyLowers ? t("New price") : t("Total")} cents={draft.totalCents} isTotal />
-        {draft.giveBackCents > 0 && !draft.discountProblem ? <Amount title={t("To give back")} cents={draft.giveBackCents} /> : null}
+        {!onlyLowers && model.surcharges === undefined ? (
+          model.surchargesFailure ? (
+            <div className="stale">
+              <StatusNote
+                kind="review"
+                notice={{ head: t("Extra charges not read."), detail: t("The price can be saved without them.") }}
+                actionTitle={t("Try again")}
+                onAction={() => void model.loadSurcharges()}
+              />
+            </div>
+          ) : (
+            <WorkingLine>{t("Getting the extra charges")}</WorkingLine>
+          )
+        ) : null}
+        {!onlyLowers && extras.length > 0 ? (
+          <div className="group">
+            <h3 className="field-label group-note">{t("Extra charges")}</h3>
+            <div className="card" role="group" aria-label={t("Extra charges")}>
+              {extras.map((surcharge) => (
+                <CheckRow
+                  key={surcharge.id}
+                  title={nameIn(surcharge.name, language)}
+                  value={words.money(surcharge.amountCents)}
+                  checked={draft.includes(surcharge)}
+                  onToggle={() => change(() => draft.toggle(surcharge))}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {isOwner && discount ? (
+          <div className="group" data-need="discount">
+            <h3 className="field-label group-note">{t("Discount")}</h3>
+            <Segments<DiscountWay>
+              label={t("Discount")}
+              options={[
+                { id: "dollars", title: t("Dollars") },
+                { id: "percent", title: t("Percent") },
+              ]}
+              chosen={discount.way}
+              onChoose={(way) =>
+                change(() => {
+                  if (way !== discount.way) Object.assign(discount, { way, amount: "" });
+                })
+              }
+            />
+            <div className="card">
+              <AmountRow
+                label={t("Take off")}
+                unit={discount.way === "percent" ? "%" : "$"}
+                value={discount.amount}
+                placeholder="0"
+                problem={discountText(draft)}
+                onChange={(amount) => change(() => (discount.amount = amount))}
+              />
+            </div>
+            <Field label={t("Reason")} placeholder={t("Why it costs less")} value={discount.reason} onChange={(reason) => change(() => (discount.reason = reason))} maxLength={500} note={asked === "discount" && draft.discountProblem === "noReason" ? t("Write why it costs less.") : undefined} />
+            {onlyLowers ? null : (
+              <LinkButton className="under-card" onClick={() => change(() => (draft.discount = undefined))}>
+                {t("Remove the discount")}
+              </LinkButton>
+            )}
+          </div>
+        ) : null}
+        {isOwner && !discount ? (
+          <LinkButton className="under-card" onClick={() => change(() => (draft.discount = { way: "dollars", amount: "", reason: "" }))}>
+            {t("Give a discount")}
+          </LinkButton>
+        ) : null}
+
+        <div className="card" aria-live="polite">
+          {onlyLowers && draft.beforeCents !== undefined ? <Amount title={t("Price accepted")} cents={draft.beforeCents} /> : null}
+          {draft.discountCents > 0 ? <Amount title={t("Discount")} cents={-draft.discountCents} /> : null}
+          <Amount title={onlyLowers ? t("New price") : t("Total")} cents={draft.totalCents} isTotal />
+          {draft.giveBackCents > 0 && !draft.discountProblem ? <Amount title={t("To give back")} cents={draft.giveBackCents} /> : null}
+        </div>
+
+        <div className="group" data-need="person">
+          <PickGroup
+            label={t("Accepted by")}
+            options={draft.people.map((person) => ({ id: person.contactId ?? person.name, title: person.name }))}
+            chosen={draft.acceptedBy && (draft.acceptedBy.contactId ?? draft.acceptedBy.name)}
+            onChoose={(id) =>
+              change(() => {
+                draft.acceptedBy = draft.people.find((person) => (person.contactId ?? person.name) === id) ?? draft.acceptedBy;
+              })
+            }
+          />
+          <p className="money-problem group-note" role="alert">
+            {asked === "person" ? t("Choose who accepts the price.") : null}
+          </p>
+        </div>
+        <div className="group" data-need="method">
+          <PickGroup<AcceptanceMethod>
+            label={t("How they accepted")}
+            options={acceptanceMethods.map((method) => ({ id: method, title: methodName(method) }))}
+            chosen={draft.method}
+            onChoose={(method) => change(() => (draft.method = method))}
+          />
+          <p className="money-problem group-note" role="alert">
+            {asked === "method" ? t("Choose how they accepted.") : null}
+          </p>
+        </div>
       </div>
-
-      <PickGroup
-        label={t("Accepted by")}
-        options={draft.people.map((person) => ({ id: person.contactId ?? person.name, title: person.name }))}
-        chosen={draft.acceptedBy.contactId ?? draft.acceptedBy.name}
-        onChoose={(id) =>
-          change(() => {
-            draft.acceptedBy = draft.people.find((person) => (person.contactId ?? person.name) === id) ?? draft.acceptedBy;
-          })
-        }
-      />
-      <PickGroup<AcceptanceMethod>
-        label={t("How they accepted")}
-        options={acceptanceMethods.map((method) => ({ id: method, title: methodName(method) }))}
-        chosen={draft.method}
-        onChoose={(method) => change(() => (draft.method = method))}
-      />
     </Sheet>
+  );
+}
+
+/** Who accepts, how and how much, right over the button that records it. */
+function Agreement({ draft, onEdit }: { draft: PriceDraft; onEdit: () => void }) {
+  return (
+    <div className="agreed-price">
+      <p aria-live="polite">{agreementLine(draft)}</p>
+      {draft.need === undefined ? (
+        <LinkButton onClick={onEdit}>{t("Edit")}</LinkButton>
+      ) : null}
+    </div>
+  );
+}
+
+/** A service quoted as a range: its price moves in steps, or is typed to the cent. */
+function PriceRow({ draft, id, change }: { draft: PriceDraft; id: string; change: (work: () => void) => void }) {
+  const field = useId();
+  const line = draft.services.find((one) => one.service.id === id);
+  if (!line) return null;
+  const { service } = line;
+  const title = nameIn(service.name, currentLanguage());
+  const problem = typedPriceText(draft, id);
+  return (
+    <div className="stepper" role="group" aria-label={title} data-need="amount">
+      <label className="stepper-text" htmlFor={field}>
+        <span>{title}</span>
+        <small id={`${field}-quote`}>{t("Quoted %@ to %@", words.money(service.fromCents), words.money(service.toCents))}</small>
+      </label>
+      <span className="typed-price">
+        <span aria-hidden="true">$</span>
+        <input
+          id={field}
+          inputMode="decimal"
+          autoComplete="off"
+          enterKeyHint="done"
+          maxLength={9}
+          value={draft.typedText(id)}
+          aria-invalid={problem !== undefined}
+          aria-describedby={`${field}-quote ${field}-problem`}
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => change(() => draft.type(id, event.target.value))}
+        />
+      </span>
+      <span className="stepper-buttons">
+        <button type="button" disabled={!draft.canLower(id)} onClick={() => change(() => draft.lower(id))} aria-label={t("Lower %@", title)}>
+          <MinusIcon />
+        </button>
+        <button type="button" disabled={!draft.canRaise(id)} onClick={() => change(() => draft.raise(id))} aria-label={t("Raise %@", title)}>
+          <PlusIcon />
+        </button>
+      </span>
+      <p className="money-problem" id={`${field}-problem`} role="alert">
+        {problem ?? null}
+      </p>
+    </div>
   );
 }
 
@@ -576,20 +748,17 @@ function Amount({ title, cents, isTotal = false }: { title: string; cents: numbe
 function ReadySheet({ model, visit, zone, onClose }: { model: VisitModel; visit: DayVisit; zone: string; onClose: () => void }) {
   const [outcome, setOutcome] = useState<ServiceOutcome>("complete");
   const [reason, setReason] = useState("");
-  const state = progress(model, "ready", visit.petName, zone);
   const needsReason = outcome !== "complete";
   const main = model.detail?.contacts.find((contact) => contact.isPrimary) ?? model.detail?.contacts[0];
-  const save = async () => {
-    if ((await model.markReady(outcome, needsReason ? reason.trim() : undefined)) === "overtaken") onClose();
-  };
+  const foot = footOf(model, "ready", zone, onClose, {
+    action: t("Mark ready"),
+    canAct: !needsReason || reason.trim().length > 0,
+    send: () => model.markReady(outcome, needsReason ? reason.trim() : undefined),
+  });
   return (
     <Sheet
       title={t("%@ is ready", visit.petName)}
-      action={state.notice ? t("Try again") : t("Mark ready")}
-      canAct={!needsReason || reason.trim().length > 0}
-      saving={state.saving}
-      notice={state.notice}
-      onAct={() => void save()}
+      {...foot}
       onClose={onClose}
     >
       <PickGroup<ServiceOutcome>
@@ -611,19 +780,16 @@ function ReadySheet({ model, visit, zone, onClose }: { model: VisitModel; visit:
 function UndoSheet({ model, visit, zone, onClose }: { model: VisitModel; visit: DayVisit; zone: string; onClose: () => void }) {
   const reasons = undoReasons();
   const [reason, setReason] = useState<string | undefined>();
-  const state = progress(model, "undoCheckIn", visit.petName, zone);
-  const save = async () => {
-    if (reason && (await model.undoCheckIn(reason)) === "overtaken") onClose();
-  };
+  const foot = footOf(model, "undoCheckIn", zone, onClose, {
+    action: t("Undo check-in"),
+    canAct: reason !== undefined,
+    send: () => (reason ? model.undoCheckIn(reason) : Promise.resolve("notSaved")),
+  });
   return (
     <Sheet
       title={t("Undo check-in")}
       text={t("%@ returns to Arriving. The check-in stays in the history.", visit.petName)}
-      action={state.notice ? t("Try again") : t("Undo check-in")}
-      canAct={reason !== undefined}
-      saving={state.saving}
-      notice={state.notice}
-      onAct={() => void save()}
+      {...foot}
       onClose={onClose}
     >
       <PickGroup label={t("Reason")} options={reasons.map((text) => ({ id: text, title: text }))} chosen={reason} onChoose={setReason} />
@@ -633,19 +799,16 @@ function UndoSheet({ model, visit, zone, onClose }: { model: VisitModel; visit: 
 
 function ReturnSheet({ model, visit, zone, onClose }: { model: VisitModel; visit: DayVisit; zone: string; onClose: () => void }) {
   const [reason, setReason] = useState<string | undefined>();
-  const state = progress(model, "returning", visit.petName, zone);
-  const save = async () => {
-    if (reason && (await model.returnToGrooming(reason)) === "overtaken") onClose();
-  };
+  const foot = footOf(model, "returning", zone, onClose, {
+    action: t("Return to grooming"),
+    canAct: reason !== undefined,
+    send: () => (reason ? model.returnToGrooming(reason) : Promise.resolve("notSaved")),
+  });
   return (
     <Sheet
       title={t("Return %@ to grooming", visit.petName)}
       text={t("Call the client if they already know %@ was ready.", visit.petName)}
-      action={state.notice ? t("Try again") : t("Return to grooming")}
-      canAct={reason !== undefined}
-      saving={state.saving}
-      notice={state.notice}
-      onAct={() => void save()}
+      {...foot}
       onClose={onClose}
     >
       <PickGroup label={t("Reason")} options={returnReasons().map((text) => ({ id: text, title: text }))} chosen={reason} onChoose={setReason} />
@@ -653,21 +816,18 @@ function ReturnSheet({ model, visit, zone, onClose }: { model: VisitModel; visit
   );
 }
 
-function StartAnywaySheet({ model, visit, zone, onClose }: { model: VisitModel; visit: DayVisit; zone: string; onClose: () => void }) {
+function StartAnywaySheet({ model, zone, onClose }: { model: VisitModel; zone: string; onClose: () => void }) {
   const [reason, setReason] = useState("");
-  const state = progress(model, "startAnyway", visit.petName, zone);
-  const save = async () => {
-    if ((await model.start(reason.trim())) === "overtaken") onClose();
-  };
+  const foot = footOf(model, "startAnyway", zone, onClose, {
+    action: t("Start grooming"),
+    canAct: reason.trim().length > 0,
+    send: () => model.start(reason.trim()),
+  });
   return (
     <Sheet
       title={t("Start without these?")}
       text={t("Your reason stays in the history of this visit.")}
-      action={state.notice ? t("Try again") : t("Start grooming")}
-      canAct={reason.trim().length > 0}
-      saving={state.saving}
-      notice={state.notice}
-      onAct={() => void save()}
+      {...foot}
       onClose={onClose}
     >
       {model.detail ? <MissingCard detail={model.detail} /> : null}

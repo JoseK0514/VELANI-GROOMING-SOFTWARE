@@ -17,7 +17,9 @@ struct LiveAccountTests {
        {"businessId":"b-2","businessName":"Otro Salón","memberId":"m-2","status":"removed","isOwner":false,"isFrontDesk":false,"isGroomer":true}],
      "invitations":[
        {"businessId":"b-9","businessName":"Peluquería Luna","memberId":"m-9","isOwner":false,"isFrontDesk":false,"isGroomer":true,
-        "invitedBy":{"name":"Sonia Rosario","email":"sonia@luna.example"},"invitedAt":"2026-12-20T14:03:22.512Z"}]}
+        "invitedBy":{"name":"Sonia Rosario","email":"sonia@luna.example"},"invitedAt":"2026-12-20T14:03:22.512Z"}],
+     "closedSalons":[{"businessId":"b-3","businessName":"Salón Viejo","erasedAfter":"2027-01-20T14:03:22.512Z"}],
+     "session":{"id":"s-1","kind":"personal","businessId":null,"trustedUntil":"2027-03-26T12:00:00.000Z"}}
     """#
 
     private func account(_ answer: StubTransport.Answer) -> (LiveAccount, StubTransport) {
@@ -37,7 +39,7 @@ struct LiveAccountTests {
     @Test("Signing in returns the token and the person, without salons they were removed from")
     func signIn() async throws {
         let (account, transport) = account(.json(201, #"{"token":"abc","me":\#(Self.me)}"#))
-        let result = try await account.signIn(email: "kiara@patitas.example", code: "12345678")
+        let result = try await account.signIn(email: "kiara@patitas.example", code: "12345678", stays: true)
 
         #expect(result.token == "abc")
         #expect(result.person.name == "Kiara Vega")
@@ -60,7 +62,7 @@ struct LiveAccountTests {
     ])
     func refusedCode(code: String, expected: APIFailure) async {
         let (account, _) = account(.problem(401, code))
-        let result = await failure { _ = try await account.signIn(email: "k@p.example", code: "00000000") }
+        let result = await failure { _ = try await account.signIn(email: "k@p.example", code: "00000000", stays: true) }
         #expect(result == expected)
     }
 
@@ -156,7 +158,7 @@ struct LiveAccountTests {
     @Test("Signing out with a token that already stopped counts as signed out")
     func signOut() async throws {
         let (account, _) = account(.problem(401, "unauthorized"))
-        try await account.signOut()
+        try await account.signOut(token: "token-123")
     }
 }
 

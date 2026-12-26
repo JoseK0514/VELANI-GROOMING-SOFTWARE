@@ -44,6 +44,8 @@ struct PaymentDraft: Equatable, Sendable {
     var authorizedBy = ""
     /// How many times staff pressed the button with something missing. Nothing is asked for before the first.
     var asks = 0
+    /// Staff opened the ways to pay that few clients use.
+    var hasOtherWaysOpen = false
 
     let petName: String
     let chargeCents: Int
@@ -101,6 +103,13 @@ struct PaymentDraft: Equatable, Sendable {
         guard let cents = MoneyText.cents(text) else { return .notAnAmount }
         if cents == 0 { return .nothing }
         return cents > most ? .moreThanOwed : nil
+    }
+
+    /// The ways few clients use show once they are asked for, or when one of them is chosen.
+    var showsOtherWays: Bool {
+        if hasOtherWaysOpen { return true }
+        guard case .paid(let method) = choice else { return false }
+        return PaymentMethod.others.contains(method)
     }
 
     /// Cash has no reference to write down.

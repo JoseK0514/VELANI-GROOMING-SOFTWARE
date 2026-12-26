@@ -1,0 +1,65 @@
+# One scene a line. The words after a name are explained in scripts/screenshots.sh.
+accountSignIn large small keyboard=1
+accountWrongPassword small
+accountNoEmail
+accountSigningIn
+accountTooManyTries small
+accountForgot small
+accountNewPassword small
+accountNewPasswordWrongCode large small
+accountNewPasswordEasy
+accountRecovery small
+accountSignedOutOffline
+accountNoLongerShared
+accountPasswordChanged
+accountRecovered
+accountOffer small keyboard=1
+accountJoiningSlowly
+account large small
+accountNew
+accountTwoSalons menu=1
+accountClosedSalon
+accountName
+accountEmail
+accountEmailCode small
+accountEmailTaken
+accountPassword small
+accountPasswordUnsure
+accountPasswordSaved
+accountCodeMake
+accountCodeShown large small
+accountConfirmPassword small
+accountConfirmCode small
+accountConfirmSend
+accountDevices large small menu=1
+accountDevicesEnded
+accountDevicesUnsure
+accountDevicesNoAnswer
+accountLockOn
+accountLockNotSetUp
+accountLockDenied
+accountLocked large small
+accountLockedFailed
+accountLockedNoPasscode
+accountMoreStaff
+accountPin small
+accountShared menu=1
+accountSharedNone
+accountShare large small
+accountChooser large small
+accountEnterPin large small
+accountWrongPin large small
+accountLockedPin small
+accountNoPin
+accountMakePin small
+accountSharedOffline
+accountLeave
+accountLeaveOnlyOwner
+accountDelete large small
+accountHandOver
+accountClose large small
+accountCloseRefused
+accountDeleteLast large small
+accountDeleteUnsure
+accountGoodbye
+accountNoSalonClosed small

@@ -39,9 +39,21 @@ export function pathOf(route: Route): string {
   return "/today";
 }
 
+/** What each step of the browser's history carries: whose it is. */
+interface Step {
+  era: number;
+}
+
+const eraOf = (state: unknown): number => {
+  const era = (state as Partial<Step> | null | undefined)?.era;
+  return typeof era === "number" ? era : 0;
+};
+
 /** Keeps the place on screen and the browser's address in step. */
 export class Router extends Model {
   route: Route;
+  /** Changes when a person leaves. The steps of an earlier one open nothing. */
+  private era: number;
 
   constructor(
     path: string,
@@ -49,20 +61,38 @@ export class Router extends Model {
   ) {
     super();
     this.route = routeFrom(path);
+    this.era = eraOf(history?.state);
   }
 
   go(route: Route, replace = false): void {
     const path = pathOf(route);
     if (path === pathOf(this.route)) return;
     this.route = route;
-    if (replace) this.history?.replaceState(null, "", path);
-    else this.history?.pushState(null, "", path);
+    if (replace) this.history?.replaceState(this.step, "", path);
+    else this.history?.pushState(this.step, "", path);
     this.changed();
   }
 
   /** The browser moved, by its back or forward button. */
-  moved(path: string): void {
-    this.route = routeFrom(path);
+  moved(path: string, state?: unknown): void {
+    if (state !== undefined && eraOf(state) !== this.era) {
+      this.route = { place: "today" };
+      this.history?.replaceState(this.step, "", pathOf(this.route));
+    } else {
+      this.route = routeFrom(path);
+    }
     this.changed();
+  }
+
+  /** Whoever was here has left. The next person starts at Today, and going back does not open what the last one had open. */
+  reset(): void {
+    this.era = Math.max(Date.now(), this.era + 1);
+    this.route = { place: "today" };
+    this.history?.replaceState(this.step, "", pathOf(this.route));
+    this.changed();
+  }
+
+  private get step(): Step {
+    return { era: this.era };
   }
 }

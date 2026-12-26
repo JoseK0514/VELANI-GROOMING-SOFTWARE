@@ -3,7 +3,7 @@ import type { AmountProblem, Need, PayChoice, PaymentDraft } from "./paymentsDra
 import type { MoneyEntry, PaymentMethod } from "./paymentsMoney";
 import type { Confirmation, Job, MoneyTrouble, Part, PartKind, PlannedPart } from "./paymentsModel";
 import type { StaffMember } from "./salon";
-import { type Notice, refusalText } from "./stepWords";
+import { lostText, type Notice, refusalText } from "./stepWords";
 import { t } from "./words";
 
 /** The words of payments and pickup. */
@@ -155,7 +155,11 @@ function reasonText(trouble: MoneyTrouble, dueCents: number, pet: string, zone: 
     case "notFound":
       return t("This visit is no longer in your list.");
     case "offline":
-      return trouble.isUnconfirmed ? t("The connection dropped. Trying again cannot save it twice.") : t("This device has no connection.");
+      return trouble.isUnconfirmed ? lostText(cause) : t("This device has no connection.");
+    case "interrupted":
+      return t("The app closed before this was finished.");
+    case "notThere":
+      return t("The visit was checked and does not show it. What you chose is still here.");
     case "wait":
       return t("The server is busy. Try again in a moment.");
     case "invalid":
@@ -164,7 +168,7 @@ function reasonText(trouble: MoneyTrouble, dueCents: number, pet: string, zone: 
     case "refused":
       return refusalText(cause.reason);
     default:
-      return trouble.isUnconfirmed ? t("The server did not answer. Trying again cannot save it twice.") : t("The server did not answer. Try again.");
+      return trouble.isUnconfirmed ? lostText(cause) : t("The server did not answer. Try again.");
   }
 }
 
@@ -180,7 +184,8 @@ export function moneyNotice(trouble: MoneyTrouble, dueCents: number, pet: string
   if (trouble.cause.kind === "moved" || trouble.cause.kind === "conflict") {
     return { head: t("Already changed."), detail: [...trouble.saved.map((part) => savedSentence(part, pet)), reason].join(" ") };
   }
-  return { head: notSavedHead(trouble), detail: reason };
+  const before = trouble.cause.kind === "interrupted" || trouble.cause.kind === "notThere" ? trouble.saved.map((part) => savedSentence(part, pet)) : [];
+  return { head: notSavedHead(trouble), detail: [...before, reason].join(" ") };
 }
 
 function savedSentence(part: Part, pet: string): string {
@@ -272,13 +277,17 @@ export function needText(need: Need, draft: PaymentDraft): string | undefined {
   }
 }
 
+/** The app writes down a transfer and never sees it. */
+export const athText = (): string => t("Check that the transfer shows in the salon's own ATH Móvil. The app does not verify it.");
+
 /** What the (i) of the pickup or payment screen explains. */
 export function aboutDraft(draft: PaymentDraft): { title: string; items: { head?: string; text: string }[] } | undefined {
   if (draft.dueCents === 0) return undefined;
   const card = { head: payMethodName("card"), text: t("Charge the card on your terminal. The app only records it.") };
-  if (!draft.handsOver) return { title: t("About this payment"), items: [card] };
+  const items = [{ head: payMethodName("ath_movil"), text: athText() }, card];
+  if (!draft.handsOver) return { title: t("About this payment"), items };
   const later = { head: payMethodName("later"), text: t("%@ can go home. The balance stays on this visit to collect later.", draft.petName) };
-  return { title: t("About this pickup"), items: [card, later] };
+  return { title: t("About this pickup"), items: [...items, later] };
 }
 
 export const methodOptions = (methods: readonly PaymentMethod[]): { id: PaymentMethod; title: string }[] =>

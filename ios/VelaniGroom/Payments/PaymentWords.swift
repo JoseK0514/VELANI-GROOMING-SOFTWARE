@@ -126,11 +126,19 @@ extension PaymentsModel.PlannedPart.State {
 
 extension PaymentsModel.Trouble {
     func notice(dueCents: Int, pet: String, in zone: TimeZone) -> Notice {
-        guard case .failure(let failure) = cause else {
+        let failure: APIFailure
+        switch cause {
+        case .failure(let one):
+            failure = one
+        case .paymentsChanged:
             return Notice(
                 head: String(localized: "Nothing was saved."),
                 detail: String(localized: "The payments on this visit changed while this was open. It now owes \(DayWords.money(dueCents)).")
             )
+        case .interrupted:
+            return after(String(localized: "The app closed before this was finished."), pet: pet)
+        case .notThere:
+            return after(String(localized: "The visit was checked and does not show it. What you chose is still here."), pet: pet)
         }
         let why = reason(failure, dueCents: dueCents, pet: pet, in: zone)
         switch failure {
@@ -142,6 +150,11 @@ extension PaymentsModel.Trouble {
         default:
             return Notice(head: isUnconfirmed ? notConfirmed : notSaved, detail: why)
         }
+    }
+
+    /// What the same press had already saved comes before why the rest was not.
+    private func after(_ why: String, pet: String) -> Notice {
+        Notice(head: isUnconfirmed ? notConfirmed : notSaved, detail: (saved.map { $0.savedSentence(pet: pet) } + [why]).joined(separator: " "))
     }
 
     private var notConfirmed: String {
@@ -178,7 +191,7 @@ extension PaymentsModel.Trouble {
             return String(localized: "This visit is no longer in your list.")
         case .offline:
             return isUnconfirmed
-                ? String(localized: "The connection dropped. Trying again cannot save it twice.")
+                ? failure.lostText
                 : String(localized: "The phone has no connection.")
         case .wait:
             return String(localized: "The server is busy. Try again in a moment.")
@@ -190,9 +203,9 @@ extension PaymentsModel.Trouble {
             return refusal.text
         case .booking(let refusal):
             return refusal.text(pet: "")
-        case .noAnswer, .unexpected, .signedOut, .wrongCode, .tooManyTries:
+        case .noAnswer, .unexpected, .signedOut, .wrongCode, .tooManyTries, .account:
             return isUnconfirmed
-                ? String(localized: "The server did not answer. Trying again cannot save it twice.")
+                ? failure.lostText
                 : String(localized: "The server did not answer. Try again.")
         }
     }
@@ -242,6 +255,11 @@ extension PaymentDraft {
         }
     }
 
+    /// The app writes down a transfer and never sees it.
+    static var athText: String {
+        String(localized: "Check that the transfer shows in the salon's own ATH Móvil. The app does not verify it.")
+    }
+
     /// What the (i) of the screen explains.
     var info: ScreenInfo? {
         guard dueCents > 0 else { return nil }
@@ -249,12 +267,13 @@ extension PaymentDraft {
             head: PaymentMethod.card.name,
             text: String(localized: "Charge the card on your terminal. The app only records it.")
         )
-        guard handsOver else { return ScreenInfo(title: String(localized: "About this payment"), items: [card]) }
+        let items = [ScreenInfo.Item(head: PaymentMethod.athMovil.name, text: Self.athText), card]
+        guard handsOver else { return ScreenInfo(title: String(localized: "About this payment"), items: items) }
         let later = ScreenInfo.Item(
             head: Choice.later.name,
             text: String(localized: "\(petName) can go home. The balance stays on this visit to collect later.")
         )
-        return ScreenInfo(title: String(localized: "About this pickup"), items: [card, later])
+        return ScreenInfo(title: String(localized: "About this pickup"), items: items + [later])
     }
 }
 

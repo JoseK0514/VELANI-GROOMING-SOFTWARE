@@ -1,5 +1,6 @@
 import counted from "@/words/shared.en.json";
 import shared from "@/words/shared.es.json";
+import account from "@/words/web/account.es.json";
 import base from "@/words/web/base.es.json";
 import booking from "@/words/web/booking.es.json";
 import clients from "@/words/web/clients.es.json";
@@ -10,7 +11,7 @@ import setup from "@/words/web/setup.es.json";
 export type Language = "en" | "es";
 
 type Entry = string | Record<string, string>;
-const spanish: Record<string, Entry> = { ...(shared as Record<string, Entry>), ...base, ...booking, ...clients, ...payments, ...setup };
+const spanish: Record<string, Entry> = { ...(shared as Record<string, Entry>), ...account, ...base, ...booking, ...clients, ...payments, ...setup };
 
 /** English is the key itself, except where a phrase changes with a count. */
 const english = counted as Record<string, Record<string, string>>;

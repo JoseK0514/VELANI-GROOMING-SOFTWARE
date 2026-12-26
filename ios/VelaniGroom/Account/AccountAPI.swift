@@ -24,6 +24,8 @@ enum APIFailure: Error, Equatable, Sendable {
     case refused(Refusal)
     /// The server refused a booking or a change to one.
     case booking(BookingRefusal)
+    /// The server refused something about the person's own account, or about a device staff share.
+    case account(AccountRefusal)
     /// An answer the contract does not describe.
     case unexpected(status: Int)
 
@@ -38,6 +40,27 @@ enum APIFailure: Error, Equatable, Sendable {
         case salonSuspended
         /// The appointment is for another day.
         case notToday
+        /// An owner closed the salon.
+        case salonClosed
+        /// Refused in a session a PIN opened. It takes the person's own sign-in.
+        case personalNeeded
+    }
+
+    enum AccountRefusal: Equatable, Sendable {
+        /// The email and the password do not belong together.
+        case wrongPassword
+        case wrongRecoveryCode
+        case wrongPin
+        /// The new password or PIN is one of the first anybody would try.
+        case tooCommon
+        /// The new email already belongs to an account.
+        case emailTaken
+        /// This phone is not, or no longer, one that staff share.
+        case deviceNotShared
+        /// The person has to confirm it is them first.
+        case identityNeeded
+        /// The salon would be left without an owner.
+        case onlyOwner
     }
 }
 
@@ -62,13 +85,29 @@ struct SalonDraft: Equatable, Sendable {
 
 /// The account operations of the API, in the app's own types. The live
 /// version calls the server; tests and the debug scenes pass their own.
-protocol AccountAPI: Sendable {
+///
+/// `stays` keeps the person signed in on this phone, for 90 days at most.
+protocol AccountAPI: AccessAPI {
     func sendCode(to email: String, language: AppLanguage) async throws(APIFailure)
-    func signIn(email: String, code: String) async throws(APIFailure) -> SignedIn
+    func signIn(email: String, code: String, stays: Bool) async throws(APIFailure) -> SignedIn
+    func signIn(email: String, password: String, stays: Bool) async throws(APIFailure) -> SignedIn
+    /// A code for choosing a new password. The answer never says whether the email has an account.
+    func sendPasswordCode(to email: String, language: AppLanguage) async throws(APIFailure)
+    /// Signs in too, and ends the person's sessions everywhere else.
+    func resetPassword(email: String, code: String, to password: String, stays: Bool) async throws(APIFailure) -> SignedIn
+    /// Ends the person's sessions everywhere else. The code works once.
+    func signIn(email: String, recoveryCode: String, stays: Bool) async throws(APIFailure) -> SignedIn
+    /// Opens the salon a shared device belongs to.
+    func signIn(memberId: String, pin: String) async throws(APIFailure) -> SignedIn
     func me() async throws(APIFailure) -> Person
     func setName(_ name: String, version: Int, idempotencyKey: String) async throws(APIFailure) -> Person
     func accept(invitationFrom businessId: String) async throws(APIFailure) -> Person
     func decline(invitationFrom businessId: String) async throws(APIFailure) -> Person
     func createSalon(_ draft: SalonDraft) async throws(APIFailure)
-    func signOut() async throws(APIFailure)
+    func sendEmailCode(to email: String) async throws(APIFailure)
+    func changeEmail(to email: String, code: String) async throws(APIFailure) -> Person
+    func leaveSalon(_ businessId: String) async throws(APIFailure) -> Person
+    func reopenSalon(_ businessId: String) async throws(APIFailure) -> Person
+    /// Ends the session of this token, which may no longer be the one on this phone.
+    func signOut(token: String) async throws(APIFailure)
 }

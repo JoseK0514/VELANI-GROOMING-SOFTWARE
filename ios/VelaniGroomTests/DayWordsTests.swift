@@ -109,16 +109,13 @@ struct DayWordsTests {
         #expect(english.hasPrefix("9:00"))
     }
 
-    @Test("The bite warning is the alert a row carries")
-    func bites() {
-        func row(_ codes: [PetAlert.Code]) -> DayVisit {
-            var visit = Fixture.visit("a-1")
-            visit.alerts = codes.map { PetAlert(code: $0) }
-            return visit
-        }
-        #expect(row([.senior, .bites]).bites)
-        #expect(!row([.aggressiveWithDogs]).bites)
-        #expect(!row([]).bites)
+    @Test("A row carries the alerts that can hurt someone, the most urgent first")
+    func criticalAlerts() {
+        let alerts = [PetAlert.Code.senior, .allergies, .nervous, .aggressiveWithDogs, .bites].map { PetAlert(code: $0) }
+        #expect(alerts.critical.map(\.code) == [.bites, .aggressiveWithDogs, .allergies])
+        #expect([PetAlert(code: .senior)].critical.isEmpty)
+        // The open visit shows them all, with those first.
+        #expect(alerts.inUrgency.map(\.code) == [.bites, .aggressiveWithDogs, .allergies, .senior, .nervous])
     }
 
     @Test("An alert note reads in the phone's language, with the original under a translation")
