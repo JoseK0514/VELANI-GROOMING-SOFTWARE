@@ -19,6 +19,8 @@ todayEmpty large small
 todayAllGone large small
 todayReading
 todayUnread
+todayTwoLunas large small
+todayNotOnToday large small
 attentionList
 visit large small
 visitUnread
@@ -34,7 +36,6 @@ visitSavedReady
 visitNotSaved large small
 visitOvertaken large
 visitPrice large small
-visitPriceNotSaved
 visitStart
 visitUndo small
 visitOwnerStart small keyboard

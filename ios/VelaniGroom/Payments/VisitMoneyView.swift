@@ -178,7 +178,7 @@ struct MoneyFoot: View {
                 ActionBar(
                     title: title,
                     notice: trouble?.notice(dueCents: visit.dueCents, pet: visit.petName, in: zone),
-                    noticeIsReview: trouble?.isPast ?? false,
+                    noticeIsReview: trouble.map { $0.isPast || $0.isUnconfirmed } ?? false,
                     done: done?.notice(pet: visit.petName)
                 ) {
                     payments.open(payments.step == .pickUp ? .pickUp : .takePayment, staff: staff)
@@ -205,6 +205,8 @@ struct MoneySheets: ViewModifier {
     let model: VisitModel
     let staff: [StaffMember]
     let zone: TimeZone
+    /// Opens another visit that is still owed.
+    var onVisit: ((UnpaidVisit) -> Void)?
 
     func body(content: Content) -> some View {
         if let payments = model.payments {
@@ -215,7 +217,14 @@ struct MoneySheets: ViewModifier {
                         if !isOpen { Task { await payments.close() } }
                     }
                 ), onDismiss: { payments.uncover() }) {
-                    MoneySheet(model: model, payments: payments, staff: staff, zone: zone)
+                    MoneySheet(model: model, payments: payments, staff: staff, zone: zone, onVisit: onVisit.map { open in
+                        { visit in
+                            Task {
+                                await payments.close()
+                                open(visit)
+                            }
+                        }
+                    })
                 }
                 .sensoryFeedback(.success, trigger: payments.saves)
                 .sensoryFeedback(trigger: payments.trouble) { _, trouble in trouble == nil ? nil : .error }

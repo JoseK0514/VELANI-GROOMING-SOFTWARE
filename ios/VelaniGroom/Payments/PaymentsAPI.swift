@@ -1,7 +1,7 @@
 import Foundation
 
 /// Money about to be recorded.
-struct NewEntry: Equatable, Sendable {
+struct NewEntry: Equatable, Codable, Sendable {
     var kind: PaymentKind
     var cents: Int
     var method: PaymentMethod
@@ -11,7 +11,7 @@ struct NewEntry: Equatable, Sendable {
 }
 
 /// Who is about to take the pet.
-struct NewRelease: Equatable, Sendable {
+struct NewRelease: Equatable, Codable, Sendable {
     /// The listed contact, when it is one.
     var contactId: String?
     var name: String

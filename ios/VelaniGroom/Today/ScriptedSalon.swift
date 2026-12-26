@@ -256,6 +256,7 @@ final class ScriptedSalon: SalonAPI, @unchecked Sendable {
                 detail.visit.dueCents = detail.money?.balance.dueCents ?? total
                 detail.acceptedTotalCents = total
                 detail.acceptedLines = price.lines
+                detail.acceptance = Acceptance(id: attempt.key, by: price.acceptedBy, method: price.method, at: attempt.at)
                 details[visitId] = detail
                 moved.insert(visitId)
             }

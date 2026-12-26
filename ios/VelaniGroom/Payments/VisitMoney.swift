@@ -2,7 +2,7 @@ import Foundation
 
 /// Money recorded on a visit. The app writes down what was paid. It never charges anyone.
 
-enum PaymentKind: Equatable, Sendable {
+enum PaymentKind: Equatable, Codable, Sendable {
     case payment
     case deposit
     case tip
@@ -10,13 +10,17 @@ enum PaymentKind: Equatable, Sendable {
     case reversal
 }
 
-enum PaymentMethod: CaseIterable, Hashable, Sendable {
+enum PaymentMethod: CaseIterable, Hashable, Codable, Sendable {
     case cash
     case athMovil
     case card
     case bankTransfer
     case check
     case other
+
+    /// The ways most clients pay here, shown first and large.
+    static let main: [PaymentMethod] = [.athMovil, .cash, .card]
+    static let others: [PaymentMethod] = [.bankTransfer, .check, .other]
 }
 
 /// One line of money on a visit. Lines are added and never changed.

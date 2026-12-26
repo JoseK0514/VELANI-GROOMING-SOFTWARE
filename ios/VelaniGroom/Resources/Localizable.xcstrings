@@ -2205,16 +2205,6 @@
         }
       }
     },
-    "Call" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Llamar"
-          }
-        }
-      }
-    },
     "Call %@" : {
       "localizations" : {
         "es" : {
@@ -2891,6 +2881,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar"
+          }
+        }
+      }
+    },
+    "Clear the search" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar la búsqueda"
           }
         }
       }
@@ -4405,16 +4405,6 @@
         }
       }
     },
-    "Grooming cannot start until the salon has these. An owner can start without them, with a reason." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El grooming no puede empezar hasta que el salón los tenga. Un dueño puede empezar sin ellos si escribe el motivo."
-          }
-        }
-      }
-    },
     "Grooming had not started." : {
       "localizations" : {
         "es" : {
@@ -5065,6 +5055,16 @@
         }
       }
     },
+    "Lower %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajar %@"
+          }
+        }
+      }
+    },
     "Lower the price" : {
       "localizations" : {
         "es" : {
@@ -5441,16 +5441,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uniendo los dos clientes"
-          }
-        }
-      }
-    },
-    "Message" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enviar mensaje"
           }
         }
       }
@@ -7855,6 +7845,16 @@
         }
       }
     },
+    "Raise %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir %@"
+          }
+        }
+      }
+    },
     "Ready for pickup" : {
       "localizations" : {
         "es" : {
@@ -9631,16 +9631,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La app todavía no envía mensajes a los clientes. Llame al cliente cuando esto se guarde."
-          }
-        }
-      }
-    },
-    "The app does not message clients yet. Call to say %@ is ready." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app todavía no envía mensajes a los clientes. Llame para avisar que ya pueden recoger a %@."
           }
         }
       }

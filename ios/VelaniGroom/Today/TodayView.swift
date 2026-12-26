@@ -16,6 +16,8 @@ struct TodayView: View {
 
     /// How soon a debug scene goes back to the list from the visit it opened on.
     private let returnsAfter: Duration?
+    /// Goes to the tab with every client. Nil where there is none, such as a debug scene.
+    private let onClients: (() -> Void)?
 
     @State private var path: NavigationPath
     /// The client and pet pages opened from a visit.
@@ -28,10 +30,14 @@ struct TodayView: View {
     /// - Parameters:
     ///   - route: For a debug scene: what is open over the list at the start.
     ///   - returnsAfter: For a debug scene: when it goes back to the list.
-    init(session: Session, model: TodayModel, opening route: TodayRoute? = nil, returnsAfter: Duration? = nil) {
+    init(
+        session: Session, model: TodayModel, opening route: TodayRoute? = nil, returnsAfter: Duration? = nil,
+        onClients: (() -> Void)? = nil
+    ) {
         self.session = session
         self.model = model
         self.returnsAfter = returnsAfter
+        self.onClients = onClients
         _clients = State(initialValue: ClientsShelf(session: session, salon: model.salon, start: nil))
         _path = State(initialValue: route.map { NavigationPath([$0]) } ?? NavigationPath())
     }
@@ -56,6 +62,7 @@ struct TodayView: View {
                     .frame(height: 0)
                     .background(Palette.screen.color)
             }
+            .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.load() }
             // A row travels in front of the person: only while the list is on the screen,
             // and not before they have seen where it was.
@@ -234,11 +241,14 @@ struct TodayView: View {
             if let failure = model.failure {
                 stale(failure)
             }
-            if !model.attention(in: day).isEmpty {
+            if !day.visits.isEmpty { DaySearch(model: model) }
+            if !model.isSearching, !model.attention(in: day).isEmpty {
                 attention(model.attention(in: day))
             }
             if day.visits.isEmpty {
                 emptyDay(day.serviceDate)
+            } else if model.isSearching, model.sections.isEmpty {
+                notToday
             } else {
                 ForEach(model.sections) { section in
                     group(section)
@@ -259,13 +269,44 @@ struct TodayView: View {
                 ForEach(Array(section.visits.enumerated()), id: \.element.id) { index, visit in
                     if index > 0 { EntryDivider() }
                     NavigationLink(value: TodayRoute.visit(visit.id)) {
-                        DayRow(visit: visit, zone: zone, showsGroomer: model.showsGroomers, isUnderItsTitle: true)
+                        DayRow(visit: visit, zone: zone, showsGroomer: model.showsGroomers, isUnderItsTitle: true, faces: faces)
                     }
                     .buttonStyle(RowPressStyle(isFirst: index == 0, isLast: index == section.visits.count - 1))
                     .movesBetweenGroups(visit.id, in: rows)
                     .combed(when: model.justReady.contains(visit.id))
                 }
             }
+        }
+    }
+
+    private var faces: PetFaces { .of(session, model.salon.businessId) }
+
+    /// Nobody on the day has that name. The pet may still be a client of the salon.
+    private var notToday: some View {
+        let search = model.search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(spacing: Metrics.space12) {
+            Text("“\(search)” is not on today")
+                .font(.title2)
+                .fontWeight(.bold)
+                .foregroundStyle(Palette.text.color)
+                .accessibilityAddTraits(.isHeader)
+            Text("Only today's visits are searched here. Every client and pet is in Clients.")
+                .font(.body)
+                .foregroundStyle(Palette.secondaryText.color)
+            if let onClients {
+                LinkButton("Look in Clients", action: onClients)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Metrics.space16)
+        .padding(.top, Metrics.space24)
+        .task(id: search) {
+            // Once the person stops typing, and not at each letter.
+            try? await Task.sleep(for: .seconds(0.7))
+            guard !Task.isCancelled else { return }
+            AccessibilityNotification.Announcement(String(localized: "“\(search)” is not on today")).post()
         }
     }
 
@@ -443,7 +484,7 @@ struct TodayView: View {
         case .attention(.changeToReview) where model.salon.isOffice:
             ReviewView(model: ReviewModel(session: session, salon: model.salon)) { [model] visit in model.took(visit) }
         case .attention(let kind):
-            AttentionListView(model: model, kind: kind)
+            AttentionListView(model: model, kind: kind, faces: faces)
         case .money:
             DayMoneyView(session: session, salon: model.salon)
         }
@@ -495,6 +536,7 @@ struct AttentionRow: View {
 struct AttentionListView: View {
     let model: TodayModel
     let kind: AttentionItem.Kind
+    var faces: PetFaces?
 
     private var visits: [DayVisit] {
         model.attention.first { $0.kind == kind }?.visits ?? []
@@ -516,7 +558,8 @@ struct AttentionListView: View {
                                 DayRow(
                                     visit: visit,
                                     zone: model.location?.timeZone ?? .current,
-                                    showsGroomer: model.showsGroomers
+                                    showsGroomer: model.showsGroomers,
+                                    faces: faces
                                 )
                             }
                             .buttonStyle(RowPressStyle())
@@ -532,5 +575,44 @@ struct AttentionListView: View {
         .background(Palette.screen.color)
         .navigationTitle(Text(verbatim: kind.title))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Finds a pet or a client among the visits of the day.
+private struct DaySearch: View {
+    @Bindable var model: TodayModel
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack(spacing: Metrics.space8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Palette.secondaryText.color)
+                .accessibilityHidden(true)
+            TextField("Find a pet or client today", text: $model.search, prompt: Text("Pet or client").foregroundStyle(Palette.secondaryText.color))
+                .focused($isFocused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .foregroundStyle(Palette.text.color)
+            if !model.search.isEmpty {
+                Button {
+                    model.search = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Palette.secondaryText.color)
+                        .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear the search")
+            }
+        }
+        .font(.body)
+        .padding(.leading, Metrics.space12)
+        .padding(.trailing, model.search.isEmpty ? Metrics.space12 : 0)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget)
+        .background(Palette.fill.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture { isFocused = true }
     }
 }

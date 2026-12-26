@@ -24,7 +24,7 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $place) {
             Tab("Today", systemImage: "list.bullet", value: Place.today) {
-                TodayView(session: session, model: today)
+                TodayView(session: session, model: today, onClients: { place = .clients })
             }
             Tab("Calendar", systemImage: "calendar", value: Place.calendar) {
                 CalendarView(session: session, salon: salon) { [today] visit in today.took(visit) }

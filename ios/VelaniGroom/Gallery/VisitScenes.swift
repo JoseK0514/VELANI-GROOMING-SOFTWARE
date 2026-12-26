@@ -7,6 +7,28 @@ import SwiftUI
 @MainActor
 enum VisitScenes {
     static let all: [String: () -> AnyView] = [
+        // The button was pressed before anyone was chosen.
+        "visitPriceMissing": { priced(SampleDay.maxInFull, .price) { $0.asks = 1 } },
+        // Everything is answered, and what the button records is said over it.
+        "visitPriceFilled": { priced(SampleDay.maxInFull, .price, agreed) },
+        "visitPriceOutside": {
+            priced(SampleDay.maxInFull, .price) {
+                agreed(&$0)
+                $0.type("75.00", for: "scene-groom")
+            }
+        },
+        "visitPriceNotConfirmed": { priced(SampleDay.maxInFull, .price, trouble: priceLost, agreed) },
+        // The visit was read after the answer was lost, and the price is not on it.
+        "visitPriceNotSaved": {
+            priced(SampleDay.maxInFull, .price, trouble: VisitModel.Trouble(work: .savingPrice, failure: .noAnswer, checked: .notThere), agreed)
+        },
+        // The sheet was closed while nobody knows whether the price was saved.
+        "visitNotConfirmed": { visit(SampleDay.maxInFull, trouble: priceLost) },
+        "visitChecking": { visit(SampleDay.maxInFull, trouble: priceLost, isChecking: true) },
+        // The salon saves the next step and its answer is lost.
+        "visitLosesAnswer": { visit(SampleDay.maxInFull, loses: 1) },
+        "visitUnsigned": { visit(SampleDay.maxUnsigned) },
+        "visitOtherLuna": { visit(SampleDay.otherLunaInFull) },
         // Services picked from the salon's list while the price is agreed.
         "visitPriceServices": {
             priced(SampleDay.maxInFull, .price) {
@@ -42,6 +64,15 @@ enum VisitScenes {
         },
         "visitReturn": { visit(SampleDay.bellaInFull, opening: .returning) },
     ]
+
+    private static let priceLost = VisitModel.Trouble(work: .savingPrice, failure: .noAnswer)
+
+    /// María says yes at the counter.
+    private static func agreed(_ draft: inout PriceDraft) {
+        draft.type("52.50", for: "scene-groom")
+        draft.acceptedBy = draft.people[0]
+        draft.method = .inPerson
+    }
 
     private static let frontDesk = Membership(
         businessId: DebugScene.sampleSalon.businessId,
@@ -79,25 +110,31 @@ enum VisitScenes {
 
     /// A visit whose price sheet opens already filled in.
     private static func priced(
-        _ detail: VisitDetail, _ sheet: VisitSheet, as salon: Membership = DebugScene.ownerSalon, _ fill: (inout PriceDraft) -> Void
+        _ detail: VisitDetail, _ sheet: VisitSheet, as salon: Membership = DebugScene.ownerSalon, trouble: VisitModel.Trouble? = nil,
+        _ fill: (inout PriceDraft) -> Void
     ) -> AnyView {
         var draft = PriceDraft(detail)
         draft.list(SampleDay.surcharges)
         draft.offer(BookingSample.offers)
         fill(&draft)
-        return visit(detail, as: salon, opening: sheet, price: draft)
+        return visit(detail, as: salon, trouble: trouble, opening: sheet, price: draft)
     }
 
     private static func visit(
         _ detail: VisitDetail,
         as salon: Membership = DebugScene.ownerSalon,
         done: VisitModel.Work? = nil,
+        trouble: VisitModel.Trouble? = nil,
+        isChecking: Bool = false,
+        loses answers: Int = 0,
         opening sheet: VisitSheet? = nil,
         price: PriceDraft? = nil
     ) -> AnyView {
         let scripted = SampleDay.salon()
         scripted.set(detail)
-        let session = DebugScene.session(DebugScene.person(salons: [salon]), salon: scripted, desk: BookingScenes.desk())
+        scripted.loseAnswers(answers)
+        let desk = Desk(clients: SampleDay.clients(), booking: ScriptedBooking(BookingScenes.script()))
+        let session = DebugScene.session(DebugScene.person(salons: [salon]), salon: scripted, desk: desk)
         return AnyView(NavigationStack {
             VisitView(
                 model: VisitModel(
@@ -106,6 +143,8 @@ enum VisitScenes {
                     visitId: detail.visit.id,
                     detail: detail,
                     done: done,
+                    trouble: trouble,
+                    isChecking: isChecking,
                     surcharges: SampleDay.surcharges,
                     offers: BookingSample.offers
                 ),

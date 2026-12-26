@@ -10,7 +10,7 @@ struct LiveSalonTests {
     private static let row = #"""
     {"id":"a-1","version":4,"status":"in_progress","statusSince":"2026-12-24T13:40:00.000Z","locationId":"l-1","serviceDate":"2026-12-24",
      "dropOffFrom":"2026-12-24T13:00:00.000Z","dropOffTo":"2026-12-24T13:30:00.000Z","expectedPickupAt":"2026-12-24T17:00:00.000Z",
-     "pet":{"id":"p-1","name":"Max","species":"dog","size":"large","alerts":[
+     "pet":{"id":"p-1","name":"Max","species":"dog","size":"large","breed":"Beagle","photoId":"f-1","alerts":[
         {"code":"bites","detail":"Muerde al cortar uñas","detailLanguage":"es","detailTranslation":"Bites during nail trims"},
         {"code":"senior","detail":null,"detailLanguage":null,"detailTranslation":null}]},
      "customer":{"id":"c-1","name":"Ana Rivera"},
@@ -55,6 +55,7 @@ struct LiveSalonTests {
               "amountCents":2000,"reason":"Nudos","approvedBy":null,"position":1},
              {"id":"n-3","kind":"discount","serviceId":null,"surchargeId":null,"labelEn":"Discount","labelEs":"Descuento",
               "amountCents":-500,"reason":"Cumpleaños","approvedBy":"m-1","position":2}]}],
+        "groomPreference":{"text":"Solo tijera","language":"es","translation":"Scissors only","writtenAt":"2026-11-02T15:00:00.000Z"},
         "signatures":[],"notes":[],"photos":[],"payments":[],
         "balance":{"chargeCents":5500,"paidCents":0,"tipCents":0,"refundedCents":0,"dueCents":5500,"paymentStatus":"unpaid"},
         "requirements":{"priceAccepted":true,
@@ -92,6 +93,8 @@ struct LiveSalonTests {
         #expect(visit.status == .inProgress)
         #expect(visit.statusSince.timeIntervalSince(visit.dropOffFrom) == 2400)
         #expect(visit.petName == "Max")
+        #expect(visit.breed == "Beagle")
+        #expect(visit.photoId == "f-1")
         #expect(visit.customerName == "Ana Rivera")
         #expect(visit.groomer == PersonRef(id: "m-1", name: "Kiara Vega"))
         #expect(visit.bather == nil)
@@ -106,6 +109,16 @@ struct LiveSalonTests {
         let sent = try #require(await transport.sent.last)
         #expect(sent.request.path == "/api/v1/businesses/b-1/locations/l-1/days/2026-12-24")
         #expect(sent.request.headerFields[.authorization] == "Bearer token-123")
+    }
+
+    @Test("A pet with no breed or photo written down has neither, also when the server does not say")
+    func bare() async throws {
+        let bare = Self.day.replacingOccurrences(of: #""breed":"Beagle","photoId":"f-1","#, with: "")
+        let (salon, _) = salon(.json(200, bare))
+        let visit = try #require(try await salon.day("2026-12-24", at: "l-1", of: "b-1").visits.first)
+        #expect(visit.breed == nil)
+        #expect(visit.photoId == nil)
+        #expect(visit.kindName == "Large")
     }
 
     @Test("A bather, when there is one, is read")
@@ -127,6 +140,13 @@ struct LiveSalonTests {
         #expect(detail.events.map(\.from) == [nil, .scheduled])
         #expect(detail.events[1].actorId == "m-1")
         #expect(detail.acceptedTotalCents == 5500)
+        let accepted = try #require(detail.acceptance)
+        #expect([accepted.id, accepted.by] == ["x-1", "Ana Rivera"])
+        #expect(accepted.method == .inPerson)
+        #expect(accepted.at.timeIntervalSince(detail.events[1].at) == 60)
+        #expect(detail.groomPreference?.text == "Solo tijera")
+        #expect(detail.groomPreference?.language == .es)
+        #expect(detail.groomPreference?.translation == "Scissors only")
         #expect(detail.acceptedLines == [.service(id: "s-1", cents: 4000), .surcharge(id: "x-1", cents: 2000, reason: "Nudos"), .discount(cents: -500, reason: "Cumpleaños")])
         #expect(detail.missingAgreements == [TwoNames(en: "Grooming agreement", es: "Acuerdo de grooming")])
         #expect(detail.missingDocuments == [.vaccinationRecord])
@@ -163,7 +183,7 @@ struct LiveSalonTests {
         let staff = try await salon.staff(of: "b-1")
         #expect(staff == [
             StaffMember(id: "m-1", name: "Kiara Vega", isGroomer: true),
-            StaffMember(id: "m-2", name: "Sonia Rosario", isGroomer: false),
+            StaffMember(id: "m-2", name: "Sonia Rosario", isGroomer: false, isOwner: true),
             StaffMember(id: "m-5", name: "Marta Cruz", isGroomer: true),
         ])
     }

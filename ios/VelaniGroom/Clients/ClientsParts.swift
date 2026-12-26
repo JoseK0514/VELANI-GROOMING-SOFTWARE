@@ -642,7 +642,8 @@ struct OwesPart: View {
     private static let few = 3
 
     let visits: [UnpaidVisit]?
-    let onOpen: (String) -> Void
+    /// Nil shows the visits and opens none.
+    let onOpen: ((String) -> Void)?
 
     @State private var showsAll = false
 
@@ -650,7 +651,7 @@ struct OwesPart: View {
         if let visits, let title = ClientWords.owes(visits) {
             ClientsPart(title: title) {
                 ClientsRows(showsAll ? visits : Array(visits.prefix(Self.few))) { visit in
-                    ClientsRow(onOpen: { onOpen(visit.id) }) { lines(visit) }
+                    ClientsRow(onOpen: onOpen.map { open in { open(visit.id) } }) { lines(visit) }
                 }
                 if !showsAll, visits.count > Self.few {
                     ClientsLink("Show all \(visits.count) unpaid visits") { showsAll = true }

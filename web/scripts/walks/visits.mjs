@@ -167,8 +167,8 @@ export default async function visits({ walk, open, desktop, phone }) {
     await page.keyboard.press("Enter");
     const names = await page.getByRole("menuitem").allTextContents();
     if (names.join() !== "Call,Message,Edit") throw new Error(`the menu has ${names}`);
-    if (!/^tel:/.test(await page.getByRole("menuitem", { name: "Call" }).getAttribute("href"))) throw new Error("Call has no number");
-    if (!/^sms:/.test(await page.getByRole("menuitem", { name: "Message" }).getAttribute("href"))) throw new Error("Message has no number");
+    if (!/^tel:/.test(await page.getByRole("menuitem", { name: /^Call / }).getAttribute("href"))) throw new Error("Call has no number");
+    if (!/^sms:/.test(await page.getByRole("menuitem", { name: "Send a text message" }).getAttribute("href"))) throw new Error("Message has no number");
     await page.keyboard.press("ArrowUp");
     if ((await focused()) !== "Edit") throw new Error("the arrows do not go around");
     await page.keyboard.press("Enter");

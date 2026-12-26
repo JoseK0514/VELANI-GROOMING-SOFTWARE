@@ -401,8 +401,8 @@ const contactOptions = ({ phone }: VisitContact, onEdit: () => void): Option[] =
   return [
     ...(number
       ? [
-          { title: t("Call"), href: `tel:${number}` },
-          { title: t("Message"), href: `sms:${number}` },
+          { title: t("Call %@", words.phone(phone!)), href: `tel:${number}` },
+          { title: t("Send a text message"), href: `sms:${number}` },
         ]
       : []),
     { title: t("Edit"), onAct: onEdit, startsGroup: number !== undefined },

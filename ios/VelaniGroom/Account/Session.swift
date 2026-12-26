@@ -134,6 +134,8 @@ final class Session {
     private func forget() {
         tokens.delete()
         declined = nil
+        // What was under way on the visits belongs to the person who leaves.
+        defaults.removeObject(forKey: Unfinished.key)
         leaveSalon()
         phase = .signedOut
     }

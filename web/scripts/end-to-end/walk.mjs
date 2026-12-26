@@ -140,6 +140,8 @@ async function walk() {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /Raise/ }).click();
   await picture("3-price.png");
+  await dialog.getByRole("radio", { name: "In person" }).click();
+  await dialog.getByText("Ana Rivera accepts $50.00 in person.").waitFor();
   await dialog.getByRole("button", { name: "Accept $50.00" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.getByRole("button", { name: /Start/ }).waitFor();
@@ -157,13 +159,14 @@ async function walk() {
   await page.getByText(/Ready since/).first().waitFor();
   await page.waitForLoadState("networkidle");
   await picture("4-ready.png");
-  log("ok   Mark ready: confirmed. The list shows: " + (await page.locator("button.row", { hasText: "Coco" }).innerText()).replace(/\n/g, " | "));
+  log("ok   Mark ready: confirmed. The list shows: " + (await page.locator("button.row", { hasText: "Coco" }).first().innerText()).replace(/\n/g, " | "));
 
   // The owner lowers the price of a ready pet, sends it back to grooming, and marks it ready again.
   await page.getByRole("button", { name: /^Options for/ }).first().click();
   await page.getByRole("menuitem", { name: "Lower the price" }).click();
   await dialog.getByLabel("Take off").fill("5");
   await dialog.getByLabel("Reason").fill("Waited too long");
+  await dialog.getByRole("radio", { name: "By phone" }).click();
   await dialog.getByRole("button", { name: "Lower to $45.00" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.locator(".visit-body, main").getByText("$45.00").first().waitFor();
