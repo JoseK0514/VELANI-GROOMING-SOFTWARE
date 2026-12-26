@@ -45,9 +45,9 @@ final class SignInModel {
         case wait(minutes: Int?)
     }
 
-    static let codeLength = 8
+    nonisolated static let codeLength = 8
     /// The shortest and the longest password the server takes. Any characters count.
-    static let passwordRange = 10...128
+    nonisolated static let passwordRange = 10...128
     /// The emergency code is twenty letters and digits. Spaces, dashes and capitals make no difference.
     static let recoveryLength = 20
 
@@ -224,7 +224,7 @@ final class SignInModel {
                 do {
                     return try await session.account.signIn(email: address, password: newPassword, stays: staysHere)
                 } catch {
-                    if error != .account(.wrongPassword) { throw error }
+                    if APIFailure(caught: error) != .account(.wrongPassword) { throw error }
                 }
             }
             return try await session.account.resetPassword(email: address, code: code, to: newPassword, stays: staysHere)

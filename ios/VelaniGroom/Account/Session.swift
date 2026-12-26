@@ -351,7 +351,8 @@ final class Session {
                 do {
                     try await account.signOut(token: token)
                 } catch {
-                    if error != .signedOut { return error }
+                    let failure = APIFailure(caught: error)
+                    if failure != .signedOut { return failure }
                 }
                 let rest = (leaving.read() ?? "").split(separator: "\n").filter { $0 != token }
                 if rest.isEmpty { leaving.delete() } else { leaving.save(rest.joined(separator: "\n")) }
