@@ -97,6 +97,9 @@ struct NoSalonView: View {
             let person = try await session.account.me()
             check = person.invitations.isEmpty && person.salons.isEmpty ? .nothing : .idle
             session.update(person)
+            if check == .nothing {
+                AccessibilityNotification.Announcement(String(localized: "No invitation for this email yet.")).post()
+            }
         } catch {
             if error == .signedOut {
                 session.expire()

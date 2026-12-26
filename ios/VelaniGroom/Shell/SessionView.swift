@@ -127,9 +127,11 @@ struct UnreachableView: View {
             }
             .foregroundStyle(Palette.secondaryText.color)
         } actions: {
-            Button("Try again") { Task { await session.start() } }
-                .font(.body.weight(.semibold))
-                .frame(minHeight: Metrics.minimumTarget)
+            Button { Task { await session.start() } } label: {
+                Text("Try again")
+                    .font(.body.weight(.semibold))
+                    .fingerRoom()
+            }
             if !isLeaving {
                 SignOutButton(session: session)
                     .frame(minHeight: Metrics.minimumTarget)
