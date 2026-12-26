@@ -4595,16 +4595,6 @@
         }
       }
     },
-    "It costs less than what was agreed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuesta menos de lo acordado."
-          }
-        }
-      }
-    },
     "It was not applied. %@" : {
       "localizations" : {
         "es" : {
@@ -7001,6 +6991,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pagado con"
+          }
+        }
+      }
+    },
+    "Part of it costs less than what was agreed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una parte cuesta menos de lo acordado."
           }
         }
       }

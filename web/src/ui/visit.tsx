@@ -429,7 +429,7 @@ function PriceSheet({ model, detail, zone, onClose, sheet }: PriceProps) {
       action={!onlyLowers ? t("Accept %@", total) : draft.discountProblem ? t("Lower the price") : t("Lower to %@", total)}
       canAct={!needsOwner && draft.discountProblem === undefined}
       saving={state.saving}
-      notice={needsOwner ? { head: t("An owner has to accept this."), detail: t("It costs less than what was agreed.") } : state.notice}
+      notice={needsOwner ? { head: t("An owner has to accept this."), detail: t("Part of it costs less than what was agreed.") } : state.notice}
       noticeIsReview={needsOwner}
       onAct={() => void save()}
       onClose={onClose}

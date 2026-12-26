@@ -213,6 +213,7 @@ async function takesAway(
   businessId: string,
   { lines, booked }: Awaited<ReturnType<typeof priced>>,
   inForce: LineInForce[],
+  kept: (LineInForce | undefined)[],
 ): Promise<boolean> {
   const ids = [...booked, ...lines, ...inForce].flatMap((entry) => (entry.serviceId === null ? [] : [entry.serviceId]));
   const kinds = ids.length
@@ -229,16 +230,11 @@ async function takesAway(
     : booked.map((service) => ({ serviceId: service.serviceId, amountCents: service.quotedFromCents }));
   if (mains(lines) < mains(before)) return true;
   return inForce.some((held) => {
-    if (isMain(held.serviceId)) return false;
-    const same = lines.filter(
-      (line) =>
-        line.kind === held.kind &&
-        line.serviceId === held.serviceId &&
-        line.surchargeId === held.surchargeId &&
-        (held.serviceId !== null || held.surchargeId !== null || line.reason === held.reason),
+    if (kept.includes(held) || isMain(held.serviceId)) return false;
+    const same = lines.find((line) =>
+      held.serviceId !== null ? line.serviceId === held.serviceId : held.surchargeId !== null && line.surchargeId === held.surchargeId,
     );
-    if (same.length === 0) return held.serviceId === null;
-    return !same.some((line) => (held.kind === "discount" ? line.amountCents === held.amountCents : line.amountCents >= held.amountCents));
+    return same ? same.amountCents < held.amountCents : held.serviceId === null;
   });
 }
 
@@ -299,7 +295,7 @@ export const acceptPrice = salonRoute(
 
     const price = await priced(tx, businessId, appointment, body.lines, held);
     const { lines } = price;
-    if (!caller.isOwner && (lines.some((line) => line.outside) || (await takesAway(tx, businessId, price, before)))) {
+    if (!caller.isOwner && (lines.some((line) => line.outside) || (await takesAway(tx, businessId, price, before, held)))) {
       throw new Refusal(403, "owner_approval_required");
     }
     const sum = (kinds: NewLine["kind"][]) =>

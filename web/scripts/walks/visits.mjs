@@ -52,7 +52,7 @@ export default async function visits({ walk, open, desktop, phone }) {
   await walk("visit: front desk cannot make a booked visit cheaper", desktop, async (page) => {
     await open(page, "visitPriceNeedsOwner");
     const dialog = page.getByRole("dialog");
-    await near(dialog, "an owner has to accept it");
+    await near(dialog, "An owner has to accept this");
     await isOff(dialog.getByRole("button", { name: "Accept $30.00" }), "the button is on");
     if (await dialog.getByRole("button", { name: "Give a discount" }).count()) throw new Error("front desk is offered a discount");
     await dialog.getByRole("checkbox", { name: /Full groom/ }).click();

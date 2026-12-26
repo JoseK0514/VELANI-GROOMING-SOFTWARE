@@ -54,7 +54,7 @@ struct PriceSheet: View {
             canAct: !needsOwner && draft.discountProblem == nil,
             saving: progress.saving,
             notice: needsOwner
-                ? Notice(head: String(localized: "An owner has to accept this."), detail: String(localized: "It costs less than what was agreed."))
+                ? Notice(head: String(localized: "An owner has to accept this."), detail: String(localized: "Part of it costs less than what was agreed."))
                 : progress.notice,
             noticeIsReview: needsOwner,
             onAct: save
