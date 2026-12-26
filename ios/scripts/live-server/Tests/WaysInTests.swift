@@ -38,7 +38,7 @@ extension LiveServer {
             }
         }
 
-        @Test("A03: a wrong code opens nothing, three end it, and one that was used is not taken again")
+        @Test("A03: a wrong code opens nothing, three end the right one, and one that was used is not taken again")
         func wrongCode() async throws {
             let email = someone()
             let phone = Phone()
@@ -46,11 +46,15 @@ extension LiveServer {
             await model.sendCode()
             let code = try await Mail.code(for: email)
             let wrong = code == "11111111" ? "22222222" : "11111111"
-            for turn in 1...3 {
+            for _ in 1...3 {
                 model.type(code: wrong)
                 await model.signIn()
-                #expect(model.problem == (turn < 3 ? .wrongCode : .tooManyTries))
+                #expect(model.problem == .wrongCode)
             }
+            // From here on not even the right one opens it.
+            model.type(code: code)
+            await model.signIn()
+            #expect(model.problem == .tooManyTries)
             #expect(phone.session.person == nil)
             // Only a new one helps, and it works once.
             await model.sendNewCode()

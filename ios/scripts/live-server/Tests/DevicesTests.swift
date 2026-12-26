@@ -186,9 +186,12 @@ extension LiveServer {
             #expect(try await phone.session.account.devices().map(\.id).contains(borrowed.id) == false)
             #expect(await once.reopened().session.phase == .signedOut)
             #expect(await stays.reopened().session.person?.email == email)
-            // It is not there to end twice.
-            #expect(await model.signOut(borrowed.id) == false)
-            #expect(model.trouble?.failure == .notFound)
+            // Ending it again changes nothing, and a device of somebody else is not theirs to end.
+            #expect(await model.signOut(borrowed.id))
+            let (stranger, _) = try await owner()
+            let theirs = try #require(try await stranger.session.account.devices().first)
+            _ = await model.signOut(theirs.id)
+            #expect(try await Server.accepts(stranger.tokens.read()))
         }
 
         @Test("A11: signing out everywhere else says how many ended, and the next request of the other phone is refused")
