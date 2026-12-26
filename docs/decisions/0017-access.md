@@ -26,7 +26,10 @@ open about Face ID.
   new one, so they ask for the password first.
 - **The emergency code is shown once.** It is 20 characters. The server
   keeps a hash. Using it, making another or a new password ends it. It opens
-  that person's access and nothing else. An email says that one was made.
+  that person's access and nothing else, and signing in with it, like a
+  password reset by email, also removes the person's PINs in every salon,
+  because a thief could have made one. A password changed while signed in
+  keeps them, and shared devices stay. An email says that one was made.
   Tries are limited for each address and not for each email: the code cannot
   be guessed, and a limit on the email would let a stranger block it.
 - **A session that has ended changes nothing**, even when its request was

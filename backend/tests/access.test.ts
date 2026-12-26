@@ -734,6 +734,7 @@ describe("a request whose session ended after it was let in", () => {
     deleteAccount: change("POST", () => "/me/deletion"),
     setDeviceTrust: change("PUT", () => "/me/devices/current/trust", () => ({ trusted: true })),
     signOutOtherDevices: change("POST", () => "/me/devices/sign-out-others"),
+    signOutDevice: change("DELETE", () => `/me/devices/${otherDevice}`),
     leaveSalon: change("POST", () => `/me/memberships/${salon.business}/leave`),
     reopenSalon: change("POST", () => `/me/closed-salons/${salon.business}/reopen`, undefined, () =>
       owner.query("UPDATE businesses SET closed_at = now() WHERE id = $1", [salon.business]),
@@ -745,12 +746,14 @@ describe("a request whose session ended after it was let in", () => {
     updateBusiness: change("PATCH", () => inSalon(""), () => ({ version: 1, name: "Another name" })),
   };
   let everyName: string;
+  let otherDevice: string;
 
   it.each(Object.keys(changes) as (keyof typeof changes)[])("%s is refused and changes nothing", async (name) => {
     const { method, path, body, before } = changes[name];
     everyName = (await owner.query("SELECT name FROM businesses WHERE id = $1", [salon.business])).rows[0].name;
     await before?.();
     const other = await enter(box, person.email);
+    otherDevice = other.me.session.id;
     const was = await everything();
     const answer = await endedMeanwhile(person, () => api(method, path(), { token: person.token, ...(body ? { body: body() } : {}) }));
     await refusal(answer, 401, "unauthorized");

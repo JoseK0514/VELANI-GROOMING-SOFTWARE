@@ -146,6 +146,11 @@ export const sendSignInCode = (to: string, code: string, language: Language): Pr
 /** A change the person hears about, in case it was not them who made it. */
 export type Notice = "passwordChanged" | "recoveryMade" | "recoveryUsed" | "emailChanged";
 
+const pinRemovedCopy: Record<Language, string> = {
+  en: "Your PIN no longer works either: make a new one in PomBop.",
+  es: "Su PIN tampoco sirve ya: cree uno nuevo en PomBop.",
+};
+
 const noticeCopy: Record<Notice, Record<Language, { subject: string; lead: string; more: string }>> = {
   passwordChanged: {
     en: {
@@ -197,9 +202,10 @@ const noticeCopy: Record<Notice, Record<Language, { subject: string; lead: strin
   },
 };
 
-/** Tells a person what happened to their account. */
-export async function sendNotice(kind: Notice, to: string, language: Language): Promise<void> {
-  const { subject, lead, more } = noticeCopy[kind][language];
+/** Tells a person what happened to their account, and that their PIN went with it when they had one. */
+export async function sendNotice(kind: Notice, to: string, language: Language, { pinRemoved = false } = {}): Promise<void> {
+  const { subject, lead, more: rest } = noticeCopy[kind][language];
+  const more = pinRemoved ? `${pinRemovedCopy[language]} ${rest}` : rest;
   await send(`${kind} notice`, { to, subject, text: `${lead}\n\n${more}\n`, html: [p("lead", lead), p("quiet", more)].join("\n") }, 10_000);
 }
 
