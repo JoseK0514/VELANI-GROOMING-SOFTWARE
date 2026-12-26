@@ -58,7 +58,7 @@ const scenes: Record<string, () => ReactNode> = {
     return (
       <SignIn
         session={made.session}
-        model={new SignInModel(made.session, undefined, { email: "kiara@patitas.example", step: "code", code: "48271936", problem: { kind: "wrongCode" }, failed: "checkingCode" })}
+        model={new SignInModel(made.session, undefined, { email: "kiara@patitas.example", step: "code", problem: { kind: "wrongCode" }, failed: "checkingCode" })}
       />
     );
   },

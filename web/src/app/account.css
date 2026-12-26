@@ -82,7 +82,8 @@
 /* Four places for four digits. The field lies over them, so a press and a keyboard both reach it. */
 .pin {
   position: relative;
-  width: fit-content;
+  width: 100%;
+  max-width: 15.25rem;
 }
 .pin input {
   position: absolute;
@@ -98,8 +99,9 @@
 }
 .pin-marks > span {
   display: grid;
+  flex: 1;
   place-items: center;
-  width: 3.25rem;
+  min-width: 0;
   height: 3.75rem;
   border: 1.5px solid var(--separator);
   border-radius: var(--radius);

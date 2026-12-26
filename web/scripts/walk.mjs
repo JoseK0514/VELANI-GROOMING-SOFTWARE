@@ -102,11 +102,12 @@ await walk("desktop: the keyboard alone reaches a visit and its step", desktop, 
   if (focused !== "H1") throw new Error(`focus went to ${focused}, not the visit's name`);
 });
 
-await walk("desktop: the sidebar moves between places and Switch person asks first", desktop, async (page) => {
+await walk("desktop: the sidebar moves between places and Sign out asks first", desktop, async (page) => {
   await open(page, "calendar");
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("heading", { level: 1, name: "More" }).waitFor();
-  await page.getByRole("button", { name: "Switch person" }).click();
+  if ((await page.getByRole("button", { name: "Switch person" }).count()) > 0) throw new Error("a device nobody shares offers Switch person");
+  await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("heading", { name: "Sign out?" }).waitFor();
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("heading", { name: "Sign out?" }).waitFor({ state: "detached" });
@@ -186,7 +187,7 @@ await walk("sign in: a full code turns the button on, and a wrong one says so", 
 
 await walk("sign in: after a wrong code, typing again takes the message away and the button is on", phone, async (page) => {
   await open(page, "signInWrongCode");
-  const said = page.getByText("That code is not right.");
+  const said = page.getByText("That code did not work.");
   await said.waitFor();
   await page.getByLabel("Code").fill("1234");
   await said.waitFor({ state: "detached" });

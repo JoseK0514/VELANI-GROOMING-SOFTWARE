@@ -16,7 +16,7 @@ import { Clients } from "./clients";
 import { DayMoney } from "./dayMoney";
 import { SignOut } from "./entry";
 import { CalendarIcon, DogIcon, ListIcon, MoreIcon } from "./icons";
-import { Card, Fact, GroupTitle, LinkButton, PrimaryButton, useModel } from "./parts";
+import { Card, Fact, GroupTitle, PrimaryButton, useModel } from "./parts";
 import type { PlaceProps } from "./place";
 import { PublicRows } from "./publicLinks";
 import { Review, ReviewRow } from "./review";
@@ -99,7 +99,8 @@ export function Shell({
         {person ? (
           <div className="side-foot">
             <span className="name">{person.name || person.email}</span>
-            <SignOut session={session} />
+            {/* Going to the next person is one press from anywhere. Signing out for good has its place in More. */}
+            {session.isShared ? <SignOut session={session} /> : null}
           </div>
         ) : null}
       </nav>

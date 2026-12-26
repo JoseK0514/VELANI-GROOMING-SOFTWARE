@@ -53,13 +53,13 @@ async function walk() {
   await page.goto(web + "/", { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
   await page.getByLabel("Email").fill(`sonia-${Date.now()}@patitas.example`);
-  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByRole("heading", { name: "Enter your code" }).waitFor();
   const code = JSON.parse(fs.readFileSync(mail, "utf8")).subject.match(/\d{8}/)[0];
   log("ok   the server made a code and handed it to the email stand-in");
   await page.getByLabel("Code").fill("00000000");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByText("That code is not right.").waitFor();
+  await page.getByText("That code did not work.").waitFor();
   log("ok   a wrong code is refused, in the app's own words");
   await page.getByLabel("Code").fill(code);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -82,6 +82,8 @@ async function walk() {
   await page.getByLabel("Your name").fill("Sonia Rosario");
   await page.getByLabel("Salon name").fill("Salón Patitas");
   await page.getByRole("button", { name: "Create salon" }).click();
+  await page.getByRole("heading", { name: "Want a password?" }).waitFor();
+  await page.getByRole("button", { name: "Not now" }).click();
   await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
   await page.waitForLoadState("networkidle");
   await picture("1-first-day.png");

@@ -21,7 +21,8 @@ import { PublicLinks } from "./publicLinks";
 import { AmountStepper, Ask, Card, Fact, Field, LinkButton, PrimaryButton, showNote, StatusNote, useModel, WorkingLine } from "./parts";
 
 /** What went wrong. It comes into view, also when the largest text had it out of sight. */
-function EntryNote({ notice }: { notice: Notice }) {
+/** What went wrong, and under it what helps. Both come into view, also over a phone's keyboard. */
+function EntryNote({ notice, children }: { notice: Notice; children?: ReactNode }) {
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
     showNote(place.current);
@@ -29,6 +30,7 @@ function EntryNote({ notice }: { notice: Notice }) {
   return (
     <div ref={place}>
       <StatusNote kind="failed" notice={notice} />
+      {children}
     </div>
   );
 }
@@ -156,7 +158,6 @@ export function SignIn({ session, model: given }: { session: Session; model?: Si
     />
   );
   const code = <CodeField key="code" value={model.code} onChange={(text) => model.typeCode(text)} focus refocus={model.cleared} isWrong={problem?.kind === "wrongCode"} />;
-  // What helps after a wrong code stands right under what went wrong, so it is never behind a keyboard.
   const codeHelp = (
     <div className="ways" key="help">
       <LinkButton onClick={() => void model.sendNewCode()} disabled={isBusy}>
@@ -192,8 +193,7 @@ export function SignIn({ session, model: given }: { session: Session; model?: Si
             <PasswordField label={t("New password")} value={model.newPassword} onChange={(text) => model.type("newPassword", text)} isNew isWrong={problem?.kind === "tooCommon"} />
           </>
         ) : null}
-        {notice ? <EntryNote notice={notice} /> : null}
-        {helpsFirst ? codeHelp : null}
+        {notice ? <EntryNote notice={notice}>{helpsFirst ? codeHelp : null}</EntryNote> : null}
         {model.canStay && step !== "forgot" ? <QuietCheck title={t("Keep me signed in on this computer")} checked={model.stays} onToggle={() => model.setStays(!model.stays)} /> : null}
         {model.work ? (
           <WorkingLine>{signInWorkLine(model.work)}</WorkingLine>
