@@ -139,6 +139,35 @@ describe("erasing closed salons", () => {
     expect(filesOf(salons.due)).toBe(0);
   });
 
+  it("goes on with the others when one fails, does the rest of the job, and says so without naming anyone", async () => {
+    const [second, third] = [await seedSalon("second", "en"), await seedSalon("third", "en")];
+    for (const [salon, days] of [[second, 40], [third, 32]] as const) {
+      await owner.query("UPDATE businesses SET closed_at = now() - make_interval(days => $2) WHERE id = $1", [salon.business, days]);
+      bucket.set(`${salon.business}/photos/${randomUUID()}`, new Date());
+    }
+    const forgotten = `${salons.open.business}/photos/${randomUUID()}`;
+    bucket.set(forgotten, daysAgo(8));
+    await owner.query("INSERT INTO sign_in.throttle (key, count, window_started_at) VALUES ('old', 1, now() - interval '2 days')");
+    // The one that closed first, so everything else comes after it.
+    failsAt = [...bucket.keys()].find((key) => key.startsWith(second.business));
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await refusal(await run(secret), 500, "internal_error");
+      const said = JSON.stringify(log.mock.calls);
+      expect(said).toContain(second.business);
+      for (const personal of ["@", "second", failsAt!]) expect(said).not.toContain(personal);
+    } finally {
+      log.mockRestore();
+    }
+    const left = async (salon: Salon) => (await rowsOf(salon.business))["public.businesses"];
+    expect([await left(second), await left(third), await left(salons.due)]).toEqual([1, 0, 0]);
+    expect(bucket.has(forgotten)).toBe(false);
+    expect((await owner.query("SELECT 1 FROM sign_in.throttle WHERE key = 'old'")).rowCount).toBe(0);
+    failsAt = undefined;
+    expect(await (await run(secret)).json()).toMatchObject({ erasedSalons: 1 });
+  });
+
   it("is refused by the database for a salon that is open or not due, whoever asks", async () => {
     const asApi = new Client({ connectionString: process.env.DATABASE_URL });
     await asApi.connect();

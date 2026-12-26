@@ -3,7 +3,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { authTransaction } from "@/server/auth/auth";
 import { countPin, forgetPin, pinLocks, pinMatches, pinOf, pinsOf, type SharedDeviceRow, deviceWith } from "@/server/auth/shared-devices";
-import { openStaffSession, personOf } from "@/server/auth/sessions";
+import { awaitChanges, openStaffSession, personOf } from "@/server/auth/sessions";
 import { withBusiness } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
@@ -74,6 +74,7 @@ export async function signInWithPin(request: Request, body: z.infer<typeof signI
   const token =
     right && pin && person?.userId === pin.userId
       ? await authTransaction(async (client) => {
+          await awaitChanges(client, pin.userId);
           // A PIN removed or changed while it was being checked no longer opens anything.
           const { rowCount } = await client.query(
             "SELECT 1 FROM staff_pin WHERE business_id = $1 AND member_id = $2 AND hash = $3 FOR SHARE",

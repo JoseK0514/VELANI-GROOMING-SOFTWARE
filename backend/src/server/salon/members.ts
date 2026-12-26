@@ -12,6 +12,7 @@ import {
 } from "@/contract/schemas";
 import { requireSender, sendInvitationEmail } from "@/server/auth/mailer";
 import { removePinOf } from "@/server/auth/shared-devices";
+import { requireIdentity } from "@/server/auth/sessions";
 import { count, limits } from "@/server/auth/throttle";
 import type { Transaction } from "@/server/db/client";
 import * as s from "@/server/db/schema";
@@ -156,8 +157,9 @@ export const getMember = salonRoute("getMember", { ids: ["memberId"] }, async ({
 export const inviteMember = salonRoute(
   "inviteMember",
   { body: inviteMemberBodySchema },
-  async ({ tx, businessId, caller, body, audit }) => {
+  async ({ tx, businessId, person, caller, body, audit }) => {
     if (!(body.isOwner || body.isFrontDesk || body.isGroomer)) throw invalid("roles", "required");
+    if (body.isOwner) requireIdentity(person.session);
     const email = body.email.toLowerCase();
     const [sameId] = await tx.select({ id: s.memberships.id }).from(s.memberships).where(one(businessId, body.id));
     if (sameId) throw taken("id");
@@ -206,10 +208,11 @@ export const inviteMember = salonRoute(
 export const sendInvitation = salonRoute(
   "sendInvitation",
   { ids: ["memberId"] },
-  async ({ tx, businessId, caller, ids, audit }) => {
+  async ({ tx, businessId, person, caller, ids, audit }) => {
     const [member] = await tx.select().from(s.memberships).where(one(businessId, ids.memberId));
     if (!member) throw notFound();
     if (member.status !== "invited") throw invalid("memberId", member.status === "removed" ? "removed" : "joined");
+    if (member.isOwner) requireIdentity(person.session);
     requireSender();
     // The caller's own row is the only one this can read. Its email is the one they proved by signing in.
     const [sender] = await tx.select({ id: s.users.id, email: s.users.email }).from(s.users);
@@ -240,11 +243,12 @@ export const sendInvitation = salonRoute(
 export const updateMember = salonRoute(
   "updateMember",
   { ids: ["memberId"], body: updateMemberBodySchema },
-  async ({ tx, businessId, ids, body, audit }) => {
+  async ({ tx, businessId, person, ids, body, audit }) => {
     const { version, ...changes } = body;
     await oneAtATime(tx, businessId);
     const before = await heldAt(tx, businessId, ids.memberId, version);
     const wanted = { ...before, ...changes };
+    if (wanted.isOwner !== before.isOwner) requireIdentity(person.session);
     if (!(wanted.isOwner || wanted.isFrontDesk || wanted.isGroomer)) throw invalid("roles", "required");
     if (!wanted.isOwner) await keepAnOwner(tx, businessId, before, "isOwner");
     const changed = difference(before, wanted, fields);
@@ -258,10 +262,11 @@ export const updateMember = salonRoute(
 export const removeMember = salonRoute(
   "removeMember",
   { ids: ["memberId"] },
-  async ({ tx, businessId, ids, audit }) => {
+  async ({ tx, businessId, person, ids, audit }) => {
     await oneAtATime(tx, businessId);
     const before = await held(tx, businessId, ids.memberId);
     if (before.status === "removed") return (await shown(tx, businessId, [before]))[0];
+    if (before.isOwner) requireIdentity(person.session);
     await keepAnOwner(tx, businessId, before, "memberId");
 
     // The same count the database makes before it lets a member go, read here

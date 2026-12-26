@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
+import { sql } from "drizzle-orm";
 import type { Pool, PoolClient } from "pg";
 import type { OperationRule } from "@/contract/paths/all";
 import type { Device } from "@/contract/schemas";
+import type { Transaction } from "@/server/db/client";
 import { Refusal } from "@/server/http/problem";
 import { fromWebServer } from "@/server/http/route";
 import { authPool } from "./auth";
@@ -102,7 +104,51 @@ export async function signedIn(request: Request): Promise<SignedIn> {
 /** What the contract asks of the session itself, whatever the person's roles. */
 export function enforceSession(rule: OperationRule, { session }: SignedIn): void {
   if (rule.personal && session.kind === "staff") throw new Refusal(403, "personal_sign_in_required");
-  if (rule.identity && !session.confirmedUntil) throw new Refusal(403, "identity_required");
+  if (rule.identity) requireIdentity(session);
+}
+
+/** Refuses until the person has proved in the last 10 minutes who they are. For a change that asks only sometimes. */
+export function requireIdentity(session: SessionDetails): void {
+  if (!session.confirmedUntil) throw new Refusal(403, "identity_required");
+}
+
+// ── While a change is being written ─────────────────────────────────────────
+//
+// A request is let in at its start, and its session can end before it writes:
+// someone chose a new password, or signed that device out. Whatever changes
+// how a person gets in holds that person first, so such changes come one after
+// another, and each looks again at the session it came with.
+//
+// The order is always the person, then everything else. A way in, which adds
+// a session, holds the person lightly for the same reason: two of them can
+// pass each other, and none passes a change.
+
+/** Makes every other change to how this person gets in wait until this one is written. */
+export async function holdPerson(client: PoolClient, userId: string): Promise<void> {
+  // Better to fail than to keep a person waiting for a change that is stuck.
+  await client.query("SET LOCAL lock_timeout = '10s'");
+  await client.query(`SELECT 1 FROM "user" WHERE id = $1 FOR UPDATE`, [userId]);
+}
+
+/** Holds the person and refuses when the session this change came with has ended. */
+export async function holdSession(client: PoolClient, { userId, session }: SignedIn): Promise<void> {
+  await holdPerson(client, userId);
+  const { rowCount } = await client.query(`SELECT 1 FROM session WHERE id = $1 AND "userId" = $2 AND "expiresAt" > now()`, [session.id, userId]);
+  if (!rowCount) throw new Refusal(401, "unauthorized");
+}
+
+/** Waits for a change to how this person gets in, before a way in is checked against it. */
+export async function awaitChanges(client: PoolClient, userId: string): Promise<void> {
+  await client.query(`SELECT 1 FROM "user" WHERE id = $1 FOR KEY SHARE`, [userId]);
+}
+
+/**
+ * The same for a change to a salon's own tables. Call it last: nothing that
+ * waits on another connection may follow, because the session is held.
+ */
+export async function keepSession(tx: Transaction, { session }: SignedIn): Promise<void> {
+  const { rows } = await tx.execute<{ open: boolean }>(sql`select keep_session(${session.id}) as open`);
+  if (!rows[0]!.open) throw new Refusal(401, "unauthorized");
 }
 
 // ── Opening ─────────────────────────────────────────────────────────────────
@@ -171,8 +217,8 @@ export async function confirmSession(sessionId: string): Promise<void> {
 }
 
 /** Whether a personal session stays. Choosing to stay again does not start the 90 days over. */
-export async function trustSession(sessionId: string, trusted: boolean): Promise<void> {
-  await authPool().query(
+export async function trustSession(client: AuthQuery, sessionId: string, trusted: boolean): Promise<void> {
+  await client.query(
     `UPDATE session SET ${lasts("$2::boolean")}, "updatedAt" = now()
       WHERE id = $1 AND "sharedDeviceId" IS NULL AND NOT ($2 AND coalesce("trustedUntil" > now(), false))`,
     [sessionId, trusted],
@@ -189,6 +235,6 @@ export async function endSessions(client: AuthQuery, userId: string, except?: st
 }
 
 /** Ends one of the person's own sessions. Another person's is left alone. */
-export async function endSession(userId: string, sessionId: string): Promise<void> {
-  await authPool().query(`DELETE FROM session WHERE "userId" = $1 AND id = $2`, [userId, sessionId]);
+export async function endSession(client: AuthQuery, userId: string, sessionId: string): Promise<void> {
+  await client.query(`DELETE FROM session WHERE "userId" = $1 AND id = $2`, [userId, sessionId]);
 }

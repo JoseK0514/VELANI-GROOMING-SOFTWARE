@@ -3,12 +3,14 @@ import { prune } from "@/server/auth/throttle";
 import { salonsToErase, withBusiness } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { filesUnder, removeFile, requireStorage, type StoredFile } from "@/server/files/storage";
-import { isId } from "@/server/http/route";
+import { isId, loggable } from "@/server/http/route";
 
 /**
  * What the server does once a day, when a scheduler calls it. Each part can
- * stop at any point and run again the next day. Nothing here switches a
- * schedule on (docs/environments.md).
+ * stop at any point and run again the next day, and one that fails does not
+ * keep the others waiting: the whole job runs, and then fails, so that the
+ * scheduler shows it. Nothing here switches a schedule on
+ * (docs/environments.md).
  */
 export interface DailyResult {
   erasedSalons: number;
@@ -17,33 +19,44 @@ export interface DailyResult {
 }
 
 export async function daily(): Promise<DailyResult> {
-  const erasedSalons = await eraseClosedSalons();
-  const forgottenFiles = await removeForgottenFiles();
-  await prune();
+  const failed: string[] = [];
+  /** Runs one piece. A failure is logged, by the salon's id at most, and remembered. */
+  const attempt = async <T>(what: string, work: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await work();
+    } catch (error) {
+      console.error(`daily job: ${what} failed`, loggable(error));
+      failed.push(what);
+      return undefined;
+    }
+  };
+
+  let erasedSalons = 0;
+  for (const businessId of (await attempt("finding closed salons", salonsToErase)) ?? []) {
+    if (await attempt(`erasing salon ${businessId}`, () => eraseSalon(businessId))) erasedSalons++;
+  }
+  const forgottenFiles = (await attempt("removing forgotten files", () => removeForgottenFiles())) ?? 0;
+  await attempt("pruning sign-in records", prune);
+  if (failed.length > 0) throw new Error(`daily job: ${failed.length} of its parts failed`);
   return { erasedSalons, forgottenFiles };
 }
 
 /**
- * Erases the salons that closed more than 30 days ago: their files first and
+ * Erases one salon that closed more than 30 days ago: its files first and
  * then every row. While the rows are there, a run that stopped halfway finds
  * the salon again. The database decides which salons those are, and checks it
  * once more before it erases one.
  */
-export async function eraseClosedSalons(): Promise<number> {
-  let erased = 0;
-  for (const businessId of await salonsToErase()) {
-    // Without the storage its files would be left behind with nothing to find them by.
-    requireStorage();
-    for await (const files of filesUnder(`${businessId}/`)) {
-      for (const { key } of files) await removeFile(key);
-    }
-    const gone = await withBusiness(businessId, async (tx) => {
-      const { rows } = await tx.execute<{ erased: boolean }>(sql`select erase_salon(${businessId}) as erased`);
-      return rows[0]!.erased;
-    });
-    if (gone) erased++;
+async function eraseSalon(businessId: string): Promise<boolean> {
+  // Without the storage its files would be left behind with nothing to find them by.
+  requireStorage();
+  for await (const files of filesUnder(`${businessId}/`)) {
+    for (const { key } of files) await removeFile(key);
   }
-  return erased;
+  return withBusiness(businessId, async (tx) => {
+    const { rows } = await tx.execute<{ erased: boolean }>(sql`select erase_salon(${businessId}) as erased`);
+    return rows[0]!.erased;
+  });
 }
 
 const days = 24 * 60 * 60 * 1000;

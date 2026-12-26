@@ -347,6 +347,27 @@ describe("closeSalon", () => {
     expect((await me(rosa)).closedSalons).toEqual([]);
   });
 
+  it("never opens without an owner when the last one leaves at the same moment", async () => {
+    for (let run = 0; run < 12; run++) {
+      const [place, gone] = [await newSalon("both"), await enter(box)];
+      await join(owner, gone, place.business, { owner: true }, "Rosa");
+      await onlyOwners(place);
+      await owner.query("UPDATE businesses SET closed_at = now() WHERE id = $1", [place.business]);
+      const [left, opened] = await Promise.all([
+        as(gone, "POST", `/me/memberships/${place.business}/leave`),
+        as(gone, "POST", `/me/closed-salons/${place.business}/reopen`),
+      ]);
+      const { rows } = await owner.query(
+        "SELECT closed_at IS NULL AS open, (SELECT count(*)::int FROM memberships WHERE business_id = b.id AND is_owner AND status = 'active') AS owners FROM businesses b WHERE id = $1",
+        [place.business],
+      );
+      // Whoever came first: the salon stays closed, or the last owner stays.
+      expect([left.status, opened.status, rows[0]]).toEqual(
+        opened.status === 200 ? [409, 200, { open: true, owners: 1 }] : [200, 404, { open: false, owners: 0 }],
+      );
+    }
+  });
+
   it("hides its invitations until it opens again", async () => {
     const guest = await enter(box);
     await as(rosa, "POST", `/businesses/${salon.business}/members`, { id: randomUUID(), email: guest.email, name: "Guest", isOwner: false, isFrontDesk: false, isGroomer: true }, randomUUID());
