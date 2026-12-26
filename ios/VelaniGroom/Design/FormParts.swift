@@ -208,7 +208,7 @@ struct ActionBar: View {
             Palette.separator.color.frame(height: 1 / displayScale)
         }
         // The line folds away. Work takes the button's place at once.
-        .animation(saving == nil ? Motion.noticeOut.animation : nil, value: saving == nil)
+        .animation(saving == nil ? Motion.noticeOut.animation(reduced: reduceMotion) : nil, value: saving == nil)
         // The next step opens under what was saved. The button comes where the last one was,
         // and the line and the edge of the bar step up together.
         .task(id: saving?.isDone) {

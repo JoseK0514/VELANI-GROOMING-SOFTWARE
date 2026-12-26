@@ -17,6 +17,22 @@
         }
       }
     },
+    "NSFaceIDUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PomBop uses Face ID to open the app when you come back to it, so nobody else sees your clients."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PomBop usa Face ID para abrir la app cuando usted regresa a ella, para que nadie más vea sus clientes."
+          }
+        }
+      }
+    },
     "NSPhotoLibraryUsageDescription" : {
       "localizations" : {
         "en" : {

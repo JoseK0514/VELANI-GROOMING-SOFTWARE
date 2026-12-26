@@ -36,7 +36,7 @@ struct RootView: View {
 }
 
 extension Session {
-    /// The session of the real app: the staging server and the Keychain.
+    /// The session of the real app: the server of this build and the Keychain.
     static func live() -> Session {
         let tokens = CachedTokenStore(KeychainTokenStore())
         let client = Backend.client(token: { tokens.read() })

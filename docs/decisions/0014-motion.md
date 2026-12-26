@@ -49,8 +49,12 @@ sheets keep the system's timing, and the (i) opens in one.
 | noticeIn, noticeOut | 0.24, 0.16 | arrive, leave | A notice, and the panel of the (i) on the web |
 | sheetIn, sheetOut | 0.32, 0.2 | arrive, leave | A panel the app draws |
 | row | 0.36 | glide | A row changes group |
-| fade | 0.18 | glide | All of these with Reduce Motion |
+| fade | 0.18 | glide | All of these with Reduce Motion, except row |
 | confirmationHold | 1.6 | | A confirmation stays before it folds away |
+
+With Reduce Motion a row is in its new place at once. A fade there would still
+slide the rows around it. `MotionTiming.animation(reduced:)` on the iPhone and the
+media query in `motion.css` on the web make that choice.
 
 ### Where each moment is in the code
 

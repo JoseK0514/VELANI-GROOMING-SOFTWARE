@@ -39,7 +39,7 @@ import { type Salon, seedSalon } from "./fixtures/salon";
 
 const sent = vi.hoisted(() => {
   process.env.RESEND_API_KEY = "made-up";
-  process.env.SIGN_IN_EMAIL_FROM = "VELANI <local@example.test>";
+  process.env.SIGN_IN_EMAIL_FROM = "PomBop <local@example.test>";
   process.env.WEB_APP_URL = "https://app.example.test";
   return [] as { code: string }[];
 });
@@ -993,9 +993,9 @@ describe("emailing an invitation", () => {
     expect(mail).toHaveLength(1);
     const { name } = await currentBusiness();
     expect(mail[0]).toMatchObject({
-      from: "VELANI <local@example.test>",
+      from: "PomBop <local@example.test>",
       to: body.email,
-      subject: `${name} invited you to VELANI / le invitó a VELANI`,
+      subject: `${name} invited you to PomBop / le invitó a PomBop`,
     });
     for (const text of [mail[0]!.text, mail[0]!.html]) {
       expect(text).toContain(`Test owner invited you to work at ${name}`);
@@ -1010,7 +1010,7 @@ describe("emailing an invitation", () => {
     await owner.query("UPDATE users SET language = 'es' WHERE id = $1", [known.userId]);
     const body = await invited({ email: known.email.toUpperCase() });
     expect((await send(body.id)).status).toBe(200);
-    expect(mail[0]!.subject).toBe(`${(await currentBusiness()).name} le invitó a VELANI`);
+    expect(mail[0]!.subject).toBe(`${(await currentBusiness()).name} le invitó a PomBop`);
     expect(mail[0]!.text).not.toContain("invited you");
   });
 

@@ -112,16 +112,16 @@ const inviteCopy: Record<
   }
 > = {
   en: {
-    subject: "invited you to VELANI",
+    subject: "invited you to PomBop",
     lead: (owner, salon) => `${owner} invited you to work at ${salon}`,
-    how: (email) => `Open VELANI and sign in with this email, ${email}. You can accept or decline there.`,
+    how: (email) => `Open PomBop and sign in with this email, ${email}. You can accept or decline there.`,
     from: (owner, email) => `Sent by ${owner}, ${email}.`,
     ignore: "If you don't know this person, ignore this email. Nothing happens until you accept.",
   },
   es: {
-    subject: "le invitó a VELANI",
+    subject: "le invitó a PomBop",
     lead: (owner, salon) => `${owner} le invitó a trabajar en ${salon}`,
-    how: (email) => `Abra VELANI y entre con este correo, ${email}. Ahí puede aceptar o rechazar.`,
+    how: (email) => `Abra PomBop y entre con este correo, ${email}. Ahí puede aceptar o rechazar.`,
     from: (owner, email) => `La envió ${owner}, ${email}.`,
     ignore: "Si no conoce a esta persona, ignore este mensaje. No pasa nada hasta que usted acepte.",
   },
