@@ -139,8 +139,6 @@ export function PetPage({
           </div>
           <div className="pet-head">
             <div>
-              {/* Whose pet it is. Two clients can each have a Luna. */}
-              {model.client ? <p className="client">{t("%@'s pet", model.client.name)}</p> : null}
               <p className="client">{petLine(facts ?? pet)}</p>
               {status ? <p className="quiet">{status}</p> : null}
             </div>

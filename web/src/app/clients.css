@@ -395,6 +395,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-12);
+}
+.visit-head:has(> .pet-head) {
   container-type: inline-size;
 }
 .pet-head > div:first-child {
@@ -406,14 +408,10 @@
 }
 .portrait {
   flex: none;
-  width: 6.5rem;
-  max-width: 104px;
+  width: 104px;
   aspect-ratio: 4 / 3;
 }
-.portrait .picture {
-  max-width: 104px;
-}
-@media (max-width: 16rem) {
+@container (max-width: 14rem) {
   .portrait {
     display: none;
   }
