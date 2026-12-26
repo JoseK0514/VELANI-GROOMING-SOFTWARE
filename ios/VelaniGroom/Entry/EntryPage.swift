@@ -16,7 +16,6 @@ struct EntryPage<Content: View>: View {
     /// What went wrong. The page brings it into view, also over the keyboard at the largest text.
     let notice: Notice?
     let content: Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// On the shortest phones the logo gives way, so the button stays in sight over the keyboard.
     @State private var isShort = false
     /// Whether the keyboard is up. On the shortest phones the logo then makes room for the whole form.
@@ -34,19 +33,6 @@ struct EntryPage<Content: View>: View {
     }
 
     var body: some View {
-        ScrollViewReader { scroll in
-            page.task(id: notice) {
-                guard notice != nil else { return }
-                // It cannot be scrolled to before it has its place.
-                try? await Task.sleep(for: .milliseconds(80))
-                guard !Task.isCancelled else { return }
-                // With no anchor the page only moves when the notice is not in sight yet.
-                withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(EntryPart.notice) }
-            }
-        }
-    }
-
-    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: isTight ? Metrics.space12 : Metrics.space24) {
                 if showsWordmark, !isTight {
@@ -80,6 +66,7 @@ struct EntryPage<Content: View>: View {
             .frame(maxWidth: .infinity)
         }
         .tellsRoom()
+        .brings(notice, as: EntryPart.notice)
         .scrollDismissesKeyboard(.interactively)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }

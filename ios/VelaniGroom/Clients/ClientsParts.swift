@@ -302,6 +302,7 @@ struct ClientsField: View {
         }
         .motion(Motion.noticeIn, value: problem)
         .speaks(problem)
+        .keepsInSight(problem, while: isFocused)
         .onChange(of: text) { _, new in
             // A field that wraps takes Return as a new line, and only a note has lines.
             if kind != .lines, new.contains(where: \.isNewline) {

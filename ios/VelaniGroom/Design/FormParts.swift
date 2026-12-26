@@ -499,10 +499,12 @@ extension View {
 extension EnvironmentValues {
     /// The height in which a page can show its content at once, over its bar and the keyboard.
     @Entry var pageRoom = CGFloat.infinity
+    /// Moves the page that a part stands on.
+    @Entry var pageScroll: ScrollViewProxy?
 }
 
 extension View {
-    /// Goes on the scroll view of a page, so a note in it knows how much of it can be seen at once.
+    /// Goes on the scroll view of a page, so a part in it knows how much of it can be seen at once and can come into view.
     func tellsRoom() -> some View {
         modifier(TellsRoom())
     }
@@ -514,13 +516,117 @@ extension View {
     }
 }
 
+extension View {
+    /// Goes on the scroll view of a page: brings what went wrong into view, and
+    /// once more when the keyboard comes back over it. The note is marked with
+    /// `comesIntoView`.
+    /// - Parameter anchor: Where on the page it lands. Nil moves the page only when the note is not in sight yet.
+    func brings(_ notice: Notice?, as part: some Hashable, anchor: UnitPoint? = nil) -> some View {
+        modifier(BringsNotice(notice: notice, part: part, anchor: anchor))
+    }
+}
+
+extension View {
+    /// Goes on a field that says what is wrong under it while a person still
+    /// types. The page moves as far as it takes to see those words, because the
+    /// keyboard only leaves room for the line that is typed on.
+    func keepsInSight(_ problem: String?, while isFocused: Bool) -> some View {
+        modifier(KeepsInSight(problem: problem, isFocused: isFocused))
+    }
+}
+
+private extension View {
+    /// Once the keyboard is up and the page has moved to the field by itself.
+    func afterKeyboardOpens(_ act: @escaping () -> Void) -> some View {
+        modifier(AfterKeyboardOpens(act: act))
+    }
+}
+
+private struct AfterKeyboardOpens: ViewModifier {
+    let act: () -> Void
+    @State private var openings = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in openings += 1 }
+            .task(id: openings) {
+                guard openings > 0 else { return }
+                // The system slides the page to the field for a third of a second, and a move made meanwhile is lost.
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled else { return }
+                act()
+            }
+    }
+}
+
+private struct KeepsInSight: ViewModifier {
+    let problem: String?
+    let isFocused: Bool
+    @Namespace private var field
+    @Environment(\.pageScroll) private var page
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .comesIntoView(as: field)
+            .task(id: isFocused ? problem : nil) {
+                guard isFocused, problem != nil else { return }
+                // The words cannot be scrolled to before they have their place.
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !Task.isCancelled else { return }
+                show()
+            }
+            .afterKeyboardOpens { if isFocused, problem != nil { show() } }
+    }
+
+    private func show() {
+        withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { page?.scrollTo(field) }
+    }
+}
+
+private struct BringsNotice<Part: Hashable>: ViewModifier {
+    let notice: Notice?
+    let part: Part
+    let anchor: UnitPoint?
+    /// While the notice is new. A field that was emptied for another try opens
+    /// the keyboard again, and that can end after the page has moved.
+    @State private var isNew = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { page in
+            content
+                .task(id: notice) {
+                    isNew = notice != nil
+                    guard isNew else { return }
+                    // It cannot be scrolled to before it has its place.
+                    try? await Task.sleep(for: .milliseconds(80))
+                    guard !Task.isCancelled else { return }
+                    move(page, to: anchor)
+                    // Later the keyboard opens because the person chose a field, and the page stays with it.
+                    try? await Task.sleep(for: .seconds(3))
+                    guard !Task.isCancelled else { return }
+                    isNew = false
+                }
+                .afterKeyboardOpens { if isNew { move(page, to: nil) } }
+        }
+    }
+
+    private func move(_ page: ScrollViewProxy, to anchor: UnitPoint?) {
+        withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { page.scrollTo(part, anchor: anchor) }
+    }
+}
+
 private struct TellsRoom: ViewModifier {
     @State private var room = CGFloat.infinity
 
     func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
-            .environment(\.pageRoom, room)
+        ScrollViewReader { page in
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
+                .environment(\.pageRoom, room)
+                .environment(\.pageScroll, page)
+        }
     }
 }
 

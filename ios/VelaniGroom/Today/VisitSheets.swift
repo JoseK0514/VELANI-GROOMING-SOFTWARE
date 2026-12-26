@@ -370,6 +370,7 @@ private struct PriceRow: View {
             }
         }
         .settles(with: problem)
+        .keepsInSight(problem, while: isFocused)
     }
 
     private func field(_ title: String, _ quote: String, _ problem: String?) -> some View {

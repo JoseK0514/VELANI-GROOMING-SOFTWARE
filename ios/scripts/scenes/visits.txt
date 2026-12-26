@@ -11,7 +11,7 @@ visitOtherLuna large small
 visitPriceServices small
 visitPriceNeedsOwner
 visitPriceDiscount large small keyboard
-visitPriceTooMuch
+visitPriceTooMuch small keyboard=2
 visitPriceKeepsDiscount
 visitLowerPrice
 visitLowerPriceFilled small

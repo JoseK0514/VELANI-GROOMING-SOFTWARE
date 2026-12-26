@@ -117,6 +117,7 @@ struct AmountField: View {
             }
         }
         .settles(with: problem)
+        .keepsInSight(problem, while: isFocused)
     }
 
     private var name: some View {
