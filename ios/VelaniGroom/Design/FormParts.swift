@@ -229,7 +229,11 @@ struct ActionBar: View {
                 .disabled(!isEnabled)
                 .transition(.asymmetric(insertion: .opacity.animation((reduceMotion ? Motion.fade : Motion.swap).animation), removal: .identity))
                 if let second, saving == nil {
-                    Button(second.title, action: second.action)
+                    Button(action: second.action) {
+                        Text(verbatim: second.title)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                         .font(.body)
                         .tint(Palette.accentText.color)
                         .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget)

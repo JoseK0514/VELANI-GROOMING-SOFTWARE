@@ -375,11 +375,14 @@ private struct PriceRow: View {
     private func field(_ title: String, _ quote: String, _ problem: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(verbatim: "$")
+                .fixedSize()
                 .accessibilityHidden(true)
             // The hidden words give the field the width of what is typed.
             Text(verbatim: draft.typedText(line.id).isEmpty ? "0" : draft.typedText(line.id))
                 .lineLimit(1)
-                .padding(.trailing, 2)
+                // The amount is always whole. The name beside it takes the room that is left.
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+                .padding(.trailing, 4)
                 .frame(minWidth: 48, alignment: .leading)
                 .hidden()
                 .overlay {
@@ -390,6 +393,8 @@ private struct PriceRow: View {
                         ),
                         prompt: Text(verbatim: "0")
                     ) { Text(verbatim: title) }
+                        // At the largest text on the smallest iPhone the figures shrink and are never cut.
+                        .minimumScaleFactor(0.5)
                         .keyboardType(.decimalPad)
                         .focused($isFocused)
                         .accessibilityLabel(Text(verbatim: title))
