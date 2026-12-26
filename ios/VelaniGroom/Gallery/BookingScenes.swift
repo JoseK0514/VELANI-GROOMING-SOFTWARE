@@ -188,14 +188,14 @@ enum BookingScenes {
 
     private static func nextVisit(
         _ start: BookingModel.Start = again,
+        steps: @escaping @MainActor (BookingModel, Made) async -> Void = { _, _ in },
         edit: (inout ScriptedBooking.Script) -> Void = { _ in },
-        before: (ScriptedBooking) -> Void = { _ in },
-        steps: @escaping @MainActor (BookingModel, Made) async -> Void = { _, _ in }
+        before: (ScriptedBooking) -> Void = { _ in }
     ) -> AnyView {
         booking(start, script {
             $0.lastVisits = S.lastVisits
             edit(&$0)
-        }, before: before, steps: steps)
+        }, steps: steps, before: before)
     }
 
     private static func chooseSecond(_ model: BookingModel) async {
@@ -311,8 +311,8 @@ enum BookingScenes {
         _ script: ScriptedBooking.Script = script(),
         now: Date = S.now,
         left draft: BookingDraft? = nil,
-        before: (ScriptedBooking) -> Void = { _ in },
-        steps: @escaping @MainActor (BookingModel, Made) async -> Void = { _, _ in }
+        steps: @escaping @MainActor (BookingModel, Made) async -> Void = { _, _ in },
+        before: (ScriptedBooking) -> Void = { _ in }
     ) -> AnyView {
         let made = make(script, as: salon)
         before(made.booking)
