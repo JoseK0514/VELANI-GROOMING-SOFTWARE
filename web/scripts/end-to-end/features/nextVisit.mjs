@@ -131,4 +131,23 @@ await dialog.getByText("Coco was already booked.").waitFor();
 await shot("next-visit-already-booked");
 if ((await coming()).filter((one) => one.pet.name === "Coco").length !== 2) throw new Error("the lost booking is not there once");
 log("ok   after the page was closed on a lost answer, it says that the visit was booked");
+
+// That visit is called off at the counter while the same try is still open on another page.
+const second = (await coming()).find((one) => one.pet.name === "Coco" && one.serviceDate !== date);
+await must("cancel", api("POST", `${base}/appointments/${second.id}/cancel`, { reason: "Client called" }));
+const scheduled = async () => (await coming()).filter((one) => one.pet.name === "Coco" && one.status === "scheduled" && one.serviceDate !== date);
+lost = 0;
+await openAgain();
+await dialog.getByRole("button", { name: "8 weeks" }).click();
+await dialog.getByRole("radio").first().click();
+await dialog.getByRole("button", { name: "Book", exact: true }).click();
+await dialog.getByText("Not sure Coco is booked.").waitFor();
+const [third] = await scheduled();
+await must("cancel", api("POST", `${base}/appointments/${third.id}/cancel`, { reason: "Client called" }));
+await dialog.getByRole("button", { name: "Try again" }).click();
+await dialog.getByRole("heading", { name: "Appointment booked" }).waitFor();
+await shot("next-visit-after-cancelled");
+const now = await scheduled();
+if (now.length !== 1 || now[0].id === third.id) throw new Error(`a cancelled visit was taken for a booking: ${now.map((one) => one.id).join()}`);
+log("ok   a visit that was cancelled after a lost answer is not called booked, and the next try books a new one");
 await finish();

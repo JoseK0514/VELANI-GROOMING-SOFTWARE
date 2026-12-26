@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { type MouseEvent, type RefObject, useLayoutEffect, useRef } from "react";
 import { type Gap, type OpenTimes, startOf, sameTime } from "@/core/booking";
 import { addDays, dayNumber, weekdayOf } from "@/core/bookingDates";
 import type { TimeChoice } from "@/core/bookingModel";
@@ -222,6 +222,50 @@ export function useSteadyEnd(form: RefObject<HTMLElement | null>) {
       page.removeEventListener("scroll", hold);
     };
   }, [form]);
+}
+
+/**
+ * Keeps what was pressed under the finger while the part above it changes
+ * size, as the dates do when a service changes. The part above stays at least
+ * as tall as it has to, and the page moves along with the rest. It is let go
+ * of when something above is pressed.
+ */
+export function useSteadyStart(form: RefObject<HTMLElement | null>, above: RefObject<HTMLElement | null>) {
+  const pressed = useRef<{ element: Element; place: number }>(undefined);
+  const placeOf = (element: Element) => element.getBoundingClientRect().top - (form.current?.getBoundingClientRect().top ?? 0);
+  const pageOf = () => form.current?.closest<HTMLElement>(".sheet-body");
+  const hold = (event: MouseEvent) => {
+    const element = (event.target as Element).closest("button");
+    const part = above.current;
+    if (!element || !part) return;
+    pressed.current = { element, place: placeOf(element) };
+    part.style.setProperty("min-height", `${part.offsetHeight}px`);
+    // The browser may keep the page still by itself, and both together would move it twice.
+    pageOf()?.style.setProperty("overflow-anchor", "none");
+  };
+  const letGo = () => {
+    pressed.current = undefined;
+    above.current?.style.removeProperty("min-height");
+    pageOf()?.style.removeProperty("overflow-anchor");
+  };
+  useLayoutEffect(() => {
+    const { current: last } = pressed;
+    const page = pageOf();
+    if (!last?.element.isConnected || !page) return;
+    const place = placeOf(last.element);
+    if (place !== last.place) page.scrollTop += place - last.place;
+    last.place = place;
+    // What was left empty over it goes as far as the page can follow.
+    const part = above.current;
+    if (!part) return;
+    const kept = part.offsetHeight;
+    part.style.setProperty("min-height", "0");
+    const empty = Math.min(kept - part.offsetHeight, page.scrollTop);
+    part.style.setProperty("min-height", `${kept - empty}px`);
+    page.scrollTop -= empty;
+    last.place = placeOf(last.element);
+  });
+  return { hold, letGo };
 }
 
 /** Gray rows in the size of the choices on their way, so nothing under them moves when they arrive. */

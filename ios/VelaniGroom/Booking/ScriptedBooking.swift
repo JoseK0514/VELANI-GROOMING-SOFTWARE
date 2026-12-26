@@ -51,9 +51,12 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     private var failures: [Call: APIFailure] = [:]
     private var refusals: [String: BookingRefusal] = [:]
     private var applied: Set<String> = []
+    /// What each booking was answered. The same request again gets the same answer, however the visit stands by then.
+    private var answers: [String: VisitDetail] = [:]
     private var taken: Set<String> = []
     private var held: Set<Call> = []
     private var lostAnswers = 0
+    private var answersFirst = 0
     private var isCalendarHeld = false
     private var isAnsweringCalendar = true
 
@@ -103,6 +106,10 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     func setStatus(_ visitId: String, _ status: VisitStatus) {
         lock.withLock {
             guard var entry = saved[visitId] else { return }
+            // Its place is free for somebody else.
+            if !status.isBooking, let groomer = entry.detail.visit.groomer {
+                taken.remove(Self.place(groomer.id, .exact(entry.detail.visit.dropOffFrom)))
+            }
             entry.detail.visit.status = status
             entry.detail.visit.steps = ScriptedSalon.steps(status)
             store(entry)
@@ -110,8 +117,9 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     }
 
     /// Saves the next bookings or changes and then loses the answer, as a connection that drops on the way back does.
-    func loseAnswers(_ count: Int) {
-        lock.withLock { lostAnswers = count }
+    /// - Parameter after: How many answers still come first.
+    func loseAnswers(_ count: Int, after: Int = 0) {
+        lock.withLock { (lostAnswers, answersFirst) = (count, after) }
     }
 
     /// Keeps these answers back until `release`.
@@ -263,10 +271,12 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
                 if saved[visit.id] != nil { throw .invalid(fields: ["id"]) }
                 try mustFit(visit.petId, visit.groomerId, visit.dropOff)
                 applied.insert(attempt.key)
+                answers[attempt.key] = detail(of: visit, attempt)
                 store(BookedVisit(detail: detail(of: visit, attempt), locationId: visit.locationId, serviceDate: visit.serviceDate, petId: visit.petId))
                 taken.insert(Self.place(visit.groomerId, visit.dropOff))
             }
-            return try answer(visit.id)
+            let now = try answer(visit.id)
+            return answers[attempt.key] ?? now
         }
     }
 
@@ -383,7 +393,9 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     }
 
     private func answer(_ visitId: String) throws(APIFailure) -> VisitDetail {
-        if lostAnswers > 0 {
+        if answersFirst > 0 {
+            answersFirst -= 1
+        } else if lostAnswers > 0 {
             lostAnswers -= 1
             throw .noAnswer
         }

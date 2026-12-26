@@ -52,7 +52,13 @@ export class BookingDrafts {
 
   private write(all: [string, BookingDraft][]): void {
     if (all.length === 0) this.memory.forget(this.name);
-    else this.memory.write(this.name, JSON.stringify(all.slice(-mostKept)));
+    else this.memory.write(this.name, JSON.stringify(this.latest(all)));
+  }
+
+  /** One that may be saved stays, or its pet could be booked twice. */
+  private latest(all: [string, BookingDraft][]): [string, BookingDraft][] {
+    const left = all.filter(([, draft]) => !draft.isSent).slice(-mostKept);
+    return all.filter((one) => one[1].isSent || left.includes(one));
   }
 
   /** What cannot be read, such as a draft of an older version of the app, is as good as gone. */

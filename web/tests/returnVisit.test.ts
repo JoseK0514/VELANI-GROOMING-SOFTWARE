@@ -209,6 +209,29 @@ describe("The next visit", () => {
   });
 });
 
+describe("The services of a next visit", () => {
+  it("are let go of all at once, and the page goes on with its dates", async () => {
+    const { model, booking } = await next();
+    await model.chooseDate("2027-01-15");
+    await model.toggleAgain("p-max");
+    expect(model.entry("p-max")).toMatchObject({ services: [], isAgain: true, choice: undefined });
+    expect([model.suggestsDates, model.weeks, model.suitable, model.canSend]).toEqual([true, 6, undefined, false]);
+    await model.toggleAgain("p-max");
+    expect(model.entry("p-max")?.services).toEqual(["s-1", "s-3"]);
+    expect(model.suitable?.days).toHaveLength(3);
+    expect(booking.bookings).toEqual([]);
+  });
+
+  it("change the other times of the day that is chosen, and not the date", async () => {
+    const { model, booking } = await next();
+    await model.chooseDate("2027-01-15");
+    await model.showTimes();
+    await model.toggleService("p-max", "s-3");
+    expect([model.chosenDate, model.showsTimes]).toEqual(["2027-01-15", true]);
+    expect(booking.questions.at(-1)).toMatchObject({ serviceDate: "2027-01-15", serviceIds: ["s-1"] });
+  });
+});
+
 describe("Same as last time, in a new appointment", () => {
   it("is offered for a pet with a completed visit, and changes nothing until it is pressed", async () => {
     const { model, booking } = await newBooking({}, { lastVisits: { "p-max": lastOfMax } });
@@ -340,6 +363,14 @@ describe("A booking that was left", () => {
     expect(model.entry("p-max")?.wasSavedBefore).toBe(true);
     expect(model.entry("p-max")?.saved?.visit.dropOffFrom).toEqual(at(thursday, 13));
     expect((await made.booking.visits(thursday, thursday)).filter((one) => one.visit.petId === "p-max")).toHaveLength(1);
+  });
+
+  it("keeps one that was sent, however many were left after it", () => {
+    const drafts = new BookingDrafts(new PlainMemory(), "b-1", "m-1", () => at(thursday, 9));
+    drafts.keep("p-sent", { visitId: "v-sent", isSent: true, services: [], isAgain: false });
+    for (let count = 0; count < 30; count += 1) drafts.keep(`p-${count}`, { visitId: `v-${count}`, isSent: false, services: [], isAgain: false });
+    expect(drafts.read("p-sent")?.visitId).toBe("v-sent");
+    expect([drafts.read("p-9"), drafts.read("p-29")?.visitId]).toEqual([undefined, "v-29"]);
   });
 
   it("belongs to one person at one salon, lasts a week and names nobody", () => {

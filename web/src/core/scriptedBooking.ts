@@ -64,8 +64,12 @@ export class ScriptedBooking implements BookingAPI {
   private readonly failures = new Map<BookingCall, Failure>();
   private readonly refusals = new Map<string, BookingRefusal>();
   private readonly applied = new Set<string>();
+  /** What each booking was answered. The same request again gets the same answer, however the visit stands by then. */
+  private readonly answers = new Map<string, VisitDetail>();
   private readonly taken = new Set<string>();
   private lostAnswers = 0;
+  /** How many answers still come before those are lost. */
+  private answersFirst = 0;
   private holds: { calls: readonly BookingCall[]; until: Promise<void> } | undefined;
 
   constructor(public script: BookingScript) {
@@ -98,12 +102,17 @@ export class ScriptedBooking implements BookingAPI {
   /** Someone else at the salon moves a visit on. */
   setStatus(visitId: string, status: VisitStatus): void {
     const entry = this.saved.get(visitId);
-    if (entry) this.keep({ ...entry, detail: { ...entry.detail, visit: { ...entry.detail.visit, status, steps: stepsFrom(status) } } });
+    if (!entry) return;
+    const { groomer, dropOffFrom } = entry.detail.visit;
+    // Its place is free for somebody else.
+    if (groomer && (status === "cancelled" || status === "no_show")) this.taken.delete(placeKey(groomer.id, { kind: "exact", at: dropOffFrom }));
+    this.keep({ ...entry, detail: { ...entry.detail, visit: { ...entry.detail.visit, status, steps: stepsFrom(status) } } });
   }
 
   /** Saves the next bookings or changes and then loses the answer, as a connection that drops on the way back does. */
-  loseAnswers(count: number): void {
+  loseAnswers(count: number, { after = 0 } = {}): void {
     this.lostAnswers = count;
+    this.answersFirst = after;
   }
 
   /** Keeps these answers back until the returned function is called. */
@@ -247,10 +256,12 @@ export class ScriptedBooking implements BookingAPI {
         if (this.saved.has(visit.id)) throw fail({ kind: "invalid", fields: ["id"] });
         this.mustFit(visit.petId, visit.groomerId, visit.dropOff);
         this.applied.add(attempt.key);
+        this.answers.set(attempt.key, this.detailOf(visit, attempt));
         this.keep({ detail: this.detailOf(visit, attempt), locationId: visit.locationId, serviceDate: visit.serviceDate, petId: visit.petId });
         this.taken.add(placeKey(visit.groomerId, visit.dropOff));
       }
-      return this.answer(visit.id);
+      const now = this.answer(visit.id);
+      return this.answers.get(attempt.key) ?? now;
     });
   }
 
@@ -345,7 +356,8 @@ export class ScriptedBooking implements BookingAPI {
   }
 
   private answer(visitId: string): VisitDetail {
-    if (this.lostAnswers > 0) {
+    if (this.answersFirst > 0) this.answersFirst -= 1;
+    else if (this.lostAnswers > 0) {
       this.lostAnswers -= 1;
       throw fail({ kind: "noAnswer" });
     }

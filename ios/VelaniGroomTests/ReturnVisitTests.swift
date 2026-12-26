@@ -331,6 +331,39 @@ struct ReturnVisitTests {
         #expect(b.model.day == F.thursday)
     }
 
+    // MARK: The services of a next visit
+
+    @Test("Its services are let go of all at once, and the page goes on with its dates")
+    func letGoOfServices() async {
+        let b = await next()
+        await b.model.chooseDate("2027-01-15")
+        await b.model.toggleAgain("p-max")
+        let entry = b.model.entry("p-max")
+        #expect(entry?.services == [])
+        #expect(entry?.isAgain == true)
+        #expect(entry?.choice == nil)
+        #expect(b.model.suggestsDates)
+        #expect(b.model.weeks == .six)
+        #expect(b.model.suitable == nil)
+        #expect(!b.model.canSend)
+        await b.model.toggleAgain("p-max")
+        #expect(b.model.entry("p-max")?.services == ["s-1", "s-3"])
+        #expect(b.model.suitable?.days.count == 3)
+        #expect(b.booking.bookings.isEmpty)
+    }
+
+    @Test("Its services change the other times of the day that is chosen, and not the date")
+    func servicesAndTimes() async {
+        let b = await next()
+        await b.model.chooseDate("2027-01-15")
+        await b.model.showTimes()
+        await b.model.toggleService("s-3", for: "p-max")
+        #expect(b.model.chosenDate == "2027-01-15")
+        #expect(b.model.showsTimes)
+        #expect(b.booking.questions.last?.serviceDate == "2027-01-15")
+        #expect(b.booking.questions.last?.serviceIds == ["s-1"])
+    }
+
     // MARK: A booking that was left
 
     private func maxAtOne(_ day: String = F.thursday) async -> Booking {
@@ -410,6 +443,16 @@ struct ReturnVisitTests {
         #expect(model.entry("p-max")?.wasSavedBefore == true)
         #expect(model.entry("p-max")?.saved?.visit.dropOffFrom == F.at(F.thursday, 13))
         #expect(try await b.booking.visits(from: F.thursday, to: F.thursday, at: "l-1", of: "b-1").filter { $0.visit.petId == "p-max" }.count == 1)
+    }
+
+    @Test("Keeps one that was sent, however many were left after it")
+    func sentStays() {
+        let drafts = BookingDrafts(defaults: Fixture.defaults(), businessId: "b-1", memberId: "m-1", now: { F.at(F.thursday, 9) })
+        drafts.keep("p-sent", BookingDraft(visitId: "v-sent", isSent: true, services: []))
+        for count in 0..<30 { drafts.keep("p-\(count)", BookingDraft(visitId: "v-\(count)", services: [])) }
+        #expect(drafts.read("p-sent")?.visitId == "v-sent")
+        #expect(drafts.read("p-9") == nil)
+        #expect(drafts.read("p-29")?.visitId == "v-29")
     }
 
     @Test("Belongs to one person at one salon, lasts a week and names nobody")

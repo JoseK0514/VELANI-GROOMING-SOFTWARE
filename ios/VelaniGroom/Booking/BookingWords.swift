@@ -223,7 +223,10 @@ extension PetBooking {
         if saved != nil {
             return Notice(head: String(localized: "\(pet.name) is booked, not checked in."), detail: reason ?? BookingWords.maybeSaved)
         }
-        if let reason { return Notice(head: String(localized: "\(pet.name) is not booked."), detail: reason) }
+        if let reason {
+            let head = mayBeSaved ? String(localized: "Not sure \(pet.name) is booked.") : String(localized: "\(pet.name) is not booked.")
+            return Notice(head: head, detail: reason)
+        }
         // The request left and nothing came back, so the visit may exist.
         return Notice(head: String(localized: "Not sure \(pet.name) is booked."), detail: BookingWords.maybeSaved)
     }
