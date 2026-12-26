@@ -40,6 +40,14 @@ function ask(method: string, path: string, some: { cookie?: string; origin?: str
   });
 }
 
+const device = "__Host-pombop_device=d-1.dev%2Ftok.en";
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+const me = (trustedUntil: string | null) => ({ id: "p-1", session: { id: "s-1", kind: "personal", businessId: null, trustedUntil } });
+const go = (method: string, path: string, send: typeof fetch, some: Parameters<typeof ask>[2] = {}, on = config) =>
+  forward(ask(method, path, some), path.split("/"), on, send);
+const refused = (code: string) => () => json(401, { code, status: 401 }, { "content-type": "application/problem+json" });
+const maxAge = (cookie: string | undefined) => Number(/Max-Age=(\d+)/.exec(cookie ?? "")?.[1]);
+
 const session = `${cookieName(true)}=tok%2Fen.1`;
 
 describe("The web server between the page and the API", () => {
@@ -151,5 +159,139 @@ describe("The web server between the page and the API", () => {
     const cookie = response.headers.get("set-cookie")!;
     expect(cookie.startsWith("velani_session=t;")).toBe(true);
     expect(cookie).not.toContain("Secure");
+  });
+
+  test.each(["auth/sessions", "auth/password-sessions", "auth/password-resets", "auth/recovery-sessions", "shared-device/sessions"])(
+    "No token of %s reaches the page",
+    async (path) => {
+      const { send } = api(() => json(201, { token: "tok/en.1", me: me(null) }));
+      const response = await go("POST", path, send, { body: {} });
+      expect(response.status).toBe(201);
+      expect(await response.text()).toBe(JSON.stringify({ me: me(null) }));
+      const [cookie, ...others] = response.headers.getSetCookie();
+      expect(cookie).toContain("__Host-velani_session=tok%2Fen.1");
+      expect(cookie).toContain("HttpOnly");
+      expect(others).toEqual([]);
+      // The person did not choose to stay, so the cookie ends with the browser.
+      expect(cookie).not.toMatch(/Max-Age|Expires/);
+
+      const broken = api(() => json(201, { me: me(null) }));
+      expect((await go("POST", path, broken.send, { body: {} })).status).toBe(502);
+    },
+  );
+
+  test("On a device the person chose to stay on, the cookie lasts as long as the API keeps the session", async () => {
+    for (const [left, days] of [[90, 30], [30, 30], [2, 2]] as const) {
+      const { send } = api(() => json(200, me(inDays(left))));
+      const opened = await go("GET", "me", send, { cookie: session });
+      expect(await opened.json()).toMatchObject({ id: "p-1" });
+      expect(Math.abs(maxAge(opened.headers.getSetCookie()[0]) - days * 86_400)).toBeLessThan(5);
+    }
+    const { send } = api(() => json(200, me(null)));
+    expect((await go("GET", "me", send, { cookie: session })).headers.get("set-cookie")).not.toContain("Max-Age");
+  });
+
+  test("Choosing to stay, or not to, changes the cookie at once", async () => {
+    const path = "me/devices/current/trust";
+    const stay = api(() => json(200, { id: "s-1", trustedUntil: inDays(90) }));
+    const stayed = await go("PUT", path, stay.send, { cookie: session, body: { trusted: true } });
+    expect(stayed.headers.get("set-cookie")).toContain("__Host-velani_session=tok%2Fen.1");
+    expect(maxAge(stayed.headers.getSetCookie()[0])).toBe(2_592_000);
+    const leave = api(() => json(200, { id: "s-1", trustedUntil: null }));
+    const left = await go("PUT", path, leave.send, { cookie: session, body: { trusted: false } });
+    expect(left.headers.get("set-cookie")).toContain("__Host-velani_session=tok%2Fen.1");
+    expect(left.headers.get("set-cookie")).not.toContain("Max-Age");
+  });
+
+  test("The token of a shared device goes into its own cookie, and from there to the API", async () => {
+    const shared = api(() => json(201, { sharedDevice: { id: "d-1", name: "Counter" }, deviceToken: "dev/tok.en" }));
+    const made = await go("POST", "businesses/b-1/shared-devices", shared.send, { cookie: session, body: {} });
+    expect(made.status).toBe(201);
+    expect(await made.json()).toEqual({ sharedDevice: { id: "d-1", name: "Counter" } });
+    const cookies = made.headers.getSetCookie();
+    expect(cookies).toHaveLength(1);
+    for (const part of [device, "HttpOnly", "Secure", "SameSite=Strict", "Path=/", "Max-Age=7776000"]) expect(cookies[0]).toContain(part);
+
+    const { sent, send } = api(() => json(200, { id: "d-1", staff: [] }));
+    const names = await go("GET", "shared-device", send, { cookie: device, headers: { "x-pombop-device": "from-the-page" } });
+    expect(sent[0]?.headers.get("x-pombop-device")).toBe("dev/tok.en");
+    expect(sent[0]?.headers.get("authorization")).toBeNull();
+    // Used again, it lasts another 90 days.
+    expect(names.headers.getSetCookie()).toEqual(cookies);
+
+    await go("GET", "shared-device", send, { headers: { "x-pombop-device": "from-the-page" } });
+    expect(sent[1]?.headers.get("x-pombop-device")).toBeNull();
+
+    const broken = api(() => json(201, { sharedDevice: { id: "d-1" } }));
+    expect((await go("POST", "businesses/b-1/shared-devices", broken.send, { cookie: session, body: {} })).status).toBe(502);
+  });
+
+  test("Opening the salon with a PIN keeps both cookies", async () => {
+    const { send } = api(() => json(201, { token: "staff", me: me(null) }));
+    const opened = await go("POST", "shared-device/sessions", send, { cookie: device, body: { memberId: "m-1", pin: "2580" } });
+    const [first, second] = opened.headers.getSetCookie();
+    expect(first).toContain("__Host-velani_session=staff;");
+    expect(second).toContain(device);
+  });
+
+  test("Signing out never drops the shared device", async () => {
+    const both = `${session}; ${device}`;
+    const { send } = api(() => new Response(null, { status: 204 }));
+    const down = api(() => {
+      throw new TypeError("fetch failed");
+    });
+    for (const answer of [await go("DELETE", "auth/sessions/current", send, { cookie: both }), await go("DELETE", "auth/sessions/current", down.send, { cookie: both })]) {
+      expect(answer.headers.getSetCookie()).toHaveLength(1);
+      expect(answer.headers.getSetCookie()[0]).toContain("__Host-velani_session=;");
+    }
+    // Nor does a session that ended by itself.
+    const ended = await go("GET", "me", api(refused("unauthorized")).send, { cookie: both });
+    expect(ended.headers.getSetCookie()).toHaveLength(1);
+    expect(ended.headers.getSetCookie()[0]).toContain("__Host-velani_session=;");
+    expect(await ended.json()).toEqual({ code: "unauthorized", status: 401 });
+  });
+
+  test("Removing this device drops its cookie, and removing another one does not", async () => {
+    const { send } = api(() => new Response(null, { status: 204 }));
+    const both = `${session}; ${device}`;
+    const other = await go("DELETE", "businesses/b-1/shared-devices/d-2", send, { cookie: both });
+    expect(other.headers.getSetCookie()).toEqual([]);
+    const own = await go("DELETE", "businesses/b-1/shared-devices/D-1", send, { cookie: both });
+    expect(own.headers.getSetCookie()).toHaveLength(1);
+    expect(own.headers.getSetCookie()[0]).toMatch(/^__Host-pombop_device=;.*Max-Age=0/);
+
+    const gone = await go("GET", "shared-device", api(refused("device_not_authorized")).send, { cookie: both });
+    expect(gone.status).toBe(401);
+    expect(await gone.json()).toEqual({ code: "device_not_authorized", status: 401 });
+    expect(gone.headers.getSetCookie()).toHaveLength(1);
+    expect(gone.headers.getSetCookie()[0]).toMatch(/^__Host-pombop_device=;.*Max-Age=0/);
+  });
+
+  test("A wrong password, code or PIN leaves both cookies alone", async () => {
+    for (const [path, code] of [
+      ["auth/sessions", "invalid_code"],
+      ["auth/password-sessions", "invalid_credentials"],
+      ["auth/recovery-sessions", "invalid_recovery_code"],
+      ["shared-device/sessions", "invalid_pin"],
+    ] as const) {
+      const wrong = await go("POST", path, api(refused(code)).send, { cookie: `${session}; ${device}`, body: {} });
+      expect(wrong.headers.getSetCookie()).toEqual([]);
+      expect(await wrong.json()).toEqual({ code, status: 401 });
+    }
+  });
+
+  test("Deleting the account ends the session here, and a refusal does not", async () => {
+    const gone = await go("POST", "me/deletion", api(() => new Response(null, { status: 204 })).send, { cookie: session, headers: { "idempotency-key": "k-1" } });
+    expect(gone.status).toBe(204);
+    expect(gone.headers.get("set-cookie")).toContain("__Host-velani_session=;");
+    const kept = await go("POST", "me/deletion", api(() => json(409, { code: "only_owner", status: 409 })).send, { cookie: session });
+    expect(kept.headers.getSetCookie()).toEqual([]);
+  });
+
+  test("On a developer's machine the shared device works without HTTPS too", async () => {
+    const { sent, send } = api(() => json(200, { id: "d-1" }));
+    const answer = await go("GET", "shared-device", send, { cookie: "pombop_device=d-1.t" }, { ...config, secure: false });
+    expect(sent[0]?.headers.get("x-pombop-device")).toBe("t");
+    expect(answer.headers.get("set-cookie")).not.toContain("Secure");
   });
 });

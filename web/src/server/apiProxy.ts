@@ -6,6 +6,9 @@
  * server turns it into the token the API expects. A script injected into a
  * page could still act while the page is open. It could not carry the session
  * away.
+ *
+ * A device the salon's staff share has a second cookie, kept the same way. It
+ * opens the list of names and nothing else, and it stays when someone signs out.
  */
 
 export interface ProxyConfig {
@@ -17,27 +20,47 @@ export interface ProxyConfig {
   secure: boolean;
 }
 
-/** As long as the API keeps an unused session: 30 days. */
-const sessionSeconds = 30 * 24 * 60 * 60;
+const day = 24 * 60 * 60;
+/** As long as the API keeps an unused session on a device the person chose to stay signed in on. */
+const sessionSeconds = 30 * day;
+/** As long as the API keeps an unused shared device. */
+const deviceSeconds = 90 * day;
 const maxBodyBytes = 1_000_000;
 const patienceMs = 25_000;
 
 export const cookieName = (secure: boolean): string => (secure ? "__Host-velani_session" : "velani_session");
 
-function sessionCookie(config: ProxyConfig, token: string | undefined): string {
-  const parts = [
-    `${cookieName(config.secure)}=${token === undefined ? "" : encodeURIComponent(token)}`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Strict",
-    `Max-Age=${token === undefined ? 0 : sessionSeconds}`,
-  ];
+const deviceCookieName = (secure: boolean): string => (secure ? "__Host-pombop_device" : "pombop_device");
+
+/** `seconds` left out makes a cookie that ends with the browser. */
+function cookie(config: ProxyConfig, name: string, value: string, seconds?: number): string {
+  const parts = [`${name}=${encodeURIComponent(value)}`, "Path=/", "HttpOnly", "SameSite=Strict"];
+  if (seconds !== undefined) parts.push(`Max-Age=${seconds}`);
   if (config.secure) parts.push("Secure");
   return parts.join("; ");
 }
 
-function readToken(request: Request, config: ProxyConfig): string | undefined {
-  const name = cookieName(config.secure);
+const noSession = (config: ProxyConfig): string => cookie(config, cookieName(config.secure), "", 0);
+const noDevice = (config: ProxyConfig): string => cookie(config, deviceCookieName(config.secure), "", 0);
+
+/**
+ * The session's cookie, lasting as long as the person chose. Without the
+ * choice to stay it ends with the browser, and the API ends the session itself.
+ */
+function sessionCookie(config: ProxyConfig, token: string, trustedUntil: unknown): string {
+  const left = typeof trustedUntil === "string" ? Math.floor((Date.parse(trustedUntil) - Date.now()) / 1000) : undefined;
+  const seconds = left === undefined || Number.isNaN(left) ? undefined : Math.min(sessionSeconds, Math.max(0, left));
+  return cookie(config, cookieName(config.secure), token, seconds);
+}
+
+/** The same, from what the API says about the person who is signed in. */
+function cookieFor(config: ProxyConfig, token: string, me: unknown): string {
+  const session = (me as { session?: { trustedUntil?: unknown } } | null | undefined)?.session;
+  // An API from before people could choose keeps every session for 30 days.
+  return session ? sessionCookie(config, token, session.trustedUntil) : cookie(config, cookieName(config.secure), token, sessionSeconds);
+}
+
+function readCookie(request: Request, name: string): string | undefined {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
     const [key, ...value] = part.trim().split("=");
     if (key !== name) continue;
@@ -48,6 +71,20 @@ function readToken(request: Request, config: ProxyConfig): string | undefined {
     }
   }
   return undefined;
+}
+
+interface Device {
+  id: string;
+  token: string;
+}
+
+const deviceCookie = (config: ProxyConfig, { id, token }: Device): string =>
+  cookie(config, deviceCookieName(config.secure), `${id}.${token}`, deviceSeconds);
+
+/** The shared device this browser is: its id and its token, kept together so that removing it here is noticed. */
+function readDevice(request: Request, config: ProxyConfig): Device | undefined {
+  const [, id, token] = /^([^.]+)\.(.+)$/.exec(readCookie(request, deviceCookieName(config.secure)) ?? "") ?? [];
+  return id && token ? { id, token } : undefined;
 }
 
 function problem(status: number, code: string, headers: Headers = new Headers()): Response {
@@ -78,6 +115,11 @@ function browserAddress(request: Request): string | undefined {
 const passedOn = ["accept", "accept-language", "content-type", "idempotency-key"];
 const passedBack = ["content-type", "retry-after"];
 
+/** The answers that carry a new session's token. */
+const waysIn = ["auth/sessions", "auth/password-sessions", "auth/password-resets", "auth/recovery-sessions", "shared-device/sessions"];
+/** A salon's shared devices, or one of them. */
+const sharedDevices = /^businesses\/[^/]+\/shared-devices(?:\/([^/]+))?$/;
+
 export async function forward(
   request: Request,
   path: string[],
@@ -96,8 +138,10 @@ export async function forward(
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  const token = readToken(request, config);
+  const token = readCookie(request, cookieName(config.secure));
   if (token) headers.set("authorization", `Bearer ${token}`);
+  const device = readDevice(request, config);
+  if (device) headers.set("x-pombop-device", device.token);
   const address = browserAddress(request);
   if (address && config.proxySecret) {
     headers.set("x-velani-client-address", address);
@@ -126,7 +170,7 @@ export async function forward(
     });
   } catch {
     // Signing out drops the cookie whether or not the API heard about it.
-    if (signingOut) return new Response(null, { status: 204, headers: { "set-cookie": sessionCookie(config, undefined) } });
+    if (signingOut) return new Response(null, { status: 204, headers: { "set-cookie": noSession(config) } });
     return problem(502, "service_unavailable");
   }
 
@@ -137,26 +181,72 @@ export async function forward(
   }
 
   if (signingOut) {
-    back.set("set-cookie", sessionCookie(config, undefined));
+    back.set("set-cookie", noSession(config));
     return new Response(null, { status: 204, headers: back });
   }
 
-  if (method === "POST" && route === "auth/sessions" && answer.status === 201) {
-    // Keep the token here and give the page the person alone.
-    const signedIn = (await answer.json()) as { token?: unknown; me?: unknown };
-    if (typeof signedIn.token !== "string" || !signedIn.token) return problem(502, "service_unavailable");
-    back.set("set-cookie", sessionCookie(config, signedIn.token));
+  /** An answer without its secret. */
+  const pass = (body: object): Response => {
     back.set("content-type", "application/json");
-    return new Response(JSON.stringify({ me: signedIn.me }), { status: 201, headers: back });
+    return new Response(JSON.stringify(body), { status: answer.status, headers: back });
+  };
+
+  if (method === "POST" && waysIn.includes(route) && answer.ok) {
+    // Keep the token here and give the page the person alone.
+    const signedIn = await objectIn(answer);
+    if (typeof signedIn?.token !== "string" || !signedIn.token) return problem(502, "service_unavailable");
+    back.append("set-cookie", cookieFor(config, signedIn.token, signedIn.me));
+    // Someone opening the salon is a use of the shared device, so its cookie lasts as long as the API keeps it.
+    if (route.startsWith("shared-device/") && device) back.append("set-cookie", deviceCookie(config, device));
+    return pass({ me: signedIn.me });
+  }
+
+  if (method === "POST" && sharedDevices.test(route) && answer.ok) {
+    const { deviceToken, ...shown } = (await objectIn(answer)) ?? {};
+    const id = (shown.sharedDevice as { id?: unknown } | undefined)?.id;
+    if (typeof deviceToken !== "string" || !deviceToken || typeof id !== "string") return problem(502, "service_unavailable");
+    back.append("set-cookie", deviceCookie(config, { id, token: deviceToken }));
+    return pass(shown);
   }
 
   if (answer.status === 401) {
-    back.set("set-cookie", sessionCookie(config, undefined));
-  } else if (token && method === "GET" && route === "me" && answer.ok) {
-    // The API keeps a session for 30 days after its last use. Opening the app is a use, so the cookie lasts as long.
-    back.set("set-cookie", sessionCookie(config, token));
+    const refused = await objectIn(answer);
+    if (refused?.code === "device_not_authorized") {
+      if (device) back.append("set-cookie", noDevice(config));
+    } else if (!waysIn.includes(route)) {
+      // A wrong password or PIN says nothing about the session this browser already has.
+      back.append("set-cookie", noSession(config));
+    }
+    return new Response(method === "HEAD" ? null : JSON.stringify(refused ?? { code: "unauthorized", status: 401 }), { status: 401, headers: back });
+  }
+
+  if (token && answer.ok) {
+    // Opening the app is a use, so the cookie lasts as long as the API now keeps the session.
+    if (method === "GET" && route === "me") {
+      const me = await objectIn(answer);
+      if (!me) return problem(502, "service_unavailable");
+      back.append("set-cookie", cookieFor(config, token, me));
+      return pass(me);
+    }
+    if (method === "PUT" && route === "me/devices/current/trust") {
+      const here = await objectIn(answer);
+      if (!here) return problem(502, "service_unavailable");
+      back.append("set-cookie", sessionCookie(config, token, here.trustedUntil));
+      return pass(here);
+    }
+    if (method === "POST" && route === "me/deletion") back.append("set-cookie", noSession(config));
+  }
+  if (device && answer.ok) {
+    if (method === "GET" && route === "shared-device") back.append("set-cookie", deviceCookie(config, device));
+    const removed = method === "DELETE" ? sharedDevices.exec(route)?.[1] : undefined;
+    if (removed?.toLowerCase() === device.id.toLowerCase()) back.append("set-cookie", noDevice(config));
   }
 
   const empty = answer.status === 204 || answer.status === 304 || method === "HEAD";
   return new Response(empty ? null : answer.body, { status: answer.status, headers: back });
+}
+
+async function objectIn(answer: Response): Promise<Record<string, unknown> | undefined> {
+  const body: unknown = await answer.json().catch(() => undefined);
+  return typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined;
 }
