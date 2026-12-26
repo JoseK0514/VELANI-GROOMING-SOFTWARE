@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SalonAgreement, SignatureMethod } from "@/core/clients";
-import { FileModel } from "@/core/clientsFile";
+import type { SalonAgreement } from "@/core/clients";
 import type { ClientModel } from "@/core/clientsPage";
 import { nameIn } from "@/core/salon";
-import { type Language, t } from "@/core/words";
+import { type Point, SigningModel } from "@/core/signingModel";
+import { t } from "@/core/words";
 import { fileProgress, FileField, redrawInBrowser } from "./clientsFiles";
 import { ClientsSheet, LanguagePick } from "./clientsParts";
 import { LinkButton, PickGroup, useModel } from "./parts";
@@ -22,48 +22,31 @@ export function SignSheet({
   done?: string;
   onClose: () => void;
 }) {
-  const [contactId, setContactId] = useState(model.primary?.id);
-  const contact = model.contacts.find((one) => one.id === contactId);
-  const [language, setLanguage] = useState<Language>(contact?.language ?? "es");
-  const [method, setMethod] = useState<SignatureMethod>("on_device");
-  const [drawn] = useState(() => new FileModel(model.session, model.salon, "signature", redrawInBrowser));
-  const [paper] = useState(() => new FileModel(model.session, model.salon, "signature", redrawInBrowser));
-  useModel(drawn);
-  useModel(paper);
+  const [made] = useState(() => new SigningModel(model.session, model.salon, redrawInBrowser, agreement, model.primary));
+  const signing = useModel(made);
+  const { contact, language, method } = signing;
   const [done, setDone] = useState(givenDone);
-  const file = method === "on_device" ? drawn : paper;
-  const progress = fileProgress(file, "signing");
 
   const save = async () => {
-    if (!contact) return;
-    const saved = await file.send((uploadId) => ({
-      kind: "sign",
-      clientId: model.clientId,
-      versionId: agreement.versionId,
-      contactId: contact.id,
-      name: contact.name,
-      language,
-      method,
-      uploadId,
-    }));
-    if (!saved) return;
-    setDone(t("Signed by %@", contact.name));
+    const name = await signing.save(model.clientId);
+    if (name === undefined) return;
+    setDone(t("Signed by %@", name));
     model.tookSignature();
   };
   return (
     <ClientsSheet
-      title={nameIn(agreement.name, language)}
+      title={nameIn(signing.agreement.name, language)}
       action={t("Save the signature")}
-      canAct={contact !== undefined && file.file !== undefined && !file.isBusy}
-      {...progress}
+      canAct={signing.canSave}
+      {...fileProgress(signing.file, "signing")}
       info={{ title: t("About signing"), items: [{ text: t("Sign with a finger or the mouse. If that is hard, sign on paper and add a photo of it.") }] }}
       done={done}
       onAct={() => void save()}
       onClose={onClose}
     >
-      <LanguagePick label={t("The client reads it in")} chosen={language} onChoose={setLanguage} />
+      <LanguagePick label={t("The client reads it in")} chosen={language} onChoose={(other) => signing.chooseLanguage(other)} />
       <div className="agreement" lang={language}>
-        {nameIn(agreement.text, language)
+        {nameIn(signing.agreement.text, language)
           .split(/\n+/)
           .map((paragraph, index) => (
             <p key={index}>{paragraph}</p>
@@ -72,12 +55,10 @@ export function SignSheet({
       <PickGroup
         label={t("Who signs")}
         options={model.contacts.map((one) => ({ id: one.id, title: one.name }))}
-        chosen={contactId}
+        chosen={contact?.id}
         onChoose={(id) => {
-          setContactId(id);
-          // Another person can read another language, and has not signed yet.
-          setLanguage(model.contacts.find((one) => one.id === id)?.language ?? language);
-          drawn.clear();
+          const other = model.contacts.find((one) => one.id === id);
+          if (other) signing.chooseContact(other);
         }}
       />
       <PickGroup
@@ -87,18 +68,16 @@ export function SignSheet({
           { id: "paper" as const, title: t("On paper, with a photo of it") },
         ]}
         chosen={method}
-        onChoose={setMethod}
+        onChoose={(other) => signing.chooseMethod(other)}
       />
       {method === "on_device" ? (
-        <SignaturePad key={contactId} model={drawn} name={contact?.name ?? ""} />
+        <SignaturePad key={signing.turn} signing={signing} name={contact?.name ?? ""} />
       ) : (
-        <FileField model={paper} label={t("The signed paper")} />
+        <FileField key={signing.turn} model={signing.paper} label={t("The signed paper")} />
       )}
     </ClientsSheet>
   );
 }
-
-type Point = { x: number; y: number };
 
 /** Draws one stroke as a smooth line through its points. A single press is a dot. */
 function drawStroke(context: CanvasRenderingContext2D, points: Point[]): void {
@@ -116,12 +95,12 @@ function drawStroke(context: CanvasRenderingContext2D, points: Point[]): void {
 }
 
 /** A white sheet to sign on with a finger, a pen or the mouse. */
-function SignaturePad({ model, name }: { model: FileModel; name: string }) {
+function SignaturePad({ signing, name }: { signing: SigningModel; name: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const strokes = useRef<Point[][]>([]);
   const drawing = useRef(false);
-  const [isEmpty, setIsEmpty] = useState(true);
   const [touched, setTouched] = useState(false);
+  const isEmpty = signing.strokes.length === 0;
+  const model = signing.drawn;
   const locked = model.step === "sending" || model.step === "saving" || model.step === "saved";
 
   const redraw = useCallback(() => {
@@ -140,8 +119,8 @@ function SignaturePad({ model, name }: { model: FileModel; name: string }) {
     context.lineWidth = 2.5;
     context.lineCap = "round";
     context.lineJoin = "round";
-    for (const stroke of strokes.current) drawStroke(context, stroke);
-  }, []);
+    for (const stroke of signing.strokes) drawStroke(context, stroke);
+  }, [signing]);
 
   useEffect(() => {
     redraw();
@@ -160,13 +139,12 @@ function SignaturePad({ model, name }: { model: FileModel; name: string }) {
   const end = () => {
     if (!drawing.current) return;
     drawing.current = false;
-    canvas.current?.toBlob((picture) => picture && void model.choose(picture, "image/png"), "image/png");
+    const element = canvas.current;
+    if (element) void signing.endStroke(new Promise((resolve) => element.toBlob(resolve, "image/png")));
   };
   const clear = () => {
-    strokes.current = [];
-    setIsEmpty(true);
+    signing.clearPad();
     redraw();
-    model.clear();
   };
   return (
     <div className="group">
@@ -189,14 +167,13 @@ function SignaturePad({ model, name }: { model: FileModel; name: string }) {
           if (locked || (event.pointerType === "mouse" && event.button !== 0)) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           drawing.current = true;
-          strokes.current.push([at(event)]);
-          setIsEmpty(false);
+          signing.startStroke(at(event));
           setTouched(true);
           redraw();
         }}
         onPointerMove={(event) => {
           if (!drawing.current) return;
-          strokes.current.at(-1)?.push(at(event));
+          signing.addToStroke(at(event));
           redraw();
         }}
         onPointerUp={end}

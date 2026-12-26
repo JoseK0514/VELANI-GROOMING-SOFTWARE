@@ -472,3 +472,71 @@ describe("How long it takes", () => {
     setLanguage("en");
   });
 });
+
+describe("While the estimate changes", () => {
+  /** Max with a groom on Thursday at 13:00, ready to book. */
+  async function ready() {
+    const made = await newBooking({ customerId: "c-1", petId: "p-max" });
+    await made.model.toggleService("p-max", "s-1");
+    made.model.chooseTime("p-max", { groomer: { id: "m-1", name: "Kiara Vega" }, dropOff: exact(thursday, 13) });
+    expect(made.model.canSend).toBe(true);
+    return made;
+  }
+
+  it("nothing is booked until the price and the times are those of the services chosen now", async () => {
+    const { model, booking } = await ready();
+    const release = booking.hold("openTimes");
+    const reading = model.toggleService("p-max", "s-3");
+    expect(model.canSend).toBe(false);
+    await model.send();
+    expect(booking.bookings).toEqual([]);
+    release();
+    await reading;
+    // The time still holds, so it stays chosen.
+    expect([model.canSend, model.entry("p-max")?.choice?.dropOff]).toEqual([true, exact(thursday, 13)]);
+    await model.send();
+    expect(booking.bookings).toHaveLength(1);
+  });
+
+  it("an answer to the choice before does not open the button", async () => {
+    const { model, booking } = await ready();
+    const releaseFirst = booking.hold("openTimes");
+    const first = model.toggleService("p-max", "s-3");
+    await Promise.resolve();
+    await Promise.resolve();
+    const releaseSecond = booking.hold("openTimes");
+    const second = model.toggleService("p-max", "s-3");
+    releaseFirst();
+    await first;
+    expect(model.canSend).toBe(false);
+    releaseSecond();
+    await second;
+    expect([model.canSend, model.entry("p-max")?.services]).toEqual([true, ["s-1"]]);
+  });
+
+  it("a time that no longer holds is let go of, and so is one that could not be checked", async () => {
+    const taken = await ready();
+    taken.booking.take("m-1", exact(thursday, 13));
+    await taken.model.toggleService("p-max", "s-3");
+    expect([taken.model.canSend, taken.model.entry("p-max")?.choice]).toEqual([false, undefined]);
+    const failed = await ready();
+    failed.booking.fail("openTimes", { kind: "noAnswer" });
+    await failed.model.toggleService("p-max", "s-3");
+    expect([failed.model.canSend, failed.model.entry("p-max")?.choice]).toEqual([false, undefined]);
+  });
+
+  it("one pet that is being read again holds back the whole household", async () => {
+    const made = await newBooking();
+    await made.model.choose(rivera);
+    for (const pet of [max, coco]) await made.model.toggle(pet);
+    for (const pet of [max, coco]) await made.model.toggleService(pet.id, "s-1");
+    made.model.chooseTime(max.id, { groomer: { id: "m-1", name: "Kiara Vega" }, dropOff: exact(thursday, 13) });
+    made.model.chooseTime(coco.id, { groomer: { id: "m-2", name: "Sonia Rosario" }, dropOff: exact(thursday, 13) });
+    expect(made.model.canSend).toBe(true);
+    const release = made.booking.hold("openTimes");
+    const reading = made.model.toggleService(coco.id, "s-3");
+    expect(made.model.canSend).toBe(false);
+    release();
+    await reading;
+  });
+});

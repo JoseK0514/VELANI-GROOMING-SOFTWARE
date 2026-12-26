@@ -269,7 +269,8 @@ export class ScriptedBooking implements BookingAPI {
     return this.run("booked", () => {
       const found = this.saved.get(visitId);
       if (!found) throw fail({ kind: "notFound" });
-      return found;
+      // The salon may have moved it on since.
+      return { ...found, detail: this.script.salon?.current(visitId) ?? found.detail };
     });
   }
 

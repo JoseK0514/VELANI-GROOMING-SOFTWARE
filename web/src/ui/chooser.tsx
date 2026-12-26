@@ -7,8 +7,8 @@ import { ChooserModel } from "@/core/chooserModel";
 import { idleSeconds, type Session } from "@/core/session";
 import { t } from "@/core/words";
 import { PinField } from "./accessFields";
-import { EntryPage } from "./entry";
-import { Arrow, LinkButton, StatusNote, useModel, WorkingLine } from "./parts";
+import { EntryNote, EntryPage } from "./entry";
+import { Arrow, LinkButton, useModel, WorkingLine } from "./parts";
 
 /** A device the staff share, with nobody in it: the salon, its people, and then the PIN of whoever was pressed. */
 export function Chooser({ session, place, model: given }: { session: Session; place: SharedPlace; model?: ChooserModel }) {
@@ -56,7 +56,7 @@ function EnterPin({ model }: { model: ChooserModel }) {
     <EntryPage title={person.name}>
       <form className="stack" onSubmit={(event) => (event.preventDefault(), void model.enter())}>
         <PinField label={t("PIN")} value={model.pin} onChange={(text) => model.type(text)} focus refocus={model.cleared} isHidden isWrong={model.problem?.kind === "wrongPin"} disabled={isLocked || model.isChecking} />
-        {model.problem && !model.isChecking ? <StatusNote kind="failed" notice={pinNotice(model.problem, new Date())} /> : null}
+        {model.problem && !model.isChecking ? <EntryNote notice={pinNotice(model.problem, new Date())} /> : null}
         {model.isChecking ? <WorkingLine>{t("Opening the salon")}</WorkingLine> : null}
       </form>
       <div className="ways">

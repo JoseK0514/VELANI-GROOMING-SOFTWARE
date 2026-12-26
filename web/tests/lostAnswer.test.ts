@@ -180,6 +180,44 @@ describe("A visit that turned out to be saved and does not stand any more", () =
     expect(made.model.entry("p-max")?.saved?.visit.id).not.toBe(made.first);
   });
 
+  it.each<VisitStatus>(["cancelled", "no_show", "scheduled"])("is not called booked while the visit cannot be read, whatever became of it: %s", async (status) => {
+    const made = await lost();
+    if (status !== "scheduled") made.booking.setStatus(made.first, status);
+    made.booking.fail("booked", { kind: "noAnswer" });
+    await made.model.send();
+    const entry = made.model.entry("p-max")!;
+    expect(made.model.isDone).toBe(false);
+    expect(entry.saved).toBeUndefined();
+    expect(petTrouble(entry)?.head).toBe("Not sure Max is booked.");
+    expect(made.saved).toEqual([]);
+    // The household cannot be left, and the same try goes again.
+    expect([made.model.canLeaveHousehold, entry.visitId, made.model.canSend]).toEqual([false, made.first, true]);
+    made.booking.succeed("booked");
+    await made.model.send();
+    const saved = made.model.entry("p-max")!.saved!.visit;
+    expect([made.model.isDone, saved.status, saved.id === made.first]).toEqual([true, "scheduled", status === "scheduled"]);
+    expect(await standing(made)).toEqual([saved.id]);
+  });
+
+  it("shows where a visit stands now when it was moved meanwhile", async () => {
+    const made = await lost();
+    await made.booking.change({ kind: "move", serviceDate: friday, dropOff: exact(friday, 13), groomerId: "m-1" }, made.first, "b-1", { key: "their-move", at: at(thursday, 8) });
+    await made.model.send();
+    expect(made.model.entry("p-max")?.saved?.visit).toMatchObject({ id: made.first, dropOffFrom: at(friday, 13) });
+  });
+
+  it("is not called checked in when it was called off after a check-in whose answer was lost", async () => {
+    const made = await newBooking({ ...forMax, purpose: "walkIn" });
+    await made.model.toggleService("p-max", "s-1");
+    made.salon.loseAnswers(1);
+    await made.model.send();
+    const first = made.booking.bookings[0]!.visit.id;
+    made.booking.setStatus(first, "cancelled");
+    await made.model.send();
+    const saved = made.model.entry("p-max")?.saved?.visit;
+    expect([made.model.isDone, saved?.status, saved?.id === first]).toEqual([true, "checked_in", false]);
+  });
+
   it("says why when the new one cannot be booked, and not that it is booked", async () => {
     const made = await lost();
     made.booking.setStatus(made.first, "cancelled");

@@ -5,7 +5,7 @@ import { pinLength } from "@/core/accountModel";
 import { shortestPassword } from "@/core/signInModel";
 import { t } from "@/core/words";
 import { NotChosenIcon, ChosenIcon } from "./icons";
-import { Field } from "./parts";
+import { Field, useDescribedBy } from "./parts";
 
 /** The fields for what only the person knows: a password, an emailed code and a PIN. */
 
@@ -31,6 +31,7 @@ export function PasswordField({
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [isShown, setShown] = useState(false);
+  const describedBy = useDescribedBy(isNew ? `${id}-note` : undefined, isWrong);
   useEffect(() => {
     if (focus || refocus > 0) input.current?.focus();
   }, [focus, refocus]);
@@ -52,11 +53,11 @@ export function PasswordField({
           minLength={isNew ? shortestPassword : undefined}
           maxLength={128}
           value={value}
-          aria-describedby={isNew ? `${id}-note` : undefined}
+          aria-describedby={describedBy}
           aria-invalid={isWrong || undefined}
           onChange={(event) => onChange(event.target.value)}
         />
-        <button type="button" className="link show" aria-pressed={isShown} aria-label={t("Show password")} onClick={() => setShown(!isShown)}>
+        <button type="button" className="link show" aria-label={isShown ? t("Hide password") : t("Show password")} onClick={() => setShown(!isShown)}>
           {isShown ? t("Hide") : t("Show")}
         </button>
       </div>
@@ -99,6 +100,7 @@ export function PinField({
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const describedBy = useDescribedBy(undefined, isWrong);
   useEffect(() => {
     if ((focus || refocus > 0) && !disabled) input.current?.focus();
   }, [focus, refocus, disabled]);
@@ -118,6 +120,7 @@ export function PinField({
           data-lpignore="true"
           spellCheck={false}
           disabled={disabled}
+          aria-describedby={describedBy}
           aria-invalid={isWrong || undefined}
           className={isHidden ? "hides" : undefined}
           value={value}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { type AgreementSignature, type ClientContact, type ClientRow, type ConsentKind, consentKinds, type ConsentSource, consentSources, contactChannels, type PetRow, type SalonAgreement } from "@/core/clients";
 import { contactDraft, contactFields, contactProblems } from "@/core/clientsForms";
 import type { ClientModel } from "@/core/clientsPage";
@@ -30,7 +30,7 @@ import { NewBooking } from "./newBooking";
 import { InfoButton } from "./info";
 import { type Option, OptionsMenu } from "./options";
 import { Owes } from "./owes";
-import { CheckRow, LinkButton, PickGroup, useModel } from "./parts";
+import { CheckRow, LinkButton, moveInGroup, PickGroup, useModel } from "./parts";
 
 export type ClientSheet =
   | { kind: "name" }
@@ -665,8 +665,16 @@ function MergeSheet({ model, done: given, onClose }: SheetProps) {
         <div className="group">
           <h3 className="field-label group-note">{text ? t("Clients") : t("Same phone")}</h3>
           <div className="card" role="radiogroup" aria-label={t("Clients")}>
-            {shown.map((row) => (
-              <CheckedClient key={row.id} row={row} isChosen={row.id === chosen?.id} onChoose={() => setChosen(row)} />
+            {shown.map((row, index) => (
+              <CheckedClient
+                key={row.id}
+                row={row}
+                isChosen={row.id === chosen?.id}
+                // One stop for the whole list: the chosen one, or the first.
+                isTabStop={row.id === (chosen ?? shown[0])?.id}
+                onChoose={() => setChosen(row)}
+                onKeyDown={(event) => moveInGroup(event, shown, index, setChosen)}
+              />
             ))}
           </div>
         </div>
@@ -675,9 +683,21 @@ function MergeSheet({ model, done: given, onClose }: SheetProps) {
   );
 }
 
-function CheckedClient({ row, isChosen, onChoose }: { row: ClientRow; isChosen: boolean; onChoose: () => void }) {
+function CheckedClient({
+  row,
+  isChosen,
+  isTabStop,
+  onChoose,
+  onKeyDown,
+}: {
+  row: ClientRow;
+  isChosen: boolean;
+  isTabStop: boolean;
+  onChoose: () => void;
+  onKeyDown: (event: KeyboardEvent) => void;
+}) {
   return (
-    <button type="button" role="radio" aria-checked={isChosen} className={`row duplicate${isChosen ? " chosen" : ""}`} onClick={onChoose}>
+    <button type="button" role="radio" aria-checked={isChosen} tabIndex={isTabStop ? 0 : -1} className={`row duplicate${isChosen ? " chosen" : ""}`} onClick={onChoose} onKeyDown={onKeyDown}>
       <span className="row-main">
         <strong>{row.name}</strong>
         <span className="quiet">{petNames(row.pets)}</span>

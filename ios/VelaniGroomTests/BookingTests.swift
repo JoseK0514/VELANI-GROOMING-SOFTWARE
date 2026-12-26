@@ -574,6 +574,67 @@ struct WalkInTests {
     }
 }
 
+@Suite("While the estimate changes")
+@MainActor
+struct ChangingEstimateTests {
+    private typealias F = BookingFixture
+
+    /// Max with a groom on Thursday at 13:00, ready to book.
+    private func ready() async -> Booking {
+        let b = await Booking(.init(customerId: "c-1", petId: "p-max"))
+        await b.model.toggleService("s-1", for: "p-max")
+        b.model.chooseTime(TimeChoice(groomer: F.kiara, dropOff: F.exact(F.thursday, 13)), for: "p-max")
+        return b
+    }
+
+    @Test("Nothing is booked until the price and the times are those of the services chosen now")
+    func waits() async {
+        let b = await ready()
+        #expect(b.model.canSend)
+        b.booking.hold(.openTimes)
+        let reading = Task { await b.model.toggleService("s-3", for: "p-max") }
+        while b.model.entry("p-max")?.isReading != true { await Task.yield() }
+        #expect(!b.model.canSend)
+        await b.model.send()
+        #expect(b.booking.bookings.isEmpty)
+        b.booking.release()
+        await reading.value
+        // The time still holds, so it stays chosen.
+        #expect(b.model.canSend)
+        #expect(b.model.entry("p-max")?.choice?.dropOff == F.exact(F.thursday, 13))
+        await b.model.send()
+        #expect(b.booking.bookings.count == 1)
+    }
+
+    @Test("A time that no longer holds is let go of, and so is one that could not be checked", arguments: [true, false])
+    func letGo(_ isTaken: Bool) async {
+        let b = await ready()
+        if isTaken { b.booking.take("m-1", F.exact(F.thursday, 13)) } else { b.booking.fail(.openTimes, with: .noAnswer) }
+        await b.model.toggleService("s-3", for: "p-max")
+        #expect(!b.model.canSend)
+        #expect(b.model.entry("p-max")?.choice == nil)
+    }
+
+    @Test("One pet that is being read again holds back the whole household")
+    func household() async {
+        let b = await Booking()
+        await b.model.choose(F.rivera)
+        for pet in [F.max, F.coco] {
+            await b.model.toggle(pet)
+            await b.model.toggleService("s-1", for: pet.id)
+        }
+        b.model.chooseTime(TimeChoice(groomer: F.kiara, dropOff: F.exact(F.thursday, 13)), for: F.max.id)
+        b.model.chooseTime(TimeChoice(groomer: F.sonia, dropOff: F.exact(F.thursday, 13)), for: F.coco.id)
+        #expect(b.model.canSend)
+        b.booking.hold(.openTimes)
+        let reading = Task { await b.model.toggleService("s-3", for: F.coco.id) }
+        while b.model.entry(F.coco.id)?.isReading != true { await Task.yield() }
+        #expect(!b.model.canSend)
+        b.booking.release()
+        await reading.value
+    }
+}
+
 @Suite("How long it takes")
 struct DurationTests {
     @Test("To the nearest five minutes, and past an hour to the nearest quarter of one", arguments: [

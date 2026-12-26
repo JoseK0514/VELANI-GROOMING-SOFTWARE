@@ -33,7 +33,7 @@ export class CreateSalonModel extends Model {
   }
 
   get canCreate(): boolean {
-    return !this.isWorking && this.salonName.trim().length > 1 && (!this.needsName || this.yourName.trim().length > 1);
+    return !this.isWorking && this.salonName.trim() !== "" && (!this.needsName || this.yourName.trim() !== "");
   }
 
   set(field: "yourName" | "salonName", text: string): void {

@@ -38,6 +38,25 @@ Scenes are pictures the iPhone app draws from fictional data; walks press throug
 | R5 | Apps from `a60b68d` stay signed in 12 hours in place of 30 days. | Not changed, same reason. | `06-rollout.md` | Accepted |
 | R6 | On the web, at 200% text on a phone, words broke inside in Today, More and the next visit. Found by looking. | A row's words take the whole width when there is little room. | Walk "large text: no word of Today, More or the next visit breaks inside" | Fixed. Long names and emails still break, as nothing else fits |
 
+## Found by Codex on `c6ff2cc`
+
+From `PomBop-review.md`, December 26, 2026. Each was checked in the code of `a4f72e9` before it was changed. The same cases are tested on both apps.
+
+| ID | Found | Where | What changed | Evidence | State |
+| --- | --- | --- | --- | --- | --- |
+| C1 | A photo of a signed paper stayed when another person was chosen as the signer. | Both apps, confirmed. A photo still being prepared could land on the next person too. | A signature belongs to one person, one text, one language and one way to sign. Another person starts with nothing, and a late photo or drawing stays with the one it was made for. | `web/tests/signing.test.ts`, `SigningTests.swift`; walk "a signature stays with the person, the language and the pad it was given on" | Fixed in both apps |
+| C2 | A repeated try was called booked when the visit itself could not be read. | Both apps, confirmed. The same held for a check-in. | Only the visit says whether it is booked. Until it is read, the page says "Not sure" and the same try can go again. | `lostAnswer.test.ts`, `LostAnswerTests.swift`; `nextVisit.mjs` against the real server | Fixed in both apps |
+| C3 | Book stayed on while the price and times were being read again. | Both apps, confirmed. | Book waits for the answer to what is chosen now, for every pet that is left. | `booking.test.ts`, `BookingTests.swift`: "While the estimate changes" | Fixed in both apps |
+| C4 | The language could change after signing. | Both apps, confirmed. | Another language is signed again. | As C1 | Fixed in both apps |
+| C5 | The pad came back empty while the drawing could still be saved. | Web only. The iPhone kept its lines. | The lines come back with the pad. | As C1 | Fixed |
+| C6 | A booking that was left offered an earlier day, time and services. | Both apps, confirmed. | What is kept follows each later choice, without a time that no longer holds. | `returnVisit.test.ts`, `ReturnVisitTests.swift` | Fixed in both apps |
+| C7 | The time zone names a server accepts depend on its version of Node. | Larger than reported: a salon in Indianapolis or Louisville could be refused, depending on the device. | Every region name is taken and stored under the name the database knows. | `backend/tests/salon.test.ts`: "takes %s under each name a device gives it" | Fixed |
+| C8 | Found while testing C3: the iPhone app closed when the times of a day could not be read. | iPhone only. It was there before `c6ff2cc`. | The list of pets is no longer read while it is written. | `BookingTests.swift`: "A time that no longer holds is let go of, and so is one that could not be checked" | Fixed |
+
+Of the flags Codex picked out of the 136: R015, R061, R071 and R095 fixed on the web; R048 and R056 fixed on both apps. R075 is dismissed, as Codex says. R100 stays: the title asks the question and the line under it says what saving does. R107 stays: an agreement that was retired can be used again on the same page. R099 and R133 need VoiceOver on a real iPhone. The other flags marked "needs verification" are not in the review file, only in its CSV, which was not handed over.
+
+**Open question for José:** one tap counts as a signature on both apps.
+
 ## Kept apart, not built
 
 One opt-in "Ready" message, commissions checked against a real week, appointment requests, intake forms, report cards, full offline use, Android, payroll and mandatory payments. Each needs what the first salon shows, or a decision on cost.

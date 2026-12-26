@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { Membership } from "@/core/account";
 import type { SharedDevice, SignedInDevice } from "@/core/access";
 import { AccountModel, DevicesModel, PinModel, SharingModel } from "@/core/accountModel";
@@ -14,7 +14,7 @@ import { ClosedSalons, EntryPage } from "./entry";
 import { ConfirmIdentity } from "./identity";
 import type { ScreenInfo } from "./info";
 import { DeleteAccount, LeaveSalon } from "./leaving";
-import { Ask, Field, GroupTitle, LinkButton, PrimaryButton, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
+import { Ask, Field, GroupTitle, LinkButton, NoteId, PrimaryButton, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 import type { Router } from "./router";
 import { OwnSignIn, SetupRow } from "./setupParts";
 
@@ -305,10 +305,13 @@ export function Devices({ session, back, onBack, model: given }: { session: Sess
 
 /** The digits, and what is wrong with them before the server has to say it. */
 export function PinForm({ model, focus = true, label = t("New PIN") }: { model: PinModel; focus?: boolean; label?: string }) {
+  const id = useId();
   return (
     <div className="stack">
-      <PinField label={label} value={model.pin} onChange={(text) => model.type(text)} focus={focus} isWrong={model.isEasy} />
-      <p className="field-note" role="status">
+      <NoteId.Provider value={id}>
+        <PinField label={label} value={model.pin} onChange={(text) => model.type(text)} focus={focus} isWrong={model.isEasy} />
+      </NoteId.Provider>
+      <p className="field-note" id={id} role="status">
         {model.isEasy ? t("Anybody would try that one first. Choose another.") : t("Four digits that nobody would guess.")}
       </p>
     </div>

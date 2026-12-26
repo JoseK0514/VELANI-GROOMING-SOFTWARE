@@ -198,6 +198,55 @@ struct LostAnswerTests {
         #expect(try await standing(b) == [visit.id])
     }
 
+    @Test("Is not called booked while the visit cannot be read, whatever became of it", arguments: [VisitStatus.cancelled, .noShow, .scheduled])
+    func unread(_ status: VisitStatus) async throws {
+        let (b, first) = try await lost()
+        if status != .scheduled { b.booking.setStatus(first, status) }
+        b.booking.fail(.booked, with: .noAnswer)
+        await b.model.send()
+        let entry = try #require(b.model.entry("p-max"))
+        #expect(!b.model.isDone)
+        #expect(entry.saved == nil)
+        #expect(entry.notice?.head == Self.notSure)
+        #expect(b.seen.visits.isEmpty)
+        // The household cannot be left, and the same try goes again.
+        #expect(!b.model.canLeaveHousehold)
+        #expect(entry.visitId == first)
+        #expect(b.model.canSend)
+        b.booking.succeed(.booked)
+        await b.model.send()
+        let visit = try #require(b.model.entry("p-max")?.saved?.visit)
+        #expect(b.model.isDone)
+        #expect(visit.status == .scheduled)
+        #expect((visit.id == first) == (status == .scheduled))
+        #expect(try await standing(b) == [visit.id])
+    }
+
+    @Test("Shows where a visit stands now when it was moved meanwhile")
+    func movedMeanwhile() async throws {
+        let (b, first) = try await lost()
+        let move = BookingChange.move(serviceDate: F.friday, dropOff: F.exact(F.friday, 13), groomerId: "m-1")
+        _ = try await b.booking.change(move, visit: first, of: "b-1", attempt: Attempt(key: "their-move", at: F.at(F.thursday, 8)))
+        await b.model.send()
+        #expect(b.model.entry("p-max")?.saved?.visit.id == first)
+        #expect(b.model.entry("p-max")?.saved?.visit.dropOffFrom == F.at(F.friday, 13))
+    }
+
+    @Test("Is not called checked in when it was called off after a check-in whose answer was lost")
+    func overAfterCheckIn() async throws {
+        let b = await Booking(.init(purpose: .walkIn, customerId: "c-1", petId: "p-max"))
+        await b.model.toggleService("s-1", for: "p-max")
+        b.salon.loseAnswers(1)
+        await b.model.send()
+        let first = try #require(b.booking.bookings.first?.visit.id)
+        b.booking.setStatus(first, .cancelled)
+        await b.model.send()
+        let visit = try #require(b.model.entry("p-max")?.saved?.visit)
+        #expect(b.model.isDone)
+        #expect(visit.status == .checkedIn)
+        #expect(visit.id != first)
+    }
+
     @Test("Says why when the new one cannot be booked, and not that it is booked")
     func overAndFull() async throws {
         let (b, first) = try await lost()

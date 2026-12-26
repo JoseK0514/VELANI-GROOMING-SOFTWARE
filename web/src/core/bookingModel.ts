@@ -458,7 +458,7 @@ export class BookingModel extends Model {
     const services = entry.services.includes(serviceId) ? entry.services.filter((id) => id !== serviceId) : [...entry.services, serviceId];
     this.unsent.delete(petId);
     this.edit(petId, { services, trouble: stillUnsure(entry) });
-    if (entry.isAgain) this.keep(petId);
+    if (entry.isAgain) this.keep(petId, { withTime: false });
     await (this.suggestsDates ? this.readDays() : this.readTimes(petId));
   }
 
@@ -508,9 +508,12 @@ export class BookingModel extends Model {
     this.questions.set(petId, mine);
     if (entry.services.length === 0) {
       this.edit(petId, { open: undefined, choice: undefined, isReading: false, readFailure: undefined });
+      this.keepUp(petId);
       return;
     }
     this.edit(petId, { isReading: true, readFailure: undefined });
+    // Until the server answers, nobody knows whether the time still holds.
+    this.keepUp(petId, { withTime: false });
     try {
       const open = await this.session.desk.booking.openTimes(
         { locationId: this.location.id, serviceDate: this.day, petId, serviceIds: entry.services },
@@ -526,10 +529,12 @@ export class BookingModel extends Model {
         isReading: false,
         choice: this.nowWith(sorted, chosen?.groomer.id) ?? this.nowWith(sorted) ?? (chosen && isOpen(open, chosen) ? chosen : undefined),
       });
+      this.keepUp(petId);
     } catch (error) {
       if (this.questions.get(petId) !== mine) return;
       const failure = this.noted(error);
       this.edit(petId, { isReading: false, open: undefined, readFailure: failure, ...(this.suggestsDates ? {} : { choice: undefined }) });
+      this.keepUp(petId);
     }
   }
 
@@ -603,7 +608,7 @@ export class BookingModel extends Model {
       if (entry.services.length === 0) return;
       this.unsent.delete(petId);
       this.edit(petId, { services: [], trouble: stillUnsure(entry) });
-      this.keep(petId);
+      this.keep(petId, { withTime: false });
       return this.readAgain();
     }
     this.edit(petId, { isAgain: false });
@@ -626,7 +631,7 @@ export class BookingModel extends Model {
   async chooseWeeks(weeks: WeekChoice): Promise<void> {
     if (this.working || weeks === this.weeks) return;
     this.pickedWeeks = weeks;
-    for (const entry of this.waiting) if (entry.isAgain) this.keep(entry.pet.id);
+    for (const entry of this.waiting) if (entry.isAgain) this.keep(entry.pet.id, { withTime: false });
     await this.readDays();
   }
 
@@ -651,6 +656,7 @@ export class BookingModel extends Model {
     this.isFindingDays = true;
     this.daysFailure = undefined;
     this.changed();
+    for (const { pet } of waiting) this.keepUp(pet.id, { withTime: false });
     try {
       const found = await this.session.desk.booking.suitableDays(
         {
@@ -689,6 +695,7 @@ export class BookingModel extends Model {
     }
     this.isFindingDays = false;
     this.changed();
+    for (const { pet } of this.waiting) this.keepUp(pet.id);
     // The other times of that day are read again too, for the services as they are now.
     if (this.showsTimes) await this.readAllTimes();
   }
@@ -783,26 +790,45 @@ export class BookingModel extends Model {
   // ── A booking that was left unfinished ────────────────────────────────────
 
   /** Remembers what was chosen for a pet, in case the person leaves. For a pet at the counter only a try that was sent matters. */
-  private keep(petId: string): void {
+  private keep(petId: string, { withTime = true } = {}): void {
     const entry = this.entry(petId);
     if (!entry || (this.purpose === "walkIn" && !entry.mayBeSaved)) return;
     const { choice, visitId, services, isAgain = false, mayBeSaved: isSent = false } = entry;
-    const time = choice && this.day && this.location ? { locationId: this.location.id, serviceDate: this.day, groomerId: choice.groomer.id, dropOff: choice.dropOff } : undefined;
-    this.drafts.keep(petId, { visitId, isSent, services, isAgain, weeks: this.pickedWeeks, time });
+    // Dates that are suggested come from the weeks, so no day of the person's own goes with them.
+    const day = this.suggestsDates ? undefined : this.day;
+    const time = withTime && choice && this.day && this.location ? { locationId: this.location.id, serviceDate: this.day, groomerId: choice.groomer.id, dropOff: choice.dropOff } : undefined;
+    this.drafts.keep(petId, { visitId, isSent, services, isAgain, weeks: this.pickedWeeks, day, time });
     if (entry.kept) this.edit(petId, { kept: undefined });
+  }
+
+  /**
+   * Brings what is kept for a pet up to what is chosen now, once something is
+   * kept. What an earlier booking left stays as it was until the person takes
+   * it or chooses anew.
+   */
+  private keepUp(petId: string, { withTime = true } = {}): void {
+    const entry = this.entry(petId);
+    if (!entry || entry.saved || entry.kept || this.drafts.read(petId)?.visitId !== entry.visitId) return;
+    if (entry.services.length === 0 && !entry.isAgain && !entry.mayBeSaved) this.drafts.forget(petId);
+    else this.keep(petId, { withTime });
   }
 
   /** Goes on with the booking that was left, as far as the salon still offers it. */
   async useKept(petId: string): Promise<void> {
     const entry = this.entry(petId);
     if (!entry?.kept || !this.rules || this.working) return;
-    const { services, isAgain, weeks, time } = entry.kept;
+    const { services, isAgain, weeks, day, time } = entry.kept;
     const offered = new Set(this.servicesFor(petId).map((offer) => offer.service.id));
     this.pickedWeeks = weeks ?? this.pickedWeeks;
     this.edit(petId, { services: services.filter((id) => offered.has(id)), isAgain: isAgain && entry.last !== undefined, kept: undefined, trouble: stillUnsure(entry) });
     const groomer = this.rules.groomers.find((one) => one.id === time?.groomerId);
     const place = this.rules.locations.find((one) => one.id === time?.locationId);
     const canMove = place?.id === this.location?.id || this.pets.length === 1;
+    // Without a time, the day alone comes back. Several pets share one, so there it stays the one on the page.
+    if (!time && day && day >= this.today && this.pets.length === 1) {
+      this.day = day;
+      this.choosesDate = true;
+    }
     if (!time || !groomer || !place || !canMove || time.serviceDate < this.today) return this.readAgain();
     this.location = place;
     this.choosesDate = true;
@@ -885,7 +911,8 @@ export class BookingModel extends Model {
   get canSend(): boolean {
     if (this.working || (this.suggestsDates && this.isFindingDays) || this.pets.length === 0 || this.isDone) return false;
     if (this.needsDeposit && this.depositCents === 0) return false;
-    return this.pets.every((entry) => entry.saved || (entry.choice && entry.services.length > 0));
+    // While its services or its day are being read again, the time and the price on the page are those of before.
+    return this.pets.every((entry) => entry.saved || (entry.choice && entry.services.length > 0 && !entry.isReading));
   }
 
   /** Every pet is booked, and checked in when it is already here. */
@@ -923,8 +950,8 @@ export class BookingModel extends Model {
     this.keep(petId);
     try {
       const detail = await this.session.desk.booking.book(visit, this.salon.businessId, attempt);
-      // The same request again gets its first answer, so the visit may have been called off since.
-      if (again) return await this.findSaved(petId, { answer: detail });
+      // The same request again gets its first answer, so the visit may have been called off since. Only the visit itself says.
+      if (again) return await this.findSaved(petId);
       this.saved(petId, detail);
       return true;
     } catch (error) {
@@ -976,23 +1003,21 @@ export class BookingModel extends Model {
   /**
    * Reads a visit the server already has, and takes it as it stands now.
    * `wasSavedBefore` when an earlier try was saved, its answer was lost and
-   * something else may have been chosen since. `answer` is what the server
-   * said of it, for when it cannot be read.
+   * something else may have been chosen since. While it cannot be read,
+   * nobody says it is booked, and the same try can go again.
    */
-  private async findSaved(petId: string, { wasSavedBefore = false, answer }: { wasSavedBefore?: boolean; answer?: VisitDetail } = {}): Promise<boolean> {
+  private async findSaved(petId: string, { wasSavedBefore = false } = {}): Promise<boolean> {
     const entry = this.entry(petId);
     if (!entry) return true;
-    let detail = answer;
+    let detail: VisitDetail;
     try {
       ({ detail } = await this.session.desk.booking.booked(entry.visitId, this.salon.businessId));
     } catch (error) {
-      const failure = this.noted(error);
-      if (!detail || failure.kind === "signedOut") {
-        this.edit(petId, { trouble: failure });
-        return false;
-      }
+      this.edit(petId, { trouble: this.noted(error) });
+      if (!entry.saved) this.inDoubt.add(petId);
+      return false;
     }
-    if (!detail || !isBooking(detail.visit.status)) return this.bookAnew(petId);
+    if (!isBooking(detail.visit.status)) return this.bookAnew(petId);
     this.edit(petId, { wasSavedBefore });
     this.saved(petId, detail);
     return true;
@@ -1011,22 +1036,26 @@ export class BookingModel extends Model {
     const petId = entry.pet.id;
     this.working = { kind: "checkingIn", pet: entry.pet.name };
     this.edit(petId, { trouble: undefined });
-    const attempt = this.checkIns.get(petId) ?? { key: newId(), at: this.now() };
+    const again = this.checkIns.get(petId);
+    const attempt = again ?? { key: newId(), at: this.now() };
     this.checkIns.set(petId, attempt);
     try {
-      this.saved(petId, await this.session.salon.apply({ kind: "checkIn" }, entry.visitId, this.salon.businessId, attempt));
-      return true;
+      const detail = await this.session.salon.apply({ kind: "checkIn" }, entry.visitId, this.salon.businessId, attempt);
+      if (!again) {
+        this.saved(petId, detail);
+        return true;
+      }
     } catch (error) {
       const failure = this.noted(error);
-      // Someone at the salon got to the visit first. Where it stands now decides.
-      if (failure.kind === "moved" || failure.kind === "conflict") {
-        const goesOn = await this.findSaved(petId);
-        const now = this.entry(petId);
-        return goesOn && now && now.visitId !== entry.visitId && this.awaitsCheckIn(now) ? this.checkIn(now) : goesOn;
+      if (failure.kind !== "moved" && failure.kind !== "conflict") {
+        this.edit(petId, { trouble: failure });
+        return failure.kind !== "signedOut";
       }
-      this.edit(petId, { trouble: failure });
-      return failure.kind !== "signedOut";
     }
+    // Someone at the salon got to the visit first, or this is the answer to an earlier try. Where it stands now decides.
+    const goesOn = await this.findSaved(petId);
+    const now = this.entry(petId);
+    return goesOn && now && now.visitId !== entry.visitId && this.awaitsCheckIn(now) ? this.checkIn(now) : goesOn;
   }
 
   private saved(petId: string, detail: VisitDetail): void {

@@ -7,6 +7,8 @@ export default async function account({ walk, open, desktop, phone }) {
     await page.getByLabel("Password", { exact: true }).fill("tres perros");
     await page.getByRole("button", { name: "Show password" }).click();
     if ((await page.locator("input[autocomplete=current-password]").getAttribute("type")) !== "text") throw new Error("the password stays hidden");
+    await page.getByRole("button", { name: "Hide password" }).click();
+    if ((await page.locator("input[autocomplete=current-password]").getAttribute("type")) !== "password") throw new Error("the password stays on the screen");
   });
 
   await walk("sign in: after a wrong code, what helps stays above a phone's keyboard", { width: 390, height: 844 - 336 }, async (page) => {
@@ -14,6 +16,8 @@ export default async function account({ walk, open, desktop, phone }) {
     const field = page.getByLabel("Code");
     if ((await field.inputValue()) !== "") throw new Error("the wrong code is still there");
     if (!(await field.evaluate((one) => one === document.activeElement))) throw new Error("the field lost the keyboard");
+    const said = await field.evaluate((one) => (one.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" "));
+    if (!said.includes("code")) throw new Error(`the field does not say what is wrong: "${said}"`);
     for (const name of ["Send a new code", "Use another email"]) {
       const box = await page.getByRole("button", { name }).boundingBox();
       if (!box || box.y < 0 || box.y + box.height > 509) throw new Error(`${name} is out of sight`);

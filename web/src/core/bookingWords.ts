@@ -108,7 +108,7 @@ export function noDates(model: BookingModel): string {
 export function keptNotice({ pet, kept }: PetBooking, model: BookingModel): Notice | undefined {
   if (!kept) return undefined;
   const groomer = model.rules?.groomers.find((one) => one.id === kept.time?.groomerId);
-  const when = kept.time && groomer ? `${dayTitle(kept.time.serviceDate)}, ${placeText({ groomer, dropOff: kept.time.dropOff }, model.zone)}` : "";
+  const when = kept.time && groomer ? `${dayTitle(kept.time.serviceDate)}, ${placeText({ groomer, dropOff: kept.time.dropOff }, model.zone)}` : kept.day ? dayTitle(kept.day) : "";
   return { head: t("You left an appointment for %@ unfinished.", pet.name), detail: when };
 }
 

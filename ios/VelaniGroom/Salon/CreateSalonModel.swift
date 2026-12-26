@@ -46,7 +46,7 @@ final class CreateSalonModel {
     }
 
     var canCreate: Bool {
-        !isWorking && Self.trimmed(salonName).count > 1 && (!needsName || Self.trimmed(yourName).count > 1)
+        !isWorking && !Self.trimmed(salonName).isEmpty && (!needsName || !Self.trimmed(yourName).isEmpty)
     }
 
     func create() async {

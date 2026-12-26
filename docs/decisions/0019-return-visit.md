@@ -49,7 +49,9 @@ while the page is open, the app reads the salon again and does the same.
 **A booking that was left is offered, not used.** What was chosen for a pet is
 kept on the device for 7 days, for one person at one salon, as ids only: no
 name, phone or note. Opening the pet again shows what was left and one link to
-go on with it. If the time has been taken, it says so. Signing out, or passing
+go on with it. It is always the latest choice: after another day or other
+services, the day and the services are kept without the time, until a time
+holds or is chosen again. If the time has been taken, it says so. Signing out, or passing
 a shared device to the next person, forgets all of it.
 
 **Still never twice.** A try whose answer was lost keeps its visit id, in the
@@ -68,6 +70,13 @@ What the server says about that visit decides:
   told that the pet is booked. Pressing the button books the choice under a new
   id, and a page that opens again offers the choice as unfinished.
 - **Not there:** the try goes on with the same id.
+- **No answer:** the page keeps saying "Not sure", and the same try can go
+  again. The server repeats its first answer to a repeated try, so that answer
+  alone never counts as booked or checked in.
+
+**Book waits for the price and the times.** While the server works out the
+services or the day chosen now, for any pet that is not booked yet, the button
+is off. A time stays chosen only when the new answer still has it.
 
 **The balance of earlier visits** has four answers while booking: "Checking
 balance", "No balance due", the amount, or "Couldn't check earlier visits" with

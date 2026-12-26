@@ -18,6 +18,8 @@ struct BookingDraft: Codable, Equatable, Sendable {
     /// It started from the pet's last visit.
     var isAgain = false
     var weeks: WeekChoice?
+    /// The day the person chose, also while no time on it is.
+    var day: String?
     var time: Time?
 }
 

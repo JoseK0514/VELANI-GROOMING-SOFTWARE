@@ -224,6 +224,71 @@ export default async function add({ walk, open, desktop, phone }) {
     await page.locator("section, .part").filter({ has: page.getByRole("heading", { name: "Earlier signatures" }) }).getByRole("listitem").nth(2).waitFor();
   });
 
+  await walk("clients: a signature stays with the person, the language and the pad it was given on", phone, async (page) => {
+    await open(page, "clientsSign");
+    const dialog = page.getByRole("dialog");
+    const save = dialog.getByRole("button", { name: "Save the signature" });
+    const pad = dialog.getByRole("img", { name: /Signature pad/ });
+    const ink = () => pad.evaluate((one) => one.getContext("2d").getImageData(0, 0, one.width, one.height).data.filter((value, index) => index % 4 === 0 && value < 128).length);
+    const draw = async () => {
+      await pad.scrollIntoViewIfNeeded();
+      const box = await pad.boundingBox();
+      await page.mouse.move(box.x + 40, box.y + 90);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 160, box.y + 40, { steps: 6 });
+      await page.mouse.up();
+    };
+    const isOff = async (what) => {
+      if (!(await save.isDisabled())) throw new Error(`it can still be saved after ${what}`);
+    };
+    const paper = async () => {
+      await dialog.getByRole("radio", { name: "On paper, with a photo of it" }).click();
+      const photo = await page.evaluate(async () => {
+        const canvas = Object.assign(document.createElement("canvas"), { width: 60, height: 40 });
+        return canvas.toDataURL("image/png").split(",")[1];
+      });
+      await dialog.locator("input[type=file]").last().setInputFiles({ name: "paper.png", mimeType: "image/png", buffer: Buffer.from(photo, "base64") });
+      await page.waitForFunction(() => [...document.querySelectorAll("dialog button")].some((one) => one.textContent === "Save the signature" && !one.disabled));
+    };
+    await draw();
+    const drawn = await ink();
+    if (!drawn) throw new Error("nothing was drawn");
+    // The other way to sign and back: the lines are still there, and so is what would be saved.
+    await dialog.getByRole("radio", { name: "On paper, with a photo of it" }).click();
+    await isOff("choosing paper");
+    await dialog.getByRole("radio", { name: "On this screen" }).click();
+    if ((await ink()) !== drawn) throw new Error("the pad came back without its lines");
+    if (await save.isDisabled()) throw new Error("the drawing was lost");
+    await dialog.getByRole("radio", { name: /^(English|Inglés)$/ }).or(dialog.getByRole("button", { name: /^(English|Inglés)$/ })).first().click();
+    await isOff("another language");
+    if (await ink()) throw new Error("the lines stay after another language");
+    await paper();
+    await dialog.getByRole("radio", { name: "Carlos Santiago" }).click();
+    await isOff("another person");
+    await dialog.getByRole("radio", { name: "María Santiago" }).click();
+    await isOff("the first person again");
+    await paper();
+    await save.click();
+    await says(page, "Signed by María Santiago");
+  });
+
+  await walk("clients: the arrow keys choose the duplicate to merge with", desktop, async (page) => {
+    await open(page, "clientsClient");
+    await page.getByRole("button", { name: "Merge with a duplicate" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Find the duplicate").fill("a");
+    const rows = dialog.getByRole("radiogroup", { name: "Clients" }).getByRole("radio");
+    await rows.nth(1).waitFor();
+    const stops = await rows.evaluateAll((all) => all.filter((one) => one.tabIndex === 0).length);
+    if (stops !== 1) throw new Error(`Tab stops ${stops} times`);
+    await rows.first().focus();
+    await page.keyboard.press("ArrowDown");
+    if ((await rows.nth(1).getAttribute("aria-checked")) !== "true") throw new Error("the arrow chose nothing");
+    if (!(await rows.nth(1).evaluate((one) => one === document.activeElement))) throw new Error("the focus stayed behind");
+    await page.keyboard.press("ArrowUp");
+    if ((await rows.first().getAttribute("aria-checked")) !== "true") throw new Error("the arrow does not go back");
+  });
+
   await walk("clients: a groomer opens a document to read it only, and a photo needs no visit", desktop, async (page) => {
     await open(page, "clientsPetGroomer");
     await page.getByRole("button", { name: /^Vaccination record/ }).first().click();

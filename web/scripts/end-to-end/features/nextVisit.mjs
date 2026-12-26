@@ -144,6 +144,19 @@ await dialog.getByRole("button", { name: "Book", exact: true }).click();
 await dialog.getByText("Not sure Coco is booked.").waitFor();
 const [third] = await scheduled();
 await must("cancel", api("POST", `${base}/appointments/${third.id}/cancel`, { reason: "Client called" }));
+// The server repeats its first answer to the same try. While the visit itself cannot be read, that says nothing.
+const visitOfThird = (url) => url.pathname.endsWith(`/appointments/${third.id}`);
+let unread = 0;
+await page.route(visitOfThird, (route) => {
+  unread += 1;
+  return route.fulfill({ status: 504, body: "" });
+});
+await dialog.getByRole("button", { name: "Try again" }).click();
+await page.waitForFunction(() => !document.querySelector("dialog [aria-busy=true]"));
+await dialog.getByText("Not sure Coco is booked.").waitFor();
+if (unread === 0) throw new Error("nobody asked the server for the visit");
+if (await dialog.getByRole("heading", { name: "Appointment booked" }).count()) throw new Error("a cancelled visit was called booked while it could not be read");
+await page.unroute(visitOfThird);
 await dialog.getByRole("button", { name: "Try again" }).click();
 await dialog.getByRole("heading", { name: "Appointment booked" }).waitFor();
 await shot("next-visit-after-cancelled");

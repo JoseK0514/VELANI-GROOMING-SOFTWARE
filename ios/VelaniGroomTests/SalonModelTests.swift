@@ -72,6 +72,12 @@ struct CreateSalonModelTests {
         #expect(model.needsName)
         #expect(model.canCreate == false)
 
+        // One letter is a name, here as on the server.
+        model.yourName = "S"
+        #expect(model.canCreate)
+        model.yourName = " "
+        #expect(!model.canCreate)
+
         model.yourName = " Sonia Rosario "
         model.places = 6
         await model.create()

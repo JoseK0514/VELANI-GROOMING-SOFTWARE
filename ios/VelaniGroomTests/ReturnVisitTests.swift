@@ -394,6 +394,55 @@ struct ReturnVisitTests {
         #expect(await b.reopened(Self.forMax).entry("p-max")?.kept == nil)
     }
 
+    @Test("Is what was chosen last: another day, without the time of the day before")
+    func keptDay() async throws {
+        let b = await maxAtOne(F.friday)
+        await b.model.chooseDay(F.thursday)
+        let model = await b.reopened(Self.forMax)
+        let entry = try #require(model.entry("p-max"))
+        #expect(plain(try #require(BookingWords.kept(entry, in: model)).spoken) == "You left an appointment for Max unfinished. Thursday, December 24")
+        await model.useKept("p-max")
+        #expect(model.day == F.thursday)
+        #expect(model.entry("p-max")?.services == ["s-1"])
+        #expect(model.entry("p-max")?.choice == nil)
+    }
+
+    @Test("Is what was chosen last: other services, with the time only when it still holds", arguments: [true, false])
+    func keptServices(_ holds: Bool) async throws {
+        let b = await maxAtOne(F.friday)
+        if !holds { b.booking.take("m-1", F.exact(F.friday, 13)) }
+        await b.model.toggleService("s-3", for: "p-max")
+        let model = await b.reopened(Self.forMax)
+        let kept = try #require(model.entry("p-max")?.kept)
+        #expect(kept.services == ["s-1", "s-3"])
+        #expect(kept.day == F.friday)
+        #expect((kept.time != nil) == holds)
+        await model.useKept("p-max")
+        #expect(model.day == F.friday)
+        #expect((model.entry("p-max")?.choice != nil) == holds)
+    }
+
+    @Test("Does not keep the earlier time when it was closed before the server answered")
+    func keptWhileReading() async throws {
+        let b = await maxAtOne(F.friday)
+        b.booking.hold(.openTimes)
+        let reading = Task { await b.model.toggleService("s-3", for: "p-max") }
+        while b.model.entry("p-max")?.isReading != true { await Task.yield() }
+        let kept = try #require(await b.reopened(Self.forMax).entry("p-max")?.kept)
+        #expect(kept.services == ["s-1", "s-3"])
+        #expect(kept.day == F.friday)
+        #expect(kept.time == nil)
+        b.booking.release()
+        await reading.value
+    }
+
+    @Test("Is gone when every service was let go of")
+    func keptNothing() async {
+        let b = await maxAtOne(F.friday)
+        await b.model.toggleService("s-1", for: "p-max")
+        #expect(await b.reopened(Self.forMax).entry("p-max")?.kept == nil)
+    }
+
     @Test("Goes on with a next visit and its weeks")
     func keptWeeks() async {
         let b = await next(Self.againForMax)

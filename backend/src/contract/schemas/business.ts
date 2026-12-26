@@ -74,13 +74,26 @@ export const locationHoursSchema = z
   })
   .openapi("LocationHours");
 
-const timeZones = new Set(Intl.supportedValuesOf("timeZone"));
-/** A named zone only. An offset such as +05:00 means different things to different systems. */
+/**
+ * A region and a place in it, under any name it ever had. Indianapolis is
+ * America/Indianapolis to one version of the system and
+ * America/Indiana/Indianapolis to the next, and devices send both. An offset
+ * such as +05:00 or Etc/GMT+5 means different things to different systems.
+ */
+function isRegion(name: string): boolean {
+  if (!/^[A-Z][A-Za-z]+(\/[A-Z][A-Za-z_-]*){1,2}$/.test(name) || name.startsWith("Etc/")) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
 const timeZoneSchema = z
   .string()
   .min(1)
   .max(64)
-  .refine((name) => timeZones.has(name))
+  .refine(isRegion)
   .openapi({
     description:
       "IANA name of a region, such as America/Puerto_Rico. Offsets, abbreviations and names that are not a time zone are refused.",

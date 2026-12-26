@@ -488,7 +488,7 @@ final class BookingModel {
             }
             $0.trouble = $0.stillUnsure
         }
-        if entry.isAgain { keep(petId) }
+        if entry.isAgain { keep(petId, withTime: false) }
         if suggestsDates { await readDays() } else { await readTimes(petId) }
     }
 
@@ -552,12 +552,14 @@ final class BookingModel {
                 $0.isReading = false
                 $0.readFailure = nil
             }
-            return
+            return keepUp(petId)
         }
         edit(petId) {
             $0.isReading = true
             $0.readFailure = nil
         }
+        // Until the server answers, nobody knows whether the time still holds.
+        keepUp(petId, withTime: false)
         do {
             let question = TimesQuestion(locationId: location.id, serviceDate: day, petId: petId, serviceIds: entry.services)
             let open = try await session.desk.booking.openTimes(question, of: salon.businessId).usualFirst(firstGroomer(of: entry)?.id)
@@ -572,6 +574,7 @@ final class BookingModel {
                 $0.isReading = false
                 $0.choice = kept
             }
+            keepUp(petId)
         } catch {
             guard questions[petId] == mine else { return }
             let failure = noted(error)
@@ -582,6 +585,7 @@ final class BookingModel {
                 if !suggestsDates { $0.choice = nil }
                 $0.readFailure = failure
             }
+            keepUp(petId)
         }
     }
 
@@ -645,7 +649,7 @@ final class BookingModel {
                 $0.services = []
                 $0.trouble = $0.stillUnsure
             }
-            keep(petId)
+            keep(petId, withTime: false)
         } else {
             edit(petId) { $0.isAgain = false }
         }
@@ -670,7 +674,7 @@ final class BookingModel {
     func chooseWeeks(_ other: WeekChoice) async {
         guard working == nil, other != weeks else { return }
         pickedWeeks = other
-        for entry in waiting where entry.isAgain { keep(entry.id) }
+        for entry in waiting where entry.isAgain { keep(entry.id, withTime: false) }
         await readDays()
     }
 
@@ -693,6 +697,7 @@ final class BookingModel {
             return
         }
         isFindingDays = true
+        for entry in waiting { keepUp(entry.id, withTime: false) }
         let question = DaysQuestion(
             locationId: location.id,
             from: weeks.day(after: lastDay, today: today),
@@ -729,6 +734,7 @@ final class BookingModel {
             clearChoices()
         }
         isFindingDays = false
+        for entry in self.waiting { keepUp(entry.id) }
         // The other times of that day are read again too, for the services as they are now.
         if showsTimes { await readAllTimes() }
     }
@@ -828,10 +834,10 @@ final class BookingModel {
     // MARK: A booking that was left unfinished
 
     /// Remembers what was chosen for a pet, in case the person leaves. For a pet at the counter only a try that was sent matters.
-    private func keep(_ petId: String) {
+    private func keep(_ petId: String, withTime: Bool = true) {
         guard let entry = entry(petId), purpose == .appointment || entry.mayBeSaved else { return }
         var time: BookingDraft.Time?
-        if let choice = entry.choice, let day, let location {
+        if withTime, let choice = entry.choice, let day, let location {
             time = .init(locationId: location.id, serviceDate: day, groomerId: choice.groomer.id, dropOff: choice.dropOff)
         }
         drafts.keep(petId, BookingDraft(
@@ -840,9 +846,19 @@ final class BookingModel {
             services: entry.services,
             isAgain: entry.isAgain,
             weeks: pickedWeeks,
+            // Dates that are suggested come from the weeks, so no day of the person's own goes with them.
+            day: suggestsDates ? nil : day,
             time: time
         ))
         if entry.kept != nil { edit(petId) { $0.kept = nil } }
+    }
+
+    /// Brings what is kept for a pet up to what is chosen now, once something is
+    /// kept. What an earlier booking left stays as it was until the person takes
+    /// it or chooses anew.
+    private func keepUp(_ petId: String, withTime: Bool = true) {
+        guard let entry = entry(petId), entry.saved == nil, entry.kept == nil, drafts.read(petId)?.visitId == entry.visitId else { return }
+        if entry.services.isEmpty && !entry.isAgain && !entry.mayBeSaved { drafts.forget(petId) } else { keep(petId, withTime: withTime) }
     }
 
     /// Goes on with the booking that was left, as far as the salon still offers it.
@@ -855,6 +871,11 @@ final class BookingModel {
             $0.isAgain = kept.isAgain && entry.last != nil
             $0.kept = nil
             $0.trouble = $0.stillUnsure
+        }
+        // Without a time, the day alone comes back. Several pets share one, so there it stays the one on the page.
+        if kept.time == nil, let day = kept.day, day >= today, pets.count == 1 {
+            self.day = day
+            choosesDate = true
         }
         guard
             let time = kept.time, time.serviceDate >= today,
@@ -947,7 +968,8 @@ final class BookingModel {
     var canSend: Bool {
         guard working == nil, !(suggestsDates && isFindingDays), !pets.isEmpty, !isDone else { return false }
         if needsDeposit && depositCents == 0 { return false }
-        return pets.allSatisfy { $0.saved != nil || ($0.choice != nil && !$0.services.isEmpty) }
+        // While its services or its day are being read again, the time and the price on the page are those of before.
+        return pets.allSatisfy { $0.saved != nil || ($0.choice != nil && !$0.services.isEmpty && !$0.isReading) }
     }
 
     /// Every pet is booked, and checked in when it is already here.
@@ -991,8 +1013,8 @@ final class BookingModel {
         keep(petId)
         do {
             let detail = try await session.desk.booking.book(visit, of: salon.businessId, attempt: attempt)
-            // The same request again gets its first answer, so the visit may have been called off since.
-            if again != nil { return await findSaved(petId, answer: detail) }
+            // The same request again gets its first answer, so the visit may have been called off since. Only the visit itself says.
+            if again != nil { return await findSaved(petId) }
             saved(petId, detail)
             return true
         } catch {
@@ -1053,23 +1075,21 @@ final class BookingModel {
         )
     }
 
-    /// Reads a visit the server already has, and takes it as it stands now.
-    /// - Parameters:
-    ///   - wasSavedBefore: An earlier try was saved, its answer was lost, and something else may have been chosen since.
-    ///   - answer: What the server said of it, for when it cannot be read.
-    private func findSaved(_ petId: String, wasSavedBefore: Bool = false, answer: VisitDetail? = nil) async -> Bool {
+    /// Reads a visit the server already has, and takes it as it stands now. While
+    /// it cannot be read, nobody says it is booked, and the same try can go again.
+    /// - Parameter wasSavedBefore: An earlier try was saved, its answer was lost, and something else may have been chosen since.
+    private func findSaved(_ petId: String, wasSavedBefore: Bool = false) async -> Bool {
         guard let entry = entry(petId) else { return true }
-        var detail = answer
+        let detail: VisitDetail
         do {
             detail = try await session.desk.booking.booked(entry.visitId, of: salon.businessId).detail
         } catch {
             let failure = noted(error)
-            if detail == nil || failure == .signedOut {
-                edit(petId) { $0.trouble = failure }
-                return false
-            }
+            edit(petId) { $0.trouble = failure }
+            if entry.saved == nil { inDoubt.insert(petId) }
+            return false
         }
-        guard let detail, detail.visit.status.isBooking else { return await bookAnew(petId) }
+        guard detail.visit.status.isBooking else { return await bookAnew(petId) }
         edit(petId) { $0.wasSavedBefore = wasSavedBefore }
         saved(petId, detail)
         return true
@@ -1092,24 +1112,29 @@ final class BookingModel {
     private func checkIn(_ entry: PetBooking) async -> Bool {
         working = .checkingIn(pet: entry.pet.name)
         edit(entry.id) { $0.trouble = nil }
-        let attempt = checkIns[entry.id] ?? Attempt(at: now())
+        let again = checkIns[entry.id]
+        let attempt = again ?? Attempt(at: now())
         checkIns[entry.id] = attempt
         do {
-            saved(entry.id, try await session.salon.apply(.checkIn, to: entry.visitId, of: salon.businessId, attempt: attempt))
-            return true
+            let detail = try await session.salon.apply(.checkIn, to: entry.visitId, of: salon.businessId, attempt: attempt)
+            if again == nil {
+                saved(entry.id, detail)
+                return true
+            }
         } catch {
             let failure = noted(error)
             switch failure {
             case .moved, .conflict:
-                // Someone at the salon got to the visit first. Where it stands now decides.
-                let goesOn = await findSaved(entry.id)
-                guard goesOn, let now = self.entry(entry.id), now.visitId != entry.visitId, awaitsCheckIn(now) else { return goesOn }
-                return await checkIn(now)
+                break
             default:
                 edit(entry.id) { $0.trouble = failure }
                 return failure != .signedOut
             }
         }
+        // Someone at the salon got to the visit first, or this is the answer to an earlier try. Where it stands now decides.
+        let goesOn = await findSaved(entry.id)
+        guard goesOn, let now = self.entry(entry.id), now.visitId != entry.visitId, awaitsCheckIn(now) else { return goesOn }
+        return await checkIn(now)
     }
 
     private func saved(_ petId: String, _ detail: VisitDetail) {
@@ -1172,7 +1197,10 @@ final class BookingModel {
 
     private func edit(_ petId: String, _ change: (inout PetBooking) -> Void) {
         guard let index = pets.firstIndex(where: { $0.id == petId }) else { return }
-        change(&pets[index])
+        // Changed apart and put back: a change that asks the model about its pets would otherwise read the list while it is written, and that closes the app.
+        var entry = pets[index]
+        change(&entry)
+        pets[index] = entry
     }
 
     /// What went wrong. A session that ended closes the app.

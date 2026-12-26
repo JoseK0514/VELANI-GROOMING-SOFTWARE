@@ -94,14 +94,14 @@ export const createLocation = salonRoute(
   async ({ tx, businessId, body, audit }) => {
     const [existing] = await tx.select({ id: s.locations.id }).from(s.locations).where(one(businessId, body.id));
     if (existing) throw taken("id");
-    await knownTimeZone(tx, body.timeZone, "timeZone");
+    const timeZone = await knownTimeZone(tx, body.timeZone, "timeZone");
     const [row] = await tx
       .insert(s.locations)
       .values({
         businessId,
         id: body.id,
         name: body.name,
-        timeZone: body.timeZone,
+        timeZone,
         holdingPlaces: body.holdingPlaces,
         address: body.address ?? null,
         phone: body.phone ?? null,
@@ -118,6 +118,7 @@ export const updateLocation = salonRoute(
   async ({ tx, businessId, ids, body, audit }) => {
     const { version, archived, ...changes } = body;
     const before = await heldAt(tx, businessId, ids.locationId, version);
+    if (changes.timeZone) changes.timeZone = await knownTimeZone(tx, changes.timeZone, "timeZone");
     const set = {
       ...changes,
       ...(archived === undefined || archived === (before.archivedAt !== null)
@@ -126,7 +127,6 @@ export const updateLocation = salonRoute(
     };
     const changed = difference(before, { ...before, ...set }, fields);
     if (Object.keys(changed).length === 0) return (await shown(tx, businessId, [before]))[0];
-    if (changes.timeZone) await knownTimeZone(tx, changes.timeZone, "timeZone");
     const [after] = await tx.update(s.locations).set(set).where(one(businessId, ids.locationId)).returning();
     await audit({ action: "updated", entity: "location", entityId: ids.locationId, changes: changed });
     return (await shown(tx, businessId, [after!]))[0];

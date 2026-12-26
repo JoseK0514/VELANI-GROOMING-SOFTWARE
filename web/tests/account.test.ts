@@ -261,6 +261,11 @@ describe("Joining or creating a salon", () => {
     expect(model.needsName).toBe(true);
     model.set("salonName", " Salón Patitas ");
     expect(model.canCreate).toBe(false);
+    // One letter is a name, here as on the server.
+    model.set("yourName", "K");
+    expect(model.canCreate).toBe(true);
+    model.set("yourName", " ");
+    expect(model.canCreate).toBe(false);
     model.set("yourName", "Kiara Vega");
     model.setPlaces(80);
     expect(model.places).toBe(50);

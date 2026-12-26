@@ -530,6 +530,11 @@ export class ScriptedSalon implements SalonAPI {
   }
 
   /** Replaces a visit, as when someone else at the salon moved it. */
+  /** The visit as it stands now, without a call. */
+  current(visitId: string): VisitDetail | undefined {
+    return this.details.get(visitId);
+  }
+
   setVisit(detail: VisitDetail): void {
     this.details.set(detail.visit.id, detail);
   }

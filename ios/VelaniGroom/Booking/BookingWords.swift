@@ -143,6 +143,7 @@ enum BookingWords {
         if let time = kept.time, let groomer = model.rules?.groomers.first(where: { $0.id == time.groomerId }) {
             when = "\(dayTitle(time.serviceDate)), \(place(groomer.name, time.dropOff, in: model.zone))"
         }
+        if kept.time == nil, let day = kept.day { when = dayTitle(day) }
         return Notice(head: String(localized: "You left an appointment for \(entry.pet.name) unfinished."), detail: when)
     }
 

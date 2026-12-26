@@ -57,7 +57,7 @@ export default async function desk({ walk, open, desktop, phone }) {
     await sheet.getByRole("button", { name: "Mark as reviewed" }).click();
     await sheet.getByText("Marked as reviewed").first().waitFor();
     await sheet.waitFor({ state: "detached" });
-    await page.getByText(/checked Nala in/).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /^Kiara Vega checked Nala in/ }).waitFor({ state: "detached" });
     await page.getByRole("button", { name: "More", exact: true }).first().click();
     await page.getByRole("button", { name: "Changes to review 3" }).waitFor();
   });

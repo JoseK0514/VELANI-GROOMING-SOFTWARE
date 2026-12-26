@@ -99,7 +99,7 @@ function create(userId: string, key: string, body: CreateBusinessBody): Promise<
         throw new Refusal(422, "validation_failed", { fields: [{ path: "me.name", code: "required" }] });
       }
 
-      await knownTimeZone(tx, body.location.timeZone, "location.timeZone");
+      const timeZone = await knownTimeZone(tx, body.location.timeZone, "location.timeZone");
       const b = { businessId: body.id };
       const [row] = await tx
         .insert(s.businesses)
@@ -109,7 +109,7 @@ function create(userId: string, key: string, body: CreateBusinessBody): Promise<
         ...b,
         id: body.location.id,
         name: body.location.name,
-        timeZone: body.location.timeZone,
+        timeZone,
         holdingPlaces: body.location.holdingPlaces,
         address: body.location.address ?? null,
         phone: body.location.phone ?? null,

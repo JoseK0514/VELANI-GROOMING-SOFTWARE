@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, type RefObject, useContext, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { Model } from "@/core/model";
 import { money } from "@/core/dayWords";
 import { timings } from "@/core/motion";
@@ -9,6 +9,15 @@ import { t } from "@/core/words";
 import { Arrow, AttentionIcon, ChosenIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
 import { PawCheck, SavingLine } from "./motion";
+
+/** The id of the note that says what went wrong on a page or in a dialog. A field that is wrong points to it, so it is read again with the field. */
+export const NoteId = createContext<string | undefined>(undefined);
+
+/** What describes a field: its own hint, and what is wrong with it. */
+export function useDescribedBy(hint: string | undefined, isWrong: boolean): string | undefined {
+  const note = useContext(NoteId);
+  return [hint, isWrong ? note : undefined].filter(Boolean).join(" ") || undefined;
+}
 
 /** Draws the screen again each time the model says it changed. */
 export function useModel<M extends Model>(model: M): M {
@@ -93,7 +102,10 @@ export function StatusNote({
   actionTitle,
   onAction,
   plays = true,
+  id,
 }: {
+  /** For the one note that says what went wrong with a field, from `NoteId`. */
+  id?: string;
   kind: "failed" | "review" | "done";
   notice: Notice;
   actionTitle?: string;
@@ -102,7 +114,7 @@ export function StatusNote({
   plays?: boolean;
 }) {
   return (
-    <div className={`note ${kind}`} role={kind === "failed" ? "alert" : "status"}>
+    <div id={id} className={`note ${kind}`} role={kind === "failed" ? "alert" : "status"}>
       <p className="note-text">
         {kind === "done" ? <PawCheck done play={plays} /> : <AttentionIcon />}
         <span>
@@ -183,11 +195,12 @@ export function ActionBar({
   onAct?: () => void;
   submit?: boolean;
 }) {
+  const noteId = useContext(NoteId);
   if (!title && !working && !saving && !notice) return null;
   const isBusy = working !== undefined || saving?.isDone === false;
   return (
     <div className="action-bar">
-      {notice && !isBusy && !saving ? <StatusNote kind={noticeIsReview ? "review" : "failed"} notice={notice} actionTitle={noticeAction?.title} onAction={noticeAction?.onAct} /> : null}
+      {notice && !isBusy && !saving ? <StatusNote id={noteId} kind={noticeIsReview ? "review" : "failed"} notice={notice} actionTitle={noticeAction?.title} onAction={noticeAction?.onAct} /> : null}
       {saving ? (
         <div className={`motion-said${saving.isDone ? " done" : ""}`}>
           <div>
@@ -249,6 +262,7 @@ export function Field({
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const describedBy = useDescribedBy(note ? `${id}-note` : undefined, isWrong);
   useEffect(() => {
     if (focus || refocus > 0) input.current?.focus();
   }, [focus, refocus]);
@@ -269,7 +283,7 @@ export function Field({
         value={value}
         placeholder={placeholder}
         maxLength={maxLength}
-        aria-describedby={note ? `${id}-note` : undefined}
+        aria-describedby={describedBy}
         aria-invalid={isWrong || undefined}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -321,6 +335,18 @@ export function GroupTitle({ title, count, attention = false }: { title: string;
   );
 }
 
+/** Arrow keys choose the next or the one before in a radio group, and go around at its ends. */
+export function moveInGroup<T>(event: React.KeyboardEvent, options: T[], index: number, onChoose: (option: T) => void): void {
+  const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
+  if (step === 0) return;
+  event.preventDefault();
+  const at = (index + step + options.length) % options.length;
+  const next = options[at];
+  if (next === undefined) return;
+  onChoose(next);
+  event.currentTarget.closest('[role="radiogroup"]')?.querySelectorAll<HTMLElement>('[role="radio"]')[at]?.focus();
+}
+
 /** A set of choices where one is chosen. Arrow keys move between them, as in any radio group. */
 export function PickGroup<T extends string>({
   label,
@@ -339,16 +365,6 @@ export function PickGroup<T extends string>({
   /** Why these are the choices, as the first line of the card. */
   line?: string;
 }) {
-  const move = (event: React.KeyboardEvent, index: number) => {
-    const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
-    if (step === 0) return;
-    event.preventDefault();
-    const next = options[(index + step + options.length) % options.length];
-    if (!next) return;
-    onChoose(next.id);
-    const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button");
-    buttons?.[(index + step + options.length) % options.length]?.focus();
-  };
   const tabStop = options.some((option) => option.id === chosen) ? chosen : options[0]?.id;
   return (
     <div className="group">
@@ -364,7 +380,7 @@ export function PickGroup<T extends string>({
             aria-checked={option.id === chosen}
             tabIndex={option.id === tabStop ? 0 : -1}
             onClick={() => onChoose(option.id)}
-            onKeyDown={(event) => move(event, index)}
+            onKeyDown={(event) => moveInGroup(event, options, index, (next) => onChoose(next.id))}
           >
             {option.id === chosen ? <ChosenIcon /> : <NotChosenIcon />}
             <span className="pick-text">
@@ -562,50 +578,53 @@ export function Sheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
+  const noteId = useId();
   const isBusy = working !== undefined || saving?.isDone === false;
   // Reading starts at the title, and the first Tab reaches the first choice.
   useDialog(dialog, ".sheet-title");
   useSteadyHeight(dialog, isBusy);
   return (
-    <dialog
-      ref={dialog}
-      className="sheet"
-      aria-labelledby={heading}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!isBusy) onClose();
-      }}
-    >
-      <form
-        className="sheet-form"
-        method="dialog"
-        onSubmit={(event) => {
+    <NoteId.Provider value={noteId}>
+      <dialog
+        ref={dialog}
+        className="sheet"
+        aria-labelledby={heading}
+        onCancel={(event) => {
           event.preventDefault();
-          if (canAct && !isBusy && !saving) onAct();
+          if (!isBusy) onClose();
         }}
       >
-        <div className="sheet-head">
-          {closeTitle === null ? null : (
-            <LinkButton onClick={onClose} disabled={isBusy}>
-              {closeTitle}
-            </LinkButton>
-          )}
-          {info ? <InfoButton info={info} /> : null}
-        </div>
-        <div className="sheet-body">
-          <div className="sheet-intro">
-            {/* Everything is saved, so the title says what was. */}
-            {closeTitle === null ? <PawCheck done play /> : null}
-            <h2 className="sheet-title" id={heading} tabIndex={-1}>
-              {title}
-            </h2>
-            {text ? <p>{text}</p> : null}
+        <form
+          className="sheet-form"
+          method="dialog"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canAct && !isBusy && !saving) onAct();
+          }}
+        >
+          <div className="sheet-head">
+            {closeTitle === null ? null : (
+              <LinkButton onClick={onClose} disabled={isBusy}>
+                {closeTitle}
+              </LinkButton>
+            )}
+            {info ? <InfoButton info={info} /> : null}
           </div>
-          {children}
-        </div>
-        <ActionBar title={saving ? undefined : action} enabled={canAct} destructive={destructive} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} noticeAction={noticeAction} second={second} before={before} submit />
-      </form>
-    </dialog>
+          <div className="sheet-body">
+            <div className="sheet-intro">
+              {/* Everything is saved, so the title says what was. */}
+              {closeTitle === null ? <PawCheck done play /> : null}
+              <h2 className="sheet-title" id={heading} tabIndex={-1}>
+                {title}
+              </h2>
+              {text ? <p>{text}</p> : null}
+            </div>
+            {children}
+          </div>
+          <ActionBar title={saving ? undefined : action} enabled={canAct} destructive={destructive} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} noticeAction={noticeAction} second={second} before={before} submit />
+        </form>
+      </dialog>
+    </NoteId.Provider>
   );
 }
 

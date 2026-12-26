@@ -504,7 +504,7 @@ describe("every change", () => {
       "firstDay",
     );
     await field(await at(timeOffRoutes.GET, "GET", "/time-off?from=0000-01-01&to=2027-01-01", asOwner()), "from");
-    for (const zone of ["+05:00", "-0330", "EST5EDT", "America/Indianapolis"]) {
+    for (const zone of ["+05:00", "-0330", "EST5EDT", "Etc/GMT+5", "GMT", "America/Nowhere", "america/new_york"]) {
       await field(
         await at(locationsRoutes.POST, "POST", "/locations", asOwner({
           body: { id: randomUUID(), name: "Odd zone", timeZone: zone, holdingPlaces: 2 },
@@ -682,6 +682,23 @@ describe("locations", () => {
     expect(list.items.map((item) => item.id)).toContain(added.id);
     const main = list.items.find((item) => item.id === salon.location)!;
     expect(main.hours.every((day) => /^\d\d:\d\d$/.test(day.opensAt))).toBe(true);
+  });
+
+  it.each([
+    ["America/Indiana/Indianapolis", "America/Indianapolis"],
+    ["America/Kentucky/Louisville", "America/Louisville"],
+  ])("takes %s under each name a device gives it", async (now, earlier) => {
+    for (const name of [now, earlier]) {
+      const response = await create({ id: randomUUID(), name: "Mainland", timeZone: name, holdingPlaces: 3 });
+      expect(response.status).toBe(201);
+      const made = locationSchema.parse(await response.json());
+      // Whichever name the database keeps, it is the same place and the database can count with it.
+      expect([now, earlier]).toContain(made.timeZone);
+      const moved = await edit(made.id, { version: made.version, timeZone: earlier });
+      expect(moved.status).toBe(200);
+      const { rows } = await owner.query("select to_char(timestamptz '2027-01-15 15:00Z' at time zone time_zone, 'HH24:MI') as at from locations where id = $1", [made.id]);
+      expect(rows[0]!.at).toBe("10:00");
+    }
   });
 
   it("refuses an id that is already a location, and a time zone that does not exist", async () => {

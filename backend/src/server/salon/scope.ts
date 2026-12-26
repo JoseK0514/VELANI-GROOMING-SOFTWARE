@@ -355,10 +355,27 @@ export function difference<T extends Record<string, unknown>>(
   return changed;
 }
 
-/** Refuses a time zone the database does not know, so that no later date calculation can fail on it. */
-export async function knownTimeZone(tx: Transaction, name: string, path: string): Promise<void> {
-  const { rows } = await tx.execute(sql`select 1 from pg_timezone_names where name = ${name}`);
-  if (rows.length === 0) throw invalid(path);
+const sameZone = (name: string) => new Intl.DateTimeFormat("en", { timeZone: name }).resolvedOptions().timeZone;
+
+/**
+ * The name of a time zone as the database knows it, so that no later date
+ * calculation can fail on it. A browser may still send the earlier name of a
+ * place, such as America/Indianapolis for America/Indiana/Indianapolis.
+ */
+export async function knownTimeZone(tx: Transaction, name: string, path: string): Promise<string> {
+  const { rows } = await tx.execute<{ name: string }>(sql`select name from pg_timezone_names order by name`);
+  if (rows.some((row) => row.name === name)) return name;
+  const zone = sameZone(name);
+  const known = rows.find((row) => {
+    try {
+      return row.name.includes("/") && sameZone(row.name) === zone;
+    } catch {
+      // Not every name of the database is one of the system's.
+      return false;
+    }
+  });
+  if (!known) throw invalid(path);
+  return known.name;
 }
 
 /** HH:MM from the database's HH:MM:SS. */

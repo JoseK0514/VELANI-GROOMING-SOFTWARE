@@ -52,8 +52,7 @@ struct PasswordField: View {
                 }
                 .font(.body)
                 .tint(Palette.accentText.color)
-                .accessibilityLabel("Show password")
-                .accessibilityAddTraits(isShown ? .isSelected : [])
+                .accessibilityLabel(isShown ? "Hide password" : "Show password")
             }
             .padding(.horizontal, Metrics.space16)
             .padding(.vertical, typeSize.isAccessibilitySize ? Metrics.space8 : 0)

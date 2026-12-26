@@ -5575,6 +5575,16 @@
         }
       }
     },
+    "Hide password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar la contraseña"
+          }
+        }
+      }
+    },
     "History" : {
       "localizations" : {
         "es" : {

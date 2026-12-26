@@ -15,6 +15,8 @@ export interface BookingDraft {
   /** It started from the pet's last visit. */
   isAgain: boolean;
   weeks?: WeekChoice;
+  /** The day the person chose, also while no time on it is. */
+  day?: string;
   time?: { locationId: string; serviceDate: string; groomerId: string; dropOff: DropOff };
   keptAt: Date;
 }

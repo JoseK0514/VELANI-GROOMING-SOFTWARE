@@ -310,6 +310,58 @@ describe("A booking that was left", () => {
     expect((await reopened(made)).entry("p-max")?.kept).toBeUndefined();
   });
 
+  /** Max with a groom on Friday at 13:00, chosen and not sent. */
+  async function chosen() {
+    const made = await newBooking(luna);
+    await made.model.toggleService("p-max", "s-1");
+    await made.model.chooseDay(friday);
+    made.model.chooseTime("p-max", { groomer: { id: "m-1", name: "Kiara Vega" }, dropOff: exact(friday, 13) });
+    return made;
+  }
+
+  it("is what was chosen last: another day, without the time of the day before", async () => {
+    const made = await chosen();
+    await made.model.chooseDay(thursday);
+    const model = await reopened(made);
+    expect(plain(Object.values(keptNotice(model.entry("p-max")!, model)!).join(" "))).toBe("You left an appointment for Max unfinished. Thursday, December 24");
+    await model.useKept("p-max");
+    expect(model.day).toBe(thursday);
+    expect(model.entry("p-max")).toMatchObject({ services: ["s-1"], choice: undefined });
+  });
+
+  it("is what was chosen last: other services, with the time only when it still holds", async () => {
+    const made = await chosen();
+    await made.model.toggleService("p-max", "s-3");
+    const held = await reopened(made);
+    await held.useKept("p-max");
+    expect(held.entry("p-max")).toMatchObject({ services: ["s-1", "s-3"], choice: { dropOff: exact(friday, 13) } });
+
+    const other = await chosen();
+    other.booking.take("m-1", exact(friday, 13));
+    await other.model.toggleService("p-max", "s-3");
+    const model = await reopened(other);
+    const kept = model.entry("p-max")?.kept;
+    expect([kept?.services, kept?.day, kept?.time]).toEqual([["s-1", "s-3"], friday, undefined]);
+    await model.useKept("p-max");
+    expect([model.day, model.entry("p-max")?.choice]).toEqual([friday, undefined]);
+  });
+
+  it("does not keep the earlier time when it was closed before the server answered", async () => {
+    const made = await chosen();
+    const release = made.booking.hold("openTimes");
+    const reading = made.model.toggleService("p-max", "s-3");
+    const kept = (await reopened(made)).entry("p-max")?.kept;
+    expect([kept?.services, kept?.day, kept?.time]).toEqual([["s-1", "s-3"], friday, undefined]);
+    release();
+    await reading;
+  });
+
+  it("is gone when every service was let go of", async () => {
+    const made = await chosen();
+    await made.model.toggleService("p-max", "s-1");
+    expect((await reopened(made)).entry("p-max")?.kept).toBeUndefined();
+  });
+
   it("goes on with a next visit and its weeks", async () => {
     const script = { lastVisits: { "p-max": lastOfMax } };
     const made = await newBooking({ ...luna, again: {} }, script);

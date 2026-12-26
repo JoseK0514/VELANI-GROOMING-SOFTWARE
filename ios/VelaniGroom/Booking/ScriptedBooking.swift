@@ -282,7 +282,9 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
 
     func booked(_ visitId: String, of businessId: String) async throws(APIFailure) -> BookedVisit {
         try await run(.booked) { () throws(APIFailure) in
-            guard let found = saved[visitId] else { throw .notFound }
+            guard var found = saved[visitId] else { throw .notFound }
+            // The salon may have moved it on since.
+            if let now = script.salon?.everyVisit.first(where: { $0.visit.id == visitId }) { found.detail = now }
             return found
         }
     }

@@ -3,41 +3,34 @@ import SwiftUI
 /// The client reads the salon's own words in their language, then signs here or on paper.
 struct SignSheet: View {
     let model: ClientModel
-    let agreement: AgreementToSign
-    @State private var contactId: String?
-    @State private var language: AppLanguage
-    @State private var method = SignatureMethod.onDevice
-    @State private var drawn: FileModel
-    @State private var paper: FileModel
-    @State private var strokes: [[CGPoint]] = []
+    @State private var signing: SigningModel
     @State private var done: String?
 
     init(model: ClientModel, agreement: AgreementToSign, done: String? = nil) {
         self.model = model
-        self.agreement = agreement
-        _contactId = State(initialValue: model.primary?.id)
-        _language = State(initialValue: model.primary?.language ?? .es)
-        _drawn = State(initialValue: FileModel(session: model.session, salon: model.salon, purpose: .signature, redraw: PhotoDrawing.jpeg))
-        _paper = State(initialValue: FileModel(session: model.session, salon: model.salon, purpose: .signature, redraw: PhotoDrawing.jpeg))
+        _signing = State(initialValue: SigningModel(
+            session: model.session, salon: model.salon, agreement: agreement, contact: model.primary, redraw: PhotoDrawing.jpeg
+        ))
         _done = State(initialValue: done)
     }
 
-    private var contact: ClientContact? { model.contacts.first { $0.id == contactId } }
-    private var file: FileModel { method == .onDevice ? drawn : paper }
+    private var language: Binding<AppLanguage> {
+        Binding { signing.language } set: { signing.choose(language: $0) }
+    }
 
     var body: some View {
         ClientsSheet(
-            title: agreement.name.text(in: language),
+            title: signing.agreement.name.text(in: signing.language),
             action: String(localized: "Save the signature"),
-            canAct: contact != nil && file.file != nil && !file.isBusy,
-            progress: file.progress(.signing),
+            canAct: signing.canSave,
+            progress: signing.file.progress(.signing),
             info: ScreenInfo(title: String(localized: "About signing"), items: [
                 .init(text: String(localized: "Sign with a finger. If that is hard, sign on paper and add a photo of it.")),
             ]),
             done: done,
             onAct: save
         ) {
-            ClientsLanguage(title: "The client reads it in", chosen: $language)
+            ClientsLanguage(title: "The client reads it in", chosen: language)
             Text(words)
                 .font(.body)
                 .foregroundStyle(Palette.text.color)
@@ -45,23 +38,23 @@ struct SignSheet: View {
                 .padding(Metrics.space16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-            ClientsChoice("Who signs", model.contacts.map(\.id), name: { id in model.contacts.first { $0.id == id }?.name ?? "" }, chosen: contactId) { id in
-                guard id != contactId else { return }
-                contactId = id
-                // Another person can read another language, and has not signed yet.
-                language = contact?.language ?? language
-                clear()
+            ClientsChoice("Who signs", model.contacts.map(\.id), name: { id in model.contacts.first { $0.id == id }?.name ?? "" }, chosen: signing.contact?.id) { id in
+                if let other = model.contacts.first(where: { $0.id == id }) { signing.choose(contact: other) }
             }
-            ClientsChoice("How they sign", SignatureMethod.allCases, name: name, chosen: method) { method = $0 }
-            if method == .onDevice { pad } else { ClientsFileField(model: paper, label: "The signed paper") }
+            ClientsChoice("How they sign", SignatureMethod.allCases, name: name, chosen: signing.method) { signing.choose(method: $0) }
+            // Another person or another language begins with an empty pad and no photo.
+            Group {
+                if signing.method == .onDevice { pad } else { ClientsFileField(model: signing.paper, label: "The signed paper") }
+            }
+            .id(signing.turn)
         }
-        .motion(Motion.noticeIn, value: method)
+        .motion(Motion.noticeIn, value: signing.method)
     }
 
     /// The salon's own text, marked with its language so VoiceOver reads it in that voice.
     private var words: AttributedString {
-        var words = AttributedString(agreement.text.text(in: language))
-        words.languageIdentifier = language.rawValue
+        var words = AttributedString(signing.agreement.text.text(in: signing.language))
+        words.languageIdentifier = signing.language.rawValue
         return words
     }
 
@@ -73,15 +66,16 @@ struct SignSheet: View {
     }
 
     private var pad: some View {
+        let drawn = signing.drawn
         let isLocked = drawn.step == .sending || drawn.step == .saving || drawn.step == .saved
         return VStack(alignment: .leading, spacing: Metrics.space8) {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
-                FieldTitle("Signature of \(contact?.name ?? "")")
+                FieldTitle("Signature of \(signing.contact?.name ?? "")")
                 Spacer(minLength: 0)
-                ClientsLink("Clear", action: clear)
-                    .disabled(strokes.isEmpty || isLocked)
+                ClientsLink("Clear", action: signing.clearPad)
+                    .disabled(signing.strokes.isEmpty || isLocked)
             }
-            SignaturePad(strokes: $strokes, isLocked: isLocked) { picture in
+            SignaturePad(strokes: $signing.strokes, isLocked: isLocked) { picture in
                 Task { await drawn.choose(picture, type: FileType.png.rawValue) }
             }
             .frame(height: 176)
@@ -91,34 +85,17 @@ struct SignSheet: View {
                     .strokeBorder(Palette.separator.color)
             }
             .accessibilityElement()
-            .accessibilityLabel(strokes.isEmpty ? Text("Signature pad, empty") : Text("Signature pad, signed"))
+            .accessibilityLabel(signing.strokes.isEmpty ? Text("Signature pad, empty") : Text("Signature pad, signed"))
             .accessibilityHint("Sign with a finger. If that is hard, sign on paper and add a photo of it.")
             .accessibilityAddTraits(.allowsDirectInteraction)
             // Said when the first line is written and when the pad is cleared, not for every line.
-            .speaks(strokes.isEmpty ? String(localized: "Signature pad, empty") : String(localized: "Signature pad, signed"))
+            .speaks(signing.strokes.isEmpty ? String(localized: "Signature pad, empty") : String(localized: "Signature pad, signed"))
         }
-    }
-
-    private func clear() {
-        strokes = []
-        drawn.clear()
     }
 
     private func save() async {
-        guard let contact else { return }
-        let saved = await file.send { uploadId in
-            .sign(
-                clientId: model.clientId,
-                versionId: agreement.versionId,
-                contactId: contact.id,
-                name: contact.name,
-                language: language,
-                method: method,
-                uploadId: uploadId
-            )
-        }
-        guard saved else { return }
-        done = String(localized: "Signed by \(contact.name)")
+        guard let name = await signing.save(for: model.clientId) else { return }
+        done = String(localized: "Signed by \(name)")
         model.tookSignature()
     }
 }

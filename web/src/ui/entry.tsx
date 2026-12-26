@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ClosedSalon, Invitation } from "@/core/account";
 import { AccountModel } from "@/core/accountModel";
 import { accountNotice, codeEndsText, withLostPin, plainDay, signInNotice, signInWorkLine } from "@/core/accountWords";
@@ -19,12 +19,12 @@ import { Arrow, NoAnswerIcon, NoConnectionIcon } from "./icons";
 import { StartingLogo, Wordmark } from "./brand";
 import { PlayedOnce } from "./motion";
 import { PublicLinks } from "./publicLinks";
-import { AmountStepper, Ask, Card, Fact, Field, LinkButton, PrimaryButton, showNote, StatusNote, useModel, WorkingLine } from "./parts";
+import { AmountStepper, Ask, Card, Fact, Field, LinkButton, NoteId, PrimaryButton, showNote, StatusNote, useModel, WorkingLine } from "./parts";
 
-/** What went wrong. It comes into view, also when the largest text had it out of sight. */
 /** What went wrong, and under it what helps. Both come into view, also over a phone's keyboard. */
-function EntryNote({ notice, children }: { notice: Notice; children?: ReactNode }) {
+export function EntryNote({ notice, children }: { notice: Notice; children?: ReactNode }) {
   const place = useRef<HTMLDivElement>(null);
+  const id = useContext(NoteId);
   useEffect(() => {
     showNote(place.current);
     // A phone's keyboard covers the page without making it shorter, so the part that is seen is asked for too.
@@ -35,7 +35,7 @@ function EntryNote({ notice, children }: { notice: Notice; children?: ReactNode 
   }, [notice.head, notice.detail]);
   return (
     <div ref={place}>
-      <StatusNote kind="failed" notice={notice} />
+      <StatusNote id={id} kind="failed" notice={notice} />
       {children}
     </div>
   );
@@ -46,6 +46,7 @@ function EntryNote({ notice, children }: { notice: Notice; children?: ReactNode 
  * On the first page after signing in, `welcomes` lets Velo trot onto the name, once for each person.
  */
 export function EntryPage({ title, text, children, wordmark = true, welcomes }: { title: string; text?: ReactNode; children: ReactNode; wordmark?: boolean; welcomes?: Session }) {
+  const noteId = useId();
   const logo = welcomes?.person ? (
     <PlayedOnce memory={welcomes.memory} moment="welcome" whose={welcomes.person.id}>
       {(plays) => <Wordmark arrives={plays} />}
@@ -61,7 +62,7 @@ export function EntryPage({ title, text, children, wordmark = true, welcomes }: 
           <h1>{title}</h1>
           {text ? <p>{text}</p> : null}
         </div>
-        {children}
+        <NoteId.Provider value={noteId}>{children}</NoteId.Provider>
       </div>
     </main>
   );

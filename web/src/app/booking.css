@@ -208,8 +208,9 @@
 .total-side .quiet {
   font: var(--sub);
 }
-.which-day:focus,
-.which-time:focus {
+/* The page moves here by itself after a choice. Only someone on a keyboard needs the ring. */
+.which-day:focus:not(:focus-visible),
+.which-time:focus:not(:focus-visible) {
   outline: none;
 }
 /* Equal parts of the line, as narrow as the largest text on the narrowest phone needs. */
