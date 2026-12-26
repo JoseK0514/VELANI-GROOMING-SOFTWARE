@@ -123,6 +123,16 @@ export const busyDay: SalonDay = {
   ],
 };
 
+/** A groomer left: two of the pets they had are here today and one comes next week. */
+const inAWeek = (one: DayVisit): DayVisit => {
+  const later = (moment: Date) => new Date(moment.getTime() + 7 * 24 * 60 * 60_000);
+  return { ...one, id: `${one.id}-later`, dropOffFrom: later(one.dropOffFrom), dropOffTo: later(one.dropOffTo), expectedPickupAt: later(one.expectedPickupAt) };
+};
+export const groomerLeft: SalonDay = {
+  ...busyDay,
+  attention: [luna, nala, inAWeek(nala)].map((visit) => ({ kind: "groomerLeft", visitId: visit.id, visit })),
+};
+
 /** What a groomer sees: their own pets. */
 export const ownDay: SalonDay = { serviceDate: "", visits: [toby, simba, max, coco, rocky], occupancy: { holdingPlaces: 8, occupiedPlaces: 4 }, attention: [] };
 
