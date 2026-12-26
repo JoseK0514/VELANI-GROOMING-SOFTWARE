@@ -50,7 +50,11 @@ export type SignInNote =
   | "notShared";
 
 const chosenSalonKey = "chosenSalonId";
-/** Somebody left and the server was not told. It is told before anything else happens here. */
+/**
+ * Somebody left and the server was not told. "yes": nobody came after them, so
+ * it is told before anything else happens here. "behind": the next person is
+ * signed in already, and it is told without disturbing them.
+ */
 const leavingKey = "device.leaving";
 /** This is a device the staff share. What opens it stays in a cookie the page cannot read. */
 const sharedKey = "device.shared";
@@ -142,7 +146,8 @@ export class Session extends Model {
     if (this.phase.kind !== "starting" && this.phase.kind !== "unreachable") return;
     this.phase = { kind: "starting" };
     this.changed();
-    if (this.memory.read(leavingKey) && !(await this.tellServer())) {
+    if (this.memory.read(leavingKey) === "behind") void this.endLeft();
+    else if (this.memory.read(leavingKey) && !(await this.tellServer())) {
       this.phase = { kind: "unreachable", failure: this.untold ?? { kind: "noAnswer" }, isLeaving: true };
       this.changed();
       return;
@@ -162,7 +167,10 @@ export class Session extends Model {
   }
 
   signedIn(person: Person, arrival?: Arrival): void {
-    this.memory.forget(leavingKey);
+    if (this.memory.read(leavingKey)) {
+      this.memory.write(leavingKey, "behind");
+      void this.endLeft();
+    }
     this.declined = undefined;
     this.note = undefined;
     this.closedName = undefined;
@@ -318,9 +326,12 @@ export class Session extends Model {
     }
   }
 
-  /** The connection is back: the server hears about whoever left without one. */
+  /** The server hears about whoever left without it: when the connection is back, and now and then in case the server was the one that was away. */
   async settleLeaving(): Promise<void> {
-    if (this.phase.kind !== "signedOut" || !this.memory.read(leavingKey)) return;
+    const left = this.memory.read(leavingKey);
+    if (!left || this.leaving) return;
+    if (left === "behind") return this.endLeft();
+    if (this.phase.kind !== "signedOut" && this.phase.kind !== "choosing") return;
     if (!(await this.tellServer()) || this.note !== "notTold") return;
     this.note = undefined;
     this.changed();
@@ -353,6 +364,16 @@ export class Session extends Model {
     this.memory.write(leavingKey, "yes");
     this.leaving = this.endSession().finally(() => (this.leaving = undefined));
     return this.leaving;
+  }
+
+  /** Tells the server about whoever left before the person who is here now. */
+  private async endLeft(): Promise<void> {
+    try {
+      await this.account.endLeft();
+    } catch {
+      return;
+    }
+    if (this.memory.read(leavingKey) === "behind") this.memory.forget(leavingKey);
   }
 
   private async endSession(): Promise<boolean> {

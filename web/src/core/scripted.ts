@@ -239,6 +239,10 @@ export class ScriptedAccount implements AccountAPI {
     return this.run("signOut", () => undefined);
   }
 
+  endLeft(): Promise<void> {
+    return this.run("endLeft", () => undefined);
+  }
+
   // ── The person's own access ──────────────────────────────────────────────
 
   private get secured(): Security {

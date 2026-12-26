@@ -384,6 +384,29 @@ describe("Signing out", () => {
     expect(memory.read("device.leaving")).toBeUndefined();
   });
 
+  test("The next person signs in before the server was told: they stay, and the last one is still ended", async () => {
+    const { account, memory, session } = open();
+    account.fail("signOut", { kind: "unexpected", status: 503 });
+    account.fail("endLeft", { kind: "unexpected", status: 503 });
+    await session.signOut();
+    expect(session.note).toBe("notTold");
+    await session.beforeSigningIn();
+    session.signedIn(fx.person({ id: "p-3", name: "Ana Cruz", email: "ana@patitas.example", salons: [fx.salon] }));
+    await settled();
+    // The server still does not know, so it is not forgotten, and nothing here is said about it.
+    expect(memory.read("device.leaving")).toBeDefined();
+    const again = new Session(account, new ScriptedSalon(), memory);
+    const before = account.calls.filter((call) => call === "signOut").length;
+    await again.start();
+    expect(again.phase.kind).toBe("signedIn");
+    account.succeed("endLeft");
+    await again.settleLeaving();
+    expect(memory.read("device.leaving")).toBeUndefined();
+    expect(again.phase.kind).toBe("signedIn");
+    // Never by the way that would end the session of whoever is here now.
+    expect(account.calls.filter((call) => call === "signOut")).toHaveLength(before);
+  });
+
   test("A page opened again before the server was told does not bring the person back", async () => {
     const { account, memory, session } = open();
     account.fail("signOut", { kind: "offline" });
