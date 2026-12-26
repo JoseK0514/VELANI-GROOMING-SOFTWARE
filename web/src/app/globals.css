@@ -164,6 +164,11 @@ a {
   outline-offset: 2px;
 }
 
+/* A title takes the focus so a screen reader starts there. Nothing can be done with it, so it gets no outline. */
+:is(h1, h2)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 .hidden-words {
   position: absolute;
   width: 1px;
