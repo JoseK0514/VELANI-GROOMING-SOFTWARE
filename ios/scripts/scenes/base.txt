@@ -20,6 +20,7 @@ todayAllGone large small
 todayReading
 todayUnread
 attentionList
+attentionGroomerLeft
 visit large small
 visitUnread
 visitReady
