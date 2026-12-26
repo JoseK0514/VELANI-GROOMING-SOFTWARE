@@ -23,11 +23,11 @@ launch() {
   xcrun simctl launch "$SIMULATOR" "$BUNDLE" "$@" -drawnMark "$mark" >/dev/null
   local launched=$((SECONDS - began))
   while [ "$(cat "$DRAWN" 2>/dev/null || true)" != "$mark" ]; do
-    if [ "$(cat "$DRAWN" 2>/dev/null || true)" = "$mark without a keyboard" ]; then
-      echo "::error::$name: the keyboard did not open"
+    case "$(cat "$DRAWN" 2>/dev/null || true)" in "$mark without"*)
+      echo "::error::$name: the keyboard or the menu did not open"
       NOT_DRAWN="$NOT_DRAWN $name"
-      return
-    fi
+      return ;;
+    esac
     if [ $((SECONDS - began)) -gt 120 ]; then
       echo "::error::$name: nothing was drawn in 120 seconds"
       NOT_DRAWN="$NOT_DRAWN $name"

@@ -133,14 +133,15 @@ struct ClientPage: View {
         }
     }
 
-    @ViewBuilder private var noShows: some View {
-        if let count = model.client?.noShows, count > 0 {
-            Text("No-shows: \(count)")
-                .font(.body)
-                .monospacedDigit()
-                .foregroundStyle(Palette.secondaryText.color)
-                .padding(.horizontal, Metrics.space4)
-        }
+    /// The line keeps its height with nothing to say, so the contacts under it stay where they are once the client is read.
+    private var noShows: some View {
+        let count = model.client?.noShows ?? 0
+        return (count > 0 ? Text("No-shows: \(count)") : Text(verbatim: " "))
+            .font(.body)
+            .monospacedDigit()
+            .foregroundStyle(Palette.secondaryText.color)
+            .padding(.horizontal, Metrics.space4)
+            .accessibilityHidden(count == 0)
     }
 
     private func merged(into other: String) -> some View {

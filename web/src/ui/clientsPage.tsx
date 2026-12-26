@@ -128,7 +128,8 @@ export function ClientPage({
             />
           </div>
           {(client ?? known)?.isArchived ? <p className="quiet">{t("Archived")}</p> : null}
-          {client && client.noShows > 0 ? <p className="quiet numbers">{t("No-shows: %lld", client.noShows)}</p> : null}
+          {/* The line keeps its height with nothing to say, so what is under it stays where it is once the client is read. */}
+          <p className="quiet numbers no-shows">{client && client.noShows > 0 ? t("No-shows: %lld", client.noShows) : null}</p>
         </header>
 
         {client?.mergedInto ? (

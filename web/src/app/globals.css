@@ -374,21 +374,13 @@ a {
 .link {
   display: inline-flex;
   align-items: center;
+  /* A short word such as "Edit" is narrower than a finger. */
+  min-width: var(--target);
   min-height: var(--target);
   padding: 0 var(--space-4);
   color: var(--accent-text);
   font: var(--body);
   border-radius: var(--space-8);
-}
-/* A short word such as "Edit" is narrower than a finger. The room around it is there to press, and moves nothing. */
-.link {
-  position: relative;
-}
-.link::after {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline: min(0px, calc((100% - var(--target)) / 2));
 }
 .link.destructive {
   color: var(--danger);

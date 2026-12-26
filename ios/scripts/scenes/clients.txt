@@ -10,7 +10,7 @@ clientsNewSaving
 clientsNewSaved large
 clientsNewNotConfirmed
 clientsNewAnswersLeft
-clientsClient small large
+clientsClient small large menu=2
 clientsClientEnd large
 clientsClientLoading
 clientsClientGroomer

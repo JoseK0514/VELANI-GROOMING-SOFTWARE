@@ -40,7 +40,7 @@ All are set in the hosting project, never in the repository.
 | `AUTH_DATABASE_URL` | The running app, for sign-in only | The sign-in login role, through the connection pooler |
 | `AUTH_SECRET` | The running app, for sign-in only | At least 32 random characters that sign session tokens. Each environment has its own. |
 | `RESEND_API_KEY` | The running app, to send sign-in codes and invitations | A Resend key that can only send |
-| `SIGN_IN_EMAIL_FROM` | The running app, to send sign-in codes and invitations | The sender, such as `PomBop <codes@example.com>`, on a domain verified in Resend |
+| `SIGN_IN_EMAIL_FROM` | The running app, to send sign-in codes and invitations | The sender, such as `VELANI <codes@example.com>`, on a domain verified in Resend |
 | `WEB_APP_URL` | The running app, for invitations | The web app's address, such as `https://app-staging.velanigroom.com`. The invitation links to it. Without it the email carries no link. |
 | `FILES_ENDPOINT` | The running app, for files | The address of the private file storage, which speaks the S3 protocol |
 | `FILES_REGION` | The running app, for files | The storage's region, such as `us-east-1` |

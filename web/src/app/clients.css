@@ -173,6 +173,13 @@
   gap: 0 var(--space-16);
   min-height: var(--target);
 }
+/* The words end where the card under them does. */
+.part-head > .link {
+  justify-content: flex-end;
+}
+.no-shows::before {
+  content: "\200b";
+}
 .under-card {
   align-self: flex-start;
 }
