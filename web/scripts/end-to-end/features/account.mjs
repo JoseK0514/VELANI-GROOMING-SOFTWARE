@@ -375,6 +375,26 @@ async function walk() {
   if ((await api("GET", "/me")).status !== 401) throw new Error("the session outlived the five minutes");
   log("ok   after five minutes without a touch the names are back and the session has ended");
 
+  // Luis comes back with a new password. His PIN went with the old way in, and the names know it.
+  await click(page, "Sign in with email");
+  await click(page, "Forgot password?");
+  await page.getByLabel("Email").fill("luis@patitas.example");
+  await click(page, "Send code");
+  await page.getByLabel("Code").fill(await code("luis@patitas.example"));
+  await page.getByLabel("New password").fill("ocho nubes blancas");
+  await click(page, "Save and sign in");
+  await heading(page, "Your new password works");
+  await page.getByText(/Your PIN no longer works either\.$/).waitFor();
+  await picture(page, "lost-pin");
+  await click(page, "Continue");
+  await heading(page, "Today");
+  await page.locator(".side").getByRole("button", { name: "Switch person" }).click();
+  await heading(page, "Who is working?");
+  await page.getByRole("button", { name: /^Luis Vega/ }).click();
+  await page.getByText("You have no PIN yet.", { exact: false }).waitFor();
+  await click(page, "Someone else");
+  log("ok   a new password by email ends the person's PIN: the page says so, and the names show none yet");
+
   // 11. The owner takes the computer off the list from their phone.
   await phone.goto(web + "/more/shared", { waitUntil: "networkidle" });
   if (await phone.getByRole("heading", { name: "Sign in" }).count()) {

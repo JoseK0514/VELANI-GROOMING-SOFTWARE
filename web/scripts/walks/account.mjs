@@ -112,7 +112,7 @@ export default async function account({ walk, open, desktop, phone }) {
   });
 
   await walk("account: every page fits 320 px, also with its text at twice the size", { width: 320, height: 568 }, async (page) => {
-    for (const scene of ["signIn", "accountNewPassword", "account", "accountTwoSalons", "accountDevices", "accountCodeShown", "accountShare", "accountChooser", "accountEnterPin", "accountDelete", "accountClose", "accountDeleteLast", "accountNewCode", "accountPasswordChanged", "accountByPin", "setupTeamByPin", "setupMemberByPin", "setupRulesByPin", "setupRemoveOwner"]) {
+    for (const scene of ["signIn", "accountNewPassword", "account", "accountTwoSalons", "accountDevices", "accountCodeShown", "accountShare", "accountChooser", "accountEnterPin", "accountDelete", "accountClose", "accountDeleteLast", "accountNewCode", "accountPasswordChanged", "accountPasswordChangedPin", "accountRecoveredPin", "accountByPin", "setupTeamByPin", "setupMemberByPin", "setupRulesByPin", "setupRemoveOwner"]) {
       await open(page, scene);
       await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
       await page.waitForTimeout(150);
