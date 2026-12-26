@@ -34,6 +34,15 @@ npm run dev
 
 Then open `http://localhost:3000/api/v1/health`.
 
+## Signing in
+
+One person, one account, several ways in: an emailed code, a password, an
+emergency code, or a PIN on a device their salon shares. Passwords, PINs,
+emergency codes and device tokens are kept only as hashes, in the `sign_in`
+schema, which the API's ordinary role cannot read. Decisions 0003, 0017 and
+0018 say how each one works and what leaving, closing and deleting do.
+`docs/reviewer-access.md` says how to make the salon Apple's reviewers use.
+
 ## Checks
 
 Every push and pull request that touches the backend or the contract runs
@@ -45,6 +54,8 @@ lint, type checking, the contract check, the tests and a production build.
 | `npm run contract` | Regenerates `contract/openapi.yaml` from the validation schemas. |
 | `npm run contract:check` | Fails if the committed contract is out of date. |
 | `npm run db:migrate` | Applies pending migrations using `MIGRATION_DATABASE_URL`. |
+| `npm run daily` | Runs the daily job once: erases salons closed for 30 days and forgotten uploads. See `docs/environments.md`. |
+| `npm run reviewer-salon` | Makes or resets the salon for Apple's reviewers. See `docs/reviewer-access.md`. |
 
 ## Rules that hold everywhere
 

@@ -22,9 +22,11 @@ The build runs `npm run build:deploy`, which applies pending migrations with
 the owner connection and then builds the app. A migration that fails stops the
 build, so the previous deployment keeps serving.
 
-The owner role must have `BYPASSRLS`. One function, `my_invitations()`, runs
-as the owner to show a person the salons that invited them, which they cannot
-read yet. The migration that creates it stops if the owner lacks that right.
+The owner role must have `BYPASSRLS`. A few functions run as the owner because
+no login role may do what they do: showing a person the salons that invited
+them, changing an email, leaving a salon, deleting an account and erasing a
+closed salon. Each does that one thing. The migration that creates the first
+of them stops if the owner lacks that right.
 
 The running app never has the owner connection. It connects as a login role
 that is a member of `app_api`, owns no tables and cannot bypass row-level
@@ -40,12 +42,13 @@ All are set in the hosting project, never in the repository.
 | `AUTH_DATABASE_URL` | The running app, for sign-in only | The sign-in login role, through the connection pooler |
 | `AUTH_SECRET` | The running app, for sign-in only | At least 32 random characters that sign session tokens. Each environment has its own. |
 | `RESEND_API_KEY` | The running app, to send sign-in codes and invitations | A Resend key that can only send |
-| `SIGN_IN_EMAIL_FROM` | The running app, to send sign-in codes and invitations | The sender, such as `VELANI <codes@example.com>`, on a domain verified in Resend |
+| `SIGN_IN_EMAIL_FROM` | The running app, to send sign-in codes and invitations | The sender, such as `PomBop <codes@example.com>`, on a domain verified in Resend |
 | `WEB_APP_URL` | The running app, for invitations | The web app's address, such as `https://app-staging.velanigroom.com`. The invitation links to it. Without it the email carries no link. |
+| `CRON_SECRET` | The running app, for the daily job | At least 32 random characters that the scheduler sends as `Authorization: Bearer`. Without it the job's address answers 404. |
 | `FILES_ENDPOINT` | The running app, for files | The address of the private file storage, which speaks the S3 protocol |
 | `FILES_REGION` | The running app, for files | The storage's region, such as `us-east-1` |
 | `FILES_BUCKET` | The running app, for files | The private bucket that holds documents, photos and signatures |
-| `FILES_ACCESS_KEY_ID` | The running app, for files | The id of a storage key that can read and write that bucket and nothing else |
+| `FILES_ACCESS_KEY_ID` | The running app, for files | The id of a storage key that can read, write, list and delete in that bucket and nothing else |
 | `FILES_SECRET_ACCESS_KEY` | The running app, for files | The secret of that key. Each environment has its own. |
 | `MIGRATION_DATABASE_URL` | The build step only | The database owner, directly |
 
@@ -63,6 +66,34 @@ branch. Production gets its own bucket and its own key.
 To run the tests that talk to the real bucket, set the five `FILES_`
 variables in the shell and run `npx vitest run tests/storage.live.test.ts`.
 Without them those tests are skipped.
+
+## Steps the owner still takes in hosting
+
+- **The sender's name.** `SIGN_IN_EMAIL_FROM` still says `VELANI <…>` in
+  staging. Change it to `PomBop <…>` and keep the address. Every subject and
+  text already says PomBop.
+- **The daily job.** Nothing runs it yet. See below.
+
+## The daily job
+
+Once a day the server erases the salons that closed more than 30 days ago,
+rows and files, and removes uploads no record took in seven days. It also
+clears old codes, sessions and counters. **No schedule is switched on.** Until
+one is, a closed salon stays in the database after its 30 days, though nobody
+can open it.
+
+To switch it on:
+
+1. Set `CRON_SECRET` to a new random value of at least 32 characters.
+2. Check that the storage key can list and delete files, not only read and write.
+3. Have a scheduler send `GET /api/v1/cron/daily` once a day with
+   `Authorization: Bearer <CRON_SECRET>`. A Vercel cron job sends that header
+   by itself. It answers `{"erasedSalons": 0, "forgottenFiles": 0}`.
+
+Run it once by hand first with `npm run daily` in `backend`, with the
+environment of the running app. It erases for good. A run that stops halfway
+is finished by the next one. With a closed salon to erase and no file storage
+configured it stops with an error, so that no file is left without a record.
 
 ## Creating the login roles for a new environment
 
@@ -97,6 +128,3 @@ Both flags must be `false` for both roles.
 
 - Preview deployments have no database. Each pull request should get its own
   database branch; until then a preview builds but its health check answers 503.
-- Nothing removes a file that was uploaded and never filed. The storage
-  accepts rules that expire old files and does not act on them yet, so a
-  sweep of files no record keeps is a job to add.

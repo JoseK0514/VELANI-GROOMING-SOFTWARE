@@ -15,6 +15,7 @@
     "test": "vitest run",
     "db:migrate": "tsx scripts/migrate.ts",
     "daily": "tsx scripts/daily.ts",
+    "reviewer-salon": "tsx scripts/reviewer-salon.ts",
     "contract": "tsx scripts/generate-contract.ts",
     "contract:check": "tsx scripts/generate-contract.ts --check",
     "build:deploy": "npm run db:migrate && next build"
