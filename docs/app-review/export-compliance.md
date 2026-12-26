@@ -6,7 +6,7 @@
 
 - HTTPS, through `URLSession`.
 - The Keychain, which keeps the sign-in on the phone.
-- Face ID through `LocalAuthentication`, once the app lock is merged.
+- Face ID through `LocalAuthentication`, for the app lock.
 
 All three belong to iOS. A search of the app and of the four packages in it
 found no `CryptoKit`, `CommonCrypto`, `Security` cipher call or cryptography

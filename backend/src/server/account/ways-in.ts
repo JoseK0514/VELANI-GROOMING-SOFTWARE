@@ -148,11 +148,11 @@ export async function signInWithRecoveryCode(
   const opened = await authTransaction(async (client) => {
     const userId = await takeRecoveryCode(client, email, body.recoveryCode);
     if (!userId) return undefined;
-    await removeEveryPin(client, userId);
+    const pinRemoved = await removeEveryPin(client, userId);
     await endSessions(client, userId);
-    return { userId, token: await openSession(client, userId, openingFor(request, body)) };
+    return { userId, pinRemoved, token: await openSession(client, userId, openingFor(request, body)) };
   });
   if (!opened) throw new Refusal(401, "invalid_recovery_code");
-  await tell("recoveryUsed", opened.userId, email);
+  await tell("recoveryUsed", opened.userId, email, opened);
   return welcome(opened.userId, email, opened.token);
 }
