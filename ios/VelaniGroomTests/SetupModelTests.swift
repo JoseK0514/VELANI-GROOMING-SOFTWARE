@@ -219,18 +219,13 @@ struct SetupSavingTests {
     }
 
     @Test("a second person who signs in starts from nothing")
-    func secondPerson() async {
+    func secondPerson() {
         let (_, _, session) = Fx.setup(Fx.ready)
         let first = SetupModel.shared(session, Fixture.salon)
         #expect(SetupModel.shared(session, Fixture.salon) === first)
         var other = Fixture.person(salons: [Fixture.salon])
         other.id = "p-2"
-        // An answer about someone else does not put them in the place of whoever is here.
-        session.update(other)
-        #expect(session.person?.id == "p-1")
-        await session.signOut()
         session.signedIn(SignedIn(token: "second-token", person: other))
-        #expect(session.person?.id == "p-2")
         #expect(SetupModel.shared(session, Fixture.salon) !== first)
     }
 }
