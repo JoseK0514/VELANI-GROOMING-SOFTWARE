@@ -212,6 +212,12 @@
 .which-time:focus {
   outline: none;
 }
+/* Equal parts of the line, as narrow as the largest text on the narrowest phone needs. */
+.booking .segments button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--space-4);
+}
 .date-ways {
   display: flex;
   flex-wrap: wrap;
@@ -224,11 +230,18 @@
   display: block;
   width: 60%;
 }
+/* One line of its own, so what it says can change without moving the page. */
 .balance-line {
+  flex: 1 0 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0 var(--space-12);
+  font: var(--sub);
+}
+.balance-line .link {
+  margin-block: calc(-1 * var(--space-12));
 }
 .next-visit {
   display: flex;

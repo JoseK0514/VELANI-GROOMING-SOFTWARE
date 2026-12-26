@@ -7195,6 +7195,16 @@
         }
       }
     },
+    "Other services" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros servicios"
+          }
+        }
+      }
+    },
     "Other times that day" : {
       "localizations" : {
         "es" : {

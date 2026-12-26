@@ -80,9 +80,84 @@ export default async function booking({ walk, open, desktop, phone }) {
     const dialog = page.getByRole("dialog");
     await dialog.getByText("Canela is not booked.").waitFor();
     if ((await dialog.locator("[data-times]").count()) !== 1) throw new Error("the pet that is booked still asks for a time");
+    const standing = dialog.locator('[data-part="standing"]');
+    await standing.getByText("Coco booked").waitFor();
+    await standing.getByText("Canela is left to book").waitFor();
+    // The refusal leads to Canela's times, for a mouse and for a keyboard.
+    await dialog.getByRole("button", { name: "Choose a time" }).click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-times") === "scene-pet-canela");
     await dialog.getByRole("button", { name: /^2:30 PM/ }).first().click();
-    await dialog.getByRole("button", { name: "Book", exact: true }).click();
+    await dialog.getByRole("button", { name: "Book Canela", exact: true }).click();
     await dialog.getByRole("heading", { name: "Appointments booked" }).waitFor();
+  });
+
+  await walk("booking: after a refusal, what is booked and what is left show together on a phone", phone, async (page) => {
+    await open(page, "bookingOneRefused");
+    await page.waitForTimeout(700);
+    const dialog = page.getByRole("dialog");
+    const foot = (await dialog.locator(".action-bar").boundingBox()).y;
+    for (const words of ["Coco booked", "Canela is left to book"]) {
+      const place = await dialog.getByText(words).boundingBox();
+      if (place.y < 0 || place.y + place.height > foot) throw new Error(`"${words}" is out of sight`);
+    }
+  });
+
+  await walk("next visit: from a completed visit to a date in six weeks", phone, async (page) => {
+    await open(page, "bookingNextRow");
+    await page.getByRole("button", { name: "Book next visit" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("heading", { name: "Next visit" }).waitFor();
+    const book = dialog.getByRole("button", { name: "Book", exact: true });
+    await dialog.getByRole("radio", { name: /^Thursday, February 4/ }).waitFor();
+    if (!(await book.isDisabled())) throw new Error("it can be booked with no date chosen");
+    await dialog.getByRole("button", { name: "8 weeks" }).click();
+    await dialog.getByRole("radio", { name: /^Thursday, February 18/ }).click();
+    await dialog.getByRole("button", { name: "Other times that day" }).click();
+    await dialog.getByRole("button", { name: /^2:30 PM/ }).first().click();
+    await dialog.getByRole("radio", { name: /^Thursday, February 18.*2:30 PM with Kiara Vega/ }).waitFor();
+    await book.click();
+    await dialog.getByRole("heading", { name: "Appointment booked" }).waitFor();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await says(page, "Thursday, February 18, 2:30 PM with Kiara Vega");
+  });
+
+  await walk("next visit: leaving books nothing, and what was left is offered and not used", desktop, async (page) => {
+    await open(page, "bookingNextRow");
+    const dialog = page.getByRole("dialog");
+    await page.getByRole("button", { name: "Book next visit" }).click();
+    await dialog.getByRole("radio", { name: /^Friday, February 5/ }).click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Book next visit" }).click();
+    await dialog.getByText("You left an appointment for Max unfinished.").waitFor();
+    if (!(await dialog.getByRole("button", { name: "Book", exact: true }).isDisabled())) throw new Error("what was left is used without asking");
+    await dialog.getByRole("button", { name: "Continue with it" }).click();
+    await dialog.getByRole("button", { name: /^Friday, February 5/, pressed: true }).waitFor();
+    await dialog.getByRole("button", { name: "Book", exact: true }).click();
+    await dialog.getByRole("heading", { name: "Appointment booked" }).waitFor();
+  });
+
+  await walk("next visit: two pets come back together", phone, async (page) => {
+    await open(page, "bookingNextTwo");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: /^Friday, January 22.*Coco: .*Sonia Rosario.*Canela: .*Kiara Vega/, checked: true }).waitFor();
+    await dialog.getByRole("button", { name: "Book 2 pets" }).click();
+    await dialog.getByRole("heading", { name: "Appointments booked" }).waitFor();
+  });
+
+  await walk("next visit: nobody has room with the last groomer, and another one does", desktop, async (page) => {
+    await open(page, "bookingNextNoDates");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("Kiara Vega has no open time from").waitFor();
+    await dialog.getByRole("button", { name: "Any groomer" }).click();
+    await dialog.getByRole("radio", { name: /Sonia Rosario/ }).first().waitFor();
+  });
+
+  await walk("booking: earlier visits that could not be checked can be checked again", desktop, async (page) => {
+    await open(page, "bookingBalanceUnread");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("Couldn't check earlier visits").waitFor();
+    await dialog.getByRole("button", { name: "Try again" }).click();
+    await dialog.getByText("Couldn't check earlier visits").waitFor();
   });
 
   await walk("booking: a lost answer can be tried again, and the visit is saved once", desktop, async (page) => {
@@ -150,6 +225,10 @@ export default async function booking({ walk, open, desktop, phone }) {
     await open(page, "bookingPets");
     await press(dialog.getByRole("checkbox", { name: /^Canela/ }), "one pet less");
     await press(dialog.getByRole("checkbox", { name: /^Canela/ }), "one pet more");
+    await open(page, "bookingNext");
+    await press(dialog.getByRole("radio", { name: /^Friday, February 5/ }), "a date");
+    await press(dialog.getByRole("button", { name: "8 weeks" }), "other weeks");
+    await press(dialog.getByRole("button", { name: "Any groomer" }), "any groomer");
   });
 
   await walk("visit: marking it as confirmed keeps every action where it is until the answer comes", phone, async (page) => {

@@ -161,7 +161,7 @@ export class ScriptedBooking implements BookingAPI {
     return this.run("household", () => {
       const found = this.script.households?.find((one) => one.id === customerId);
       if (!found) throw fail({ kind: "notFound" });
-      return { ...found, unpaid: this.script.salon?.stillUnpaid(found.unpaid) ?? found.unpaid };
+      return { ...found, unpaid: this.script.salon?.stillUnpaid(found.unpaid) ?? found.unpaid ?? [] };
     });
   }
 

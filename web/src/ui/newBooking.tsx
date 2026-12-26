@@ -143,14 +143,15 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
 
   const who = model.household ? (
     <Fragment key="who">
-      <Who model={model} onAdd={model.canLeaveHousehold ? () => setAdding("pet") : undefined} />
+      <Who model={model} onAdd={model.canLeaveHousehold && !model.startsAgain ? () => setAdding("pet") : undefined} />
       <Owes visits={model.household.unpaid} pathOf={(visitId) => pathOf({ place: "clients", rest: [customerId, "visits", visitId] })} />
     </Fragment>
   ) : null;
   const services = waiting.map((entry) => <Services key={entry.pet.id} model={model} entry={entry} language={language} zone={zone} />);
   const time = (
     <Fragment key="time">
-      {waiting.length === 0 || walkIn ? null : model.suggestsDates ? <WhichDate model={model} zone={zone} /> : <WhichDay model={model} />}
+      {/* Until the last visit is read, nobody knows whether dates or days belong here. */}
+      {waiting.length === 0 || walkIn || (model.startsAgain && waiting.some((entry) => !entry.file)) ? null : model.suggestsDates ? <WhichDate model={model} zone={zone} /> : <WhichDay model={model} />}
       {waiting.map((entry) =>
         entry.services.length === 0 ? null : walkIn ? (
           <WhoIsFree key={entry.pet.id} model={model} entry={entry} zone={zone} />
@@ -181,7 +182,7 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
             <Confirmed model={model} zone={zone} />
           ) : model.failure ? (
             model.failure.kind === "notFound" ? (
-              <p className="group-note">{t("This salon has no location in use. Ask its owner to add one.")}</p>
+              <p className="group-note">{model.location ? t("The salon no longer has this record.") : t("This salon has no location in use. Ask its owner to add one.")}</p>
             ) : (
               <Unread notice={unread(model.failure)} onRetry={() => void model.load()} />
             )
@@ -311,9 +312,9 @@ function Who({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
           <strong>{household.name}</strong>
           {model.bookable.length === 1 ? <span className="quiet">{model.bookable[0]?.name}</span> : null}
           {household.phone ? <span className="quiet numbers">{phone(household.phone)}</span> : null}
-          <BalanceLine model={model} />
         </span>
-        {model.canLeaveHousehold ? <LinkButton onClick={() => model.leaveHousehold()}>{t("Change client")}</LinkButton> : null}
+        {model.canLeaveHousehold && !model.startsAgain ? <LinkButton onClick={() => model.leaveHousehold()}>{t("Change client")}</LinkButton> : null}
+        <BalanceLine model={model} />
       </div>
       {places.length > 1 && model.location ? (
         <select className="location" aria-label={t("Location")} value={model.location.id} disabled={!model.canLeaveHousehold} onChange={(event) => void model.chooseLocation(event.target.value)}>
@@ -355,7 +356,7 @@ function BalanceLine({ model }: { model: BookingModel }) {
     );
   }
   return (
-    <span className="quiet" role="status">
+    <span className="balance-line quiet" role="status">
       {balance === "checking" ? t("Checking balance") : t("No balance due")}
     </span>
   );
@@ -393,6 +394,11 @@ function Services({ model, entry, language, zone }: { model: BookingModel; entry
   const kept = keptNotice(entry, model);
   const title = about(model, t("Services"), t("Services for %@", pet.name));
   const offers = model.servicesFor(pet.id);
+  const changes = model.sinceLast(entry);
+  // A next visit is about its date. The other services wait behind a link, unless one has to be replaced.
+  const [showsAll, setShowsAll] = useState(false);
+  const isShort = model.startsAgain && !showsAll && model.isSameAsLast(entry) && entry.services.length > 0 && changes.every((change) => change.kind === "price");
+  const shown = isShort ? offers.filter(({ service }) => entry.services.includes(service.id)) : offers;
   return (
     <section className="group enter">
       <GroupTitle title={title} />
@@ -409,7 +415,7 @@ function Services({ model, entry, language, zone }: { model: BookingModel; entry
       ) : (
         <div className="card" role="group" aria-label={title}>
           {last ? <CheckRow title={t("Same as last time")} value={dayText(last.serviceDate)} checked={model.isSameAsLast(entry)} onToggle={() => void model.toggleAgain(pet.id)} /> : null}
-          {offers.map(({ service, price: range }) => (
+          {shown.map(({ service, price: range }) => (
             <CheckRow
               key={service.id}
               title={nameIn(service.name, language)}
@@ -421,11 +427,12 @@ function Services({ model, entry, language, zone }: { model: BookingModel; entry
           {entry.services.length > 0 && !entry.readFailure ? <Total entry={entry} isReading={entry.isReading || (model.suggestsDates && model.isFindingDays)} /> : null}
         </div>
       )}
-      {model.sinceLast(entry).map((change) => (
+      {changes.map((change) => (
         <p className="group-note since-last" key={sinceLastText(change)}>
           {sinceLastText(change)}
         </p>
       ))}
+      {shown.length < offers.length ? <LinkButton onClick={() => setShowsAll(true)}>{t("Other services")}</LinkButton> : null}
     </section>
   );
 }
@@ -499,11 +506,12 @@ function WhichDate({ model, zone }: { model: BookingModel; zone: string }) {
         </div>
       )}
       <div className="date-ways">
-        {chosenDate && !model.showsTimes ? <LinkButton onClick={() => void model.showTimes()}>{t("Other times that day")}</LinkButton> : null}
         {canChangeGroomer ? (
           <LinkButton onClick={() => void model.chooseAnyGroomer(!model.anyGroomer)}>{model.anyGroomer ? t("Same groomer as last time") : t("Any groomer")}</LinkButton>
         ) : null}
         <LinkButton onClick={() => void model.lookForDay()}>{t("Another date")}</LinkButton>
+        {/* It comes with the date, and takes a place where it moves no other link. */}
+        {chosenDate && !model.showsTimes ? <LinkButton onClick={() => void model.showTimes()}>{t("Other times that day")}</LinkButton> : null}
       </div>
     </section>
   );

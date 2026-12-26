@@ -1,4 +1,4 @@
-import type { DropOff, Gap } from "./booking";
+import type { DropOff, Gap, PriceRange } from "./booking";
 import { endOf, startOf } from "./booking";
 import type { BookingRefusal } from "./bookingRefusals";
 import type { BookingModel, PetBooking, TimeChoice } from "./bookingModel";
@@ -65,6 +65,12 @@ export function duration(minutes: number): string {
 
 export const weeksTitle = (choice: WeekChoice): string => (choice === "soon" ? t("Soon") : t("%lld weeks", choice));
 
+/** Spanish starts a price range with a word: "De $45.00 a $60.00". Inside a sentence that word is in lower case. */
+function priceInSentence({ fromCents, toCents }: PriceRange): string {
+  const text = price(fromCents, toCents);
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 /** What is not as it was at the last visit, and what the person can do about it. */
 export function sinceLastText(change: SinceLast): string {
   const name = nameIn(change.service, currentLanguage());
@@ -74,7 +80,7 @@ export function sinceLastText(change: SinceLast): string {
     case "noPrice":
       return t("%@ has no price for a pet this size. You can choose another service.", name);
     case "price":
-      return t("%@ was %@ and is now %@.", name, price(change.was.fromCents, change.was.toCents), price(change.now.fromCents, change.now.toCents));
+      return t("%@ was %@ and is now %@.", name, priceInSentence(change.was), priceInSentence(change.now));
   }
 }
 

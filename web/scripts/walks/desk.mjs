@@ -57,6 +57,13 @@ export default async function desk({ walk, open, desktop, phone }) {
     await page.getByRole("button", { name: "Changes to review 3" }).waitFor();
   });
 
+  await walk("changes to review: a count that failed asks to check, and coming back counts again", desktop, async (page) => {
+    await open(page, "deskMoreUnread");
+    await page.getByRole("button", { name: "Changes to review Check changes" }).waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.getByRole("button", { name: "Changes to review 4" }).waitFor();
+  });
+
   await walk("changes to review: Today leads to them on a day with no visits", desktop, async (page) => {
     await open(page, "deskReviewOnToday");
     await page.getByRole("button", { name: /^Changes to review/ }).click();

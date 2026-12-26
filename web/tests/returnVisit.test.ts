@@ -4,6 +4,7 @@ import { BookingModel, type BookingStart } from "@/core/bookingModel";
 import { keptNotice, lastGroomerText, noDates, petTrouble, sendTitle, sinceLastText } from "@/core/bookingWords";
 import { PlainMemory } from "@/core/memory";
 import { usualChoice, weekChoices } from "@/core/returnVisit";
+import { setLanguage } from "@/core/words";
 import type { BookingScript } from "@/core/scriptedBooking";
 import { at, calendar, exact, finished, friday, groom, kiaraBooks, newBooking, ortiz, rivera, rules, soniaBooks, thursday, window } from "./bookingFixtures";
 import { salon as ownersSalon } from "./fixtures";
@@ -131,6 +132,9 @@ describe("The next visit", () => {
     const entry = model.entry("p-max")!;
     expect(model.sinceLast(entry).map(sinceLastText).map(plain)).toEqual([expect.stringMatching(/^Full groom was \$45\.00.+\$60\.00 and is now \$50\.00\.$/)]);
     expect(entry.quote?.price).toEqual({ fromCents: 6000, toCents: 6000 });
+    setLanguage("es");
+    expect(plain(sinceLastText(model.sinceLast(entry)[0]!))).toBe("Grooming completo costaba de $45.00 a $60.00 y ahora cuesta $50.00.");
+    setLanguage("en");
   });
 
   it.each([

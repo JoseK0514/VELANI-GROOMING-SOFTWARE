@@ -174,7 +174,8 @@ export function booked(shown: DayVisit, some: Partial<VisitDetail> = {}, petId =
 export function finished(pet: "Max" | "Coco" | "Canela", client: string, day: string, from: Date, service: BookableService, groomer = alsoKiara): BookedVisit {
   const petId = `scene-pet-${pet.toLowerCase()}`;
   const size = pet === "Canela" ? "large" : "small";
-  const shown = visit(pet, client, "completed", from, { id: `scene-last-${pet.toLowerCase()}`, groomer, service: service.name });
+  const customerId = households.find((one) => one.name === client)?.id ?? "";
+  const shown = { ...visit(pet, client, "completed", from, { id: `scene-last-${pet.toLowerCase()}`, groomer, service: service.name }), customerId };
   return { ...booked(shown, { services: [{ id: service.id, name: service.name, ...service.prices[size]!, isAddOn: false }] }, petId), serviceDate: day };
 }
 /** Max was here this morning. Coco and Canela came together two weeks ago. */
