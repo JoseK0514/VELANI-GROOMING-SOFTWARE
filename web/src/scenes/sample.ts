@@ -52,7 +52,7 @@ export const invitation: Invitation = {
 };
 
 export function person(some: Partial<Person> = {}): Person {
-  return { id: "scene-person", email: "kiara@patitas.example", name: "Kiara Vega", language: "es", version: 1, salons: [], invitations: [], ...some };
+  return { id: "scene-person", email: "kiara@patitas.example", name: "Kiara Vega", language: "es", version: 1, salons: [], invitations: [], closedSalons: [], session: { id: "scene-session", isStaff: false }, ...some };
 }
 export const twoSalons = [groomer, otherSalon];
 

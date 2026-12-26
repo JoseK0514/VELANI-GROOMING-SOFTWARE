@@ -3,6 +3,8 @@ export interface Memory {
   read(key: string): string | undefined;
   write(key: string, value: string): void;
   forget(key: string): void;
+  /** Forgets everything but what belongs to the device itself. */
+  forgetAllBut(keeps: (key: string) => boolean): void;
 }
 
 /** Kept in the browser's own storage. A browser that refuses storage just forgets. */
@@ -28,6 +30,13 @@ export const browserMemory: Memory = {
       // Nothing to do.
     }
   },
+  forgetAllBut(keeps) {
+    try {
+      for (const key of Object.keys(window.localStorage)) if (!keeps(key)) window.localStorage.removeItem(key);
+    } catch {
+      // Nothing to do.
+    }
+  },
 };
 
 /** For tests and scenes. */
@@ -44,5 +53,9 @@ export class PlainMemory implements Memory {
 
   forget(key: string): void {
     this.values.delete(key);
+  }
+
+  forgetAllBut(keeps: (key: string) => boolean): void {
+    for (const key of [...this.values.keys()]) if (!keeps(key)) this.values.delete(key);
   }
 }

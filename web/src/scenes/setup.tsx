@@ -93,7 +93,7 @@ const fresh: SetupBook = {
 const everyService = ["scene-groom", "scene-bath", "scene-nails"];
 
 /** The same salon once it works. */
-const working: SetupBook = {
+export const working: SetupBook = {
   salon: { ...fresh.salon, offersExactTimes: false, noShowLimit: 2 },
   locations: fresh.locations.map((location) => ({
     ...location,

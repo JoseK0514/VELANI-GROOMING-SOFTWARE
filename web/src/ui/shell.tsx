@@ -10,17 +10,19 @@ import type { Session } from "@/core/session";
 import { TodayModel } from "@/core/todayModel";
 import { t } from "@/core/words";
 import { BrandSymbol, Wordmark } from "./brand";
+import { AccountPlace, isAccountPage } from "./account";
 import { Calendar } from "./calendar";
 import { Clients } from "./clients";
 import { DayMoney } from "./dayMoney";
 import { SignOut } from "./entry";
 import { CalendarIcon, DogIcon, ListIcon, MoreIcon } from "./icons";
-import { Card, Fact, GroupTitle, LinkButton, useModel } from "./parts";
+import { Card, Fact, GroupTitle, LinkButton, PrimaryButton, useModel } from "./parts";
 import type { PlaceProps } from "./place";
 import { PublicRows } from "./publicLinks";
 import { Review, ReviewRow } from "./review";
 import { pathOf, type Route, type Router } from "./router";
 import { Setup, SetupSections } from "./setup";
+import { SetupRow } from "./setupParts";
 import { Today } from "./today";
 
 const places: { place: Route["place"]; icon: ReactNode; title: () => string }[] = [
@@ -97,7 +99,7 @@ export function Shell({
         {person ? (
           <div className="side-foot">
             <span className="name">{person.name || person.email}</span>
-            <SignOut session={session} label={t("Switch person")} />
+            <SignOut session={session} />
           </div>
         ) : null}
       </nav>
@@ -121,6 +123,7 @@ export function More({ session, salon, router, memory, onChange }: PlaceProps & 
   const person = session.person;
   if (!person) return null;
   const rest = router.route.place === "more" ? router.route.rest : undefined;
+  if (isAccountPage(rest)) return <AccountPlace session={session} salon={salon} router={router} />;
   if (rest?.[0] === "money") return <DayMoney session={session} salon={salon} router={router} memory={memory} />;
   if (rest?.[0] === "review" && isOffice(salon)) {
     return (
@@ -142,21 +145,39 @@ export function More({ session, salon, router, memory, onChange }: PlaceProps & 
       <header className="page-head">
         <h1>{t("More")}</h1>
       </header>
-      <section className="group">
-        <GroupTitle title={t("Your account")} />
-        <Card list>
-          {person.name ? <Fact label={t("Name")} value={person.name} /> : null}
-          <Fact label={t("Email")} value={person.email} />
-          <Fact label={t("Salon")} value={salon.businessName} />
-          <Fact label={t("Your role")} value={rolesText(salon.roles)} />
-        </Card>
-      </section>
+      {person.session.isStaff ? (
+        <section className="group">
+          <GroupTitle title={t("Working now")} />
+          <Card list>
+            <Fact label={t("Name")} value={person.name} />
+            <Fact label={t("Your role")} value={rolesText(salon.roles)} />
+          </Card>
+          <PrimaryButton onClick={() => void session.switchPerson()}>{t("Switch person")}</PrimaryButton>
+        </section>
+      ) : (
+        <section className="group">
+          <GroupTitle title={t("Your account")} />
+          <ul className="card setup-links">
+            <li>
+              <SetupRow title={person.name || person.email} lines={[person.name ? person.email : "", rolesText(salon.roles)].filter(Boolean)} onOpen={() => router.go({ place: "more", rest: ["account"] })} />
+            </li>
+            <li>
+              <SetupRow title={t("My PIN")} onOpen={() => router.go({ place: "more", rest: ["pin"] })} />
+            </li>
+            {salon.roles.owner ? (
+              <li>
+                <SetupRow title={t("Shared devices")} onOpen={() => router.go({ place: "more", rest: ["shared"] })} />
+              </li>
+            ) : null}
+          </ul>
+        </section>
+      )}
       {isOffice(salon) ? <ReviewRow session={session} salon={salon} onOpen={() => router.go({ place: "more", rest: ["review"] })} /> : null}
       <SetupSections session={session} salon={salon} router={router} memory={memory} />
       <PublicRows />
       <div className="more-steps">
-        {person.salons.length > 1 ? <LinkButton onClick={() => session.leaveSalon()}>{t("Switch salon")}</LinkButton> : null}
-        <SignOut session={session} />
+        {person.salons.length > 1 && !person.session.isStaff ? <LinkButton onClick={() => session.leaveSalon()}>{t("Switch salon")}</LinkButton> : null}
+        {person.session.isStaff ? null : <SignOut session={session} />}
       </div>
     </div>
   );

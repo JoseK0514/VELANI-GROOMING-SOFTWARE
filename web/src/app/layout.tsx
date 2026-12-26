@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { languageAsked } from "@/core/publicPages";
 import "./globals.css";
+import "./account.css";
 import "./info.css";
 import "./booking.css";
 import "./clients.css";

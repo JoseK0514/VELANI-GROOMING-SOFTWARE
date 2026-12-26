@@ -1,3 +1,4 @@
+import type { ClosurePreview, DeletionSalon, Security, SharedDevice, SharedPlace, SignedInDevice } from "./access";
 import type { AccountAPI, Person, SalonDraft } from "./account";
 import type { UnpaidVisit } from "./clients";
 import { serviceDate } from "./dayWords";
@@ -23,14 +24,40 @@ import type {
  * Tests and the scenes use them. The app itself never does.
  */
 
-type AccountCall = "sendCode" | "signIn" | "me" | "setName" | "accept" | "decline" | "createSalon" | "signOut";
+type AccountCall = keyof AccountAPI;
+
+/** What the made-up server knows about how the person gets in, and about the salon's shared devices. */
+export interface AccessScript {
+  password?: string;
+  recoveryCode?: string;
+  recoveryCodeAt?: Date;
+  devices?: SignedInDevice[];
+  sharedDevices?: SharedDevice[];
+  sharedPlace?: SharedPlace;
+  /** By member. The person's own is under their member id. */
+  pins?: Record<string, string>;
+  /** Whoever a PIN opens, by member. Everyone else is the signed-in person. */
+  staff?: Record<string, Person>;
+  deletion?: DeletionSalon[];
+  closure?: ClosurePreview;
+}
 
 export class ScriptedAccount implements AccountAPI {
   readonly calls: AccountCall[] = [];
   readonly sentDrafts: SalonDraft[] = [];
+  /** What each call was given, in order, for tests that look at more than its name. */
+  readonly given: { call: AccountCall; with: unknown[] }[] = [];
+  /** While true, a sensitive change is refused until the person confirms it is them. */
+  asksIdentity = false;
   private readonly failures = new Map<AccountCall, Failure>();
+  private readonly lost = new Set<AccountCall>();
+  private holds: Promise<void> | undefined;
+  private isGone = false;
 
-  constructor(public person: Person) {}
+  constructor(
+    public person: Person,
+    readonly script: AccessScript = {},
+  ) {}
 
   /** Makes every later call of this kind fail, until `succeed` undoes it. */
   fail(call: AccountCall, failure: Failure): void {
@@ -41,31 +68,122 @@ export class ScriptedAccount implements AccountAPI {
     this.failures.delete(call);
   }
 
-  private async run<T>(call: AccountCall, change: () => T): Promise<T> {
+  /** The next call of this kind does its work, and its answer never arrives. */
+  loseAnswer(call: AccountCall): void {
+    this.lost.add(call);
+  }
+
+  /** Keeps every answer back until the returned function is called. */
+  hold(): () => void {
+    let release = () => {};
+    this.holds = new Promise((resolve) => {
+      release = resolve;
+    });
+    return () => {
+      this.holds = undefined;
+      release();
+    };
+  }
+
+  private async run<T>(call: AccountCall, change: () => T, ...given: unknown[]): Promise<T> {
     await Promise.resolve();
     this.calls.push(call);
+    this.given.push({ call, with: given });
+    if (this.holds) await this.holds;
     const failure = this.failures.get(call);
     if (failure) throw fail(failure);
-    return change();
+    const answer = change();
+    if (this.lost.delete(call)) throw fail({ kind: "noAnswer" });
+    return answer;
+  }
+
+  /** A change the server makes only for somebody who just proved who they are. */
+  private sensitive<T>(call: AccountCall, change: () => T, ...given: unknown[]): Promise<T> {
+    return this.run(
+      call,
+      () => {
+        if (this.asksIdentity) throw fail({ kind: "account", reason: "identityNeeded" });
+        return change();
+      },
+      ...given,
+    );
   }
 
   sendCode(): Promise<void> {
     return this.run("sendCode", () => undefined);
   }
 
-  signIn(): Promise<Person> {
-    return this.run("signIn", () => this.person);
+  signIn(...given: [string, string, boolean]): Promise<Person> {
+    return this.run("signIn", () => this.person, ...given);
+  }
+
+  signInWithPassword(...given: [string, string, boolean]): Promise<Person> {
+    return this.run(
+      "signInWithPassword",
+      () => {
+        if (this.script.password !== given[1]) throw fail({ kind: "account", reason: "wrongPassword" });
+        return this.person;
+      },
+      ...given,
+    );
+  }
+
+  sendPasswordCode(): Promise<void> {
+    return this.run("sendPasswordCode", () => undefined);
+  }
+
+  resetPassword(...given: [string, string, string, boolean]): Promise<Person> {
+    return this.run(
+      "resetPassword",
+      () => {
+        this.script.password = given[2];
+        return this.person;
+      },
+      ...given,
+    );
+  }
+
+  signInWithRecoveryCode(...given: [string, string, boolean]): Promise<Person> {
+    return this.run(
+      "signInWithRecoveryCode",
+      () => {
+        this.script.recoveryCode = undefined;
+        this.script.recoveryCodeAt = undefined;
+        return this.person;
+      },
+      ...given,
+    );
+  }
+
+  signInWithPin(...given: [string, string]): Promise<Person> {
+    return this.run(
+      "signInWithPin",
+      () => {
+        const [memberId, pin] = given;
+        if (this.script.pins?.[memberId] !== pin) throw fail({ kind: "account", reason: "wrongPin" });
+        const businessId = this.script.sharedPlace?.businessId;
+        const person = this.script.staff?.[memberId] ?? this.person;
+        this.person = { ...person, session: { id: `staff-${memberId}`, isStaff: true, businessId } };
+        return this.person;
+      },
+      ...given,
+    );
   }
 
   me(): Promise<Person> {
     return this.run("me", () => this.person);
   }
 
-  setName(name: string): Promise<Person> {
-    return this.run("setName", () => {
-      this.person = { ...this.person, name, version: this.person.version + 1 };
-      return this.person;
-    });
+  setName(name: string, ...given: [number, string]): Promise<Person> {
+    return this.run(
+      "setName",
+      () => {
+        this.person = { ...this.person, name, version: this.person.version + 1 };
+        return this.person;
+      },
+      name,
+      ...given,
+    );
   }
 
   accept(businessId: string): Promise<Person> {
@@ -119,6 +237,205 @@ export class ScriptedAccount implements AccountAPI {
 
   signOut(): Promise<void> {
     return this.run("signOut", () => undefined);
+  }
+
+  // ── The person's own access ──────────────────────────────────────────────
+
+  private get secured(): Security {
+    return { hasPassword: this.script.password !== undefined, recoveryCodeAt: this.script.recoveryCodeAt };
+  }
+
+  security(): Promise<Security> {
+    return this.run("security", () => this.secured);
+  }
+
+  sendIdentityCode(): Promise<void> {
+    return this.run("sendIdentityCode", () => undefined);
+  }
+
+  confirmIdentity(proof: { password: string } | { code: string }): Promise<void> {
+    return this.run(
+      "confirmIdentity",
+      () => {
+        if ("password" in proof && proof.password !== this.script.password) throw fail({ kind: "account", reason: "wrongPassword" });
+        this.asksIdentity = false;
+      },
+      proof,
+    );
+  }
+
+  setPassword(password: string): Promise<Security> {
+    return this.sensitive(
+      "setPassword",
+      () => {
+        this.script.password = password;
+        return this.secured;
+      },
+      password,
+    );
+  }
+
+  createRecoveryCode(): Promise<{ code: string; at: Date }> {
+    return this.sensitive("createRecoveryCode", () => {
+      this.script.recoveryCode = "K7QM2-9XTRB-4HWDN-P6VCA";
+      this.script.recoveryCodeAt ??= new Date(1_798_117_200_000);
+      return { code: this.script.recoveryCode, at: this.script.recoveryCodeAt };
+    });
+  }
+
+  sendEmailCode(email: string): Promise<void> {
+    return this.sensitive("sendEmailCode", () => undefined, email);
+  }
+
+  changeEmail(email: string, code: string): Promise<Person> {
+    return this.sensitive(
+      "changeEmail",
+      () => {
+        this.person = { ...this.person, email, version: this.person.version + 1 };
+        return this.person;
+      },
+      email,
+      code,
+    );
+  }
+
+  devices(): Promise<SignedInDevice[]> {
+    return this.run("devices", () => this.script.devices ?? []);
+  }
+
+  signOutDevice(id: string): Promise<void> {
+    return this.run(
+      "signOutDevice",
+      () => {
+        this.script.devices = this.script.devices?.filter((device) => device.id !== id);
+      },
+      id,
+    );
+  }
+
+  signOutOthers(): Promise<number> {
+    return this.run("signOutOthers", () => {
+      const all = this.script.devices ?? [];
+      this.script.devices = all.filter((device) => device.isCurrent);
+      return all.length - this.script.devices.length;
+    });
+  }
+
+  // ── Shared devices ───────────────────────────────────────────────────────
+
+  sharedDevices(): Promise<SharedDevice[]> {
+    return this.run("sharedDevices", () => this.script.sharedDevices ?? []);
+  }
+
+  shareThisDevice(businessId: string, id: string, name: string): Promise<void> {
+    return this.sensitive(
+      "shareThisDevice",
+      () => {
+        const others = (this.script.sharedDevices ?? []).filter((device) => device.id !== id);
+        this.script.sharedDevices = [...others, { id, name, authorizedBy: this.person.name, authorizedAt: new Date(1_798_117_200_000) }];
+      },
+      businessId,
+      id,
+      name,
+    );
+  }
+
+  removeSharedDevice(_businessId: string, id: string): Promise<void> {
+    return this.run(
+      "removeSharedDevice",
+      () => {
+        this.script.sharedDevices = this.script.sharedDevices?.filter((device) => device.id !== id);
+      },
+      id,
+    );
+  }
+
+  sharedPlace(): Promise<SharedPlace> {
+    return this.run("sharedPlace", () => {
+      if (!this.script.sharedPlace) throw fail({ kind: "account", reason: "deviceNotShared" });
+      return this.script.sharedPlace;
+    });
+  }
+
+  private memberIn(businessId: string): string {
+    return this.person.salons.find((salon) => salon.businessId === businessId)?.memberId ?? "";
+  }
+
+  hasPin(businessId: string): Promise<boolean> {
+    return this.run("hasPin", () => this.script.pins?.[this.memberIn(businessId)] !== undefined);
+  }
+
+  setPin(businessId: string, pin: string): Promise<void> {
+    return this.sensitive(
+      "setPin",
+      () => {
+        this.script.pins = { ...this.script.pins, [this.memberIn(businessId)]: pin };
+      },
+      pin,
+    );
+  }
+
+  // ── Leaving ──────────────────────────────────────────────────────────────
+
+  private without(businessId: string): Person {
+    return { ...this.person, salons: this.person.salons.filter((salon) => salon.businessId !== businessId) };
+  }
+
+  deletionPreview(): Promise<DeletionSalon[]> {
+    return this.run("deletionPreview", () => (this.script.deletion ?? []).filter((one) => this.person.salons.some((salon) => salon.businessId === one.businessId)));
+  }
+
+  closurePreview(): Promise<ClosurePreview> {
+    return this.run("closurePreview", () => this.script.closure ?? { openAppointments: 0, owedCents: 0, clients: 0, pets: 0, otherMembers: 0 });
+  }
+
+  closeSalon(businessId: string, name: string, idempotencyKey: string): Promise<Date> {
+    return this.sensitive(
+      "closeSalon",
+      () => {
+        const erasedAfter = new Date(1_800_709_200_000);
+        const salon = this.person.salons.find((one) => one.businessId === businessId);
+        if (salon) this.person = { ...this.without(businessId), closedSalons: [...this.person.closedSalons, { businessId, businessName: salon.businessName, erasedAfter }] };
+        return erasedAfter;
+      },
+      businessId,
+      name,
+      idempotencyKey,
+    );
+  }
+
+  leaveSalon(businessId: string): Promise<Person> {
+    return this.sensitive("leaveSalon", () => (this.person = this.without(businessId)), businessId);
+  }
+
+  reopenSalon(businessId: string): Promise<Person> {
+    return this.sensitive(
+      "reopenSalon",
+      () => {
+        const closed = this.person.closedSalons.find((salon) => salon.businessId === businessId);
+        if (!closed) throw fail({ kind: "notFound" });
+        this.person = {
+          ...this.person,
+          closedSalons: this.person.closedSalons.filter((salon) => salon !== closed),
+          salons: [...this.person.salons, { businessId, businessName: closed.businessName, memberId: "scripted-member", roles: { owner: true, frontDesk: false, groomer: false } }],
+        };
+        return this.person;
+      },
+      businessId,
+    );
+  }
+
+  deleteAccount(idempotencyKey: string): Promise<void> {
+    return this.run(
+      "deleteAccount",
+      () => {
+        // The same try again, after the account is gone, is told it worked.
+        if (this.isGone) return;
+        if (this.asksIdentity) throw fail({ kind: "account", reason: "identityNeeded" });
+        this.isGone = true;
+      },
+      idempotencyKey,
+    );
   }
 }
 

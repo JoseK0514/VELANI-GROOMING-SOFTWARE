@@ -135,6 +135,10 @@ export function refusalText(reason: Refusal): string {
       return t("This salon's subscription is paused. Ask an owner.");
     case "notToday":
       return t("This appointment is for another day. Move it to today first.");
+    case "salonClosed":
+      return t("This salon is closed. Nothing was saved.");
+    case "personalNeeded":
+      return t("This needs your own sign-in, not a PIN. Do it on your own phone or computer.");
   }
 }
 

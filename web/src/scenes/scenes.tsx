@@ -10,6 +10,7 @@ import { SignInModel } from "@/core/signInModel";
 import { type Language, setLanguage } from "@/core/words";
 import { CreateSalon, InvitationPage, NoSalon, SalonPicker, SignIn, Starting, Unreachable } from "@/ui/entry";
 import type { VisitSheet } from "@/ui/visit";
+import { accountScenes } from "./account";
 import { offers } from "./bookingSample";
 import { bookingScenes, madeUpBooking } from "./booking";
 import { clientsScenes } from "./clients";
@@ -30,6 +31,7 @@ function priced(detail: VisitDetail, opening: VisitSheet, fill: (draft: PriceDra
 
 /** One screen in one state, built from made-up data, so every state can be looked at without a server. */
 const scenes: Record<string, () => ReactNode> = {
+  ...accountScenes,
   ...bookingScenes,
   ...clientsScenes,
   ...deskScenes,

@@ -22,7 +22,28 @@ export type Refusal =
   | "notAllowed"
   | "salonSuspended"
   /** The appointment is for another day. */
-  | "notToday";
+  | "notToday"
+  /** An owner closed the salon. */
+  | "salonClosed"
+  /** Refused in a session a PIN opened. It takes the person's own sign-in. */
+  | "personalNeeded";
+
+/** A reason that has to do with the person's own account, or with a device staff share. */
+export type AccountRefusal =
+  /** The email and the password do not belong together. */
+  | "wrongPassword"
+  | "wrongRecoveryCode"
+  | "wrongPin"
+  /** The new password or PIN is one of the first anybody would try. */
+  | "tooCommon"
+  /** The new email already belongs to an account. */
+  | "emailTaken"
+  /** This device is not, or no longer, one that staff share. */
+  | "deviceNotShared"
+  /** The person has to confirm it is them first. */
+  | "identityNeeded"
+  /** The salon would be left without an owner. */
+  | "onlyOwner";
 
 /** Why a request did not do what the person asked. */
 export type Failure =
@@ -47,6 +68,7 @@ export type Failure =
   | { kind: "refused"; reason: Refusal }
   /** The server refused a booking or a change to one. */
   | { kind: "booking"; reason: BookingRefusal }
+  | { kind: "account"; reason: AccountRefusal }
   /** An answer the contract does not describe. */
   | { kind: "unexpected"; status: number };
 

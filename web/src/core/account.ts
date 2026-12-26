@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import { type AccessAPI, liveAccess, thisDevice } from "./access";
 import { call } from "./http";
 import type { Language } from "./words";
 
@@ -26,6 +27,23 @@ export interface Invitation {
   invitedAt: Date;
 }
 
+/** A salon the person closed and can still open again. */
+export interface ClosedSalon {
+  businessId: string;
+  businessName: string;
+  /** After this its records are erased. */
+  erasedAfter: Date;
+}
+
+/** How the person got in here. */
+export interface OpenSession {
+  id: string;
+  /** Opened with a PIN on a device the salon shares. It works in that salon alone and cannot reach the person's account. */
+  isStaff: boolean;
+  /** The only salon a staff session works in. */
+  businessId?: string;
+}
+
 /** The signed-in person, as the server describes them. */
 export interface Person {
   id: string;
@@ -39,6 +57,8 @@ export interface Person {
   salons: Membership[];
   /** Salons that invited this email and wait for an answer. */
   invitations: Invitation[];
+  closedSalons: ClosedSalon[];
+  session: OpenSession;
 }
 
 /** A salon about to be created. The app chooses the ids, so sending the same draft twice cannot create two salons. */
@@ -55,15 +75,28 @@ export interface SalonDraft {
 }
 
 /** The account operations of the API, in the app's own types. The live version calls the server; tests and scenes pass their own. */
-export interface AccountAPI {
+export interface AccountAPI extends AccessAPI {
   sendCode(email: string, language: Language): Promise<void>;
-  /** The session itself stays in a cookie the page cannot read. */
-  signIn(email: string, code: string): Promise<Person>;
+  /** The session itself stays in a cookie the page cannot read. `stay` keeps it on this computer, for 90 days at most. */
+  signIn(email: string, code: string, stay: boolean): Promise<Person>;
+  signInWithPassword(email: string, password: string, stay: boolean): Promise<Person>;
+  /** A code for choosing a new password. The answer never says whether the email has an account. */
+  sendPasswordCode(email: string, language: Language): Promise<void>;
+  /** Signs in too, and ends the person's sessions everywhere else. */
+  resetPassword(email: string, code: string, password: string, stay: boolean): Promise<Person>;
+  /** Ends the person's sessions everywhere else. The code works once. */
+  signInWithRecoveryCode(email: string, recoveryCode: string, stay: boolean): Promise<Person>;
+  /** Opens the salon a shared device belongs to. */
+  signInWithPin(memberId: string, pin: string): Promise<Person>;
   me(): Promise<Person>;
   setName(name: string, version: number, idempotencyKey: string): Promise<Person>;
   accept(businessId: string): Promise<Person>;
   decline(businessId: string): Promise<Person>;
   createSalon(draft: SalonDraft): Promise<void>;
+  sendEmailCode(email: string): Promise<void>;
+  changeEmail(email: string, code: string): Promise<Person>;
+  leaveSalon(businessId: string): Promise<Person>;
+  reopenSalon(businessId: string): Promise<Person>;
   signOut(): Promise<void>;
 }
 
@@ -92,18 +125,27 @@ export function personFrom(me: Me): Person {
       inviterEmail: invitation.invitedBy.email,
       invitedAt: new Date(invitation.invitedAt),
     })),
+    closedSalons: me.closedSalons.map((salon) => ({ businessId: salon.businessId, businessName: salon.businessName, erasedAfter: new Date(salon.erasedAfter) })),
+    session: { id: me.session.id, isStaff: me.session.kind === "staff", businessId: me.session.businessId ?? undefined },
   };
 }
 
+/** This site's server keeps the token and answers with the person alone. */
+const enter = async (path: string, body: object): Promise<Person> => personFrom((await call<{ me: Me }>("POST", path, { body })).body.me);
+
 export const liveAccount: AccountAPI = {
+  ...liveAccess,
   async sendCode(email, language) {
     await call("POST", "/auth/codes", { body: { email, language } });
   },
-  async signIn(email, code) {
-    // This site's server keeps the token and answers with the person alone.
-    const answer = await call<{ me: Me }>("POST", "/auth/sessions", { body: { email, code } });
-    return personFrom(answer.body.me);
+  signIn: (email, code, stay) => enter("/auth/sessions", { email, code, stay, device: thisDevice() }),
+  signInWithPassword: (email, password, stay) => enter("/auth/password-sessions", { email, password, stay, device: thisDevice() }),
+  async sendPasswordCode(email, language) {
+    await call("POST", "/auth/password-codes", { body: { email, language } });
   },
+  resetPassword: (email, code, newPassword, stay) => enter("/auth/password-resets", { email, code, newPassword, stay, device: thisDevice() }),
+  signInWithRecoveryCode: (email, recoveryCode, stay) => enter("/auth/recovery-sessions", { email, recoveryCode, stay, device: thisDevice() }),
+  signInWithPin: (memberId, pin) => enter("/shared-device/sessions", { memberId, pin }),
   async me() {
     return personFrom((await call<Me>("GET", "/me")).body);
   },
@@ -127,6 +169,18 @@ export const liveAccount: AccountAPI = {
         location: { id: draft.locationId, name: draft.name, timeZone: draft.timeZone, holdingPlaces: draft.places },
       },
     });
+  },
+  async sendEmailCode(email) {
+    await call("POST", "/me/email-codes", { body: { email } });
+  },
+  async changeEmail(email, code) {
+    return personFrom((await call<Me>("PUT", "/me/email", { body: { email, code } })).body);
+  },
+  async leaveSalon(businessId) {
+    return personFrom((await call<Me>("POST", `/me/memberships/${businessId}/leave`)).body);
+  },
+  async reopenSalon(businessId) {
+    return personFrom((await call<Me>("POST", `/me/closed-salons/${businessId}/reopen`)).body);
   },
   async signOut() {
     await call("DELETE", "/auth/sessions/current");

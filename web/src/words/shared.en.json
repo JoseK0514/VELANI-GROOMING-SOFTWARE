@@ -1,4 +1,20 @@
 {
+  "%lld appointments are cancelled, the first on %@. Clients are not told, so call them.": {
+    "one": "%lld appointment is cancelled, on %@. The client is not told, so call them.",
+    "other": "%lld appointments are cancelled, the first on %@. Clients are not told, so call them."
+  },
+  "%lld appointments are cancelled. Clients are not told, so call them.": {
+    "one": "%lld appointment is cancelled. The client is not told, so call them.",
+    "other": "%lld appointments are cancelled. Clients are not told, so call them."
+  },
+  "%lld appointments name you, the first on %@. They stay, and the salon chooses who takes them.": {
+    "one": "%lld appointment names you, on %@. It stays, and the salon chooses who takes it.",
+    "other": "%lld appointments name you, the first on %@. They stay, and the salon chooses who takes them."
+  },
+  "%lld appointments name you. They stay, and the salon chooses who takes them.": {
+    "one": "%lld appointment names you. It stays, and the salon chooses who takes it.",
+    "other": "%lld appointments name you. They stay, and the salon chooses who takes them."
+  },
   "%lld hours": {
     "one": "%lld hour",
     "other": "%lld hours"
@@ -11,9 +27,17 @@
     "one": "%lld month",
     "other": "%lld months"
   },
+  "%lld other people lose access at once.": {
+    "one": "%lld other person loses access at once.",
+    "other": "%lld other people lose access at once."
+  },
   "%lld places": {
     "one": "%lld place",
     "other": "%lld places"
+  },
+  "%lld sessions ended.": {
+    "one": "%lld session ended.",
+    "other": "%lld sessions ended."
   },
   "%lld years": {
     "one": "%lld year",

@@ -200,7 +200,9 @@ export function Field({
   autoComplete,
   spaced = false,
   focus = false,
+  refocus = 0,
   maxLength,
+  isWrong = false,
 }: {
   label: string;
   value: string;
@@ -212,13 +214,17 @@ export function Field({
   autoComplete?: string;
   spaced?: boolean;
   focus?: boolean;
+  /** Puts the keyboard back in the field each time this grows, such as after a wrong code was taken out of it. */
+  refocus?: number;
   maxLength?: number;
+  /** What was written here is what went wrong. */
+  isWrong?: boolean;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (focus) input.current?.focus();
-  }, [focus]);
+    if (focus || refocus > 0) input.current?.focus();
+  }, [focus, refocus]);
   return (
     <div className="field">
       <label className="field-label" htmlFor={id}>
@@ -237,6 +243,7 @@ export function Field({
         placeholder={placeholder}
         maxLength={maxLength}
         aria-describedby={note ? `${id}-note` : undefined}
+        aria-invalid={isWrong || undefined}
         onChange={(event) => onChange(event.target.value)}
       />
       {note ? (
