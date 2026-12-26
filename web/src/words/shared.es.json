@@ -1367,7 +1367,7 @@
   "Total for the day": "Total del día",
   "Translated automatically. As it was written:": "Traducción automática. Como se escribió:",
   "Try again": "Intentar de nuevo",
-  "Try again at %@.": "Intente de nuevo a las %@.",
+  "Try again at %@.": "Desde %@ puede intentar de nuevo.",
   "Try again in %lld minutes.": {
     "one": "Intente de nuevo en %lld minuto.",
     "other": "Intente de nuevo en %lld minutos."

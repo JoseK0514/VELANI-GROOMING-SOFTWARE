@@ -58,6 +58,8 @@ struct EntryPage<Content: View>: View {
                     title
                         .font(.largeTitle)
                         .fontWeight(.bold)
+                        // One step under the largest, so a long word keeps its question mark on the smallest iPhone.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility4)
                         .foregroundStyle(Palette.text.color)
                         .accessibilityAddTraits(.isHeader)
                     if let text {
@@ -120,7 +122,8 @@ struct EntryLogo: View {
 /// empty, instead of repeating the label inside it.
 struct EntryField: View {
     let label: LocalizedStringKey
-    var prompt: LocalizedStringKey?
+    /// Plain words. A key would turn an example email into a blue link.
+    var prompt: LocalizedStringResource?
     @Binding var text: String
     /// Opens the keyboard as soon as the field appears.
     var focusesOnAppear = false
@@ -140,7 +143,7 @@ struct EntryField: View {
                 .foregroundStyle(Palette.secondaryText.color)
                 .padding(.horizontal, Metrics.space4)
                 .accessibilityHidden(true)
-            TextField(label, text: $text, prompt: prompt.map { Text($0) } ?? Text(verbatim: ""))
+            TextField(label, text: $text, prompt: Text(verbatim: prompt.map { String(localized: $0) } ?? ""))
                 .accessibilityLabel(Text(label))
                 .font(isSpaced ? .title3 : .body)
                 .monospacedDigit()

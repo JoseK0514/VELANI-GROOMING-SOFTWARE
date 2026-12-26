@@ -157,6 +157,10 @@ private struct IdentitySheet: View {
             .disabled(gate.work != nil)
         }
         .presentationDetents([.medium, .large])
+        .onAppear {
+            // The keyboard of the page below would cover the button. A field here opens its own.
+            if isByCode, !gate.isSent { closesKeyboard() }
+        }
     }
 
     private var text: String? {

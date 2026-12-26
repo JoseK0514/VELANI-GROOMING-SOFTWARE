@@ -22,8 +22,13 @@ struct PasswordField: View {
     @State private var isShown = false
     @FocusState private var focus: Way?
     @Environment(\.surfaces) private var surfaces
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // Beside the largest text there is no room for a second word.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: Metrics.space8))
         VStack(alignment: .leading, spacing: Metrics.space8) {
             Text(label)
                 .font(.subheadline)
@@ -31,7 +36,7 @@ struct PasswordField: View {
                 .foregroundStyle(Palette.secondaryText.color)
                 .padding(.horizontal, Metrics.space4)
                 .accessibilityHidden(true)
-            HStack(spacing: Metrics.space8) {
+            layout {
                 field
                     .font(.body)
                     .foregroundStyle(Palette.text.color)
@@ -43,7 +48,7 @@ struct PasswordField: View {
                 Button {
                     isShown.toggle()
                 } label: {
-                    Text(isShown ? "Hide" : "Show").fingerRoom(.trailing)
+                    Text(isShown ? "Hide" : "Show").fingerRoom(typeSize.isAccessibilitySize ? .leading : .trailing)
                 }
                 .font(.body)
                 .tint(Palette.accentText.color)
@@ -51,7 +56,8 @@ struct PasswordField: View {
                 .accessibilityAddTraits(isShown ? .isSelected : [])
             }
             .padding(.horizontal, Metrics.space16)
-            .frame(minHeight: Metrics.controlHeight)
+            .padding(.vertical, typeSize.isAccessibilitySize ? Metrics.space8 : 0)
+            .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight, alignment: .leading)
             .background(surfaces.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
             .contentShape(Rectangle())
             .onTapGesture { focus = way }

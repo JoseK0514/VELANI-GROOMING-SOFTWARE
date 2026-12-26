@@ -81,8 +81,12 @@ private struct EnterPinView: View {
     let person: StaffName
 
     @State private var isShort = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var notice: Notice? { model.isChecking ? nil : model.problem?.notice(now: model.now()) }
+
+    /// At the largest text only the first words stand over the keys, while there is something to type.
+    private var isBrief: Bool { typeSize.isAccessibilitySize && model.canType }
 
     var body: some View {
         ScrollView {
@@ -94,11 +98,19 @@ private struct EnterPinView: View {
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                 PinMarks(count: model.pin.count)
-                status
+                if !typeSize.isAccessibilitySize || model.isChecking || notice != nil { status }
                 Keypad(isEnabled: model.canType, isShort: isShort) { digit in
                     Task { await model.type(digit) }
                 } onErase: {
                     model.erase()
+                }
+                // At the largest text the rest of the words follow the keys, which stay in reach.
+                if isBrief, let notice, !notice.detail.isEmpty {
+                    Text(verbatim: notice.detail)
+                        .font(.body)
+                        .foregroundStyle(Palette.secondaryText.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Ways {
                     TextAction("Someone else") { Task { await model.back() } }
@@ -123,14 +135,17 @@ private struct EnterPinView: View {
     }
 
     /// It keeps its room while it is empty, so the keys stay under the finger.
+    /// At the largest text that room would push the keys off the screen.
     private var status: some View {
         ZStack(alignment: .top) {
-            StatusNote(.failed, title: "That PIN is not right.", detail: String(localized: "Five wrong tries in a row lock it for 15 minutes."))
-                .hidden()
+            if !typeSize.isAccessibilitySize {
+                StatusNote(.failed, title: "That PIN is not right.", detail: String(localized: "Five wrong tries in a row lock it for 15 minutes."))
+                    .hidden()
+            }
             if model.isChecking {
                 WorkingLine("Opening the salon")
             } else if let notice {
-                StatusNote(.failed, notice: notice)
+                StatusNote(.failed, notice: isBrief ? Notice(head: notice.head, detail: "") : notice)
             }
         }
     }

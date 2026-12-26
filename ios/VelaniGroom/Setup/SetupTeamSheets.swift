@@ -167,7 +167,7 @@ private struct RoleSwitches: View {
 /// A person's name and email while they are invited, and what is wrong with them after a try.
 private struct NameField: View {
     @Binding var name: String
-    var prompt: LocalizedStringKey?
+    var prompt: LocalizedStringResource?
     let tried: Bool
 
     var body: some View {

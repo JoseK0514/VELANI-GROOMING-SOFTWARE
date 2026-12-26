@@ -13690,7 +13690,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Intente de nuevo a las %@."
+            "value" : "Desde %@ puede intentar de nuevo."
           }
         }
       }
