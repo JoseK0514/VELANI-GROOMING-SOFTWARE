@@ -16,6 +16,7 @@ import { Router } from "@/ui/router";
 import { Shell } from "@/ui/shell";
 import { madeUpBooking } from "./booking";
 import * as some from "./clientsSample";
+import { dogDrawing } from "./drawing";
 import * as sample from "./sample";
 import { world } from "./stage";
 
@@ -78,7 +79,7 @@ const maria = `/clients/${some.maria.id}`;
 const max = `${maria}/pets/${some.maxRow.id}`;
 const elena: Partial<ClientDraft> = { name: "Elena Cruz Vega", phone: "787 555 0120", pet: { name: "Toby", species: "dog", size: "small" }, messages: "yes", channel: "whatsapp", photos: "yes" };
 const record = () => ({ bytes: new Blob([new Uint8Array(3_400_000)]), type: "application/pdf" as const });
-const snapshot = () => ({ bytes: new Blob([some.dogDrawing("#c99a69", "#a5764a")], { type: "image/svg+xml" }), type: "image/jpeg" as const });
+const snapshot = () => ({ bytes: new Blob([dogDrawing("#c99a69", "#a5764a")], { type: "image/svg+xml" }), type: "image/jpeg" as const });
 
 /** Pictures of clients, their pets and their files. List each name in scripts/scenes/clients.txt too. */
 export const clientsScenes: Record<string, () => ReactNode> = {

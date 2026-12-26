@@ -62,6 +62,8 @@ await walk("desktop: the price dialog raises the price, adds a charge and saves"
   await dialog.getByRole("heading", { name: "Price for Max" }).waitFor();
   await dialog.getByRole("button", { name: /Raise/ }).click();
   await dialog.getByRole("checkbox", { name: /Matting/ }).click();
+  await dialog.getByRole("radio", { name: "María Santiago" }).click();
+  await dialog.getByRole("radio", { name: "In person" }).click();
   await dialog.getByRole("button", { name: "Accept $65.00" }).click();
   await dialog.waitFor({ state: "detached" });
   await expectText(page, "Price accepted");

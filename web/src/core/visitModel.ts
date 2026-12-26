@@ -96,6 +96,7 @@ export interface VisitStart {
   working?: Work;
   done?: Work;
   trouble?: Trouble;
+  isChecking?: boolean;
   surcharges?: Surcharge[];
   offers?: BookedService[];
   /** A price already filled in when its dialog opens. */
@@ -168,6 +169,7 @@ export class VisitModel extends Model {
     this.working = start.working;
     this.done = start.done;
     this.trouble = start.trouble;
+    this.isChecking = start.isChecking ?? false;
     this.surcharges = start.surcharges;
     this.offers = start.offers;
     this.startingPrice = start.price;

@@ -49,8 +49,7 @@ export function PetFace({ visit, faces, large = false }: { visit: Pick<DayVisit,
     };
   }, [photoId, faces, tries]);
   return (
-    <span ref={place} className={`face${large ? " large" : ""}`} aria-hidden="true">
-      <span>{visit.petName.trim().charAt(0).toUpperCase()}</span>
+    <span ref={place} className={`face${large ? " large" : ""}`} aria-hidden="true" data-initial={[...visit.petName.trim()][0]?.toUpperCase()}>
       {address ? (
         // The address is private and short-lived, so the picture comes straight from storage.
         // eslint-disable-next-line @next/next/no-img-element

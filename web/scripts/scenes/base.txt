@@ -19,6 +19,8 @@ todayAllGone
 todayLoading
 todayOffline
 todayNoLocation
+todayTwoLunas
+todayNotOnToday
 todayStale
 attentionList
 visit
@@ -31,7 +33,16 @@ visitSavedReady
 visitNotSaved
 visitOvertaken
 visitPrice
+visitPriceMissing
+visitPriceFilled
+visitPriceOutside
+visitPriceNotConfirmed
 visitPriceNotSaved
+visitNotConfirmed
+visitChecking
+visitLosesAnswer
+visitUnsigned
+visitOtherLuna
 visitPriceServices
 visitPriceNeedsOwner
 visitPriceDiscount

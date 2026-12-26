@@ -161,7 +161,7 @@ export function MoneyStep({ model, staff, zone }: Given) {
     <div className="action-bar">
       {trouble ? (
         <div className="money-note">
-          <StatusNote kind={isPast(trouble) ? "review" : "failed"} notice={moneyNotice(trouble, visit.dueCents, visit.petName, zone)} />
+          <StatusNote kind={isPast(trouble) || trouble.isUnconfirmed ? "review" : "failed"} notice={moneyNotice(trouble, visit.dueCents, visit.petName, zone)} />
         </div>
       ) : null}
       {done ? <Confirmed key={done.entryIds.join()} done={done} pet={visit.petName} /> : null}
@@ -219,6 +219,7 @@ export function MoneySheets({ model, staff, zone }: Given) {
         action={trouble && trouble.cause.kind !== "paymentsChanged" ? t("Try again") : action}
         working={payments.isChecking ? t("Checking the visit") : payments.working ? moneyWorkLine(payments.working, visit.petName) : undefined}
         notice={trouble ? moneyNotice(trouble, payments.dueCents, visit.petName, zone) : undefined}
+        noticeIsReview={trouble?.isUnconfirmed}
         onClose={() => void payments.close()}
       >
         <div className="money-form" key={stuck ? "stuck" : "form"} inert={payments.working !== undefined || payments.isChecking}>

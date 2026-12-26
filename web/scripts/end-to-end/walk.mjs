@@ -160,14 +160,16 @@ async function walk() {
   log("ok   Mark ready: confirmed. The list shows: " + (await page.locator("button.row", { hasText: "Coco" }).innerText()).replace(/\n/g, " | "));
 
   // The owner lowers the price of a ready pet, sends it back to grooming, and marks it ready again.
-  await page.getByRole("button", { name: "Lower the price" }).click();
+  await page.getByRole("button", { name: /^Options for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Lower the price" }).click();
   await dialog.getByLabel("Take off").fill("5");
   await dialog.getByLabel("Reason").fill("Waited too long");
   await dialog.getByRole("button", { name: "Lower to $45.00" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.locator(".visit-body, main").getByText("$45.00").first().waitFor();
   log("ok   Lower the price: $45.00 saved after the pet was ready");
-  await page.getByRole("button", { name: "Return to grooming" }).click();
+  await page.getByRole("button", { name: /^Options for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Return to grooming" }).click();
   await dialog.getByRole("radio", { name: "Needs more work" }).click();
   await dialog.getByRole("button", { name: "Return to grooming" }).click();
   await dialog.waitFor({ state: "detached" });

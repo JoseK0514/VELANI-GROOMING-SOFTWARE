@@ -371,15 +371,18 @@ dl.day-net dt {
 .money-problem.group-note:empty {
   display: none;
 }
-.agreement {
+.agreed-price {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0 var(--space-12);
   min-height: var(--target);
+  /* At the largest text it scrolls, so the button under it stays in reach. */
+  max-height: 24dvh;
+  overflow-y: auto;
   padding: 0 var(--space-4);
 }
-.agreement p {
+.agreed-price p {
   flex: 1 1 12rem;
 }

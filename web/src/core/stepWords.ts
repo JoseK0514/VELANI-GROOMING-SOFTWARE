@@ -200,6 +200,7 @@ export function acceptanceLine(one: Acceptance, visitDay: Date, zone: string): s
 export function agreementLine(draft: PriceDraft): string {
   const who = draft.acceptedBy?.name;
   if (!who) return t("Choose who accepts the price.");
+  if (draft.need === "amount" || draft.need === "discount") return t("Correct the price first.");
   const total = money(draft.totalCents);
   switch (draft.method) {
     case undefined:

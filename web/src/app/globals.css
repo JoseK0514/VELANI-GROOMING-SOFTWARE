@@ -729,6 +729,12 @@ a.row:active {
   max-width: 64px;
   max-height: 64px;
 }
+.row[aria-current="true"] .face {
+  background: var(--card);
+}
+.face::before {
+  content: attr(data-initial);
+}
 .face img {
   position: absolute;
   inset: 0;
@@ -746,11 +752,11 @@ a.row:active {
   flex-wrap: wrap;
   gap: 0 var(--space-12);
 }
-/* The mark keeps its word on one line. It goes under a name that leaves it no room. */
+/* The mark keeps its words together for as long as a line holds them. */
 .row-main .bites {
-  display: inline-block;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 500;
-  white-space: nowrap;
   color: var(--caution);
 }
 .bites svg {
@@ -1381,9 +1387,77 @@ dialog.ask .link {
   align-items: flex-start;
   gap: var(--space-12);
 }
-.visit-who > div {
+.visit-who > div:not(.options-menu) {
   flex: 1;
   min-width: 0;
+}
+/* One quiet button for what else can be done, and the list it opens over the page. */
+.options {
+  flex: none;
+  display: grid;
+  place-items: center;
+  /* It does not grow with the text, so the name beside it keeps its room. */
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--secondary);
+}
+.options svg {
+  width: 1.375rem;
+  max-width: 28px;
+  height: 1.375rem;
+  max-height: 28px;
+}
+.options:disabled {
+  opacity: 0.5;
+}
+.options-menu {
+  position: fixed;
+  inset: auto;
+  min-width: min(13rem, calc(100vw - 1rem));
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+}
+.options-menu:popover-open {
+  animation: fade-in var(--motion-fade);
+}
+.options-menu > * {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-8) var(--space-16);
+  font: var(--body);
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.options-menu > * + * {
+  border-top: 1px solid var(--separator);
+}
+.options-menu > .apart {
+  border-top-width: 6px;
+}
+.options-menu > .destructive {
+  color: var(--danger);
+}
+.options-menu > :focus-visible {
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .options:hover,
+  .options-menu > :hover {
+    background: var(--fill);
+  }
 }
 .groom-card {
   display: flex;
@@ -1437,6 +1511,7 @@ dialog.ask .link {
   }
 }
 .visit-head .status {
+  margin-top: var(--space-4);
   font: var(--headline);
 }
 .visit-head .status.quiet {
@@ -1531,20 +1606,6 @@ button.missing {
 .contact .row-main small {
   font: var(--sub);
   color: var(--secondary);
-}
-.call {
-  display: flex;
-  align-items: center;
-  flex: 0 1 auto;
-  min-height: var(--target);
-  color: var(--accent-text);
-  font-variant-numeric: tabular-nums;
-  text-decoration: none;
-}
-@media (hover: hover) {
-  .call:hover {
-    text-decoration: underline;
-  }
 }
 .history {
   display: flex;

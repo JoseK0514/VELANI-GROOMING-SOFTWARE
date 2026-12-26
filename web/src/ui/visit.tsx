@@ -2,7 +2,6 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import * as words from "@/core/dayWords";
-import type { PetFaces } from "@/core/petFaces";
 import { type DiscountWay, PriceDraft, type PriceNeed } from "@/core/priceDraft";
 import {
   type AcceptanceMethod,
@@ -44,6 +43,7 @@ import { Segments } from "./bookingParts";
 import { facesOf, PetFace } from "./petFace";
 import { AmountRow, MoneySheets, MoneyStep, VisitMoney } from "./payments";
 import { ServiceChoices, VisitChanges, type VisitChangesStart } from "./visitChanges";
+import { type Option, OptionsMenu } from "./optionsMenu";
 import { ActionBar, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, Owed, PickGroup, type Saving, type Second, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
 
 export type VisitSheet = "price" | "ready" | "undoCheckIn" | "startAnyway" | "lowerPrice" | "returning";
@@ -167,6 +167,13 @@ export function Visit({
     if (model.trouble && !isOvertaken(model.trouble)) model.dismissTrouble();
   };
   const status = words.statusLine(visit, zone);
+  // What sets a visit right. The main step is the button under the page.
+  const corrections: Option[] = [
+    ...(model.canChangePrice ? [{ title: t("Change price or services"), onAct: () => open("price") }] : []),
+    ...(model.canLowerPrice ? [{ title: t("Lower the price"), onAct: () => open("lowerPrice") }] : []),
+    ...(model.canReturnToGrooming ? [{ title: t("Return to grooming"), onAct: () => open("returning") }] : []),
+    ...(model.canUndoCheckIn ? [{ title: t("Undo check-in"), onAct: () => open("undoCheckIn"), isDestructive: true }] : []),
+  ];
 
   return (
     <article className="visit">
@@ -184,6 +191,7 @@ export function Visit({
                 <NameLink onOpen={() => onClient(visit)}>{visit.customerName}</NameLink>
               </p>
             </div>
+            <OptionsMenu name={visit.petName} options={corrections} disabled={model.working !== undefined || model.isChecking} />
           </div>
           <p className={`status ${status.tone}`}>{status.text}</p>
         </header>
@@ -211,7 +219,7 @@ export function Visit({
 
         {model.detail ? <GroomCard detail={model.detail} zone={zone} onPet={() => onPet(visit)} /> : null}
 
-        {visit.status === "ready" && model.detail ? <Contacts detail={model.detail} /> : null}
+        {visit.status === "ready" && model.detail ? <Contacts detail={model.detail} onEdit={() => onClient(visit)} /> : null}
 
         {model.detail && isWaiting(visit) && missingNames(model.detail).length > 0 ? (
           <section className="group">
@@ -254,7 +262,7 @@ export function Visit({
         <VisitChanges visit={model} zone={zone} start={changes} />
         <VisitMoney model={model} staff={staff} zone={zone} />
 
-        {visit.status !== "ready" && model.detail ? <Contacts detail={model.detail} /> : null}
+        {visit.status !== "ready" && model.detail ? <Contacts detail={model.detail} onEdit={() => onClient(visit)} /> : null}
 
         {model.detail && model.detail.events.length > 0 ? (
           <section className="group">
@@ -281,31 +289,6 @@ export function Visit({
         {visit.status === "completed" && nextVisit ? nextVisit : null}
 
         {!model.detail ? model.failure ? <RestFailed model={model} /> : <WorkingLine>{t("Getting the rest of the visit")}</WorkingLine> : null}
-
-        {model.canChangePrice || model.canUndoCheckIn || model.canLowerPrice || model.canReturnToGrooming ? (
-          <div className="more-steps">
-            {model.canChangePrice ? (
-              <LinkButton onClick={() => open("price")} disabled={model.working !== undefined}>
-                {t("Change price or services")}
-              </LinkButton>
-            ) : null}
-            {model.canLowerPrice ? (
-              <LinkButton onClick={() => open("lowerPrice")} disabled={model.working !== undefined}>
-                {t("Lower the price")}
-              </LinkButton>
-            ) : null}
-            {model.canReturnToGrooming ? (
-              <LinkButton onClick={() => open("returning")} disabled={model.working !== undefined}>
-                {t("Return to grooming")}
-              </LinkButton>
-            ) : null}
-            {model.canUndoCheckIn ? (
-              <LinkButton onClick={() => open("undoCheckIn")} disabled={model.working !== undefined}>
-                {t("Undo check-in")}
-              </LinkButton>
-            ) : null}
-          </div>
-        ) : null}
       </div>
 
       <div className="visit-foot">
@@ -315,7 +298,7 @@ export function Visit({
           working={!sheet && model.isChecking ? t("Checking the visit") : undefined}
           saving={sheet ? undefined : saving(model, visit.petName)}
           notice={direct ? troubleNotice(direct, zone) : undefined}
-          noticeIsReview={direct ? isOvertaken(direct) : false}
+          noticeIsReview={direct ? isOvertaken(direct) || lost : false}
           onAct={act}
         />
         {lost || model.isChecking ? null : <MoneyStep model={model} staff={staff} zone={zone} />}
@@ -392,7 +375,7 @@ function GroomCard({ detail, zone, onPet }: { detail: VisitDetail; zone: string;
   );
 }
 
-function Contacts({ detail }: { detail: VisitDetail }) {
+function Contacts({ detail, onEdit }: { detail: VisitDetail; /** Opens the client, where their contacts are kept. */ onEdit: () => void }) {
   if (detail.contacts.length === 0) return null;
   return (
     <section className="group">
@@ -403,18 +386,28 @@ function Contacts({ detail }: { detail: VisitDetail }) {
             <span className="row-main">
               <strong>{contact.name}</strong>
               {role(contact) ? <small>{role(contact)}</small> : null}
+              {contact.phone ? <small className="numbers phone-number">{words.phone(contact.phone)}</small> : null}
             </span>
-            {contact.phone ? (
-              <a className="call" href={`tel:${contact.phone.replace(/[^0-9+]/g, "")}`} aria-label={`${t("Call %@", contact.name)}, ${words.phone(contact.phone)}`}>
-                {words.phone(contact.phone)}
-              </a>
-            ) : null}
+            <OptionsMenu name={contact.name} options={contactOptions(contact, onEdit)} />
           </li>
         ))}
       </ul>
     </section>
   );
 }
+
+const contactOptions = ({ phone }: VisitContact, onEdit: () => void): Option[] => {
+  const number = phone?.replace(/[^0-9+]/g, "");
+  return [
+    ...(number
+      ? [
+          { title: t("Call"), href: `tel:${number}` },
+          { title: t("Message"), href: `sms:${number}` },
+        ]
+      : []),
+    { title: t("Edit"), onAct: onEdit, startsGroup: number !== undefined },
+  ];
+};
 
 /** What the salon still needs matters until grooming starts. */
 const isWaiting = (visit: DayVisit) => visit.status === "scheduled" || visit.status === "checked_in";
@@ -467,6 +460,8 @@ interface Foot {
   saving?: Saving;
   working?: string;
   notice?: Notice;
+  /** Nothing failed as far as anyone knows. */
+  noticeIsReview?: boolean;
   second?: Second;
 }
 
@@ -485,7 +480,7 @@ function footOf(model: VisitModel, sheet: VisitSheet, zone: string, onClose: () 
     notice: trouble && troubleNotice(trouble, zone),
   };
   if (trouble && isUnconfirmed(trouble)) {
-    return { ...foot, action: checkTitle(mine), canAct: true, onAct: run(() => model.check()), second: { title: t("Send it again"), onAct: run(() => model.sendAgain()) } };
+    return { ...foot, action: checkTitle(mine), canAct: true, noticeIsReview: true, onAct: run(() => model.check()), second: { title: t("Send it again"), onAct: run(() => model.sendAgain()) } };
   }
   return { ...foot, action: trouble && mine !== "savingPrice" && mine !== "loweringPrice" ? t("Try again") : action, canAct, onAct: run(send) };
 }
@@ -546,7 +541,7 @@ function PriceSheet({ model, detail, staff, zone, onClose, sheet }: PriceProps) 
       title={onlyLowers ? t("Lower the price for %@", pet) : t("Price for %@", pet)}
       {...foot}
       notice={needsOwner && !foot.second ? ownerNotice(draft, staff) : foot.notice}
-      noticeIsReview={needsOwner && !foot.second}
+      noticeIsReview={needsOwner || foot.noticeIsReview}
       before={needsOwner || foot.second ? undefined : <Agreement draft={draft} onEdit={() => goTo("person")} />}
       onClose={onClose}
       closeTitle={foot.saving?.isDone === false ? undefined : t("Close")}
@@ -687,9 +682,9 @@ function PriceSheet({ model, detail, staff, zone, onClose, sheet }: PriceProps) 
 /** Who accepts, how and how much, right over the button that records it. */
 function Agreement({ draft, onEdit }: { draft: PriceDraft; onEdit: () => void }) {
   return (
-    <div className="agreement">
+    <div className="agreed-price">
       <p aria-live="polite">{agreementLine(draft)}</p>
-      {draft.acceptedBy && draft.method ? (
+      {draft.need === undefined ? (
         <LinkButton onClick={onEdit}>{t("Edit")}</LinkButton>
       ) : null}
     </div>
