@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import type { PoolClient } from "pg";
 import type { Device } from "@/contract/schemas";
 import { env } from "@/server/env";
 import { Refusal } from "@/server/http/problem";
@@ -166,6 +167,17 @@ export function removePinOf(businessId: string, memberId: string): Promise<boole
     await client.query(endStaffSessions, [businessId, rows[0].user_id]);
     return true;
   });
+}
+
+/**
+ * Removes the person's PINs in every salon and says whether there were any.
+ * For someone coming back after losing their way in: whoever was in their
+ * account may have made one. The devices stay, and open nothing without it.
+ * The caller ends the sessions.
+ */
+export async function removeEveryPin(client: PoolClient, userId: string): Promise<boolean> {
+  const { rowCount } = await client.query("DELETE FROM staff_pin WHERE user_id = $1", [userId]);
+  return Boolean(rowCount);
 }
 
 // ── Wrong PINs ──────────────────────────────────────────────────────────────

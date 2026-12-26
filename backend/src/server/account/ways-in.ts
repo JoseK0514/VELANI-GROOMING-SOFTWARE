@@ -12,6 +12,7 @@ import { makeCode, takeCode, takeRecoveryCode } from "@/server/auth/codes";
 import { type Notice, requireSender, sendCode, sendNotice } from "@/server/auth/mailer";
 import { accountAt, hashPassword, matches, requireUncommon, stillThePassword, storePassword } from "@/server/auth/passwords";
 import { describeSession, endSessions, holdPerson, openSession, openingOf, personOf } from "@/server/auth/sessions";
+import { removeEveryPin } from "@/server/auth/shared-devices";
 import { count, forget, limits, requestedLanguage } from "@/server/auth/throttle";
 import { withUser } from "@/server/db/client";
 import * as s from "@/server/db/schema";
@@ -33,8 +34,8 @@ export async function languageOf(userId: string) {
 }
 
 /** Tells a person what happened to their account, without making the answer wait or fail. */
-export const tell = (kind: Notice, userId: string, email: string) =>
-  afterAnswering(`${kind} notice`, async () => sendNotice(kind, email, await languageOf(userId)));
+export const tell = (kind: Notice, userId: string, email: string, also: { pinRemoved?: boolean } = {}) =>
+  afterAnswering(`${kind} notice`, async () => sendNotice(kind, email, await languageOf(userId), also));
 
 const openingFor = (request: Request, body: Parameters<typeof openingOf>[1]) =>
   openingOf(request, body, request.headers.has(sharedDeviceHeader));
@@ -128,12 +129,13 @@ export async function resetPassword(request: Request, body: z.infer<typeof reset
     if (!userId) return { refused: "invalid_code" as const };
     await holdPerson(client, userId);
     await storePassword(client, userId, hash);
+    const pinRemoved = await removeEveryPin(client, userId);
     await endSessions(client, userId);
-    return { userId, token: await openSession(client, userId, openingFor(request, body)) };
+    return { userId, pinRemoved, token: await openSession(client, userId, openingFor(request, body)) };
   });
   if (outcome.refused) throw new Refusal(401, outcome.refused);
   await forget("password:email", email);
-  await tell("passwordChanged", outcome.userId, email);
+  await tell("passwordChanged", outcome.userId, email, outcome);
   return welcome(outcome.userId, email, outcome.token);
 }
 
@@ -146,6 +148,7 @@ export async function signInWithRecoveryCode(
   const opened = await authTransaction(async (client) => {
     const userId = await takeRecoveryCode(client, email, body.recoveryCode);
     if (!userId) return undefined;
+    await removeEveryPin(client, userId);
     await endSessions(client, userId);
     return { userId, token: await openSession(client, userId, openingFor(request, body)) };
   });

@@ -324,6 +324,65 @@ describe("a PIN", () => {
     await refusal(await enterPin(deviceToken, luis.memberId, "2580"), 401, "invalid_pin");
   });
 
+  describe("of someone who may have had a thief in their account", () => {
+    let second: Salon;
+    let there: string;
+    const pinsOf = async (person: Account) =>
+      (await owner.query("SELECT business_id FROM sign_in.staff_pin WHERE user_id = $1", [person.me.id])).rows.map((row) => row.business_id).sort();
+    const reset = async (person: Account) => {
+      expect((await api("POST", "/auth/password-codes", { body: { email: person.email }, key: null })).status).toBe(202);
+      const body = { email: person.email, code: box.code(person.email), newPassword: "caminata azul 42" };
+      expect((await api("POST", "/auth/password-resets", { body, key: null })).status).toBe(201);
+      return box.to(person.email).at(-1)!.text;
+    };
+    const emergency = async (person: Account) => {
+      const { recoveryCode } = (await (await as(person, "POST", "/me/recovery-code")).json()) as { recoveryCode: string };
+      expect((await api("POST", "/auth/recovery-sessions", { body: { email: person.email, recoveryCode }, key: null })).status).toBe(201);
+    };
+    beforeEach(async () => {
+      second = await seedSalon(`second-${randomUUID().slice(0, 8)}`, "en");
+      there = await join(owner, ana, second.business, { groomer: true }, "Ana");
+      await setPin(ana, "2580");
+      await setPin(luis, "1397");
+      expect((await as(ana, "PUT", `/businesses/${second.business}/my-pin`, { pin: "9753" })).status).toBe(200);
+    });
+
+    it.each([["a password reset", reset], ["the emergency code", emergency]] as const)("goes in every salon with %s, and nobody else's does", async (_way, back) => {
+      const { deviceToken } = await authorize();
+      const staff = await staffSession(deviceToken, ana.memberId, "2580");
+      await back(ana);
+      expect([await pinsOf(ana), await pinsOf(luis)]).toEqual([[], [salon.business]]);
+      await refusal(await as(staff, "GET", "/me"), 401, "unauthorized");
+
+      // The device stays, and shows her as it shows anyone who never made a PIN.
+      const shown = sharedDeviceStaffSchema.parse(await (await onDevice(deviceToken, "GET", "/shared-device")).json());
+      expect(shown.staff.find((one) => one.memberId === ana.memberId)).toEqual({ memberId: ana.memberId, name: "Ana", hasPin: false, lockedUntil: null });
+      const refused = await refusal(await enterPin(deviceToken, ana.memberId, "2580"), 401, "invalid_pin");
+      expect(refused).toEqual(await refusal(await enterPin(deviceToken, boss.memberId, "2580"), 401, "invalid_pin"));
+      await staffSession(deviceToken, luis.memberId, "1397");
+      expect((await owner.query("SELECT 1 FROM memberships WHERE id = ANY($1) AND status = 'active'", [[ana.memberId, there]])).rowCount).toBe(2);
+    });
+
+    it("is named in the email about a reset, only when there was one, in the person's language", async () => {
+      expect(await reset(ana)).toContain("Your PIN no longer works either: make a new one in PomBop.");
+      // The second time there is no PIN left to speak of.
+      expect(await reset(ana)).not.toContain("PIN");
+      await owner.query("UPDATE users SET language = 'es' WHERE id = $1", [luis.me.id]);
+      expect(await reset(luis)).toContain("Su PIN tampoco sirve ya: cree uno nuevo en PomBop.");
+    });
+
+    it("stays when the person changes the password while signed in, or a reset is refused", async () => {
+      const both = [salon.business, second.business].sort();
+      for (const newPassword of ["caminata azul 42", "otra frase larga 7"]) {
+        expect((await as(ana, "PUT", "/me/password", { newPassword })).status).toBe(200);
+        expect(box.to(ana.email).at(-1)!.text).not.toContain("PIN");
+      }
+      const body = { email: ana.email, code: "00000000", newPassword: "caminata azul 42" };
+      await refusal(await api("POST", "/auth/password-resets", { body, key: null }), 401, "invalid_code");
+      expect(await pinsOf(ana)).toEqual(both);
+    });
+  });
+
   it("ends its session when the person signs out everywhere else", async () => {
     await setPin(ana, "2580");
     const { deviceToken } = await authorize();

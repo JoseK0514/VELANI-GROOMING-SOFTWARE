@@ -216,7 +216,7 @@ export interface paths {
         put?: never;
         /**
          * Sets a new password with the emailed code and signs in.
-         * @description Ends every other session of the person and their trust, on every device, and their emergency code. A password that is not accepted does not use up the code.
+         * @description Ends every other session of the person and their trust, on every device, their emergency code and their PINs in every salon. A password that is not accepted does not use up the code.
          */
         post: operations["resetPassword"];
         delete?: never;
@@ -236,7 +236,7 @@ export interface paths {
         put?: never;
         /**
          * Signs in with the emergency code when the email cannot be reached.
-         * @description The code works once. Using it ends the person's other sessions, and the app offers to change the email, set a password and make a new emergency code. It opens this person's access only. A wrong code and an email nobody uses get the same answer.
+         * @description The code works once. Using it ends the person's other sessions and their PINs in every salon, and the app offers to change the email, set a password and make a new emergency code. It opens this person's access only. A wrong code and an email nobody uses get the same answer.
          */
         post: operations["signInWithRecoveryCode"];
         delete?: never;
