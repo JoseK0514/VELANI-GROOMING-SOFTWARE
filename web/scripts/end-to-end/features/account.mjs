@@ -393,6 +393,13 @@ async function walk() {
   await page.getByRole("button", { name: /^Luis Vega/ }).click();
   await page.getByText("You have no PIN yet.", { exact: false }).waitFor();
   await click(page, "Someone else");
+  // His own phone was signed out with everything else, and the new password opens it.
+  await luis.page.goto(web + "/", { waitUntil: "networkidle" });
+  await heading(luis.page, "Sign in");
+  await luis.page.getByLabel("Email").fill("luis@patitas.example");
+  await luis.page.getByLabel("Password", { exact: true }).fill("ocho nubes blancas");
+  await click(luis.page, "Sign in");
+  await heading(luis.page, "Today");
   log("ok   a new password by email ends the person's PIN: the page says so, and the names show none yet");
 
   // 11. The owner takes the computer off the list from their phone.
