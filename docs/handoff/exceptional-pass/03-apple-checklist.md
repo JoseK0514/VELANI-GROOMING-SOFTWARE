@@ -34,7 +34,7 @@ without signing it and looks inside.
 
 | Line | State | Evidence or what is missing |
 | --- | --- | --- |
-| In More, Account | Blocked | Built on the web and in progress on the iPhone in `claude/xp-account`. The server has it, with its tests |
+| In More, Account | Done | More, the person's name, Delete account, on both apps. iPhone: `AccessTests`, "The only owner decides first", "Deleting twice after a lost answer is one try", "Two presses send one deletion". Web: `web/tests/access.test.ts` |
 | Staff, several salons, last owner with appointments and balances | Done on the server | `backend/tests/leaving.test.ts` |
 | Leaving, handing over and closing are separate | Done on the server | Decision 0018 |
 | A sole owner can finish | Done on the server | Makes someone else an owner, or closes the salon, in the same place |
@@ -58,7 +58,7 @@ without signing it and looks inside.
 | Line | State | Evidence or what is missing |
 | --- | --- | --- |
 | Fictional salon that can be put back | Done | `npm run reviewer-salon`, `docs/reviewer-access.md`, with a test. Two pets called Luna, two owners |
-| A password account that needs no forwarded code | Done on the server | The same script. The iPhone's password screen is in `claude/xp-account` |
+| A password account that needs no forwarded code | Done | The same script. Both apps sign in with a password |
 | Fresh install and a second device | Blocked | Needs a signed build and two iPhones |
 | Luna, card, price, ready, payment, pickup, next visit | Blocked | Every step has tests. Not walked in one go on an iPhone against that salon |
 | Sample photos | Not confirmed | The script was not run against real storage here |
@@ -70,14 +70,14 @@ without signing it and looks inside.
 | --- | --- | --- |
 | 1. Deletion explained: what goes, what stays, when | Done | `/help#delete-account`, English and Spanish, with a walk that opens it |
 | 1. Cancel, repeat, lost answers, sessions ended | Done on the server | `backend/tests/leaving.test.ts` |
-| 1. What the phone itself keeps is cleared | Blocked | `claude/xp-account` |
+| 1. What the phone itself keeps is cleared | Done | `Session` forgets the token, the salon, the lock and unfinished work. Tests "leaves nothing here" and "The photos of the pets leave the phone's memory with the person" |
 | 2. Manifest, with an inventory of APIs, targets and packages | Done | `ios/VelaniGroom/Resources/PrivacyInfo.xcprivacy`. One app target, four packages, none with a listed API |
 | 2. Seen in the built product | Done | Preflight reads it from the app: 11 data types, no tracking |
 | 2. Xcode's privacy report | Blocked | Xcode makes it from an archive, which needs a team to be useful |
 | 3. Data map against the App Store answers and the policy | Done | `docs/app-review/privacy-answers.md`, for the owner to confirm |
 | 3. Public addresses read while signed out | Done in the local web app | The production address does not exist |
 | 3. No analytics or replay | Done | There is none in either app |
-| 3. Face ID words | Done | Both languages. The lock itself is in `claude/xp-account`, and its fallback needs a real iPhone |
+| 3. Face ID words | Done | Both languages, read from the built app. The lock and its fallback to the passcode have tests with a scripted phone. Real Face ID needs a real iPhone |
 | 4. Review notes, Spanish walk, stable data | Done as drafts | `docs/app-review/review-notes.md`, `walk-through.es.md`. To be walked on the uploaded build before use |
 | 4. Credentials kept out of the repository | Done | Typed only in App Store Connect |
 | 4. No other sign-in needed | Done | PomBop has its own sign-in alone, so guideline 4.8 does not ask for another |
@@ -88,6 +88,7 @@ without signing it and looks inside.
 | 7. Scheme, versions, toolchain | Done | Scheme VelaniGroom. Debug, Beta for TestFlight, Release for the App Store. 0.1.0 (1), iOS 18.0 or later, built with the iOS 27.2 SDK in Xcode 27.2 |
 | 7. Apple's minimum | Done | Xcode 26 or later with the iOS 26 SDK, since April 28, 2026 ([Apple](https://developer.apple.com/news/upcoming-requirements/)) |
 | 7. Entitlements | Done | None are asked for |
+| 7. Passwords saved in iCloud Keychain | Blocked | Needs the associated domain `webcredentials`: the Team ID, a file on the production web address and an entitlement. None exists, so iOS may not offer to save or fill the password. **Owner** for the first two |
 | 7. Release built and inspected | Done | Preflight, for a phone and unsigned |
 | 7. Launch | Done in a simulator | Beta opens sign-in even when it is asked for a debug scene. Release cannot be opened in earnest until it has addresses |
 | 7. Archive, signing and real iPhones | Blocked | A team. **Owner** |

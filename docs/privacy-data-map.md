@@ -56,12 +56,13 @@ The privacy page says so.
 Its name, the address and phone of each location, hours, prices and the texts
 clients sign. Anyone who works there can read what their role needs.
 
-## On the iPhone
+## On the iPhone and in the browser
 
 | What | Where | How it goes |
 | --- | --- | --- |
-| The sign-in | Keychain, on that phone alone, not in backups to another phone | Signing out |
-| Small choices: last location, calendar view, days to start from | `UserDefaults`, read only by the app | Deleting the app |
+| The sign-in | iPhone: Keychain, on that phone alone, not in backups to another phone. Browser: a cookie scripts cannot read | Signing out |
+| Work not confirmed on a visit: a price with the name of who accepted it, a step, or a payment with its reference and note | `unfinishedVisits`, in `UserDefaults` or the browser's storage | When it is confirmed, or on signing out. It is not used after 48 hours, and goes the next time something is kept. An iPhone backup can hold it |
+| Small choices: last location, calendar view, days to start from, the app lock | `UserDefaults` or the browser's storage | The personal ones on signing out, the rest on deleting the app |
 
 `UserDefaults` is the only API in our code that Apple asks a reason for. Its
 reason is `CA92.1`. A search of the four packages that ship in the app
