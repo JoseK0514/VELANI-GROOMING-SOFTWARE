@@ -941,7 +941,7 @@ export const rescheduleAppointment = salonRoute(
     const serviceIds = services.map((service) => service.serviceId);
     const { from, to, time } = await dropOffTimes(tx, business, location, body.serviceDate, body.dropOff);
     const groomerId = body.groomerId ?? before.groomerId;
-    const batherId = body.batherId === undefined ? before.batherId : body.batherId;
+    const batherId = body.batherId === undefined ? await stillHere(tx, businessId, before.batherId) : body.batherId;
     // A move is a change of time. New staff at the same time is not one: the customer has nothing new to agree to.
     const moved =
       body.serviceDate !== before.serviceDate || !sameMoment(from, before.dropOffFrom) || !sameMoment(to, before.dropOffTo);
@@ -993,6 +993,16 @@ export const rescheduleAppointment = salonRoute(
     return shownAppointment(tx, businessId, caller, after!);
   },
 );
+
+/** A member who has not left the salon. */
+async function stillHere(tx: Transaction, businessId: string, id: string | null): Promise<string | null> {
+  if (!id) return null;
+  const [member] = await tx
+    .select({ status: s.memberships.status })
+    .from(s.memberships)
+    .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.id, id)));
+  return member?.status === "removed" ? null : id;
+}
 
 export const reassignAppointment = salonRoute(
   "reassignAppointment",

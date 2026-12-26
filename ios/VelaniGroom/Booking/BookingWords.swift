@@ -96,6 +96,8 @@ enum BookingWords {
     /// Spanish starts a price range with a word: "De $45.00 a $60.00". Inside a sentence that word is in lower case.
     private static func priceInSentence(_ price: PriceRange) -> String {
         let text = DayWords.price(from: price.fromCents, to: price.toCents)
+        // "From" loses its capital. A currency written with letters, as in US$45.00, keeps it.
+        guard text.dropFirst().first?.isLowercase == true else { return text }
         return text.prefix(1).lowercased() + text.dropFirst()
     }
 
@@ -204,6 +206,7 @@ extension BookingRefusal {
             String(localized: "One of these services has no price for a pet this size. Choose another service, or ask an owner to add the price.")
         case .cannotDoService: String(localized: "That groomer does not do all of these services. Choose another time.")
         case .outsideShift: String(localized: "The groomer does not work at that time. Choose another time.")
+        case .groomerGone: String(localized: "That groomer no longer works here. Choose another.")
         case .wayNotOffered: String(localized: "The salon changed how it takes bookings. Choose another time.")
         case .depositNeeded: String(localized: "This client missed too many visits. Add a deposit, or ask an owner to book.")
         case .past: String(localized: "That day has passed. Choose another day.")

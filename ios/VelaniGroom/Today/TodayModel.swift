@@ -21,7 +21,7 @@ final class TodayModel {
         let kind: AttentionItem.Kind
         /// How many items the server listed, including those about no visit on this day.
         let count: Int
-        /// The visits they are about, each once, in drop-off order.
+        /// The visits they are about, each once, in drop-off order. A visit whose groomer left can be on a later day.
         let visits: [DayVisit]
         var id: String { kind.rawValue }
         /// The names beside it say how many there are, until they are too many to count at a glance.
@@ -264,7 +264,9 @@ final class TodayModel {
             let items = day.attention.filter { $0.kind == kind }
             guard !items.isEmpty else { return nil }
             let ids = Set(items.compactMap(\.visitId))
-            return Attention(kind: kind, count: items.count, visits: day.visits.filter { ids.contains($0.id) })
+            // A visit on a later day comes with its item.
+            let elsewhere = items.compactMap(\.visit)
+            return Attention(kind: kind, count: items.count, visits: elsewhere.isEmpty ? day.visits.filter { ids.contains($0.id) } : elsewhere)
         }
     }
 

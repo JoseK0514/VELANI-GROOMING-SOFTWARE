@@ -185,6 +185,17 @@ describe("The next visit", () => {
     expect(model.entry("p-max")).toMatchObject({ isAgain: true, services: ["s-1", "s-3"] });
   });
 
+  it("says so and looks for others when the groomer leaves the salon while the page is open", async () => {
+    const { model, booking } = await next();
+    booking.script = { ...booking.script, rules: { ...rules, groomers: rules.groomers.filter((one) => one.id !== "m-1") } };
+    await model.chooseWeeks(8);
+    expect(booking.dayQuestions.slice(-2).map((question) => question.pets[0]!.groomerId)).toEqual(["m-1", undefined]);
+    expect(lastGroomerText(model.groomerOfLast(model.entry("p-max")!)!)).toBe("Kiara Vega no longer works here. These dates are with another groomer.");
+    expect(model.suitable?.days[0]?.places[0]?.groomer.id).toBe("m-2");
+    expect(model.daysFailure).toBeUndefined();
+    expect(model.isFindingDays).toBe(false);
+  });
+
   it("says why no date could be read, with the services as they are offered now", async () => {
     const { model, booking } = await next();
     booking.fail("suitableDays", { kind: "booking", reason: "serviceRetired" });

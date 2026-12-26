@@ -438,6 +438,12 @@ function AttentionList({
   onBack: () => void;
 }) {
   const visits = model.attention.find((item) => item.kind === kind)?.visits ?? [];
+  // Visits that need another groomer can be on later days, so each day says its name.
+  const days = new Map<string, DayVisit[]>();
+  for (const visit of visits) {
+    const day = kind === "groomerLeft" ? words.dateLine(visit.dropOffFrom, zone) : "";
+    days.set(day, [...(days.get(day) ?? []), visit]);
+  }
   return (
     <div className="list">
       <header className="page-head">
@@ -450,13 +456,18 @@ function AttentionList({
       {visits.length === 0 ? (
         <p className="group-note">{t("Nothing here needs you now.")}</p>
       ) : (
-        <ul className="card">
-          {visits.map((visit) => (
-            <li key={visit.id}>
-              <DayRow visit={visit} zone={zone} showsGroomer={model.showsGroomers} isOpen={visit.id === openId} onOpen={onOpen} />
-            </li>
-          ))}
-        </ul>
+        [...days].map(([day, onDay]) => (
+          <section className="group" key={day}>
+            {day ? <GroupTitle title={day} count={onDay.length} /> : null}
+            <ul className="card">
+              {onDay.map((visit) => (
+                <li key={visit.id}>
+                  <DayRow visit={visit} zone={zone} showsGroomer={model.showsGroomers || day !== ""} isOpen={visit.id === openId} onOpen={onOpen} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   );

@@ -274,12 +274,14 @@ struct LiveBooking: BookingAPI {
                     .init(petId: $0.petId, price: PriceRange(fromCents: $0.quotedFromCents, toCents: $0.quotedToCents), minutes: $0.totalMinutes)
                 },
                 days: body.days.map { day in
-                    SuitableDay(serviceDate: day.serviceDate, places: day.pets.map { place in
-                        SuitableDay.Place(
-                            petId: place.petId,
-                            groomer: PersonRef(id: place.groomer.id, name: place.groomer.name),
-                            dropOff: place.windowId.map { .window(id: $0, from: place.dropOffFrom, to: place.dropOffTo) } ?? .exact(place.dropOffFrom)
-                        )
+                    SuitableDay(serviceDate: day.serviceDate, places: day.pets.compactMap { place in
+                        place.groomer.map { groomer in
+                            SuitableDay.Place(
+                                petId: place.petId,
+                                groomer: PersonRef(id: groomer.id, name: groomer.name),
+                                dropOff: place.windowId.map { .window(id: $0, from: place.dropOffFrom, to: place.dropOffTo) } ?? .exact(place.dropOffFrom)
+                            )
+                        }
                     })
                 }
             )

@@ -236,6 +236,10 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     func suitableDays(_ question: DaysQuestion, of businessId: String) async throws(APIFailure) -> SuitableDays {
         try await run(.suitableDays) { () throws(APIFailure) in
             askedDays.append(question)
+            // Someone who left the salon takes no appointments.
+            for pet in question.pets {
+                if let id = pet.groomerId, !script.rules.groomers.contains(where: { $0.id == id }) { throw .booking(.groomerGone) }
+            }
             var days: [SuitableDay] = []
             var until = question.from
             for ahead in 0..<28 where days.count < 3 {

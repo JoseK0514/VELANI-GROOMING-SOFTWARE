@@ -27,7 +27,7 @@ export interface Attention {
   kind: AttentionKind;
   /** How many items the server listed, including those about no visit on this day. */
   count: number;
-  /** The visits they are about, each once, in drop-off order. */
+  /** The visits they are about, each once, in drop-off order. A visit whose groomer left can be on a later day. */
   visits: DayVisit[];
 }
 
@@ -302,7 +302,9 @@ export class TodayModel extends Model {
       const items = day.attention.filter((item) => item.kind === kind);
       if (items.length === 0) return [];
       const ids = new Set(items.map((item) => item.visitId));
-      return [{ kind, count: items.length, visits: day.visits.filter((visit) => ids.has(visit.id)) }];
+      // A visit on a later day comes with its item.
+      const elsewhere = items.flatMap(({ visit }) => (visit ? [visit] : []));
+      return [{ kind, count: items.length, visits: elsewhere.length > 0 ? elsewhere : day.visits.filter((visit) => ids.has(visit.id)) }];
     });
   }
 

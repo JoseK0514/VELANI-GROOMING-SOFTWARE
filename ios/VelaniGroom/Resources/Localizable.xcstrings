@@ -1805,6 +1805,16 @@
         }
       }
     },
+    "Another groomer needed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hace falta otro groomer"
+          }
+        }
+      }
+    },
     "Answer" : {
       "localizations" : {
         "es" : {
@@ -9591,6 +9601,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ese groomer no hace todos estos servicios. Elija otra hora."
+          }
+        }
+      }
+    },
+    "That groomer no longer works here. Choose another." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese groomer ya no trabaja aquí. Elija otro."
           }
         }
       }

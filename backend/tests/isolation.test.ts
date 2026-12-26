@@ -107,3 +107,63 @@ describe("business isolation", () => {
     }
   });
 });
+
+describe("shared devices, PINs and closed salons", () => {
+  const as = async (url: string | undefined, query: string, params: unknown[] = []) => {
+    const client = new Client({ connectionString: url });
+    await client.connect();
+    try {
+      return await client.query(query, params);
+    } finally {
+      await client.end();
+    }
+  };
+  const [api, signIn] = [process.env.DATABASE_URL, process.env.AUTH_DATABASE_URL];
+
+  it("keeps devices, PINs and what may be done to a person from the API's role", async () => {
+    for (const query of [
+      "SELECT token_hash FROM sign_in.shared_device",
+      "SELECT hash FROM sign_in.staff_pin",
+      "DELETE FROM sign_in.shared_device",
+      `SELECT sign_in.move_email('${salonA}', 'someone@else.example')`,
+      `SELECT sign_in.release_member('${salonA}', '${salonB}')`,
+      `SELECT sign_in.erase_account('${salonA}')`,
+    ]) {
+      await expect(as(api, query), query).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it("keeps the salon's tables and the erasing of one from the sign-in role", async () => {
+    for (const query of ["SELECT closed_at FROM public.businesses", "SELECT public.salons_to_erase()", `SELECT public.erase_salon('${salonA}')`]) {
+      await expect(as(signIn, query), query).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it("lets nobody but those two roles call them", async () => {
+    const { rows } = await owner.query(
+      `SELECT p.proname AS name, array_agg(DISTINCT a.grantee::regrole::text ORDER BY a.grantee::regrole::text) AS who
+         FROM pg_proc p, aclexplode(p.proacl) a
+        WHERE p.proname IN ('move_email', 'release_member', 'erase_account', 'salons_to_erase', 'erase_salon') AND a.grantee <> p.proowner
+        GROUP BY 1 ORDER BY 1`,
+    );
+    expect(rows).toEqual([
+      { name: "erase_account", who: ["app_auth"] },
+      { name: "erase_salon", who: ["app_api"] },
+      { name: "move_email", who: ["app_auth"] },
+      { name: "release_member", who: ["app_auth"] },
+      { name: "salons_to_erase", who: ["app_api"] },
+    ]);
+  });
+
+  it("cannot close, open or see the closing of another salon", async () => {
+    await owner.query("INSERT INTO businesses (id, name, language) VALUES ($1, 'A', 'en'), ($2, 'B', 'en') ON CONFLICT DO NOTHING", [salonA, salonB]);
+    try {
+      const changed = await withBusiness(salonA, (tx) => tx.execute(sql`update businesses set closed_at = now() - interval '31 days' where id = ${salonB}`));
+      expect(changed.rowCount).toBe(0);
+      const { rows } = await owner.query("SELECT closed_at FROM businesses WHERE id = $1", [salonB]);
+      expect(rows).toEqual([{ closed_at: null }]);
+    } finally {
+      await owner.query("DELETE FROM businesses WHERE id IN ($1, $2)", [salonA, salonB]);
+    }
+  });
+});

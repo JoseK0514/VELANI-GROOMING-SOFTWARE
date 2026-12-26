@@ -200,6 +200,9 @@ export class ScriptedBooking implements BookingAPI {
   suitableDays(question: DaysQuestion): Promise<SuitableDays> {
     return this.run("suitableDays", () => {
       this.dayQuestions.push(question);
+      // Someone who left the salon takes no appointments.
+      const works = (id: string) => this.script.rules.groomers.some((groomer) => groomer.id === id);
+      if (question.pets.some(({ groomerId }) => groomerId && !works(groomerId))) throw fail({ kind: "booking", reason: "groomerGone" });
       const days: SuitableDay[] = [];
       let until = question.from;
       for (let ahead = 0; ahead < 28 && days.length < 3; ahead += 1) {

@@ -116,7 +116,7 @@ export const isOpen = (open: OpenTimes, choice: TimeChoice): boolean =>
 export type Balance = "hidden" | "checking" | "clear" | "owed" | "unread";
 
 /** The refusals that mean the time chosen will not do, so another has to be picked. */
-const timeRefusals: readonly BookingRefusal[] = ["full", "petBusy", "outsideShift", "wayNotOffered", "past", "closed", "cannotDoService"];
+const timeRefusals: readonly BookingRefusal[] = ["full", "petBusy", "outsideShift", "wayNotOffered", "past", "closed", "cannotDoService", "groomerGone"];
 
 /**
  * One booking: a household, one or more of its pets, a day, and for each pet
@@ -616,7 +616,7 @@ export class BookingModel extends Model {
   }
 
   /** The dates with room for every pet that waits, after the last visit. */
-  async readDays(): Promise<void> {
+  async readDays(isSecondTry = false): Promise<void> {
     this.dayQuestions += 1;
     const mine = this.dayQuestions;
     const { waiting, location, lastDay } = this;
@@ -655,8 +655,15 @@ export class BookingModel extends Model {
       if (!same || !stillHolds(same, chosen)) this.clearChoices();
     } catch (error) {
       if (mine !== this.dayQuestions) return;
+      const failure = this.noted(error);
+      if (failure.kind === "booking" && failure.reason === "groomerGone" && !isSecondTry) {
+        // The groomer of the last visit left a moment ago. The salon as it is now says so in words, and others have dates.
+        await this.readRulesAgain();
+        if (mine === this.dayQuestions) await this.readDays(true);
+        return;
+      }
       this.suitable = undefined;
-      this.daysFailure = this.noted(error);
+      this.daysFailure = failure;
       this.clearChoices();
     }
     this.isFindingDays = false;

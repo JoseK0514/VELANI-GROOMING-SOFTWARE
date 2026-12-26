@@ -171,7 +171,7 @@ await dialog.getByRole("button", { name: "Send the email" }).click();
 await saved("An email tells Kiara Vega how to join.");
 await dialog.waitFor({ state: "detached" });
 const letter = JSON.parse(fs.readFileSync(mail, "utf8"));
-expect(`the email is not the invitation: ${letter.subject}`, letter.to === "kiara@patitas.example" && letter.subject === "Salón Patitas invited you to VELANI / le invitó a VELANI");
+expect(`the email is not the invitation: ${letter.subject}`, letter.to === "kiara@patitas.example" && letter.subject === "Salón Patitas invited you to PomBop / le invitó a PomBop");
 expect("the email was not noted", (await invited()).invitationSentAt !== null);
 log("ok   an invitation stays when its email is refused, and the email goes out on the second try, in both languages");
 await page.getByRole("button", { name: /^Kiara Vega/ }).click();

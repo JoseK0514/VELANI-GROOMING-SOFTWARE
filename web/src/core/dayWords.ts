@@ -141,6 +141,8 @@ export function attentionTitle(kind: AttentionKind): string {
       return t("In the salon after closing");
     case "messageNotSent":
       return t("Messages not sent");
+    case "groomerLeft":
+      return t("Another groomer needed");
     case "changeToReview":
       return t("Changes to review");
     case "notConfirmed":

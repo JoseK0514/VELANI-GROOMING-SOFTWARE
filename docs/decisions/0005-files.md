@@ -68,8 +68,8 @@ checks three things:
 
 ## What it does not do
 
-- Nothing removes a file that was uploaded and never filed. The storage
-  does not act on expiry rules yet, so a sweep is a job to add.
+- A file that was uploaded and never filed is removed after seven days, by a
+  daily job that is written and not switched on (`docs/environments.md`).
 - Nothing fills in a note's translation yet. That needs a translation
   service, which is a later part.
 - A groomer's reach over a pet comes from any appointment they were ever

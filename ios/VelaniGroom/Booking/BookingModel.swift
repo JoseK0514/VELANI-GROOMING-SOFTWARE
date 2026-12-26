@@ -654,7 +654,7 @@ final class BookingModel {
     }
 
     /// The dates with room for every pet that waits, after the last visit.
-    func readDays() async {
+    func readDays(isSecondTry: Bool = false) async {
         dayQuestions += 1
         let mine = dayQuestions
         let waiting = waiting
@@ -690,8 +690,15 @@ final class BookingModel {
             if found.days.first(where: { $0.serviceDate == day })?.holds(chosen) != true { clearChoices() }
         } catch {
             guard mine == dayQuestions else { return }
+            let failure = noted(error)
+            if failure == .booking(.groomerGone), !isSecondTry {
+                // The groomer of the last visit left a moment ago. The salon as it is now says so in words, and others have dates.
+                await readRulesAgain()
+                if mine == dayQuestions { await readDays(isSecondTry: true) }
+                return
+            }
             suitable = nil
-            daysFailure = noted(error)
+            daysFailure = failure
             clearChoices()
         }
         isFindingDays = false

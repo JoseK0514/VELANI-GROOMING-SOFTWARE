@@ -372,18 +372,20 @@ describe("a session", () => {
     await refusal(await me("not-a-token"), 401, "unauthorized");
   });
 
-  it("lasts 30 days and is renewed by use", async () => {
+  it("lasts 12 hours from its last use, and use renews it", async () => {
     const { token, me: person } = await signInAs(address());
-    const daysLeft = async () =>
-      (await owner.query(`SELECT extract(epoch FROM "expiresAt" - now()) / 86400 AS days FROM sign_in.session WHERE "userId" = $1`, [person.id]))
-        .rows[0].days as number;
-    expect(Number(await daysLeft())).toBeCloseTo(30, 1);
+    const hoursLeft = async () =>
+      Number(
+        (await owner.query(`SELECT extract(epoch FROM "expiresAt" - now()) / 3600 AS hours FROM sign_in.session WHERE "userId" = $1`, [person.id]))
+          .rows[0].hours,
+      );
+    expect(await hoursLeft()).toBeCloseTo(12, 1);
     await owner.query(
-      `UPDATE sign_in.session SET "expiresAt" = now() + interval '20 days', "updatedAt" = now() - interval '10 days' WHERE "userId" = $1`,
+      `UPDATE sign_in.session SET "expiresAt" = now() + interval '2 hours', "updatedAt" = now() - interval '10 hours' WHERE "userId" = $1`,
       [person.id],
     );
     expect((await me(token)).status).toBe(200);
-    expect(Number(await daysLeft())).toBeCloseTo(30, 1);
+    expect(await hoursLeft()).toBeCloseTo(12, 1);
   });
 
   it("is refused once it has ended", async () => {

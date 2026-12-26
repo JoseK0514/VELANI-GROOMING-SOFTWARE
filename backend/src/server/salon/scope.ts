@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { operationRule } from "@/contract/paths/all";
 import type { Role } from "@/contract/paths/api";
 import { calendarDaySchema, type Problem, type ProblemCode } from "@/contract/schemas";
-import { signedIn } from "@/server/auth/auth";
+import { enforceSession, type SignedIn, signedIn } from "@/server/auth/sessions";
 import { type Transaction, withBusiness } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
@@ -31,6 +31,8 @@ type Shape<S> = S extends z.ZodType ? z.infer<S> : undefined;
 export interface SalonCall<I extends string, B, Q> {
   tx: Transaction;
   businessId: string;
+  /** The person behind the caller, and the session they came with. */
+  person: SignedIn;
   caller: Caller;
   ids: Record<I, string>;
   body: Shape<B>;
@@ -55,6 +57,8 @@ interface Options<I extends string, B, Q> {
   lists?: readonly string[];
   /** A step of a visit. The work may refuse with `Flagged`, and the refusal is then kept. */
   flags?: boolean;
+  /** The one change that waits for every other change in the salon to finish, and lets none begin meanwhile. */
+  closes?: boolean;
 }
 
 /**
@@ -103,15 +107,20 @@ const rolesOf = (caller: Caller): Role[] => [
  * operation must check happens here, in this order, so that no route can
  * forget a step:
  *
- * 1. The token names a person (401).
+ * 1. The token names a person (401), and a staff session names this salon (403).
  * 2. That person is an active member of this salon (403).
  * 3. One of their roles may call the operation, as the contract lists (403).
- * 4. For a change with a key: the request carries it and its body is valid (422), a
+ * 4. The salon is open (403).
+ * 5. The session is the person's own, and recently confirmed, for the
+ *    operations that ask for it (403).
+ * 6. For a change with a key: the request carries it and its body is valid (422), a
  *    key seen before returns the stored answer instead of running again, and
  *    the subscription is active (403).
  *
  * The work, the stored answer and the audit entries share one transaction
- * scoped to the salon, so a change is recorded completely or not at all.
+ * scoped to the salon, so a change is recorded completely or not at all. A
+ * change that the contract calls keyless is harmless to repeat: it has no key
+ * and its answer is never stored, which matters where the answer is a secret.
  */
 export function salonRoute<
   I extends string = never,
@@ -119,6 +128,7 @@ export function salonRoute<
   Q extends z.ZodType | undefined = undefined,
 >(operationId: string, options: Options<I, B, Q>, work: (call: SalonCall<I, B, Q>) => Promise<unknown>) {
   const rule = operationRule(operationId);
+  const keyed = rule.changes && !rule.keyless;
 
   return route(async (request: Request, context: Context) => {
     const person = await signedIn(request);
@@ -127,6 +137,7 @@ export function salonRoute<
     if (!isId(params.businessId)) throw new Refusal(403, "forbidden");
     // One spelling of the id, because the locks below are named after it.
     const businessId = params.businessId.toLowerCase();
+    if (person.session.businessId && person.session.businessId !== businessId) throw new Refusal(403, "forbidden");
     const url = new URL(request.url);
     const text = options.body ? await request.text() : "";
 
@@ -165,25 +176,39 @@ export function salonRoute<
             return { answer: earlier.outcome === "applied" ? earlier.response : new Kept(earlier.response as KeptProblem) };
           };
 
-          if (!caller || !rolesOf(caller).some((role) => rule.roles.includes(role))) {
-            // A change this person made is answered from its record even when it
-            // cost them the role that allowed it: an owner who stepped down, or
-            // removed themself, and whose app is asking again.
+          /**
+           * Refuses, unless this person already made this very change and only
+           * asks again. A change can cost the person what allowed it: an owner
+           * who stepped down or removed themself, or who closed the salon.
+           */
+          const refuseUnlessRepeated = async (code: "forbidden" | "salon_closed"): Promise<unknown> => {
             const key = request.headers.get("idempotency-key");
-            if (rule.changes && isId(key ?? undefined)) {
+            if (keyed && isId(key ?? undefined)) {
               let again: unknown;
               try {
                 again = sent(options.body ? parseBody(text, options.body) : undefined);
               } catch {
-                throw new Refusal(403, "forbidden");
+                throw new Refusal(403, code);
               }
               const earlier = await stored(key!.toLowerCase(), again);
               if (earlier && earlier !== "other") return earlier.answer;
             }
-            throw new Refusal(403, "forbidden");
-          }
+            throw new Refusal(403, code);
+          };
 
-          const key = rule.changes && !rule.keyless ? idempotencyKey(request) : undefined;
+          if (!caller || !rolesOf(caller).some((role) => rule.roles.includes(role))) return refuseUnlessRepeated("forbidden");
+
+          // A change holds the salon open until it is done, so that a booking
+          // and the closing of the salon cannot pass each other.
+          const salon = tx
+            .select({ status: s.businesses.status, closedAt: s.businesses.closedAt })
+            .from(s.businesses)
+            .where(eq(s.businesses.id, businessId));
+          const [business] = await (rule.changes ? salon.for(options.closes ? "update" : "key share") : salon);
+          if (!business || business.closedAt) return refuseUnlessRepeated("salon_closed");
+          enforceSession(rule, person);
+
+          const key = keyed ? idempotencyKey(request) : undefined;
           const ids = {} as Record<I, string>;
           for (const name of options.ids ?? []) {
             const value = params[name];
@@ -210,11 +235,7 @@ export function salonRoute<
             if (earlier === "other") throw new Refusal(409, "idempotency_key_reused");
             if (earlier) return earlier.answer;
 
-            const [business] = await tx
-              .select({ status: s.businesses.status })
-              .from(s.businesses)
-              .where(eq(s.businesses.id, businessId));
-            if (business?.status !== "active") throw new Refusal(403, "subscription_suspended");
+            if (business.status !== "active") throw new Refusal(403, "subscription_suspended");
           }
 
           let recorded = false;
@@ -230,6 +251,7 @@ export function salonRoute<
           const call = (within: Transaction): SalonCall<I, B, Q> => ({
             tx: within,
             businessId,
+            person,
             caller,
             ids,
             body,
@@ -292,10 +314,11 @@ export function salonRoute<
         break;
       } catch (error) {
         // Two requests claimed the same new id at the same moment: the loser
-        // runs again and is told the id is taken. Or this change was
-        // overtaken, and runs again from the start.
-        const again =
-          error instanceof Overtaken || (rule.changes && (error as { cause?: { code?: string } }).cause?.code === "23505");
+        // runs again and is told the id is taken. Or two changes each held
+        // what the other needed, and the database let one go. Or this change
+        // was overtaken, and runs again from the start.
+        const code = (error as { cause?: { code?: string } }).cause?.code;
+        const again = error instanceof Overtaken || (rule.changes && (code === "23505" || code === "40P01"));
         if (!again || attempt === 3) throw error;
       }
     }

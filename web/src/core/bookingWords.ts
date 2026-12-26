@@ -68,7 +68,8 @@ export const weeksTitle = (choice: WeekChoice): string => (choice === "soon" ? t
 /** Spanish starts a price range with a word: "De $45.00 a $60.00". Inside a sentence that word is in lower case. */
 function priceInSentence({ fromCents, toCents }: PriceRange): string {
   const text = price(fromCents, toCents);
-  return text.charAt(0).toLowerCase() + text.slice(1);
+  // "From" loses its capital. A currency written with letters, as in US$45.00, keeps it.
+  return /^.\p{Ll}/u.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 }
 
 /** What is not as it was at the last visit, and what the person can do about it. */
@@ -150,6 +151,8 @@ export function refusedBecause(reason: BookingRefusal, pet: string): string {
       return t("That groomer does not do all of these services. Choose another time.");
     case "outsideShift":
       return t("The groomer does not work at that time. Choose another time.");
+    case "groomerGone":
+      return t("That groomer no longer works here. Choose another.");
     case "wayNotOffered":
       return t("The salon changed how it takes bookings. Choose another time.");
     case "depositNeeded":

@@ -2,6 +2,7 @@ import type { components } from "@/api/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { liveBooking } from "@/core/booking";
 import { APIError } from "@/core/failure";
+import { failureFrom } from "@/core/http";
 import { at, thursday } from "./bookingFixtures";
 
 type Sent = { method: string; path: string; query: URLSearchParams; body: unknown; key: string | null };
@@ -195,6 +196,14 @@ describe("booking against the server's contract", () => {
     const error = await work.catch((one: unknown) => one);
     expect(error).toBeInstanceOf(APIError);
     expect((error as APIError).failure).toEqual({ kind: "booking", reason });
+  });
+
+  it.each([
+    ["pets.0.groomerId", "invalid", "groomerGone"],
+    ["groomerId", "invalid", "groomerGone"],
+    ["pets.1.serviceIds.0", "no_price", "noPrice"],
+  ])("what is refused about one pet of several is understood too: %s", (path, code, reason) => {
+    expect(failureFrom({ code: "validation_failed", status: 422, fields: [{ path, code }] } as never, 422)).toEqual({ kind: "booking", reason });
   });
 
   it("a window that no longer fits the hours means another time has to be picked", async () => {

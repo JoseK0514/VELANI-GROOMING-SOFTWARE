@@ -223,6 +223,18 @@ struct LiveBookingTests {
         }
     }
 
+    @Test("What is refused about one pet of several is understood too", arguments: [
+        ("pets.0.groomerId", "invalid", .groomerGone), ("groomerId", "invalid", .groomerGone), ("pets.1.serviceIds.0", "no_price", .noPrice),
+    ] as [(String, String, BookingRefusal)])
+    func refusedForOnePet(path: String, code: String, reason: BookingRefusal) async {
+        let server = BookingServer(status: 422) { _ in
+            #"{"code":"validation_failed","status":422,"fields":[{"path":"\#(path)","code":"\#(code)"}]}"#
+        }
+        await #expect(throws: APIFailure.booking(reason)) {
+            _ = try await booking(server).book(Self.newVisit(), of: "b-1", attempt: Self.attempt)
+        }
+    }
+
     @Test("A window that no longer fits the hours means another time has to be picked")
     func windowOutsideHours() async {
         let server = BookingServer(status: 422) { _ in

@@ -896,6 +896,12 @@ describe("the next days with room", () => {
     await field(await ask({ serviceIds: [salon.nails, salon.bath] }), "pets.0.serviceIds.1", "no_price");
     await field(await ask({ petId: other.pet }), "pets.0.petId");
     await field(await ask({ groomerId: other.owner }), "pets.0.groomerId");
+    // The groomer of the last visit can have left since. Asking for them is refused, and nobody finds a date with them.
+    const left = await staff(null, null);
+    expect((await daysFor({ from: monday, pets: [{ petId, serviceIds: [salon.nails], groomerId: left }] })).days).not.toHaveLength(0);
+    await owner.query("UPDATE memberships SET status = 'removed', removed_at = now() WHERE id = $1", [left]);
+    await field(await ask({ groomerId: left }), "pets.0.groomerId");
+    expect((await daysFor({ from: monday, pets: [{ petId, serviceIds: [salon.nails] }] })).days.flatMap((day) => day.pets.map((one) => one.groomer.id))).not.toContain(left);
     await field(await findDays({ from: monday, pets: [] }), "pets", "too_short");
     await field(await findDays({ from: monday, pets: [1, 2].map(() => ({ petId, serviceIds: [salon.nails] })) }), "pets.1.petId", "taken");
     await field(await findDays({ from: monday, locationId: other.location, pets: [{ petId, serviceIds: [salon.nails] }] }), "locationId");
@@ -1464,7 +1470,7 @@ describe("one day at a location", () => {
     expect(seen.groomers).toHaveLength(2);
     expect(seen.groomers.find((entry) => entry.groomer.id === first)).toMatchObject({ bookedPlaces: 2, maxPetsPerDay: 4, inCarePlaces: 1, maxPetsAtOnce: 2 });
     expect(seen.groomers.find((entry) => entry.groomer.id === second)).toMatchObject({ bookedPlaces: 1, maxPetsPerDay: null, inCarePlaces: 0 });
-    expect(seen.attention).toEqual([{ kind: "unconfirmed_appointment", appointmentId: c.id, messageId: null, changeId: null }]);
+    expect(seen.attention).toEqual([{ kind: "unconfirmed_appointment", appointmentId: c.id, messageId: null, changeId: null, appointment: null }]);
 
     // A groomer receives their own rows, their own count and the items about their own assignments.
     const own = await ok(await dayAt(day, as("groomer")), 200, daySchema);

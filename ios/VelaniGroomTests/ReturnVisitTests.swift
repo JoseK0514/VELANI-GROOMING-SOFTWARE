@@ -35,7 +35,7 @@ struct ReturnVisitTests {
     }
 
     private func words(_ b: Booking, _ petId: String) -> [String] {
-        b.model.entry(petId).map { b.model.sinceLast($0).map { plain(BookingWords.sinceLast($0, language: .english)) } } ?? []
+        b.model.entry(petId).map { b.model.sinceLast($0).map { plain(BookingWords.sinceLast($0, language: .en)) } } ?? []
     }
 
     // MARK: The weeks after the last visit
@@ -198,6 +198,21 @@ struct ReturnVisitTests {
         #expect(BookingWords.lastGroomer(groomer) == words)
         #expect(b.booking.dayQuestions.first?.pets.first?.groomerId == nil)
         #expect(b.model.suitable?.days.first?.places.first?.groomer.id == "m-2")
+    }
+
+    @Test("Says so and looks for others when the groomer leaves the salon while the page is open")
+    func groomerLeaves() async throws {
+        let b = await next()
+        var fewer = F.rules
+        fewer.groomers = [F.soniaBooks]
+        b.booking.set(fewer)
+        await b.model.chooseWeeks(.eight)
+        #expect(b.booking.dayQuestions.suffix(2).map { $0.pets.first?.groomerId } == ["m-1", nil])
+        let groomer = try #require(b.model.entry("p-max").flatMap(b.model.groomerOfLast))
+        #expect(BookingWords.lastGroomer(groomer) == "Kiara Vega no longer works here. These dates are with another groomer.")
+        #expect(b.model.suitable?.days.first?.places.first?.groomer.id == "m-2")
+        #expect(b.model.daysFailure == nil)
+        #expect(!b.model.isFindingDays)
     }
 
     @Test("Says who has no time and until when it looked, and looks with any groomer")
