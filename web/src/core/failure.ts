@@ -66,4 +66,10 @@ export function failureOf(error: unknown): Failure {
   return error instanceof APIError ? error.failure : { kind: "noAnswer" };
 }
 
+/**
+ * True when the request may have reached the server although no usable answer
+ * came back. What it asked for is then not confirmed, and never "not saved".
+ */
+export const mayBeSaved = (failure: Failure): boolean => failure.kind === "offline" || failure.kind === "noAnswer" || failure.kind === "unexpected";
+
 export const fail = (failure: Failure): APIError => new APIError(failure);

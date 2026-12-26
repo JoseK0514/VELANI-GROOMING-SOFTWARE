@@ -3,6 +3,7 @@ import { type Desk, liveDesk } from "./desk";
 import { type Failure, failureOf } from "./failure";
 import type { Memory } from "./memory";
 import { Model } from "./model";
+import { unfinishedKey } from "./unfinished";
 import type { SalonAPI } from "./salon";
 
 export type Phase =
@@ -136,6 +137,8 @@ export class Session extends Model {
     this.declined = undefined;
     this.chosenSalonId = undefined;
     this.memory.forget(chosenSalonKey);
+    // What was under way on the visits belongs to the person who left.
+    this.memory.forget(unfinishedKey);
     this.phase = { kind: "signedOut" };
     this.changed();
   }

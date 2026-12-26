@@ -329,6 +329,7 @@ export class ScriptedSalon implements SalonAPI {
           money,
           acceptedTotalCents: total,
           acceptedLines: price.lines,
+          acceptance: { id: attempt.key, by: price.acceptedBy, method: price.method, at: attempt.at },
         });
         this.moved.add(visitId);
       }

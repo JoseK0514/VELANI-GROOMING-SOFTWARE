@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Membership, Roles } from "@/core/account";
 import * as words from "@/core/dayWords";
 import { PlainMemory } from "@/core/memory";
-import { alertNote, type AttentionItem, bites, type DayVisit, occupancyLevel, type PetAlert, type StaffMember } from "@/core/salon";
+import { alertNote, type AttentionItem, criticalAlerts, type DayVisit, inUrgency, occupancyLevel, type PetAlert, type StaffMember } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
 import { everyoneHasGone, noon, showsCount, TodayModel } from "@/core/todayModel";
 import { VisitModel } from "@/core/visitModel";
@@ -508,10 +508,43 @@ describe("The words of a day", () => {
     expect(plain(words.clock(fx.after(2 * 60), zone)).startsWith("las 11:00")).toBe(true);
   });
 
-  test("The bite warning is the alert a row carries", () => {
-    expect(bites({ alerts: [{ code: "senior" }, { code: "bites" }] })).toBe(true);
-    expect(bites({ alerts: [{ code: "aggressive_with_dogs" }] })).toBe(false);
-    expect(bites({ alerts: [] })).toBe(false);
+  test("A row carries the alerts that can hurt someone, the most urgent first", () => {
+    const alerts: PetAlert[] = [{ code: "senior" }, { code: "allergies" }, { code: "nervous" }, { code: "aggressive_with_dogs" }, { code: "bites" }];
+    expect(criticalAlerts({ alerts }).map((alert) => alert.code)).toEqual(["bites", "aggressive_with_dogs", "allergies"]);
+    expect(criticalAlerts({ alerts: [{ code: "senior" }] })).toEqual([]);
+    // The open visit shows them all, with those first.
+    expect(inUrgency(alerts).map((alert) => alert.code)).toEqual(["bites", "aggressive_with_dogs", "allergies", "senior", "nervous"]);
+  });
+
+  test("Two pets named Luna are told apart by breed or size, and by their client", async () => {
+    const lunas = [
+      fx.visit("a-1", "scheduled", { petName: "Luna", breed: "Poodle", customerName: "Javier Rivera", photoId: "f-1" }),
+      fx.visit("a-2", "scheduled", { petName: "Luna", petSize: "large", customerName: "Marta Peña" }),
+    ];
+    expect(lunas.map(words.kindName)).toEqual(["Poodle", "Large"]);
+    const { model } = make(new ScriptedSalon({ locations: [fx.sanJuan], staff: [fx.kiara], day: fx.day(lunas) }));
+    await model.load();
+    model.find("luna");
+    expect(model.sections[0]?.visits).toHaveLength(2);
+    model.find("luna pena");
+    expect(model.sections[0]?.visits.map((visit) => visit.id)).toEqual(["a-2"]);
+    model.find("  POO ");
+    expect(model.sections[0]?.visits.map((visit) => visit.id)).toEqual(["a-1"]);
+  });
+
+  test("Looking for a pet that is not on the day finds nobody, asks the server nothing and leaves the day alone", async () => {
+    const salon = new ScriptedSalon({ locations: [fx.sanJuan], staff: [fx.kiara], day: fx.day([fx.visit("a-1")]) });
+    const { model } = make(salon);
+    await model.load();
+    const calls = salon.calls.length;
+    model.find("Rocky");
+    expect([model.isSearching, model.sections.length, model.day?.visits.length]).toEqual([true, 0, 1]);
+    // A word in the middle of a name is not a match.
+    model.find("ax");
+    expect(model.sections).toEqual([]);
+    model.find("  ");
+    expect([model.isSearching, model.sections.length]).toEqual([false, 1]);
+    expect(salon.calls).toHaveLength(calls);
   });
 
   test("An alert note reads in the browser's language, with the original under a translation", () => {

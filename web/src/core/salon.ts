@@ -19,6 +19,8 @@ export interface StaffMember {
   id: string;
   name: string;
   isGroomer: boolean;
+  /** Owners accept what costs less than was agreed, so the app can say who to ask. */
+  isOwner?: boolean;
 }
 
 export interface PersonRef {
@@ -51,13 +53,26 @@ export interface PetAlert {
  * salon wrote it in the other language, with the original under it.
  */
 export function alertNote(alert: PetAlert, language: Language): { main: string; original?: string } | undefined {
-  if (!alert.detail) return undefined;
-  if (!alert.detailLanguage || alert.detailLanguage === language || !alert.translation) return { main: alert.detail };
-  return { main: alert.translation, original: alert.detail };
+  return alert.detail ? noteFor(alert.detail, alert.detailLanguage, alert.translation, language) : undefined;
 }
 
-/** The warning everyone has to see before they touch the pet, so its row carries it. */
-export const bites = (visit: { alerts: PetAlert[] }): boolean => visit.alerts.some((alert) => alert.code === "bites");
+/** A text of the salon for a reader of this language, by the same rule. */
+export function noteFor(text: string, written: Language | undefined, translation: string | undefined, language: Language): { main: string; original?: string } {
+  return !written || written === language || !translation ? { main: text } : { main: translation, original: text };
+}
+
+/** What can hurt the pet, another pet or a person, in the order it matters. A row carries these before anyone touches the pet. */
+export const criticalCodes: readonly AlertCode[] = ["bites", "aggressive_with_dogs", "escape_risk", "heart_condition", "seizures", "allergies"];
+
+const urgency = (alert: PetAlert): number => {
+  const place = criticalCodes.indexOf(alert.code);
+  return place < 0 ? criticalCodes.length : place;
+};
+
+/** Every alert, the critical ones first. The rest keep the order the salon wrote them in. */
+export const inUrgency = (alerts: PetAlert[]): PetAlert[] => [...alerts].sort((one, other) => urgency(one) - urgency(other));
+
+export const criticalAlerts = (visit: { alerts: PetAlert[] }): PetAlert[] => inUrgency(visit.alerts).filter((alert) => criticalCodes.includes(alert.code));
 
 /** A step of a visit, as the server names the ones a person may take. */
 export type VisitStep = components["schemas"]["NextAction"];
@@ -76,6 +91,9 @@ export interface DayVisit {
   petId: string;
   petSize: PetSize;
   petName: string;
+  breed?: string;
+  /** A photo to know the pet by, when it has one. Its file is fetched through a short-lived address. */
+  photoId?: string;
   alerts: PetAlert[];
   customerId: string;
   customerName: string;
@@ -167,6 +185,24 @@ export interface Surcharge {
   amountCents: number;
 }
 
+/** The price a client said yes to, as the server keeps it. */
+export interface Acceptance {
+  /** The key of the try that recorded it. */
+  id: string;
+  by: string;
+  method: AcceptanceMethod;
+  at: Date;
+}
+
+/** How this pet is groomed, whatever the visit. */
+export interface GroomPreference {
+  text: string;
+  language: Language;
+  /** The automatic translation of `text` into the other language. */
+  translation?: string;
+  writtenAt: Date;
+}
+
 /** One visit in full: what the visit screen shows. */
 export interface VisitDetail {
   visit: DayVisit;
@@ -177,6 +213,10 @@ export interface VisitDetail {
   acceptedTotalCents?: number;
   /** What that total is made of, so a price agreed again starts from it. */
   acceptedLines?: PriceLine[];
+  /** Who accepted the price in force, how and when. */
+  acceptance?: Acceptance;
+  /** What the pet's groom card says to do, and when it was written. */
+  groomPreference?: GroomPreference;
   missingAgreements: TwoNames[];
   missingDocuments: DocumentKind[];
   cancellationReason?: string;
@@ -286,6 +326,8 @@ export function visitFrom(row: Schemas["AppointmentRow"]): DayVisit {
     petId: row.pet.id,
     petSize: row.pet.size,
     petName: row.pet.name,
+    ...(row.pet.breed ? { breed: row.pet.breed } : {}),
+    ...(row.pet.photoId ? { photoId: row.pet.photoId } : {}),
     alerts: row.pet.alerts.map((alert) => ({
       code: alert.code,
       detail: alert.detail ?? undefined,
@@ -307,6 +349,8 @@ export function visitFrom(row: Schemas["AppointmentRow"]): DayVisit {
 }
 
 export function detailFrom(appointment: Schemas["Appointment"]): VisitDetail {
+  const accepted = appointment.priceAcceptances.at(-1);
+  const card = appointment.groomPreference;
   return {
     visit: visitFrom(appointment),
     contacts: appointment.contacts.map((contact) => ({
@@ -325,13 +369,15 @@ export function detailFrom(appointment: Schemas["Appointment"]): VisitDetail {
       actorId: event.actorId,
       correctionReason: event.correctionReason ?? undefined,
     })),
-    acceptedTotalCents: appointment.priceAcceptances.at(-1)?.totalCents,
-    acceptedLines: appointment.priceAcceptances.at(-1)?.lines.flatMap((line): PriceLine[] => {
+    acceptedTotalCents: accepted?.totalCents,
+    acceptedLines: accepted?.lines.flatMap((line): PriceLine[] => {
       if (line.kind === "service" && line.serviceId) return [{ kind: "service", id: line.serviceId, cents: line.amountCents }];
       if (line.kind === "discount") return [{ kind: "discount", cents: line.amountCents, reason: line.reason ?? line.labelEn }];
       if (line.kind !== "surcharge" || !line.surchargeId) return [];
       return [{ kind: "surcharge", id: line.surchargeId, cents: line.amountCents, reason: line.reason ?? line.labelEn }];
     }),
+    acceptance: accepted && { id: accepted.id, by: accepted.acceptedByName, method: accepted.method, at: new Date(accepted.acceptedAt) },
+    groomPreference: card && { text: card.text, language: card.language, translation: card.translation ?? undefined, writtenAt: new Date(card.writtenAt) },
     missingAgreements: appointment.requirements.missingAgreements.map((name) => ({ en: name.nameEn, es: name.nameEs })),
     missingDocuments: appointment.requirements.missingDocuments,
     cancellationReason: appointment.cancellationReason ?? undefined,
@@ -358,7 +404,7 @@ export const liveSalon: SalonAPI = {
     return answer.body.items
       // Someone invited who has not signed in yet already takes pets, and tips.
       .filter((member) => member.status !== "removed")
-      .map((member) => ({ id: member.id, name: member.name, isGroomer: member.isGroomer }));
+      .map((member) => ({ id: member.id, name: member.name, isGroomer: member.isGroomer, isOwner: member.isOwner }));
   },
   async day(serviceDate, locationId, businessId) {
     const answer = await call<Schemas["Day"]>("GET", `/businesses/${businessId}/locations/${locationId}/days/${serviceDate}`);

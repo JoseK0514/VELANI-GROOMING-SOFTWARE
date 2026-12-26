@@ -285,3 +285,101 @@ dl.day-net dt {
 .day-back {
   padding: 0 var(--space-12);
 }
+
+/* The three ways most clients pay, large and side by side. With no room for their words they go one under the other. */
+.pay-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.pay-main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr));
+  gap: var(--space-8);
+}
+.pay-way {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-height: 5.25rem;
+  padding: var(--space-12);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: left;
+}
+.pay-way .pick-text {
+  flex: none;
+  max-width: 100%;
+}
+.pay-way svg {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  color: var(--secondary);
+}
+.pay-way[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.pay-way[aria-checked="true"] svg {
+  color: var(--text);
+}
+@media (hover: hover) {
+  .pay-way:hover {
+    background: color-mix(in srgb, var(--fill) 45%, var(--card));
+  }
+}
+
+/* The price: a typed amount beside its steps, and who said yes to it over the button. */
+.price-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+.typed-price {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--target);
+  padding: 0 var(--space-12);
+  border-radius: 0.625rem;
+  background: var(--fill);
+  font-variant-numeric: tabular-nums;
+}
+.typed-price input {
+  width: 4.25rem;
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.typed-price input:focus-visible {
+  outline: none;
+}
+.typed-price:focus-within {
+  box-shadow: inset 0 0 0 2px var(--accent-text);
+}
+.stepper .money-problem:empty {
+  display: none;
+}
+.money-problem.group-note {
+  color: var(--danger);
+}
+.money-problem.group-note:empty {
+  display: none;
+}
+.agreement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-12);
+  min-height: var(--target);
+  padding: 0 var(--space-4);
+}
+.agreement p {
+  flex: 1 1 12rem;
+}

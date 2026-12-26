@@ -6,6 +6,7 @@ import {
   type DayVisit,
   type DocumentKind,
   nameIn,
+  type PetSize,
   type Occupancy,
   occupancyLevel,
   type TwoNames,
@@ -58,6 +59,11 @@ export function dateLine(date: Date, zone: string): string {
 export function dayInSentence(date: Date, zone: string): string {
   const line = dateLine(date, zone);
   return currentLanguage() === "es" ? line.charAt(0).toLowerCase() + line.slice(1) : line;
+}
+
+/** "December 3, 2026", for something written on any day. */
+export function dayInYear(date: Date, zone: string): string {
+  return new Intl.DateTimeFormat(currentLocale(), { year: "numeric", month: "long", day: "numeric", timeZone: zone }).format(date);
 }
 
 /** The salon's date at this moment, the way the server names dates: "2026-12-24". */
@@ -233,6 +239,22 @@ export function alertName(code: AlertCode): string {
       return t("Other");
   }
 }
+
+export function sizeName(size: PetSize): string {
+  switch (size) {
+    case "small":
+      return t("Small");
+    case "medium":
+      return t("Medium");
+    case "large":
+      return t("Large");
+    case "extra_large":
+      return t("Extra large");
+  }
+}
+
+/** What tells two pets with one name apart: the breed, or the size when the salon did not write one. */
+export const kindName = (visit: Pick<DayVisit, "breed" | "petSize">): string => visit.breed ?? sizeName(visit.petSize);
 
 export function documentName(kind: DocumentKind): string {
   return kind === "vaccination_record" ? t("Vaccination record") : t("Another document");

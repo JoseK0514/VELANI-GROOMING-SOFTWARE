@@ -34,8 +34,18 @@ export interface Attention {
 /** The names beside it say how many there are, until they are too many to count at a glance. */
 export const showsCount = ({ count, visits }: Attention): boolean => count > Math.max(1, visits.length) || count > 3;
 
+/** Without accents or capitals, so "pena" finds Peña. */
+const plain = (text: string): string => text.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
+
+/** True when the pet, the client or the breed has every word of the search at the start of one of its words. */
+export function matches(visit: DayVisit, search: string): boolean {
+  const said = plain([visit.petName, visit.customerName, visit.breed ?? ""].join(" ")).split(/\s+/);
+  return plain(search).split(/\s+/).filter(Boolean).every((word) => said.some((one) => one.startsWith(word)));
+}
+
 export interface TodayStart {
   now?: () => Date;
+  search?: string;
   location?: SalonLocation;
   day?: SalonDay;
   loadedAt?: Date;
@@ -72,6 +82,8 @@ export class TodayModel extends Model {
   locations: SalonLocation[] = [];
   location: SalonLocation | undefined;
   staff: StaffMember[] = [];
+  /** What is typed over the list, as typed. It filters what is on the day and asks the server nothing. */
+  search = "";
 
   private readonly now: () => Date;
   private knowsStaff = false;
@@ -98,6 +110,7 @@ export class TodayModel extends Model {
   ) {
     super();
     this.now = start.now ?? (() => new Date());
+    this.search = start.search ?? "";
     this.location = start.location;
     this.locations = start.location ? [start.location] : [];
     this.day = start.day;
@@ -275,6 +288,7 @@ export class TodayModel extends Model {
   }
 
   private clearDay(): void {
+    this.search = "";
     this.day = undefined;
     this.shown = undefined;
     this.justReady = new Set();
@@ -282,12 +296,23 @@ export class TodayModel extends Model {
     this.loadedAt = undefined;
   }
 
-  /** The groups of the list on screen. */
+  /** Filters the list on screen. */
+  find(text: string): void {
+    this.search = text;
+    this.changed();
+  }
+
+  get isSearching(): boolean {
+    return this.search.trim() !== "";
+  }
+
+  /** The groups of the list on screen, with only what matches while someone looks for a pet. */
   get sections(): Section[] {
     const day = this.shown;
     if (!day) return [];
+    const found = day.visits.filter((visit) => matches(visit, this.search));
     return dayGroups
-      .map((group) => ({ group, visits: day.visits.filter((visit) => groupOf(visit.status) === group) }))
+      .map((group) => ({ group, visits: found.filter((visit) => groupOf(visit.status) === group) }))
       .filter((section) => section.visits.length > 0);
   }
 

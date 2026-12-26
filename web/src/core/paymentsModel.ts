@@ -1,12 +1,14 @@
 import type { Membership } from "./account";
-import { type Failure, failureOf } from "./failure";
+import { type Failure, failureOf, mayBeSaved } from "./failure";
 import { newId } from "./http";
 import { Model } from "./model";
 import type { NewEntry, NewRelease } from "./payments";
-import { PaymentDraft, RefundDraft } from "./paymentsDraft";
-import { type MoneyEntry, noMoney, overpaidCents, refundable, undoRule, type VisitMoney } from "./paymentsMoney";
+import { PaymentDraft, RefundDraft, someoneElse } from "./paymentsDraft";
+import type { UnpaidVisit } from "./clients";
+import { amountText, type MoneyEntry, noMoney, overpaidCents, refundable, undoRule, type VisitMoney } from "./paymentsMoney";
 import type { Attempt, StaffMember, VisitDetail } from "./salon";
 import type { Session } from "./session";
+import type { Unfinished } from "./unfinished";
 import type { Outcome, VisitModel } from "./visitModel";
 
 /** One thing the server is asked to save. */
@@ -28,7 +30,13 @@ export interface Plan {
   parts: PlannedPart[];
 }
 
-export type MoneyCause = Failure | { kind: "paymentsChanged" };
+export type MoneyCause =
+  | Failure
+  | { kind: "paymentsChanged" }
+  /** The app or the page was closed before the press ended. */
+  | { kind: "interrupted" }
+  /** The visit was read after the answer was lost, and it does not show it. */
+  | { kind: "notThere" };
 
 /** A part that did not go through. */
 export interface MoneyTrouble {
@@ -57,8 +65,11 @@ export interface PaymentsStart {
   working?: PartKind;
   trouble?: MoneyTrouble;
   stuck?: Plan;
+  earlier?: UnpaidVisit[];
   done?: Confirmation;
   now?: () => Date;
+  /** Where a press that is not finished is kept on this device. */
+  unfinished?: Unfinished;
 }
 
 /**
@@ -70,7 +81,8 @@ export interface PaymentsStart {
  *
  * Each part keeps its own try until the server confirms it. When one part
  * fails, the parts before it are saved and never sent again, and the rest
- * waits in `stuck` to be sent as it was.
+ * waits in `stuck` to be sent as it was. This device keeps that until it is
+ * finished, so closing the app halfway neither loses it nor repeats it.
  */
 export class PaymentsModel extends Model {
   sheet: MoneySheet | undefined;
@@ -83,10 +95,20 @@ export class PaymentsModel extends Model {
   stuck: Plan | undefined;
   /** What was saved last. It stays on screen until the next press. */
   done: Confirmation | undefined;
+  /** What this client owes from other visits. Undefined until it is read, and for a person who may not see it. */
+  earlier: UnpaidVisit[] | undefined;
+  /** What the client owes from other visits could not be read. */
+  earlierFailed = false;
   /** How many presses the server has confirmed. */
   saves = 0;
 
   private readonly now: () => Date;
+  private readonly unfinished: Unfinished | undefined;
+  /** The visit is being read to see what was saved. */
+  isChecking = false;
+  /** Why what stopped is held against the next reading of the visit. Undefined when nothing waits for one. */
+  private awaits: "interrupted" | "notThere" | undefined;
+  private staff: StaffMember[] = [];
 
   constructor(
     private readonly session: Session,
@@ -102,7 +124,37 @@ export class PaymentsModel extends Model {
     this.trouble = start.trouble;
     this.stuck = start.stuck;
     this.done = start.done;
+    this.earlier = start.earlier;
     this.now = start.now ?? (() => new Date());
+    this.unfinished = start.unfinished;
+    const kept = this.stuck ? undefined : this.unfinished?.read(visit.visitId).money;
+    if (!kept) return;
+    this.awaits = "interrupted";
+    this.stuck = { ...kept, parts: kept.parts.map((one) => ({ ...one, attempt: { ...one.attempt, at: new Date(one.attempt.at) } })) };
+    this.trouble = this.troubleIn(this.stuck, { kind: "interrupted" }, false);
+  }
+
+  /** The visit was read. A press nobody knows the end of is held against it once: what the visit shows is saved, and the rest was not. */
+  seen(detail: VisitDetail): void {
+    const plan = this.stuck;
+    const kind = this.awaits;
+    if (!plan || !kind || this.working) return;
+    this.awaits = undefined;
+    settle(plan, detail);
+    if (plan.parts.every((one) => one.state === "saved")) return this.confirm(plan);
+    for (const one of plan.parts) if (one.state === "notConfirmed") one.state = "waiting";
+    if (plan.parts.some((one) => one.state === "waiting" && one.part.kind === "handOver") && detail.visit.status !== "ready") {
+      // Someone else handed the pet over since. The visit shows who took it and what was paid.
+      this.stuck = undefined;
+      this.trouble = undefined;
+    } else {
+      this.trouble = this.troubleIn(plan, { kind }, false);
+    }
+    this.keep(this.stuck);
+  }
+
+  private keep(plan: Plan | undefined): void {
+    this.unfinished?.write(this.visit.visitId, "money", plan);
   }
 
   get detail(): VisitDetail | undefined {
@@ -162,6 +214,7 @@ export class PaymentsModel extends Model {
   open(sheet: MoneySheet, staff: StaffMember[]): void {
     const detail = this.detail;
     if (!detail || this.working) return;
+    this.staff = staff;
     this.done = undefined;
     if (this.stuck) {
       // Something may have been saved without an answer. That is settled first.
@@ -171,9 +224,25 @@ export class PaymentsModel extends Model {
       this.sheet = sheet;
       if (sheet.kind === "pickUp" || sheet.kind === "takePayment") {
         this.draft = new PaymentDraft(detail, staff, sheet.kind === "pickUp");
+        void this.loadEarlier();
       } else if (sheet.kind === "refund" && this.entry) {
         this.refund = this.refundOf(this.entry);
       }
+    }
+    this.changed();
+  }
+
+  /** Owners and front desk see what a client owes from other visits. The server tells nobody else. */
+  async loadEarlier(): Promise<void> {
+    const client = this.visit.visit?.customerId;
+    if (!client || this.earlier || !(this.salon.roles.owner || this.salon.roles.frontDesk)) return;
+    this.earlierFailed = false;
+    try {
+      const { unpaid = [] } = await this.session.desk.clients.client(client, this.salon.businessId);
+      this.earlier = unpaid.filter((one) => one.id !== this.visit.visitId);
+    } catch (error) {
+      if (failureOf(error).kind === "signedOut") return this.session.expire();
+      this.earlierFailed = true;
     }
     this.changed();
   }
@@ -195,7 +264,7 @@ export class PaymentsModel extends Model {
 
   /** Closes the screen. A press that is not settled is checked against the visit, so nothing saved stays hidden. */
   async close(): Promise<void> {
-    if (this.working) return;
+    if (this.working || this.isChecking) return;
     this.sheet = undefined;
     // The screen said it already. The visit behind it shows the entry and does not say it again.
     this.done = undefined;
@@ -262,13 +331,29 @@ export class PaymentsModel extends Model {
     return this.stuck ? this.run(this.stuck, false) : Promise.resolve("notSaved");
   }
 
+  /** Reads the visit to see which parts were saved, and sends nothing. */
+  async check(): Promise<void> {
+    if (!this.stuck || this.working || this.isChecking) return;
+    this.isChecking = true;
+    this.awaits = "notThere";
+    this.changed();
+    const failure = await this.read();
+    this.isChecking = false;
+    if (failure && this.stuck) {
+      this.awaits = undefined;
+      this.trouble = this.troubleIn(this.stuck, failure, false);
+    }
+    this.changed();
+  }
+
   /**
    * Goes back to the answers. The visit is read first: a part that got no
    * answer may be saved, and only what is not on the visit can be changed.
    */
   async edit(): Promise<void> {
     const plan = this.stuck;
-    if (!plan || this.working) return;
+    if (!plan || this.working || this.isChecking) return;
+    this.awaits = undefined;
     this.working = (plan.parts.find((one) => one.state !== "saved") ?? plan.parts[0])?.part.kind;
     this.changed();
     const failure = await this.read();
@@ -279,13 +364,14 @@ export class PaymentsModel extends Model {
   }
 
   private begin(job: Job, parts: Part[]): Promise<Outcome> {
-    if (this.stuck || this.working) return Promise.resolve("notSaved");
+    if (this.stuck || this.working || this.isChecking) return Promise.resolve("notSaved");
     const at = this.now();
     return this.run({ job, parts: parts.map((part) => ({ part, attempt: { key: newId(), at }, state: "waiting" })) }, true);
   }
 
   private async run(plan: Plan, isNew: boolean): Promise<Outcome> {
-    if (this.working) return "notSaved";
+    if (this.working || this.isChecking) return "notSaved";
+    this.awaits = undefined;
     const first = plan.parts.find((one) => one.state !== "saved");
     if (!first) return "saved";
     const seen = this.mark;
@@ -308,6 +394,11 @@ export class PaymentsModel extends Model {
       }
       for (const one of pending) {
         this.working = one.part.kind;
+        // Written down before it leaves: closing the app now must not lose that it may have arrived.
+        const before = one.state;
+        one.state = "notConfirmed";
+        this.keep(plan);
+        one.state = before;
         this.changed();
         try {
           await this.send(one);
@@ -332,6 +423,7 @@ export class PaymentsModel extends Model {
   }
 
   private confirm(plan: Plan): void {
+    this.keep(undefined);
     this.stuck = undefined;
     this.trouble = undefined;
     this.saves += 1;
@@ -366,17 +458,19 @@ export class PaymentsModel extends Model {
       // Someone else got there first. The visit shows where it stands, with the money that was saved.
       if (wasSent) await this.read();
       this.stuck = undefined;
+      this.keep(undefined);
       this.sheet = undefined;
       return "overtaken";
     }
     const seen = this.mark;
     if (wasSent && failure.kind === "invalid") await this.read();
     this.stuck = plan.parts.some((part) => part.state !== "waiting") ? plan : undefined;
+    this.keep(this.stuck);
     if (!this.stuck && this.mark !== seen) this.startOver(one.part.kind);
     return "notSaved";
   }
 
-  private troubleIn(plan: Plan, failure: Failure, isUnconfirmed: boolean, one?: PlannedPart): MoneyTrouble {
+  private troubleIn(plan: Plan, failure: MoneyCause, isUnconfirmed: boolean, one?: PlannedPart): MoneyTrouble {
     const stopped = one ?? plan.parts.find((part) => part.state !== "saved") ?? plan.parts[0]!;
     return {
       part: stopped.part.kind,
@@ -406,9 +500,13 @@ export class PaymentsModel extends Model {
     settle(plan, detail);
     if (plan.parts.every((one) => one.state === "saved")) return this.confirm(plan);
     this.stuck = undefined;
+    this.keep(undefined);
     this.trouble = undefined;
-    const before = this.draft;
-    if (!before) return;
+    if (plan.job === "undo" || plan.job === "refund") {
+      if (plan.job === "refund" && this.entry) this.refund ??= this.refundOf(this.entry);
+      return;
+    }
+    const before = this.draft ?? this.draftOf(plan, detail);
     const draft = before.over(detail);
     const has = (kind: PartKind) => plan.parts.find((one) => one.part.kind === kind);
     if (has("payment")?.state === "saved") {
@@ -428,6 +526,26 @@ export class PaymentsModel extends Model {
     this.draft = draft;
   }
 
+  /** The answers a press was made with, for one that was found on this device. */
+  private draftOf(plan: Plan, detail: VisitDetail): PaymentDraft {
+    const draft = new PaymentDraft(detail, this.staff, plan.job !== "takePayment");
+    let paid = false;
+    for (const { part } of plan.parts) {
+      if (part.kind === "handOver") {
+        const { contactId, name, authorizedBy = "" } = part.release;
+        draft.taker = contactId ?? someoneElse;
+        if (!contactId) Object.assign(draft, { takerName: name, authorizedBy });
+      } else if (part.kind === "tip") {
+        Object.assign(draft, { tip: amountText(part.entry.cents), tipMethod: part.entry.method, tipFor: part.entry.tipForId });
+      } else if (part.kind === "payment") {
+        paid = true;
+        Object.assign(draft, { choice: part.entry.method, amount: amountText(part.entry.cents), reference: part.entry.reference ?? "" });
+      }
+    }
+    if (!paid && draft.handsOver && draft.dueCents > 0) draft.choice = "later";
+    return draft;
+  }
+
   /** Changes whenever the money on the visit does. */
   private get mark(): string {
     return [this.dueCents, ...this.money.entries.map((entry) => entry.id)].join();
@@ -445,9 +563,6 @@ function settle(plan: Plan, detail: VisitDetail | undefined): void {
     if (isThere) one.state = "saved";
   }
 }
-
-/** True when the request may have reached the server although no usable answer came back. */
-const mayBeSaved = (failure: Failure): boolean => failure.kind === "offline" || failure.kind === "noAnswer" || failure.kind === "unexpected";
 
 /** True when someone else changed the visit first, so there is nothing to send again. */
 export const isPast = (trouble: MoneyTrouble): boolean =>

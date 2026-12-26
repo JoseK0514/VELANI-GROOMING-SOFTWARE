@@ -4,12 +4,13 @@ import { memo, type ReactNode, type RefObject, useEffect, useId, useRef } from "
 import * as words from "@/core/dayWords";
 import type { Need, PaymentDraft, PayChoice } from "@/core/paymentsDraft";
 import { someoneElse } from "@/core/paymentsDraft";
-import { listed, type MoneyEntry, type PaymentMethod, paymentMethods, undoOf } from "@/core/paymentsMoney";
+import { listed, type MoneyEntry, mainMethods, type PaymentMethod, paymentMethods, otherMethods, undoOf } from "@/core/paymentsMoney";
 import { type Confirmation, isPast, type PaymentsModel, type Plan } from "@/core/paymentsModel";
 import {
   aboutDraft,
   amountNote,
   amountTitle,
+  athText,
   doneNotice,
   entryLine,
   entryTitle,
@@ -29,9 +30,11 @@ import {
 import type { StaffMember } from "@/core/salon";
 import type { VisitModel } from "@/core/visitModel";
 import { t } from "@/core/words";
-import { Arrow, AttentionIcon } from "./icons";
+import { Arrow, AttentionIcon, ChosenIcon, NotChosenIcon } from "./icons";
+import { Owes } from "./owes";
+import { pathOf } from "./router";
 import type { ScreenInfo } from "./info";
-import { Card, Fact, Field, GroupTitle, LinkButton, Paw, PickGroup, PrimaryButton, Sheet, showNote, StatusNote, useModel } from "./parts";
+import { Card, Fact, Field, GroupTitle, LinkButton, Paw, PickGroup, PrimaryButton, type Second, Sheet, showNote, StatusNote, useModel } from "./parts";
 
 interface Given {
   model: VisitModel;
@@ -183,6 +186,7 @@ interface View {
   action: string;
   canAct?: boolean;
   closeTitle?: string;
+  second?: Second;
   onAct: () => void;
   content: ReactNode;
 }
@@ -213,11 +217,11 @@ export function MoneySheets({ model, staff, zone }: Given) {
         key={sheet.kind}
         {...frame}
         action={trouble && trouble.cause.kind !== "paymentsChanged" ? t("Try again") : action}
-        working={payments.working ? moneyWorkLine(payments.working, visit.petName) : undefined}
+        working={payments.isChecking ? t("Checking the visit") : payments.working ? moneyWorkLine(payments.working, visit.petName) : undefined}
         notice={trouble ? moneyNotice(trouble, payments.dueCents, visit.petName, zone) : undefined}
         onClose={() => void payments.close()}
       >
-        <div className="money-form" key={stuck ? "stuck" : "form"} inert={payments.working !== undefined}>
+        <div className="money-form" key={stuck ? "stuck" : "form"} inert={payments.working !== undefined || payments.isChecking}>
           {content}
         </div>
       </Sheet>
@@ -261,10 +265,6 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
   };
   const { missing, dueCents } = draft;
   const ask = (...needs: Need[]) => (missing && needs.includes(missing) ? needText(missing, draft) : undefined);
-  const choices: { id: PayChoice; title: string }[] = [
-    ...methodOptions(paymentMethods),
-    ...(draft.handsOver ? [{ id: "later" as const, title: payMethodName("later") }] : []),
-  ];
   const amountProblem = draft.amountProblem === "nothing" && !missing ? undefined : draft.amountProblem;
   const isLeaving = draft.handsOver && draft.choice !== undefined && draft.leftCents > 0;
   return {
@@ -288,13 +288,11 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
         {dueCents > 0 ? (
           <div className="money-part">
             <Asked problem={ask("method")}>
-              <PickGroup<PayChoice>
-                label={t("How they paid")}
-                options={choices}
-                chosen={draft.choice}
-                onChoose={(choice) => change((it) => (it.choice = choice))}
-              />
+              <PayWays draft={draft} change={change} />
             </Asked>
+            <Reveal open={draft.choice === "ath_movil"}>
+              <p className="group-note">{athText()}</p>
+            </Reveal>
             <Reveal open={draft.paysNow}>
               <div className="card">
                 <AmountRow
@@ -395,9 +393,69 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
             {dueCents > 0 ? <StillOwed cents={draft.leftCents} isWarning={isLeaving} /> : null}
           </div>
         </div>
+
+        {payments.earlierFailed ? (
+          <StatusNote
+            kind="review"
+            notice={{ head: t("Earlier visits not read."), detail: t("This client may owe something from before.") }}
+            actionTitle={t("Try again")}
+            onAction={() => void payments.loadEarlier()}
+          />
+        ) : payments.earlier && payments.earlier.length > 0 ? (
+          <Owes visits={payments.earlier} pathOf={(visitId) => pathOf({ place: "today", visitId })} />
+        ) : null}
       </>
     ),
   };
+}
+
+/**
+ * How they paid. The three ways most clients use are large and first. Going
+ * home without paying is under them, and the few other ways open when asked for.
+ */
+function PayWays({ draft, change }: { draft: PaymentDraft; change: (work: (draft: PaymentDraft) => void) => void }) {
+  const place = useRef<HTMLDivElement>(null);
+  const shown: PayChoice[] = [...mainMethods, ...(draft.showsOtherWays ? otherMethods : []), ...(draft.handsOver ? (["later"] as const) : [])];
+  const tabStop = draft.choice && shown.includes(draft.choice) ? draft.choice : shown[0];
+  const move = (event: React.KeyboardEvent, index: number) => {
+    const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
+    const next = shown[(index + step + shown.length) % shown.length];
+    if (step === 0 || !next) return;
+    event.preventDefault();
+    change((it) => (it.choice = next));
+    place.current?.querySelector<HTMLElement>(`[data-way="${next}"]`)?.focus();
+  };
+  const way = (id: PayChoice, look: "pay-way" | "pick") => (
+    <button
+      key={id}
+      type="button"
+      role="radio"
+      data-way={id}
+      className={look}
+      aria-checked={id === draft.choice}
+      tabIndex={id === tabStop ? 0 : -1}
+      onClick={() => change((it) => (it.choice = id))}
+      onKeyDown={(event) => move(event, shown.indexOf(id))}
+    >
+      {id === draft.choice ? <ChosenIcon /> : <NotChosenIcon />}
+      <span className="pick-text">{payMethodName(id)}</span>
+    </button>
+  );
+  const rows = shown.filter((id) => !(mainMethods as readonly PayChoice[]).includes(id));
+  return (
+    <div className="group" ref={place}>
+      <h3 className="field-label group-note">{t("How they paid")}</h3>
+      <div className="pay-ways" role="radiogroup" aria-label={t("How they paid")}>
+        <div className="pay-main">{mainMethods.map((id) => way(id, "pay-way"))}</div>
+        {rows.length > 0 ? <div className="card">{rows.map((id) => way(id, "pick"))}</div> : null}
+      </div>
+      {draft.showsOtherWays ? null : (
+        <LinkButton className="under-card" onClick={() => change((it) => (it.hasOtherWaysOpen = true))}>
+          {t("Other ways to pay")}
+        </LinkButton>
+      )}
+    </div>
+  );
 }
 
 /** What the visit owes once this is saved. It stands out when a pet is about to leave with money owed. */
@@ -435,10 +493,12 @@ function Owed({ draft, staff, newIds }: { draft: PaymentDraft; staff: StaffMembe
 /** A press that was saved in part, or that got no answer: what is saved, what is not, and one way to finish. */
 function stuckView({ payments, isBusy, plan, pet }: ViewGiven & { plan: Plan; pet: string }): View {
   const now = plan.parts.find((one) => one.state !== "saved")?.part.kind;
+  const isLost = plan.parts.some((one) => one.state === "notConfirmed");
   return {
     title: stuckTitle(plan.job, pet),
     action: t("Try again"),
     closeTitle: t("Close"),
+    second: isLost ? { title: t("Check the visit"), onAct: () => void payments.check() } : undefined,
     onAct: () => void payments.retry(),
     content: (
       <>
