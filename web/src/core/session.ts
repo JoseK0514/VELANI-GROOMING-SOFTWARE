@@ -85,6 +85,10 @@ export class Session extends Model {
   private arrival: Arrival | undefined;
   /** The salon whose shared device sent the person to sign in with their email, to make a PIN. */
   private pinSalonId: string | undefined;
+  /** Coming back into the account ended the PIN they had here. Only a shared device knows that there was one. */
+  lostPin = false;
+  /** The names this device showed before somebody went to sign in with their email. */
+  private names: SharedPlace | undefined;
   private leaving: Promise<boolean> | undefined;
   private chosenSalonId: string | undefined;
   private readonly onLeft = new Set<() => void>();
@@ -176,6 +180,9 @@ export class Session extends Model {
     this.closedName = undefined;
     const isOld = arrival === "offerPassword" && (this.isShared || this.memory.read(offeredKey(person.id)) !== undefined);
     this.arrival = isOld ? undefined : arrival;
+    const cameBack = arrival === "passwordChanged" || arrival === "recovered";
+    this.lostPin = cameBack && this.names !== undefined && this.names.staff.some((one) => one.hasPin && person.salons.some((salon) => salon.memberId === one.memberId));
+    this.names = undefined;
     if (person.session.isStaff) this.memory.write(sharedKey, "yes");
     if (this.isShared) this.touched();
     this.phase = { kind: "signedIn", person };
@@ -189,6 +196,7 @@ export class Session extends Model {
     if (this.arrival === "offerPassword" && this.person) this.memory.write(offeredKey(this.person.id), "yes");
     this.arrival = this.arrival !== "makePin" && this.pinSalon ? "makePin" : undefined;
     if (!this.arrival) this.pinSalonId = undefined;
+    this.lostPin = false;
     this.changed();
   }
 
@@ -302,6 +310,7 @@ export class Session extends Model {
   openSignIn(toMakePin: boolean): void {
     if (this.phase.kind !== "choosing") return;
     this.pinSalonId = toMakePin ? this.phase.place.businessId : undefined;
+    this.names = this.phase.place;
     this.phase = { kind: "signedOut" };
     this.changed();
   }
@@ -432,6 +441,8 @@ export class Session extends Model {
     this.note = undefined;
     this.arrival = undefined;
     this.pinSalonId = undefined;
+    this.lostPin = false;
+    this.names = undefined;
     this.chosenSalonId = undefined;
     this.phase = phase;
     // Whoever opens an address before signing in still gets there.

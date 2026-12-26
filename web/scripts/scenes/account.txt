@@ -11,6 +11,8 @@ accountSignedOutOffline
 accountNoLongerShared
 accountPasswordChanged
 accountRecovered
+accountPasswordChangedPin
+accountRecoveredPin
 accountOffer
 accountOfferWithCode
 accountJoiningSlowly

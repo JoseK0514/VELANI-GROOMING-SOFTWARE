@@ -13,6 +13,8 @@ accountSignedOutOffline
 accountNoLongerShared
 accountPasswordChanged
 accountRecovered
+accountPasswordChangedPin small
+accountRecoveredPin
 accountOffer small keyboard=1
 accountOfferWithCode
 accountJoiningSlowly

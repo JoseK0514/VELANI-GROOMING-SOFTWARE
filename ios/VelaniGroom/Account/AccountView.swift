@@ -424,7 +424,10 @@ struct PasswordChangedView: View {
     var body: some View {
         EntryPage(
             title: Text("Your new password works"),
-            text: Text("You are signed in here, and every other device was signed out. If you had an emergency code, it no longer works.")
+            text: Text(verbatim: AccountWords.arrival(
+                String(localized: "You are signed in here, and every other device was signed out. If you had an emergency code, it no longer works."),
+                lostPin: session.lostPin
+            ))
         ) {
             VStack(spacing: Metrics.space8) {
                 Button("Continue") { session.arrived() }
@@ -457,7 +460,10 @@ struct RecoveredView: View {
     var body: some View {
         EntryPage(
             title: Text("You are in"),
-            text: Text("Your other devices were signed out and that code is used up. Leave yourself a way back in.")
+            text: Text(verbatim: AccountWords.arrival(
+                String(localized: "Your other devices were signed out and that code is used up. Leave yourself a way back in."),
+                lostPin: session.lostPin
+            ))
         ) {
             RowCard {
                 EditRow(title: String(localized: "Email"), side: SetupWords.wrapping(session.person?.email ?? "")) { open(.email) }

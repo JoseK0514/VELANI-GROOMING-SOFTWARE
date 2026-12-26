@@ -116,6 +116,9 @@ export function accountWorkLine(work: AnyAccountWork): string {
 }
 
 /** Under "New password": what saving it does to the person's other ways in. The code is named only when there is one. */
+/** What an arrival says, and that the PIN went too when there was one. */
+export const withLostPin = (text: string, lostPin: boolean): string => (lostPin ? `${text} ${t("Your PIN no longer works either.")}` : text);
+
 export function codeEndsText(security: Security | undefined): string {
   const hasCode = security?.recoveryCodeAt !== undefined;
   if (security?.hasPassword) {

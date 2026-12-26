@@ -999,3 +999,68 @@ struct AppLockTests {
         #expect(!lock.isShut)
     }
 }
+
+@MainActor
+@Suite("Coming back into an account ends its PINs")
+struct LostPinTests {
+    private enum WayBack: CaseIterable { case newPassword, emergencyCode }
+
+    /// Kiara's salon shares this phone, and she lost her way in.
+    private func atTheNames(hasPin: Bool = true) async -> Stage {
+        var place = Stage.place
+        place.staff = place.staff.map { one in
+            var other = one
+            if one.memberId == "m-1" { other.hasPin = hasPin }
+            return other
+        }
+        let stage = Stage(Fixture.person(salons: [Fixture.salon]), script(place, hasPin: hasPin), isShared: true)
+        await stage.session.switchPerson()
+        stage.session.openSignIn(toMakePin: false)
+        return stage
+    }
+
+    private func script(_ place: SharedPlace?, hasPin: Bool = true) -> AccessScript {
+        AccessScript(recoveryCode: "K7QM2-9XTRB-4HWDN-P6VCA", sharedPlace: place, pins: hasPin ? ["m-1": "4826"] : [:])
+    }
+
+    private func comeBack(_ way: WayBack, into session: Session) async throws {
+        switch way {
+        case .newPassword:
+            session.signedIn(
+                try await session.account.resetPassword(email: "kiara@patitas.example", code: "48271936", to: "tres perros azules", stays: false),
+                arrival: .passwordChanged
+            )
+        case .emergencyCode:
+            session.signedIn(
+                try await session.account.signIn(email: "kiara@patitas.example", recoveryCode: "K7QM2-9XTRB-4HWDN-P6VCA", stays: false),
+                arrival: .recovered
+            )
+        }
+    }
+
+    @Test("Whoever had a PIN reads that it is gone, and the names show none yet", arguments: WayBack.allCases)
+    private func had(way: WayBack) async throws {
+        let session = await atTheNames().session
+        try await comeBack(way, into: session)
+        #expect(session.lostPin)
+        session.arrived()
+        #expect(!session.lostPin)
+        await session.switchPerson()
+        guard case .choosing(let place) = session.phase else { Issue.record("No names"); return }
+        #expect(place.staff.first { $0.memberId == "m-1" }?.hasPin == false)
+    }
+
+    @Test("Whoever had no PIN reads nothing about one")
+    func hadNone() async throws {
+        let session = await atTheNames(hasPin: false).session
+        try await comeBack(.newPassword, into: session)
+        #expect(!session.lostPin)
+    }
+
+    @Test("On their own phone nobody knows of a PIN, so nothing is claimed")
+    func ownPhone() async throws {
+        let session = Stage(Fixture.person(salons: [Fixture.salon]), script(nil), signedIn: false).session
+        try await comeBack(.newPassword, into: session)
+        #expect(!session.lostPin)
+    }
+}

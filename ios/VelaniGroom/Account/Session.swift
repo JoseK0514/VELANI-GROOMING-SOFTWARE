@@ -59,6 +59,10 @@ final class Session {
     private var arrival: Arrival?
     /// The salon whose shared phone sent the person to sign in with their email, to make a PIN.
     private var pinSalonId: String?
+    /// Coming back into the account ended the PIN they had here. Only a shared phone knows that there was one.
+    private(set) var lostPin = false
+    /// The names this phone showed before somebody went to sign in with their email.
+    private var names: SharedPlace?
 
     @ObservationIgnored let account: any AccountAPI
     /// The salon's day. Sign-in does not need it, so a test may leave it out.
@@ -195,6 +199,11 @@ final class Session {
         closedName = nil
         let isOld = arrival == .offerPassword && (isShared || defaults.bool(forKey: Self.offeredKey(result.person.id)))
         self.arrival = isOld ? nil : arrival
+        let cameBack = arrival == .passwordChanged || arrival == .recovered
+        lostPin = cameBack && (names?.staff ?? []).contains { one in
+            one.hasPin && result.person.salons.contains { $0.memberId == one.memberId }
+        }
+        names = nil
         if isShared { touched() }
         phase = .signedIn(result.person)
         if self.arrival == nil, pinSalon != nil { self.arrival = .makePin }
@@ -205,6 +214,7 @@ final class Session {
         if arrival == .offerPassword, let person { defaults.set(true, forKey: Self.offeredKey(person.id)) }
         arrival = arrival != .makePin && pinSalon != nil ? .makePin : nil
         if arrival == nil { pinSalonId = nil }
+        lostPin = false
     }
 
     /// Takes the person as the server last described them. An answer about somebody who left is let go.
@@ -307,6 +317,7 @@ final class Session {
     func openSignIn(toMakePin: Bool) {
         guard case .choosing(let place) = phase else { return }
         pinSalonId = toMakePin ? place.businessId : nil
+        names = place
         phase = .signedOut
     }
 
@@ -425,6 +436,8 @@ final class Session {
         note = nil
         arrival = nil
         pinSalonId = nil
+        lostPin = false
+        names = nil
         chosenSalonId = nil
         phase = next
     }

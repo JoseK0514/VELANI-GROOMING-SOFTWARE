@@ -21,6 +21,17 @@ struct AccessScript: Sendable {
         recoveryCode = nil
         recoveryCodeAt = nil
     }
+
+    /// Coming back into the account, with a new password or the emergency code, removes the person's PINs in every salon.
+    fileprivate mutating func endPins(of person: Person) {
+        let mine = Set(person.salons.map(\.memberId))
+        pins = pins.filter { !mine.contains($0.key) }
+        guard var place = sharedPlace else { return }
+        for index in place.staff.indices where mine.contains(place.staff[index].memberId) {
+            place.staff[index].hasPin = false
+        }
+        sharedPlace = place
+    }
 }
 
 /// An account that answers from a script instead of the server. Tests and the
@@ -171,6 +182,7 @@ final class ScriptedAccount: AccountAPI, @unchecked Sendable {
     func resetPassword(email: String, code: String, to password: String, stays: Bool) async throws(APIFailure) -> SignedIn {
         try await run(.resetPassword, [email, code, password, "\(stays)"]) {
             $0.script.endCode()
+            $0.script.endPins(of: $0.person)
             $0.script.password = password
             return Self.entered($0.person)
         }
@@ -180,6 +192,7 @@ final class ScriptedAccount: AccountAPI, @unchecked Sendable {
         try await run(.signInWithRecoveryCode, [email, recoveryCode, "\(stays)"]) {
             $0.script.recoveryCode = nil
             $0.script.recoveryCodeAt = nil
+            $0.script.endPins(of: $0.person)
             return Self.entered($0.person)
         }
     }

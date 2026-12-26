@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { ClosedSalon, Invitation } from "@/core/account";
 import { AccountModel } from "@/core/accountModel";
-import { accountNotice, codeEndsText, plainDay, signInNotice, signInWorkLine } from "@/core/accountWords";
+import { accountNotice, codeEndsText, withLostPin, plainDay, signInNotice, signInWorkLine } from "@/core/accountWords";
 import { CreateSalonModel } from "@/core/createSalonModel";
 import { rolesText } from "@/core/dayWords";
 import { type Failure, failureOf } from "@/core/failure";
@@ -296,7 +296,7 @@ export function PasswordChanged({ session, model: given }: { session: Session; m
   const model = useModel(useMemo(() => given ?? new AccountModel(session), [given, session]));
   const [isMaking, setMaking] = useState(false);
   return (
-    <EntryPage title={t("Your new password works")} text={t("You are signed in here, and every other device was signed out. If you had an emergency code, it no longer works.")}>
+    <EntryPage title={t("Your new password works")} text={withLostPin(t("You are signed in here, and every other device was signed out. If you had an emergency code, it no longer works."), session.lostPin)}>
       <div className="stack">
         <PrimaryButton onClick={() => session.arrived()}>{t("Continue")}</PrimaryButton>
         {model.security?.recoveryCodeAt ? null : (

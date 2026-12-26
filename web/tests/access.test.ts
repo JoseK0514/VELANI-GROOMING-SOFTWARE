@@ -779,3 +779,43 @@ describe("What the server refuses", () => {
     expect(refusalText("personalNeeded")).toMatch(/your own sign-in/);
   });
 });
+
+describe("Coming back into an account ends its PINs", () => {
+  /** Kiara's salon shares this computer, and she lost her way in. */
+  async function atTheNames(names: SharedPlace) {
+    const { account, session } = open(undefined, { sharedPlace: names, pins: names.staff[0]!.hasPin ? { "m-1": "4826" } : {}, recoveryCode: "K7QM2-9XTRB-4HWDN-P6VCA" }, true);
+    await session.switchPerson();
+    session.openSignIn(false);
+    return { account, session };
+  }
+  const reset = (session: Session) => session.account.resetPassword("kiara@patitas.example", "48271936", "tres perros azules", false).then((person) => session.signedIn(person, "passwordChanged"));
+  const recover = (session: Session) => session.account.signInWithRecoveryCode("kiara@patitas.example", "K7QM2-9XTRB-4HWDN-P6VCA", false).then((person) => session.signedIn(person, "recovered"));
+
+  test.each([["a password chosen with a code", reset], ["the emergency code", recover]])("After %s, whoever had a PIN reads that it is gone, and the names show none yet", async (_, comeBack) => {
+    const { session } = await atTheNames(place);
+    await comeBack(session);
+    expect(session.lostPin).toBe(true);
+    session.arrived();
+    expect(session.lostPin).toBe(false);
+    await session.switchPerson();
+    expect(session.phase.kind === "choosing" && session.phase.place.staff[0]?.hasPin).toBe(false);
+  });
+
+  test("Whoever had no PIN reads nothing about one", async () => {
+    const { session } = await atTheNames({ ...place, staff: [{ memberId: "m-1", name: "Kiara Vega", hasPin: false }] });
+    await reset(session);
+    expect(session.lostPin).toBe(false);
+  });
+
+  test("A sign-in with the password keeps the PIN and says nothing", async () => {
+    const { account, session } = await atTheNames(place);
+    session.signedIn(await account.me());
+    expect(session.lostPin).toBe(false);
+  });
+
+  test("On their own computer nobody knows of a PIN, so nothing is claimed", async () => {
+    const { session } = signedOut({ pins: { "m-1": "4826" } });
+    await reset(session);
+    expect(session.lostPin).toBe(false);
+  });
+});

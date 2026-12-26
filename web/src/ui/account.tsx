@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Membership } from "@/core/account";
 import type { SharedDevice, SignedInDevice } from "@/core/access";
 import { AccountModel, DevicesModel, PinModel, SharingModel } from "@/core/accountModel";
-import { accountNotice, accountWorkLine, codeEndsText, endedNotice, lastUsed, plainDay, sharedPin } from "@/core/accountWords";
+import { accountNotice, accountWorkLine, codeEndsText, withLostPin, endedNotice, lastUsed, plainDay, sharedPin } from "@/core/accountWords";
 import { rolesText } from "@/core/dayWords";
 import type { Session } from "@/core/session";
 import { t } from "@/core/words";
@@ -226,7 +226,7 @@ export function Recovered({ session, model: given }: { session: Session; model?:
     setSheet(next);
   };
   return (
-    <EntryPage title={t("You are in")} text={t("Your other devices were signed out and that code is used up. Leave yourself a way back in.")}>
+    <EntryPage title={t("You are in")} text={withLostPin(t("Your other devices were signed out and that code is used up. Leave yourself a way back in."), session.lostPin)}>
       <ul className="card setup-links">
         <li>
           <SetupRow title={t("Email")} side={person.email} onOpen={() => open("email")} />

@@ -137,6 +137,7 @@ export class ScriptedAccount implements AccountAPI {
       "resetPassword",
       () => {
         this.endCode();
+        this.endPins();
         this.script.password = given[2];
         return this.person;
       },
@@ -150,6 +151,7 @@ export class ScriptedAccount implements AccountAPI {
       () => {
         this.script.recoveryCode = undefined;
         this.script.recoveryCodeAt = undefined;
+        this.endPins();
         return this.person;
       },
       ...given,
@@ -385,6 +387,14 @@ export class ScriptedAccount implements AccountAPI {
       },
       pin,
     );
+  }
+
+  /** Coming back into the account, with a new password or the emergency code, removes the person's PINs in every salon. */
+  private endPins(): void {
+    const mine = new Set(this.person.salons.map((salon) => salon.memberId));
+    this.script.pins = Object.fromEntries(Object.entries(this.script.pins ?? {}).filter(([memberId]) => !mine.has(memberId)));
+    const place = this.script.sharedPlace;
+    if (place) this.script.sharedPlace = { ...place, staff: place.staff.map((one) => (mine.has(one.memberId) ? { ...one, hasPin: false } : one)) };
   }
 
   // ── Leaving ──────────────────────────────────────────────────────────────

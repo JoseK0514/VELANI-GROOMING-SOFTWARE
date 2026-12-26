@@ -4,6 +4,11 @@ import Foundation
 /// The web says the same ones.
 enum AccountWords {
     /// Under "New password": what saving it does to the person's other ways in. The code is named only when there is one.
+    /// What an arrival says, and that the PIN went too when there was one.
+    static func arrival(_ text: String, lostPin: Bool) -> String {
+        lostPin ? "\(text) \(String(localized: "Your PIN no longer works either."))" : text
+    }
+
     static func passwordText(_ security: Security?) -> String {
         let hasCode = security?.recoveryCodeAt != nil
         if security?.hasPassword == true {

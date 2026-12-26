@@ -42,6 +42,16 @@ function Press({ label, children }: { label: string; children: ReactNode }) {
   return children;
 }
 
+/** Somebody who had a PIN here lost their way in, and came back with a new password or the emergency code. */
+function cameBack(arrival: "passwordChanged" | "recovered") {
+  const person = sample.person({ salons: [sample.owner] });
+  const names = { ...place, staff: [{ memberId: sample.owner.memberId, name: person.name, hasPin: true }] };
+  const { session } = made(person, {}, { kind: "choosing", place: names });
+  session.openSignIn(false);
+  session.signedIn(person, arrival);
+  return session;
+}
+
 const signIn = (start: ConstructorParameters<typeof SignInModel>[2]): ReactNode => {
   const { session } = made(sample.person(), {}, { kind: "signedOut" });
   return <SignIn session={session} model={new SignInModel(session, undefined, { email, ...start })} />;
@@ -157,6 +167,11 @@ export const accountScenes: Record<string, () => ReactNode> = {
   accountPasswordChanged: () => <PasswordChanged session={made().session} />,
   accountRecovered: () => {
     const { session } = made();
+    return <Recovered session={session} model={new AccountModel(session, { security: { hasPassword: false } })} />;
+  },
+  accountPasswordChangedPin: () => <PasswordChanged session={cameBack("passwordChanged")} />,
+  accountRecoveredPin: () => {
+    const session = cameBack("recovered");
     return <Recovered session={session} model={new AccountModel(session, { security: { hasPassword: false } })} />;
   },
   accountOffer: () => <OfferPassword session={made().session} />,
