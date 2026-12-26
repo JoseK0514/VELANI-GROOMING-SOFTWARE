@@ -166,7 +166,7 @@ export default async function visits({ walk, open, desktop, phone }) {
     await person.focus();
     await page.keyboard.press("Enter");
     const names = await page.getByRole("menuitem").allTextContents();
-    if (names.join() !== "Call,Message,Edit") throw new Error(`the menu has ${names}`);
+    if (names.join() !== "Call (787) 555-0142,Send a text message,Edit") throw new Error(`the menu has ${names}`);
     if (!/^tel:/.test(await page.getByRole("menuitem", { name: /^Call / }).getAttribute("href"))) throw new Error("Call has no number");
     if (!/^sms:/.test(await page.getByRole("menuitem", { name: "Send a text message" }).getAttribute("href"))) throw new Error("Message has no number");
     await page.keyboard.press("ArrowUp");
