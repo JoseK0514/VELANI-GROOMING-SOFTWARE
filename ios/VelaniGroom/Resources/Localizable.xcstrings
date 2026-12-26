@@ -8035,6 +8035,16 @@
         }
       }
     },
+    "Open this salon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir este salón"
+          }
+        }
+      }
+    },
     "Opening %@" : {
       "localizations" : {
         "es" : {
@@ -8101,6 +8111,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opcional"
+          }
+        }
+      }
+    },
+    "Options for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones para %@"
           }
         }
       }
@@ -13911,6 +13931,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su cuenta se abre con su propia sesión, no con un PIN. Use su propio teléfono o computadora."
+          }
+        }
+      }
+    },
+    "Your devices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus equipos"
           }
         }
       }

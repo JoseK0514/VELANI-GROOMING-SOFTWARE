@@ -146,6 +146,7 @@ export interface Saving {
 export function ActionBar({
   title,
   enabled = true,
+  destructive,
   working,
   saving,
   notice,
@@ -155,6 +156,7 @@ export function ActionBar({
 }: {
   title?: string;
   enabled?: boolean;
+  destructive?: boolean;
   working?: string;
   saving?: Saving;
   notice?: Notice;
@@ -179,7 +181,7 @@ export function ActionBar({
       {title && !isBusy ? (
         <div className={saving ? "motion-next" : undefined}>
           <div>
-            <PrimaryButton onClick={onAct} disabled={!enabled} submit={submit}>
+            <PrimaryButton onClick={onAct} disabled={!enabled} destructive={destructive} submit={submit}>
               {title}
             </PrimaryButton>
           </div>
@@ -489,6 +491,7 @@ export function Sheet({
   text,
   action,
   canAct = true,
+  destructive,
   working,
   saving,
   notice,
@@ -503,6 +506,8 @@ export function Sheet({
   text?: string;
   action: string;
   canAct?: boolean;
+  /** The action takes something away. */
+  destructive?: boolean;
   working?: string;
   /** For a dialog that says what was saved before it leaves. */
   saving?: Saving;
@@ -560,7 +565,7 @@ export function Sheet({
           </div>
           {children}
         </div>
-        <ActionBar title={saving ? undefined : action} enabled={canAct} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} submit />
+        <ActionBar title={saving ? undefined : action} enabled={canAct} destructive={destructive} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} submit />
       </form>
     </dialog>
   );

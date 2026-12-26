@@ -1,0 +1,74 @@
+/* The one ⋯ at the side of a row, and its menu. */
+.options {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  margin-inline-end: calc(-1 * var(--space-8));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: var(--space-8);
+  color: var(--secondary);
+}
+.options svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.options[aria-expanded="true"] {
+  background: var(--fill);
+  color: var(--text);
+}
+.options:disabled {
+  opacity: 0.5;
+}
+.options-menu {
+  position: fixed;
+  inset: auto;
+  left: var(--options-left, 0);
+  top: var(--options-top, 0);
+  min-width: 13rem;
+  max-width: min(20rem, calc(100vw - var(--space-16)));
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 0.5rem 1.75rem rgb(0 0 0 / 0.18);
+}
+.options-menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-8) var(--space-12);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: var(--space-8);
+  color: inherit;
+  font: var(--body);
+  text-align: start;
+}
+.options-menu .destructive {
+  color: var(--danger);
+}
+.options-menu button:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .options:not(:disabled):hover,
+  .options-menu button:hover {
+    background: var(--fill);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .options-menu {
+    background: var(--raised-card);
+    border-color: var(--raised-separator);
+  }
+}

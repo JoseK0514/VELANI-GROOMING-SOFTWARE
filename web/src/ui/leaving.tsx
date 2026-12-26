@@ -84,6 +84,7 @@ function DecisionSheet({ model, decision, onClose }: { model: LeavingModel; deci
       title={t("Close %@", salon.businessName)}
       text={t("Everybody loses access at once. You can open it again for 30 days. After that its clients, pets, photos and records are erased.")}
       action={closure ? t("Close the salon") : t("Try again")}
+      destructive={closure !== undefined}
       canAct={closure ? model.matches(salon.businessName) : true}
       done={{ head: t("%@ is closed", salon.businessName), detail: model.closed ? t("You can open it again until %@.", plainDay(model.closed.until, new Date())) : "" }}
       onAct={() => void (closure ? model.close(salon.businessId, salon.businessName) : model.readClosure(salon.businessId))}

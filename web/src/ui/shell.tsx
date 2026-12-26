@@ -169,6 +169,11 @@ export function More({ session, salon, router, memory, onChange }: PlaceProps & 
                 <SetupRow title={t("Shared devices")} onOpen={() => router.go({ place: "more", rest: ["shared"] })} />
               </li>
             ) : null}
+            {person.salons.length > 1 ? (
+              <li>
+                <SetupRow title={t("Switch salon")} side={salon.businessName} onOpen={() => session.leaveSalon()} />
+              </li>
+            ) : null}
           </ul>
         </section>
       )}
@@ -176,7 +181,6 @@ export function More({ session, salon, router, memory, onChange }: PlaceProps & 
       <SetupSections session={session} salon={salon} router={router} memory={memory} />
       <PublicRows />
       <div className="more-steps">
-        {person.salons.length > 1 && !person.session.isStaff ? <LinkButton onClick={() => session.leaveSalon()}>{t("Switch salon")}</LinkButton> : null}
         {person.session.isStaff ? null : <SignOut session={session} />}
       </div>
     </div>

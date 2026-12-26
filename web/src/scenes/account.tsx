@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import type { SharedPlace, SignedInDevice } from "@/core/access";
 import type { Membership, Person } from "@/core/account";
 import { AccountModel, DevicesModel, PinModel, SharingModel } from "@/core/accountModel";
@@ -31,6 +31,14 @@ function made(person: Person = sample.person({ salons: [sample.owner] }), script
   const all = world(person, phase, undefined, undefined, { setup: new ScriptedSetup(working) });
   Object.assign(all.account.script, script);
   return all;
+}
+
+/** Opens the ⋯ of one row, as a person would. */
+function Press({ label, children }: { label: string; children: ReactNode }) {
+  useEffect(() => {
+    document.querySelector<HTMLButtonElement>(`.options[aria-label*="${label}"]`)?.click();
+  }, [label]);
+  return children;
 }
 
 const signIn = (start: ConstructorParameters<typeof SignInModel>[2]): ReactNode => {
@@ -158,6 +166,7 @@ export const accountScenes: Record<string, () => ReactNode> = {
 
   account: () => account(),
   accountNew: () => account({ security: { hasPassword: false } }),
+  accountTwoSalons: () => <Press label="Luna">{account({}, undefined, undefined, sample.person({ salons: sample.twoSalons }))}</Press>,
   accountClosedSalon: () => account({}, undefined, undefined, sample.person({ salons: [sample.owner], closedSalons: [{ businessId: "b-7", businessName: "Salón Viejo", erasedAfter: ago(-20 * day) }] })),
   accountName: () => account({}, "name"),
   accountEmail: () => account({ email: "kiara.vega@patitas.example" }, "email"),
@@ -173,6 +182,7 @@ export const accountScenes: Record<string, () => ReactNode> = {
   accountConfirmSend: () => identity({ way: "code" }),
 
   accountDevices: () => devices(),
+  accountDevicesMenu: () => <Press label="iPhone 17">{devices()}</Press>,
   accountDevicesEnded: () => devices({ devices: signedIn.slice(0, 1), ended: 3 }, { saved: "endingOthers" }),
   accountDevicesUnsure: () => devices({}, { trouble: { work: "endingOthers", failure: { kind: "noAnswer" } } }),
   accountDevicesNoAnswer: () => devices({ devices: undefined, failure: { kind: "noAnswer" } }),

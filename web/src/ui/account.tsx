@@ -9,7 +9,7 @@ import { rolesText } from "@/core/dayWords";
 import type { Session } from "@/core/session";
 import { t } from "@/core/words";
 import { CodeField, HiddenEmail, PasswordField, PinField } from "./accessFields";
-import { AccountPage, ActRow, ErrandSheet } from "./accountParts";
+import { AccountPage, OptionsRow, ErrandSheet } from "./accountParts";
 import { ClosedSalons, EntryPage } from "./entry";
 import { ConfirmIdentity } from "./identity";
 import type { ScreenInfo } from "./info";
@@ -85,7 +85,7 @@ export function Account({ session, back, onBack, go, model: given, opening }: { 
       </section>
       <ul className="card setup-links">
         <li>
-          <SetupRow title={t("Where you are signed in")} onOpen={() => go("account", "devices")} />
+          <SetupRow title={t("Your devices")} onOpen={() => go("account", "devices")} />
         </li>
       </ul>
       {person.salons.length > 0 ? (
@@ -93,9 +93,15 @@ export function Account({ session, back, onBack, go, model: given, opening }: { 
           <GroupTitle title={person.salons.length === 1 ? t("Your salon") : t("Your salons")} />
           <ul className="card setup-links">
             {person.salons.map((salon) => (
-              <li key={salon.businessId}>
-                <SetupRow title={t("Leave %@", salon.businessName)} side={rolesText(salon.roles)} onOpen={() => go("account", "leave", salon.businessId)} />
-              </li>
+              <OptionsRow
+                key={salon.businessId}
+                title={salon.businessName}
+                lines={[rolesText(salon.roles)]}
+                options={[
+                  ...(session.place?.kind === "salon" && session.place.salon.businessId === salon.businessId ? [] : [{ title: t("Open this salon"), onChoose: () => session.choose(salon) }]),
+                  { title: t("Leave the salon"), destructive: true, onChoose: () => go("account", "leave", salon.businessId) },
+                ]}
+              />
             ))}
           </ul>
         </section>
@@ -180,7 +186,7 @@ function EmailSheet({ model, email, onClose }: { model: AccountModel; email: str
       {model.isCodeSent ? (
         <>
           <CodeField value={model.code} onChange={(text) => model.typeCode(text)} focus refocus={model.cleared} isWrong={kind === "wrongCode"} />
-          <div className="stack start">
+          <div className="ways">
             <LinkButton onClick={() => void model.sendEmailCode()} disabled={model.isBusy}>
               {t("Send a new code")}
             </LinkButton>
@@ -233,7 +239,7 @@ export function RecoverySheet({ model, onClose }: { model: AccountModel; onClose
           <span key={part}>{part}</span>
         ))}
       </p>
-      <div className="stack start" role="status">
+      <div className="ways" role="status">
         <LinkButton onClick={() => void copy()}>{copied ? t("Copied") : t("Copy")}</LinkButton>
         <a className="link" download="PomBop.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(`${t("PomBop emergency code")}\n${code}\n`)}`}>
           {t("Save as a file")}
@@ -299,17 +305,16 @@ export function Devices({ session, back, onBack, model: given }: { session: Sess
   const trouble = model.working ? undefined : model.trouble;
   const isUnsure = trouble?.failure.kind === "noAnswer" || trouble?.failure.kind === "unexpected";
   return (
-    <AccountPage title={t("Where you are signed in")} back={back} onBack={onBack} failure={model.failure} isRead={model.devices !== undefined} onRetry={() => void model.load()}>
+    <AccountPage title={t("Your devices")} back={back} onBack={onBack} failure={model.failure} isRead={model.devices !== undefined} onRetry={() => void model.load()}>
       <ul className="card setup-links">
         {model.devices?.map((device) => (
-          <ActRow
+          <OptionsRow
             key={device.id}
             title={device.name}
             lines={deviceLines(device, now)}
-            action={device.isCurrent ? undefined : model.working === "endingOne" && model.endingId === device.id ? t("Signing out") : t("Sign out")}
-            actionName={t("Sign out of %@", device.name)}
-            isBusy={model.isBusy}
-            onAct={() => void model.signOut(device.id)}
+            options={device.isCurrent ? [] : [{ title: t("Sign out"), destructive: true, onChoose: () => void model.signOut(device.id) }]}
+            working={model.working === "endingOne" && model.endingId === device.id ? t("Signing out") : undefined}
+            disabled={model.isBusy}
           />
         ))}
       </ul>
@@ -452,14 +457,13 @@ export function SharedDevices({ session, salon, back, onBack, model: given, open
       {devices.length > 0 ? (
         <ul className="card setup-links">
           {devices.map((device) => (
-            <ActRow
+            <OptionsRow
               key={device.id}
               title={device.name}
               lines={sharedLines(device, now)}
-              action={model.working === "removing" && model.removingId === device.id ? t("Removing it") : t("Remove")}
-              actionName={t("Remove %@", device.name)}
-              isBusy={model.isBusy}
-              onAct={() => setRemoving(device)}
+              options={[{ title: t("Remove"), destructive: true, onChoose: () => setRemoving(device) }]}
+              working={model.working === "removing" && model.removingId === device.id ? t("Removing it") : undefined}
+              disabled={model.isBusy}
             />
           ))}
         </ul>

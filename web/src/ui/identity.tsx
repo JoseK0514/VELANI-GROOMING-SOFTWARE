@@ -34,7 +34,7 @@ export function ConfirmIdentity({ gate: given }: { gate: IdentityGate }) {
           <PasswordField label={t("Password")} value={gate.password} onChange={(text) => gate.typePassword(text)} focus refocus={gate.cleared} isWrong={gate.problem?.kind === "wrongPassword"} />
         </>
       )}
-      <div className="stack start">
+      <div className="ways">
         {byCode && gate.isSent ? (
           <LinkButton onClick={() => void gate.sendCode()} disabled={isBusy}>
             {t("Send a new code")}

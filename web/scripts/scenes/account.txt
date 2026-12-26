@@ -15,6 +15,7 @@ accountOffer
 accountJoiningSlowly
 account
 accountNew
+accountTwoSalons
 accountClosedSalon
 accountName
 accountEmail
@@ -29,6 +30,7 @@ accountConfirmPassword
 accountConfirmCode
 accountConfirmSend
 accountDevices
+accountDevicesMenu
 accountDevicesEnded
 accountDevicesUnsure
 accountDevicesNoAnswer

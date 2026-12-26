@@ -8,6 +8,7 @@ import "./info.css";
 import "./booking.css";
 import "./clients.css";
 import "./motion.css";
+import "./options.css";
 import "./payments.css";
 import "./public.css";
 import "./setup.css";

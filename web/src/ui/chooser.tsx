@@ -59,7 +59,7 @@ function EnterPin({ model }: { model: ChooserModel }) {
         {model.problem && !model.isChecking ? <StatusNote kind="failed" notice={pinNotice(model.problem, new Date())} /> : null}
         {model.isChecking ? <WorkingLine>{t("Opening the salon")}</WorkingLine> : null}
       </form>
-      <div className="stack start">
+      <div className="ways">
         {back}
         <LinkButton onClick={() => model.makePin()} disabled={model.isChecking}>
           {t("I forgot my PIN")}

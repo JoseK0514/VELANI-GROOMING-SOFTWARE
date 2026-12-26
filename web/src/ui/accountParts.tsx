@@ -10,6 +10,7 @@ import { t } from "@/core/words";
 import { NoAnswerIcon, NoConnectionIcon } from "./icons";
 import { ConfirmIdentity } from "./identity";
 import { InfoButton, type ScreenInfo } from "./info";
+import { type Option, OptionsMenu } from "./options";
 import { Arrow, LinkButton, PrimaryButton, Sheet, useModel } from "./parts";
 import { Waiting } from "./setupParts";
 
@@ -59,6 +60,7 @@ export function ErrandSheet<W extends AnyAccountWork>({
   text,
   action,
   canAct = true,
+  destructive,
   done,
   info,
   onAct,
@@ -72,6 +74,7 @@ export function ErrandSheet<W extends AnyAccountWork>({
   text?: string;
   action: string;
   canAct?: boolean;
+  destructive?: boolean;
   /** What to say once it is saved. */
   done: Notice;
   info?: ScreenInfo;
@@ -99,6 +102,7 @@ export function ErrandSheet<W extends AnyAccountWork>({
         text={text}
         action={action}
         canAct={canAct}
+        destructive={destructive}
         info={info}
         working={working && !isLast ? accountWorkLine(working) : undefined}
         saving={isLast && last ? { working: accountWorkLine(last), done: done.head, detail: done.detail, isDone: isSaved } : undefined}
@@ -113,8 +117,8 @@ export function ErrandSheet<W extends AnyAccountWork>({
   );
 }
 
-/** A row with one thing to do about it at its end, such as signing a device out. */
-export function ActRow({ title, lines, action, onAct, isBusy = false, actionName }: { title: string; lines: string[]; action?: string; /** The action with what it is about, for whoever hears the page. */ actionName?: string; onAct?: () => void; isBusy?: boolean }) {
+/** A row and what can be done to it, behind the one ⋯ at its side. */
+export function OptionsRow({ title, lines, options = [], working, disabled }: { title: string; lines: string[]; options?: Option[]; /** What is happening to it now, in place of its options. */ working?: string; disabled?: boolean }) {
   return (
     <li className="row act-row">
       <span className="row-main">
@@ -125,10 +129,12 @@ export function ActRow({ title, lines, action, onAct, isBusy = false, actionName
           </span>
         ))}
       </span>
-      {action && onAct ? (
-        <button type="button" className="link destructive" aria-label={actionName} disabled={isBusy} onClick={onAct}>
-          {action}
-        </button>
+      {working ? (
+        <span className="act-working" role="status">
+          {working}
+        </span>
+      ) : options.length > 0 ? (
+        <OptionsMenu name={title} options={options} disabled={disabled} />
       ) : null}
     </li>
   );

@@ -158,7 +158,7 @@ export function SignIn({ session, model: given }: { session: Session; model?: Si
   const code = <CodeField key="code" value={model.code} onChange={(text) => model.typeCode(text)} focus refocus={model.cleared} isWrong={problem?.kind === "wrongCode"} />;
   // What helps after a wrong code stands right under what went wrong, so it is never behind a keyboard.
   const codeHelp = (
-    <div className="stack start" key="help">
+    <div className="ways" key="help">
       <LinkButton onClick={() => void model.sendNewCode()} disabled={isBusy}>
         {t("Send a new code")}
       </LinkButton>
@@ -166,6 +166,11 @@ export function SignIn({ session, model: given }: { session: Session; model?: Si
         {t("Use another email")}
       </LinkButton>
     </div>
+  );
+  const backToSignIn = (
+    <LinkButton onClick={() => model.turnTo("email")} disabled={isBusy}>
+      {t("Back to sign in")}
+    </LinkButton>
   );
   const isCodeStep = step === "code" || step === "newPassword";
   const helpsFirst = isCodeStep && notice !== undefined;
@@ -204,7 +209,7 @@ export function SignIn({ session, model: given }: { session: Session; model?: Si
               {t("Email me a code")}
             </button>
             <p className="entry-hint">{t("First time here, or invited by a salon? Write your email and ask for a code.")}</p>
-            <div className="stack start">
+            <div className="ways">
               <LinkButton onClick={() => model.turnTo("forgot")} disabled={isBusy}>
                 {t("Forgot password?")}
               </LinkButton>
@@ -216,20 +221,15 @@ export function SignIn({ session, model: given }: { session: Session; model?: Si
             </div>
           </>
         ) : null}
-        {step === "code" || step === "forgot" || step === "newPassword" ? (
-          <div className="stack start">
+        {step === "code" || step === "forgot" ? (
+          <div className="ways">
             <LinkButton onClick={() => model.turnTo("recovery")} disabled={isBusy}>
               {t("I cannot open my email")}
             </LinkButton>
+            {step === "forgot" ? backToSignIn : null}
           </div>
         ) : null}
-        {step === "forgot" || step === "recovery" ? (
-          <div className="stack start">
-            <LinkButton onClick={() => model.turnTo("email")} disabled={isBusy}>
-              {t("Back to sign in")}
-            </LinkButton>
-          </div>
-        ) : null}
+        {step === "recovery" ? <div className="ways">{backToSignIn}</div> : null}
       </form>
       <PublicLinks />
     </EntryPage>
@@ -394,6 +394,14 @@ export function NoSalon({ session, creating: startCreating = false, onAccount }:
           </span>
           <Arrow />
         </button>
+        {onAccount ? (
+          <button type="button" className="row" onClick={onAccount}>
+            <span className="row-main">
+              <span>{t("Your account")}</span>
+            </span>
+            <Arrow />
+          </button>
+        ) : null}
       </div>
       <div className="stack start">
         {checking ? <WorkingLine>{t("Checking")}</WorkingLine> : <LinkButton onClick={() => void look()}>{t("Check for an invitation")}</LinkButton>}
@@ -403,7 +411,6 @@ export function NoSalon({ session, creating: startCreating = false, onAccount }:
           </p>
         ) : null}
         {notice ? <EntryNote notice={notice} /> : null}
-        {onAccount ? <LinkButton onClick={onAccount}>{t("Your account")}</LinkButton> : null}
         <SignOut session={session} />
       </div>
     </EntryPage>

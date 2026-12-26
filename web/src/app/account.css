@@ -2,6 +2,9 @@
 
 /* The other way in stands beside the main button, and is no less of a button. */
 .second {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: var(--control);
   padding: var(--space-8) var(--space-16);
   border: 1.5px solid currentColor;
@@ -18,6 +21,12 @@
 .second:focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
+}
+/* Two or three quiet ways on, side by side while there is room. */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-24);
 }
 .entry-hint {
   padding: 0 var(--space-4);
@@ -142,8 +151,9 @@
 .act-row {
   align-items: center;
 }
-.act-row .link {
+.act-row .act-working {
   flex: none;
+  color: var(--secondary);
 }
 .leaving-text {
   display: flex;
@@ -153,6 +163,9 @@
 }
 .leaving-text h2 {
   font: var(--headline);
+}
+.leaving-text > * + * {
+  border: 0;
 }
 .leaving-text .warning {
   color: var(--caution);
