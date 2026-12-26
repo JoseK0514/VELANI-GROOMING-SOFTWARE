@@ -64,18 +64,53 @@ struct VisitChangesView: View {
     }
 
     private func steps(_ shown: DayVisit) -> some View {
-        let confirming = model.working == .confirm ? ChangesModel.Work.confirm.line(pet: shown.petName) : nil
-        let rows: [ActionRow?] = [
-            model.canConfirm ? ActionRow(id: "confirm", title: "Mark as confirmed", working: confirming) { Task { await model.confirm() } } : nil,
-            model.canMove ? ActionRow(id: "move", title: "Move", note: isToday(shown) ? nil : "Only an appointment for today can be checked in.") { open(.move) } : nil,
-            model.canChangeServices && visit.detail != nil
-                ? ActionRow(id: "services", title: "Change the services") { open(.services) } : nil,
-            model.canReassign ? ActionRow(id: "reassign", title: "Change the groomer") { open(.reassign) } : nil,
-            model.canCancel ? ActionRow(id: "cancel", title: "Cancel the appointment", isDestructive: true) { open(.cancel) } : nil,
-            model.canMarkNoShow ? ActionRow(id: "noShow", title: "Mark as no-show", isDestructive: true) { open(.noShow) } : nil,
+        HStack(spacing: Metrics.space12) {
+            Group {
+                if model.working == .confirm {
+                    HStack(spacing: Metrics.space12) {
+                        PawProgress(size: 22)
+                        Text(verbatim: ChangesModel.Work.confirm.line(pet: shown.petName))
+                    }
+                    .foregroundStyle(Palette.secondaryText.color)
+                    .accessibilityElement(children: .combine)
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Change the appointment")
+                            .foregroundStyle(Palette.text.color)
+                        if model.canMove, !isToday(shown) {
+                            Text("Only an appointment for today can be checked in.")
+                                .font(.subheadline)
+                                .foregroundStyle(Palette.secondaryText.color)
+                        }
+                    }
+                }
+            }
+            .font(.body)
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, Metrics.space8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .transition(.opacity)
+            OptionsMenu(label: String(localized: "Options for \(shown.petName)"), options: options)
+                .disabled(model.working != nil || visit.working != nil)
+        }
+        .padding(.leading, Metrics.space16)
+        .padding(.trailing, Metrics.space4)
+        .padding(.vertical, Metrics.space4)
+        .frame(minHeight: Metrics.controlHeight)
+        .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+        .motion(Motion.swap, value: model.working)
+    }
+
+    private var options: [MenuOption] {
+        let options: [MenuOption?] = [
+            model.canConfirm ? MenuOption(id: "confirm", title: "Mark as confirmed") { Task { await model.confirm() } } : nil,
+            model.canMove ? MenuOption(id: "move", title: "Move") { open(.move) } : nil,
+            model.canChangeServices && visit.detail != nil ? MenuOption(id: "services", title: "Change the services") { open(.services) } : nil,
+            model.canReassign ? MenuOption(id: "reassign", title: "Change the groomer") { open(.reassign) } : nil,
+            model.canCancel ? MenuOption(id: "cancel", title: "Cancel the appointment", isDestructive: true) { open(.cancel) } : nil,
+            model.canMarkNoShow ? MenuOption(id: "noShow", title: "Mark as no-show", isDestructive: true) { open(.noShow) } : nil,
         ]
-        return ActionRows(rows: rows.compactMap(\.self))
-            .disabled(model.working != nil || visit.working != nil)
+        return options.compactMap(\.self)
     }
 
     private func open(_ other: Sheet) {

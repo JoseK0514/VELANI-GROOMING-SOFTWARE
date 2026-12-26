@@ -7,6 +7,8 @@ enum Metrics {
     static let space12: CGFloat = 12
     static let space16: CGFloat = 16
     static let space24: CGFloat = 24
+    /// Over what stands alone near the top of an empty page, such as the line that says it is being read.
+    static let pageTop: CGFloat = 96
 
     /// The corner of a button or a field.
     static let controlRadius: CGFloat = 14

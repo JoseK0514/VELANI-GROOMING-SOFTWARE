@@ -49,6 +49,8 @@ struct NewBookingView: View {
     private var waiting: [PetBooking] { model.pets.filter { $0.saved == nil } }
     private var isWalkIn: Bool { model.purpose == .walkIn }
     private var notice: Notice? { model.pets.lazy.compactMap(\.notice).first }
+    /// Some pets are booked and another one is not. What is left comes first.
+    private var isPartial: Bool { !booked.isEmpty && !waiting.isEmpty }
 
     var body: some View {
         SheetPage(
@@ -57,8 +59,9 @@ struct NewBookingView: View {
             canAct: model.isDone || model.needsAnotherDay || model.canSend,
             working: model.sendingLine,
             notice: model.isDone ? nil : notice,
+            noticeLink: refusedPart.map { part in NoticeLink(title: "Choose a time") { bring(part) } },
             closeTitle: booked.isEmpty ? String(localized: "Cancel") : String(localized: "Close"),
-            info: model.needsDeposit && !model.isDone ? aboutDeposit : nil,
+            info: about,
             isSaved: model.isDone,
             showing: showing,
             onAct: act
@@ -70,10 +73,11 @@ struct NewBookingView: View {
                 .navigationDestination(item: $unpaidId, destination: unpaidVisit)
         }
         .motion(Motion.noticeIn, value: model.household?.id)
-        .motion(Motion.noticeIn, value: model.household?.unpaid)
+        .motion(Motion.noticeIn, value: model.balance)
         .motion(Motion.row, value: model.pets.map { [$0.id, $0.saved?.visit.id] })
         .motion(Motion.noticeIn, value: model.isDone)
         .motion(Motion.noticeIn, value: model.needsDeposit)
+        .motion(Motion.swap, value: model.suggestsDates)
         .onChange(of: model.household?.id) { _, id in showing = id == nil ? nil : SheetPart.title }
         .onChange(of: missingPart) { _, part in showing = part }
         // The days take the place of the groomers, so reading goes on there.
@@ -125,7 +129,8 @@ struct NewBookingView: View {
             if booked.allSatisfy({ $0.saved?.visit.status != .scheduled }) { return String(localized: "Booked and checked in") }
             return booked.count > 1 ? String(localized: "Appointments booked") : String(localized: "Appointment booked")
         }
-        return isWalkIn && !model.isForLater ? String(localized: "Book and check in") : String(localized: "New appointment")
+        if isWalkIn && !model.isForLater { return String(localized: "Book and check in") }
+        return model.startsAgain ? String(localized: "Next visit") : String(localized: "New appointment")
     }
 
     private var action: String? {
@@ -147,20 +152,43 @@ struct NewBookingView: View {
         }
     }
 
-    /// What was refused and still has to be chosen. It comes into view, with the others left where they are.
-    private var missingPart: String? {
-        if model.working != nil || model.isDone { return nil }
-        if model.needsDeposit && model.depositCents == 0 { return "deposit" }
+    /// The times of a pet that was refused, while none of them is chosen.
+    private var refusedPart: String? {
+        guard model.working == nil, !model.isDone, !(model.needsDeposit && model.depositCents == 0) else { return nil }
         return waiting.first { $0.trouble != nil && $0.choice == nil }.map { "times-\($0.id)" }
     }
 
-    private var aboutDeposit: ScreenInfo {
-        ScreenInfo(
-            title: String(localized: "About the deposit"),
-            items: [.init(
+    /// What still has to be chosen. It comes into view, with the others left where they are.
+    /// Once some pets are booked, what is booked and what is left show together.
+    private var missingPart: String? {
+        if model.working != nil || model.isDone { return nil }
+        if model.needsDeposit && model.depositCents == 0 { return "deposit" }
+        return refusedPart.map { isPartial ? "standing" : $0 }
+    }
+
+    /// Goes there again when the page was moved since.
+    private func bring(_ part: String) {
+        showing = nil
+        Task { showing = part }
+    }
+
+    /// The one (i) of the page. It explains only what is on it.
+    private var about: ScreenInfo? {
+        guard !model.isDone else { return nil }
+        var items: [ScreenInfo.Item] = []
+        if model.suggestsDates, let lastDay = model.lastDay {
+            items.append(.init(
+                head: String(localized: "Dates"),
+                text: String(localized: "The weeks count from the last visit, \(ClientWords.day(lastDay)). Every date here has room for these services. The place is taken once you book.")
+            ))
+        }
+        if model.needsDeposit {
+            items.append(.init(
+                head: String(localized: "Deposit"),
                 text: String(localized: "This client missed too many visits, so the salon asks for a deposit. An owner can book without one.")
-            )]
-        )
+            ))
+        }
+        return items.isEmpty ? nil : ScreenInfo(title: String(localized: "About this appointment"), items: items)
     }
 
     // MARK: The page
@@ -171,7 +199,11 @@ struct NewBookingView: View {
                 .transition(.opacity)
         } else if let failure = model.failure {
             if failure == .notFound {
-                PartNote(String(localized: "This salon has no location in use. Ask its owner to add one."))
+                PartNote(
+                    model.location == nil
+                        ? String(localized: "This salon has no location in use. Ask its owner to add one.")
+                        : String(localized: "The salon no longer has this record.")
+                )
             } else {
                 UnreadPart(notice: BookingWords.unread(failure)) { Task { await model.load() } }
             }
@@ -182,22 +214,50 @@ struct NewBookingView: View {
                 .transition(.opacity)
         } else {
             if !booked.isEmpty {
-                AlreadyBooked(entries: booked, zone: model.zone)
+                Standing(model: model)
+                    .id("standing")
                     .transition(.opacity)
             }
-            ClientPart(model: model, onAdd: model.canLeaveHousehold ? { adding = .pet } : nil)
+            if isPartial {
+                when
+                services
+                who
+            } else {
+                who
+                services
+                when
+            }
+        }
+    }
+
+    @ViewBuilder private var who: some View {
+        ClientPart(model: model, onAdd: { adding = .pet })
+            .transition(.opacity)
+        OwesPart(visits: model.household?.unpaid) { unpaidId = $0 }
+            .transition(.opacity)
+    }
+
+    private var services: some View {
+        ForEach(waiting) { entry in
+            ServicesPart(model: model, entry: entry)
                 .transition(.opacity)
-            OwesPart(visits: model.household?.unpaid) { unpaidId = $0 }
-                .transition(.opacity)
-            ForEach(waiting) { entry in
-                ServicesPart(model: model, entry: entry)
-                    .transition(.opacity)
+        }
+    }
+
+    @ViewBuilder private var when: some View {
+        // Until the last visit is read, nobody knows whether dates or days belong here.
+        if !waiting.isEmpty, !isWalkIn, !(model.startsAgain && waiting.contains { $0.file == nil }) {
+            Group {
+                if model.suggestsDates {
+                    DatesPart(model: model, waiting: waiting)
+                } else {
+                    DayPart(model: model)
+                }
             }
-            if !waiting.isEmpty, !isWalkIn {
-                DayPart(model: model)
-                    .id("day")
-                    .transition(.opacity)
-            }
+            .id("day")
+            .transition(.opacity)
+        }
+        if !model.suggestsDates || model.showsTimes {
             ForEach(waiting.filter { !$0.services.isEmpty }) { entry in
                 Group {
                     if isWalkIn {
@@ -209,11 +269,11 @@ struct NewBookingView: View {
                 .id("times-\(entry.id)")
                 .transition(.opacity)
             }
-            if model.needsDeposit, !waiting.isEmpty {
-                DepositPart(model: model)
-                    .id("deposit")
-                    .transition(.opacity)
-            }
+        }
+        if model.needsDeposit, !waiting.isEmpty {
+            DepositPart(model: model)
+                .id("deposit")
+                .transition(.opacity)
         }
     }
 }
@@ -312,22 +372,25 @@ private struct HouseholdLines: View {
 
 private struct ClientPart: View {
     let model: BookingModel
-    let onAdd: (() -> Void)?
+    let onAdd: () -> Void
 
     var body: some View {
         if let household = model.household {
             VStack(alignment: .leading, spacing: Metrics.space8) {
-                ViewThatFits(in: .horizontal) {
+                VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .center, spacing: Metrics.space12) {
-                        lines(household)
-                        change
+                        HouseholdLines(
+                            name: household.name,
+                            pets: model.bookable.count == 1 ? model.bookable.first?.name : nil,
+                            phone: household.phone
+                        )
+                        OptionsMenu(label: String(localized: "Options for \(household.name)"), options: options)
+                            .disabled(!model.canLeaveHousehold)
                     }
-                    VStack(alignment: .leading, spacing: 0) {
-                        lines(household)
-                        change
-                    }
+                    BalanceLine(model: model)
                 }
-                .padding(.horizontal, Metrics.space16)
+                .padding(.leading, Metrics.space16)
+                .padding(.trailing, options.isEmpty ? Metrics.space16 : Metrics.space4)
                 .padding(.vertical, Metrics.space8)
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
                 .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
@@ -339,36 +402,20 @@ private struct ClientPart: View {
                 }
                 if model.bookable.isEmpty {
                     PartNote(String(localized: "This client has no pet that can be booked."))
+                    if model.canLeaveHousehold { ClientsLink("New pet", action: onAdd) }
                 }
                 if model.bookable.count > 1 {
                     pets
                 }
-                if let onAdd { ClientsLink("New pet", action: onAdd) }
             }
         }
     }
 
-    private func lines(_ household: Household) -> some View {
-        HouseholdLines(
-            name: household.name,
-            pets: model.bookable.count == 1 ? model.bookable.first?.name : nil,
-            phone: household.phone
-        )
-    }
-
-    @ViewBuilder private var change: some View {
-        if model.canLeaveHousehold {
-            Button {
-                Task { await model.leaveHousehold() }
-            } label: {
-                Text("Change client")
-                    .font(.body)
-                    .multilineTextAlignment(.leading)
-                    .frame(minHeight: Metrics.minimumTarget)
-                    .contentShape(Rectangle())
-            }
-            .tint(Palette.accentText.color)
-        }
+    /// A next visit is for this client and these pets, and so is a booking that has begun to be saved.
+    private var options: [MenuOption] {
+        if model.startsAgain || model.pets.contains(where: { $0.saved != nil }) { return [] }
+        return (model.bookable.isEmpty ? [] : [MenuOption(id: "pet", title: "New pet", action: onAdd)])
+            + [MenuOption(id: "client", title: "Change client") { Task { await model.leaveHousehold() } }]
     }
 
     private var pets: some View {
@@ -386,39 +433,86 @@ private struct ClientPart: View {
     }
 }
 
-/// The pets of this booking the server already saved, while another one still needs something.
-private struct AlreadyBooked: View {
-    let entries: [PetBooking]
-    let zone: TimeZone
+/// Whether the client owes something from before. What it owes has a card of its own.
+private struct BalanceLine: View {
+    let model: BookingModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.space8) {
-            GroupTitle(title: String(localized: "Already booked"))
-            EntryCard {
-                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                    if index > 0 { EntryDivider() }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: entry.pet.name)
-                            .font(.headline)
-                            .foregroundStyle(Palette.text.color)
-                        Group {
-                            if let visit = entry.saved?.visit {
-                                Text(verbatim: BookingWords.whenAndWho(visit, in: zone))
-                            }
-                            if entry.wasSavedBefore {
-                                Text("The first try had been saved, so this is the time it has.")
-                            }
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.secondaryText.color)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Metrics.space16)
-                    .padding(.vertical, Metrics.space12)
-                    .accessibilityElement(children: .combine)
-                }
+        switch model.balance {
+        case .hidden, .owed:
+            EmptyView()
+        case .checking:
+            line("Checking balance")
+        case .clear:
+            line("No balance due")
+        case .unread:
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Metrics.space12) { unread }
+                VStack(alignment: .leading, spacing: 0) { unread }
             }
         }
+    }
+
+    private func line(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(Palette.secondaryText.color)
+            // As tall as the line with a button, so nothing under it moves.
+            .frame(minHeight: Metrics.minimumTarget)
+            .transition(.opacity)
+    }
+
+    @ViewBuilder private var unread: some View {
+        line("Couldn't check earlier visits")
+        Button("Try again") { Task { await model.readUnpaid(again: true) } }
+            .font(.subheadline.weight(.semibold))
+            .tint(Palette.accentText.color)
+            .frame(minHeight: Metrics.minimumTarget)
+    }
+}
+
+/// Where each pet of this booking stands once the server saved some of them.
+private struct Standing: View {
+    let model: BookingModel
+
+    var body: some View {
+        EntryCard {
+            ForEach(Array(model.pets.enumerated()), id: \.element.id) { index, entry in
+                if index > 0 { EntryDivider() }
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
+                    Image(systemName: entry.saved == nil ? "circle" : "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(entry.saved == nil ? Palette.secondaryText.color : Palette.positive.color)
+                        .accessibilityHidden(true)
+                    lines(entry)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Metrics.space16)
+                .padding(.vertical, Metrics.space12)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func lines(_ entry: PetBooking) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: entry.saved == nil ? String(localized: "\(entry.pet.name) is left to book") : String(localized: "\(entry.pet.name) booked"))
+                .font(.headline)
+                .foregroundStyle(Palette.text.color)
+            Group {
+                if let visit = entry.saved?.visit {
+                    Text(verbatim: BookingWords.whenAndWho(visit, in: model.zone))
+                } else if let choice = entry.choice, let day = model.day {
+                    Text(verbatim: "\(BookingWords.dayTitle(day)), \(BookingWords.place(choice, in: model.zone))")
+                }
+                if entry.wasSavedBefore {
+                    Text("The first try had been saved, so this is the time it has.")
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(Palette.secondaryText.color)
+        }
+        .multilineTextAlignment(.leading)
     }
 }
 
@@ -427,11 +521,17 @@ private struct AlreadyBooked: View {
 private struct ServicesPart: View {
     let model: BookingModel
     let entry: PetBooking
+    @State private var showsAll = false
 
     var body: some View {
         let offers = model.services(for: entry.id)
+        let changes = model.sinceLast(entry)
+        // A next visit is about its date. The other services wait behind a link, unless one has to be replaced.
+        let isShort = model.startsAgain && !showsAll && model.isSameAsLast(entry) && !entry.services.isEmpty && changes.allSatisfy(\.isPrice)
+        let shown = isShort ? offers.filter { entry.services.contains($0.id) } : offers
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: model.pets.count > 1 ? String(localized: "Services for \(entry.pet.name)") : String(localized: "Services"))
+            fromBefore
             if entry.file == nil {
                 if let failure = entry.readFailure {
                     UnreadPart(notice: BookingWords.unread(failure)) { Task { await model.readTimes(entry.id) } }
@@ -441,22 +541,61 @@ private struct ServicesPart: View {
             } else if offers.isEmpty {
                 PartNote(String(localized: "No service has a price for a pet this size. An owner adds the prices."))
             } else {
-                RowCard {
-                    ForEach(Array(offers.enumerated()), id: \.element.id) { index, offer in
-                        if index > 0 { EntryDivider() }
-                        PickRow(
-                            title: offer.service.name.text(in: .current),
-                            value: DayWords.price(from: offer.price.fromCents, to: offer.price.toCents),
-                            isChosen: entry.services.contains(offer.id)
-                        ) {
-                            Task { await model.toggleService(offer.id, for: entry.id) }
-                        }
-                    }
-                    if !entry.services.isEmpty, entry.readFailure == nil {
-                        EntryDivider()
-                        TotalRow(open: entry.open, isReading: entry.isReading)
-                    }
+                card(shown)
+            }
+            ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
+                PartNote(BookingWords.sinceLast(change))
+            }
+            if shown.count < offers.count {
+                ClientsLink("Other services") { showsAll = true }
+            }
+        }
+        .motion(Motion.row, value: shown.map(\.id))
+    }
+
+    /// What was left unfinished for this pet, or turned out to be booked.
+    @ViewBuilder private var fromBefore: some View {
+        if let visit = entry.bookedBefore {
+            StatusNote(.review, notice: Notice(
+                head: String(localized: "\(entry.pet.name) was already booked."),
+                detail: BookingWords.whenAndWho(visit, in: model.zone)
+            ))
+            .padding(.horizontal, Metrics.space4)
+        }
+        if let kept = BookingWords.kept(entry, in: model) {
+            StatusNote(.review, notice: kept, link: NoticeLink(title: "Continue with it") {
+                Task { await model.useKept(entry.id) }
+            })
+            .tint(Palette.accentText.color)
+            .padding(.horizontal, Metrics.space4)
+        }
+    }
+
+    private func card(_ shown: [BookingModel.Offer]) -> some View {
+        RowCard {
+            if let last = entry.last {
+                PickRow(
+                    title: String(localized: "Same as last time"),
+                    value: ClientWords.day(last.serviceDate),
+                    isChosen: model.isSameAsLast(entry)
+                ) {
+                    Task { await model.toggleAgain(entry.id) }
                 }
+                EntryDivider()
+            }
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, offer in
+                if index > 0 { EntryDivider() }
+                PickRow(
+                    title: offer.service.name.text(in: .current),
+                    value: DayWords.price(from: offer.price.fromCents, to: offer.price.toCents),
+                    isChosen: entry.services.contains(offer.id)
+                ) {
+                    Task { await model.toggleService(offer.id, for: entry.id) }
+                }
+            }
+            if !entry.services.isEmpty, entry.readFailure == nil {
+                EntryDivider()
+                TotalRow(quote: entry.quote, isReading: entry.isReading || (model.suggestsDates && model.isFindingDays))
             }
         }
     }
@@ -464,7 +603,7 @@ private struct ServicesPart: View {
 
 /// What the chosen services come to, and how long they take. It keeps its place while the server works it out.
 private struct TotalRow: View {
-    let open: OpenTimes?
+    let quote: SuitableDays.Quote?
     let isReading: Bool
 
     var body: some View {
@@ -495,15 +634,125 @@ private struct TotalRow: View {
 
     private func amount(_ side: HorizontalAlignment) -> some View {
         VStack(alignment: side, spacing: 2) {
-            Text(verbatim: open.map { DayWords.price(from: $0.price.fromCents, to: $0.price.toCents) } ?? " ")
+            Text(verbatim: quote.map { DayWords.price(from: $0.price.fromCents, to: $0.price.toCents) } ?? " ")
                 .font(.headline)
                 .foregroundStyle(Palette.text.color)
-            Text(verbatim: open.map { BookingWords.duration($0.minutes) } ?? " ")
+            Text(verbatim: quote.map { BookingWords.duration($0.minutes) } ?? " ")
                 .font(.subheadline)
                 .foregroundStyle(Palette.secondaryText.color)
         }
         .monospacedDigit()
         .multilineTextAlignment(side == .leading ? .leading : .trailing)
+    }
+}
+
+/// The next dates that have room for every pet, some weeks after the last visit.
+private struct DatesPart: View {
+    let model: BookingModel
+    let waiting: [PetBooking]
+
+    var body: some View {
+        // A pet with no service has nothing to look for a date with.
+        if waiting.allSatisfy({ !$0.services.isEmpty }) {
+            VStack(alignment: .leading, spacing: Metrics.space8) {
+                HStack(spacing: Metrics.space8) {
+                    GroupTitle(title: String(localized: "Day"))
+                    Spacer(minLength: 0)
+                    OptionsMenu(label: String(localized: "Options for the date"), options: options)
+                }
+                .frame(minHeight: Metrics.minimumTarget)
+                if model.weekChoices.count > 1 { weeks }
+                ForEach(gone, id: \.self) { PartNote($0) }
+                dates
+            }
+        }
+    }
+
+    private var groomers: [LastGroomer] { waiting.compactMap(model.groomerOfLast) }
+
+    /// Why a date cannot be with the groomer of the last visit, once for each of them.
+    private var gone: [String] {
+        var lines: [String] = []
+        for line in groomers.compactMap(BookingWords.lastGroomer) where !lines.contains(line) { lines.append(line) }
+        return lines
+    }
+
+    private var options: [MenuOption] {
+        var options: [MenuOption] = []
+        if model.chosenDate != nil, !model.showsTimes {
+            options.append(MenuOption(id: "times", title: "Other times that day") { Task { await model.showTimes() } })
+        }
+        options.append(MenuOption(id: "date", title: "Another date") { Task { await model.lookForDay() } })
+        if groomers.contains(where: { $0.problem == nil }), (model.rules?.groomers.count ?? 0) > 1 {
+            options.append(MenuOption(id: "groomer", title: model.anyGroomer ? "Same groomer as last time" : "Any groomer") {
+                Task { await model.chooseAnyGroomer(!model.anyGroomer) }
+            })
+        }
+        return options
+    }
+
+    private var weeks: some View {
+        Picker("Weeks after the last visit", selection: Binding(
+            get: { model.weeks },
+            set: { choice in Task { await model.chooseWeeks(choice) } }
+        )) {
+            ForEach(model.weekChoices, id: \.self) { choice in
+                Text(verbatim: BookingWords.weeks(choice)).tag(choice)
+            }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    @ViewBuilder private var dates: some View {
+        if let failure = model.daysFailure {
+            UnreadPart(notice: BookingWords.readTrouble(failure)) { Task { await model.tryDaysAgain() } }
+        } else if let suitable = model.suitable {
+            RowCard {
+                if suitable.days.isEmpty { CardLine(BookingWords.noDates(model)) }
+                ForEach(Array(suitable.days.enumerated()), id: \.element.serviceDate) { index, day in
+                    if index > 0 { EntryDivider() }
+                    PickRow(title: BookingWords.dayTitle(day.serviceDate), lines: lines(day), isChosen: day.serviceDate == model.chosenDate) {
+                        Task { await model.chooseDate(day.serviceDate) }
+                    }
+                }
+            }
+            .opacity(model.isFindingDays ? 0.45 : 1)
+            .disabled(model.isFindingDays)
+            .motion(Motion.swap, value: model.isFindingDays)
+        } else {
+            HeldDates(pets: waiting.count)
+        }
+    }
+
+    private func lines(_ day: SuitableDay) -> [String] {
+        waiting.compactMap { entry in
+            guard let place = model.place(on: day, of: entry.id) else { return nil }
+            let text = BookingWords.place(place, in: model.zone)
+            return waiting.count > 1 ? String(localized: "\(entry.pet.name): \(text)") : text
+        }
+    }
+}
+
+/// Gray rows as tall as the dates on their way.
+private struct HeldDates: View {
+    let pets: Int
+
+    var body: some View {
+        EntryCard {
+            ForEach(0..<3, id: \.self) { index in
+                if index > 0 { EntryDivider() }
+                PickRow(title: " ", lines: Array(repeating: " ", count: pets), isChosen: false) {}
+                    .hidden()
+                    .overlay(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(Palette.fill.color)
+                            .frame(width: 180, height: 14)
+                            .padding(.leading, Metrics.space16)
+                    }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Looking for dates with room")
     }
 }
 
@@ -525,6 +774,9 @@ private struct DayPart: View {
                     Task { await model.chooseDay(max(BookingDates.adding(days: 7 * step, to: day), model.today)) }
                 }
             )
+            if model.isReturning {
+                ClientsLink("Show the suggested dates") { Task { await model.showDates() } }
+            }
         }
     }
 }
@@ -534,6 +786,7 @@ private struct TimesPart: View {
     let entry: PetBooking
 
     var body: some View {
+        let first = model.firstGroomer(of: entry)
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: model.pets.count > 1 ? String(localized: "Drop-off for \(entry.pet.name)") : String(localized: "Drop-off"))
             if let failure = entry.readFailure {
@@ -542,8 +795,8 @@ private struct TimesPart: View {
                 TimesList(
                     open: entry.open,
                     zone: model.zone,
-                    usualId: entry.file?.usualGroomerId,
-                    usualNote: "Usual groomer",
+                    usualId: first?.id,
+                    usualNote: first?.isUsual == false ? "Last time" : "Usual groomer",
                     choice: entry.choice,
                     isReading: entry.isReading,
                     empty: model.isClosedDay

@@ -1195,16 +1195,6 @@
         }
       }
     },
-    "About the deposit" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sobre el depósito"
-          }
-        }
-      }
-    },
     "About the rules" : {
       "localizations" : {
         "es" : {
@@ -1721,16 +1711,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alergias"
-          }
-        }
-      }
-    },
-    "Already booked" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya reservadas"
           }
         }
       }
@@ -2471,6 +2451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar el precio o los servicios"
+          }
+        }
+      }
+    },
+    "Change the appointment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar la cita"
           }
         }
       }
@@ -7171,6 +7161,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opcional"
+          }
+        }
+      }
+    },
+    "Options for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones para %@"
+          }
+        }
+      }
+    },
+    "Options for the date" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones para la fecha"
           }
         }
       }

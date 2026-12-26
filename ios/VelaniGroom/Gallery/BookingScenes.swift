@@ -7,7 +7,7 @@ import SwiftUI
 enum BookingScenes {
     private typealias S = BookingSample
 
-    static let all = calendars.merging(bookings) { first, _ in first }.merging(changes) { first, _ in first }
+    static let all = [calendars, bookings, returns, changes].reduce([:]) { $0.merging($1) { first, _ in first } }
 
     private static let calendars: [String: () -> AnyView] = [
         "bookingWeek": { calendar() },
@@ -105,6 +105,111 @@ enum BookingScenes {
             }
         },
     ]
+
+    // MARK: The next visit after the last one
+
+    private static let again = BookingModel.Start(customerId: S.santiago.id, petId: "scene-pet-max", again: .init(visitId: S.maxToday.detail.visit.id))
+    private static let againForCoco = BookingModel.Start(customerId: S.rivera.id, petId: S.cocosPet.id, again: .init())
+
+    private static let returns: [String: () -> AnyView] = [
+        "bookingBalanceChecking": {
+            booking { model, made in
+                made.booking.hold(.household)
+                await model.choose(S.santiago)
+            }
+        },
+        "bookingBalanceUnread": {
+            booking { model, made in
+                made.booking.fail(.household, with: .noAnswer)
+                await model.choose(S.santiago)
+            }
+        },
+        "bookingOneLeft": {
+            booking(forRivera) { model, made in
+                await bothPets(model)
+                made.booking.take(S.kiara.id, S.window(S.friday))
+                await model.send()
+                model.chooseTime(TimeChoice(groomer: S.kiara, dropOff: S.exact(S.friday, 14, 30)), for: S.canela.id)
+            }
+        },
+        "bookingSameAsLast": { booking(forMax, script { $0.lastVisits = S.lastVisits }) },
+        "bookingNextRow": {
+            let made = make(script { $0.lastVisits = S.lastVisits }, as: DebugScene.ownerSalon)
+            return AnyView(ClientsPage(title: "Max") {
+                ClientsHead(title: "Max", lines: [])
+                BookNextVisitRow(
+                    session: made.session, salon: DebugScene.ownerSalon, zone: SampleDay.location.timeZone, visit: S.maxToday.detail.visit
+                )
+            })
+        },
+        "bookingNext": { nextVisit() },
+        "bookingNextChosen": { nextVisit { model, _ in await chooseSecond(model) } },
+        "bookingNextTimes": {
+            nextVisit { model, _ in
+                await chooseSecond(model)
+                await model.showTimes()
+            }
+        },
+        "bookingNextTwo": {
+            nextVisit(againForCoco) { model, _ in
+                await model.toggle(S.canela)
+                await chooseSecond(model)
+            }
+        },
+        "bookingNextChanged": {
+            nextVisit(edit: {
+                $0.rules = S.changedRules
+                $0.lastVisits["scene-pet-max"] = S.withNails
+            })
+        },
+        "bookingNextNoDates": {
+            nextVisit(edit: { script in
+                for index in script.rules.groomers.indices where script.rules.groomers[index].id == S.kiara.id {
+                    script.rules.groomers[index].shifts = []
+                }
+            })
+        },
+        "bookingNextWaiting": { nextVisit(before: { $0.hold(.suitableDays) }) },
+        "bookingNextOffline": { nextVisit(before: { $0.fail(.suitableDays, with: .offline) }) },
+        "bookingNextUnread": { nextVisit(before: { $0.fail(.booked, with: .noAnswer) }) },
+        "bookingNextSoon": { nextVisit(edit: { $0.lastVisits["scene-pet-max"]?.serviceDate = "2026-11-12" }) },
+        "bookingNextAnotherDate": { nextVisit { model, _ in await model.lookForDay() } },
+        "bookingNextDone": {
+            nextVisit { model, _ in
+                await chooseSecond(model)
+                await model.send()
+            }
+        },
+        "bookingKept": { booking(forMax, left: left()) },
+        "bookingWasBooked": {
+            booking(forMax, script { $0.details.append(S.savedUnseen) }, left: left(S.savedUnseen.detail.visit.id, isSent: true))
+        },
+    ]
+
+    private static func nextVisit(
+        _ start: BookingModel.Start = again,
+        edit: (inout ScriptedBooking.Script) -> Void = { _ in },
+        before: (ScriptedBooking) -> Void = { _ in },
+        steps: @escaping @MainActor (BookingModel, Made) async -> Void = { _, _ in }
+    ) -> AnyView {
+        booking(start, script {
+            $0.lastVisits = S.lastVisits
+            edit(&$0)
+        }, before: before, steps: steps)
+    }
+
+    private static func chooseSecond(_ model: BookingModel) async {
+        guard let days = model.suitable?.days, days.count > 1 else { return }
+        await model.chooseDate(days[1].serviceDate)
+    }
+
+    /// What this person left before, on this device.
+    private static func left(_ visitId: String = "scene-left", isSent: Bool = false) -> BookingDraft {
+        BookingDraft(
+            visitId: visitId, isSent: isSent, services: ["scene-bath"],
+            time: .init(locationId: SampleDay.location.id, serviceDate: S.friday, groomerId: S.kiara.id, dropOff: S.exact(S.friday, 9, 30))
+        )
+    }
 
     private static let changes: [String: () -> AnyView] = [
         "bookingVisit": { change() },
@@ -205,12 +310,21 @@ enum BookingScenes {
         as salon: Membership = DebugScene.ownerSalon,
         _ script: ScriptedBooking.Script = script(),
         now: Date = S.now,
+        left draft: BookingDraft? = nil,
+        before: (ScriptedBooking) -> Void = { _ in },
         steps: @escaping @MainActor (BookingModel, Made) async -> Void = { _, _ in }
     ) -> AnyView {
         let made = make(script, as: salon)
+        before(made.booking)
         var start = start
-        start.day = S.friday
-        let model = BookingModel(session: made.session, salon: salon, start: start, now: { now }, pause: {})
+        if start.again == nil { start.day = S.friday }
+        // Each picture starts with nothing left from another one.
+        let defaults = UserDefaults(suiteName: "scenes-booking") ?? .standard
+        defaults.removePersistentDomain(forName: "scenes-booking")
+        if let draft {
+            BookingDrafts(defaults: defaults, businessId: salon.businessId, memberId: salon.memberId, now: { now }).keep("scene-pet-max", draft)
+        }
+        let model = BookingModel(session: made.session, salon: salon, start: start, defaults: defaults, now: { now }, pause: {})
         return AnyView(
             InTab { CalendarView(session: made.session, salon: salon, model: calendarModel(made, salon)) }
                 .sheet(isPresented: .constant(true)) {

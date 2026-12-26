@@ -1,5 +1,10 @@
 // The front desk's own work, the way a person does it.
 export default async function desk({ walk, open, desktop, phone }) {
+  /** Opens the options of a pet or a part of the page, and takes one. */
+  const option = async (page, name, title) => {
+    await page.getByRole("button", { name: `Options for ${name}` }).click();
+    await page.getByRole("menuitem", { name: title, exact: true }).click();
+  };
   await walk("walk-in: with nobody free, a later time today is booked and the pet is not checked in", phone, async (page) => {
     await open(page, "deskNobodyFree");
     const dialog = page.getByRole("dialog");
@@ -30,7 +35,7 @@ export default async function desk({ walk, open, desktop, phone }) {
     const checkIn = page.getByRole("button", { name: "Check in", exact: true });
     await page.getByText("Only an appointment for today can be checked in.").waitFor();
     if ((await checkIn.count()) > 0) throw new Error("it offers to check in on another day");
-    await page.getByRole("button", { name: /^Move/ }).click();
+    await option(page, "Coco", "Move");
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: /^Thursday, December 24/ }).click();
     await dialog.getByRole("button", { name: /^2:30 PM/ }).first().click();

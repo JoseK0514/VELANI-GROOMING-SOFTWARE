@@ -214,7 +214,28 @@ struct LiveBooking: BookingAPI {
         case .ok(let answer):
             guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
             let agreed = body.servicePrices.compactMap { price in price.priceCents.map { (price.serviceId, $0) } }
-            return PetFile(usualGroomerId: body.pet.preferredGroomerId, agreedCents: Dictionary(agreed, uniquingKeysWith: { _, last in last }))
+            return PetFile(
+                usualGroomerId: body.pet.preferredGroomerId,
+                usualWeeks: body.pet.usualIntervalWeeks,
+                agreedCents: Dictionary(agreed, uniquingKeysWith: { _, last in last })
+            )
+        case .unauthorized: throw .signedOut
+        case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
+        case .notFound: throw .notFound
+        case .unprocessableContent(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 422)
+        case .undocumented(let status, _): throw .unexpected(status: status)
+        }
+    }
+
+    func lastVisit(_ petId: String, of businessId: String) async throws(APIFailure) -> BookedVisit? {
+        let output = try await APIFailure.guarding {
+            try await client.getGroomCard(path: .init(businessId: businessId, petId: petId))
+        }
+        switch output {
+        case .ok(let answer):
+            guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
+            guard let latest = body.latestVisit else { return nil }
+            return try await booked(latest.value1.appointmentId, of: businessId)
         case .unauthorized: throw .signedOut
         case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
         case .notFound: throw .notFound
@@ -224,6 +245,51 @@ struct LiveBooking: BookingAPI {
     }
 
     // MARK: Times
+
+    func suitableDays(_ question: DaysQuestion, of businessId: String) async throws(APIFailure) -> SuitableDays {
+        let output = try await APIFailure.guarding {
+            try await client.findOpenDays(
+                path: .init(businessId: businessId),
+                body: .json(.init(
+                    locationId: question.locationId,
+                    from: question.from,
+                    pets: question.pets.map { pet in
+                        .init(
+                            petId: pet.petId,
+                            serviceIds: pet.serviceIds,
+                            groomerId: pet.groomerId,
+                            near: pet.near.map { .init(time: $0.time, isWindow: $0.isWindow) }
+                        )
+                    }
+                ))
+            )
+        }
+        switch output {
+        case .ok(let answer):
+            guard let body = try? answer.body.json else { throw .unexpected(status: 200) }
+            return SuitableDays(
+                from: body.from,
+                until: body.until,
+                quotes: body.pets.map {
+                    .init(petId: $0.petId, price: PriceRange(fromCents: $0.quotedFromCents, toCents: $0.quotedToCents), minutes: $0.totalMinutes)
+                },
+                days: body.days.map { day in
+                    SuitableDay(serviceDate: day.serviceDate, places: day.pets.map { place in
+                        SuitableDay.Place(
+                            petId: place.petId,
+                            groomer: PersonRef(id: place.groomer.id, name: place.groomer.name),
+                            dropOff: place.windowId.map { .window(id: $0, from: place.dropOffFrom, to: place.dropOffTo) } ?? .exact(place.dropOffFrom)
+                        )
+                    })
+                }
+            )
+        case .unauthorized: throw .signedOut
+        case .forbidden(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 403)
+        case .conflict(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 409)
+        case .unprocessableContent(let refusal): throw APIFailure(try? refusal.body.applicationProblemJson, status: 422)
+        case .undocumented(let status, _): throw .unexpected(status: status)
+        }
+    }
 
     func openTimes(_ question: TimesQuestion, of businessId: String) async throws(APIFailure) -> OpenTimes {
         let output = try await APIFailure.guarding {

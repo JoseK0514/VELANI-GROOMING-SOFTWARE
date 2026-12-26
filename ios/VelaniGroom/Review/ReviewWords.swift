@@ -25,6 +25,15 @@ enum ReviewWords {
         ])
     }
 
+    /// How many wait, for the row in More. Nothing while they are being counted.
+    @MainActor
+    static func count(_ model: ReviewModel) -> String? {
+        if model.countFailure != nil { return String(localized: "Check changes") }
+        guard let waiting = model.waiting else { return nil }
+        if waiting.count == 0 { return String(localized: "None") }
+        return waiting.count.formatted() + (waiting.hasMore ? "+" : "")
+    }
+
     /// "Today", "Yesterday" or the date, over the steps taken that day.
     static func dayTitle(_ entry: ReviewEntry, now: Date, in zone: TimeZone) -> String {
         let date = TodayModel.serviceDate(at: entry.change.at, in: zone)

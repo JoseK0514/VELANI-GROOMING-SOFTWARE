@@ -19,6 +19,7 @@ import {
   speciesList,
 } from "@/core/clients";
 import { FileModel } from "@/core/clientsFile";
+import { isOffice } from "@/core/clientsList";
 import { dateFrom, petFactsDraft, petFields, petProblems, priceDraft, priceLineProblem, pricesFrom } from "@/core/clientsForms";
 import type { PetModel } from "@/core/clientsPet";
 import {
@@ -41,11 +42,11 @@ import { type AlertCode, alertNote, type DocumentKind, nameIn, type PetAlert } f
 import { outcomeName } from "@/core/stepWords";
 import { currentLanguage, type Language, t } from "@/core/words";
 import { ActionRows } from "./actionRows";
-import { SameAsLastTimeRow } from "./bookNextVisitRow";
 import { FileField, fileProgress, redrawInBrowser } from "./clientsFiles";
 import { BackTo, ClientField, ClientsSheet, HeldPage, HeldRows, LanguagePick, MovingRows, Part, progressOf, StoredPicture, Unread } from "./clientsParts";
 import { Arrow, CareIcon } from "./icons";
 import { InfoButton } from "./info";
+import { NewBooking } from "./newBooking";
 import { Card, CheckRow, Fact, LinkButton, PickGroup, useModel } from "./parts";
 
 export type PetSheet =
@@ -59,7 +60,8 @@ export type PetSheet =
   | { kind: "paper"; document: PetDocument }
   | { kind: "photo"; file?: FileModel }
   | { kind: "picture"; photo: PetPhoto }
-  | { kind: "status"; status: PetStatus };
+  | { kind: "status"; status: PetStatus }
+  | { kind: "again" };
 
 /** One pet: what to know before touching it, how the last grooms went, and its papers. */
 export function PetPage({
@@ -176,7 +178,7 @@ export function PetPage({
         ) : null}
 
         {detail ? (
-          <Part title={t("Groom card")}>
+          <Part title={t("Groom card")} action={isActive && model.client && model.card?.latest && isOffice(model.salon) ? t("Same as last time") : undefined} onAct={open({ kind: "again" })}>
             {preferences ? (
               <Card>
                 <div className="words">
@@ -201,7 +203,6 @@ export function PetPage({
             ) : model.restFailure ? null : (
               <HeldRows count={2} lines={3} label={t("Getting the last grooms")} />
             )}
-            {isActive && zone && model.client && model.card?.latest ? <SameAsLastTimeRow session={model.session} salon={model.salon} zone={zone} customerId={model.client.id} petId={pet.id} /> : null}
           </Part>
         ) : null}
 
@@ -318,6 +319,7 @@ export function PetPage({
           <StoredPicture whole clients={model.session.desk.clients} businessId={model.salon.businessId} file={{ kind: "photo", id: sheet.photo.id }} label={photoName(sheet.photo.kind)} />
         </ClientsSheet>
       ) : null}
+      {sheet?.kind === "again" && model.client ? <NewBooking session={model.session} salon={model.salon} customerId={model.client.id} petId={pet.id} again={{}} onClose={close} /> : null}
       {sheet?.kind === "status" ? <StatusSheet model={model} status={sheet.status} done={done} onClose={close} /> : null}
     </article>
   );

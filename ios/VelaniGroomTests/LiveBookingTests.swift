@@ -120,6 +120,61 @@ struct LiveBookingTests {
         ])
     }
 
+    private static let card = #""petId":"p-max","preferences":null,"preferencesLanguage":null,"preferencesTranslation":null,"preferredGroomerId":null,"usualIntervalWeeks":null,"alerts":[],"earlierVisits":[]"#
+    private static let summary = #"{"appointmentId":"a-7","serviceDate":"2026-12-24","outcome":"complete","serviceNames":[],"notes":[],"photos":[]}"#
+
+    @Test("Reads the last completed visit whole, and a pet that never came has none")
+    func lastVisit() async throws {
+        let server = BookingServer { sent in
+            if sent.address.hasSuffix("/pets/p-max/groom-card") { return #"{\#(Self.card),"latestVisit":\#(Self.summary)}"# }
+            if sent.address.hasSuffix("/groom-card") { return #"{\#(Self.card),"latestVisit":null}"# }
+            return Self.appointment("a-7").replacingOccurrences(of: #""status":"scheduled""#, with: #""status":"completed""#)
+        }
+        let api = booking(server)
+        let last = try #require(try await api.lastVisit("p-max", of: "b-1"))
+        #expect(last.detail.visit.id == "a-7")
+        #expect(last.detail.visit.status == .completed)
+        #expect(last.serviceDate == F.thursday)
+        #expect(last.petId == "p-max")
+        #expect(try await api.lastVisit("p-new", of: "b-1") == nil)
+        let addresses = await server.sent.map { $0.method + " " + ($0.address.components(separatedBy: "/b-1").last ?? "") }
+        #expect(addresses == ["GET /pets/p-max/groom-card", "GET /appointments/a-7", "GET /pets/p-new/groom-card"])
+    }
+
+    @Test("Asks for days with room for every pet at once, and holds nothing by asking")
+    func suitableDays() async throws {
+        let server = BookingServer { _ in
+            #"""
+            {"from":"2026-12-24","until":"2027-01-20",
+             "pets":[{"petId":"p-max","quotedFromCents":4500,"quotedToCents":6000,"totalMinutes":90}],
+             "days":[{"serviceDate":"2026-12-24","pets":[
+              {"petId":"p-max","groomer":{"id":"m-1","name":"Kiara Vega"},"windowId":null,
+               "dropOffFrom":"2026-12-24T13:00:00.000Z","dropOffTo":"2026-12-24T13:00:00.000Z"},
+              {"petId":"p-luna","groomer":{"id":"m-1","name":"Kiara Vega"},"windowId":"w-1",
+               "dropOffFrom":"2026-12-24T13:00:00.000Z","dropOffTo":"2026-12-24T15:00:00.000Z"}]}]}
+            """#
+        }
+        let question = DaysQuestion(locationId: "l-1", from: F.thursday, pets: [
+            .init(petId: "p-max", serviceIds: ["s-1"], groomerId: "m-1", near: .init(time: "09:00", isWindow: false)),
+            .init(petId: "p-luna", serviceIds: ["s-2"]),
+        ])
+        let found = try await booking(server).suitableDays(question, of: "b-1")
+        let sent = try #require(await server.sent.first)
+        #expect(sent.method == "POST")
+        #expect(sent.key == nil)
+        let body = try #require(try JSONSerialization.jsonObject(with: Data(sent.body.utf8)) as? [String: Any])
+        let pets = try #require(body["pets"] as? [[String: Any]])
+        #expect(body["from"] as? String == F.thursday)
+        #expect(pets.map { $0["groomerId"] as? String } == ["m-1", nil])
+        #expect((pets.first?["near"] as? [String: Any])?["time"] as? String == "09:00")
+        #expect(found.until == "2027-01-20")
+        #expect(found.quotes == [.init(petId: "p-max", price: PriceRange(fromCents: 4500, toCents: 6000), minutes: 90)])
+        #expect(found.days.first?.places == [
+            .init(petId: "p-max", groomer: F.kiara, dropOff: F.exact(F.thursday, 9)),
+            .init(petId: "p-luna", groomer: F.kiara, dropOff: F.window(F.thursday)),
+        ])
+    }
+
     @Test("Books with the visit's own id, the group and the try key, and leaves out a deposit nobody asked for")
     func book() async throws {
         let server = BookingServer(status: 201) { _ in Self.appointment("a-9") }

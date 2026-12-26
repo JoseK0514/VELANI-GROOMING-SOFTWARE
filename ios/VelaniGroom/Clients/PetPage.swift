@@ -13,6 +13,8 @@ enum PetSheet: Identifiable {
     case photo(FileModel? = nil)
     case picture(PetPhoto)
     case status(PetStatus)
+    /// A next visit like the last one.
+    case again
 
     var id: String {
         switch self {
@@ -27,6 +29,7 @@ enum PetSheet: Identifiable {
         case .photo: "photo"
         case .picture(let photo): "picture-\(photo.id)"
         case .status(let status): "status-\(status.rawValue)"
+        case .again: "again"
         }
     }
 }
@@ -173,8 +176,13 @@ struct PetPage: View {
 
     // MARK: How it is groomed
 
+    /// Only for a pet that comes, once it came, and for whoever books.
+    private func bookAgain(_ pet: PetFacts) -> (() -> Void)? {
+        pet.status == .active && model.card?.latest != nil && model.salon.isOffice ? open(.again) : nil
+    }
+
     private func groomCard(_ pet: PetFacts) -> some View {
-        ClientsPart(title: String(localized: "Groom card")) {
+        ClientsPart(title: String(localized: "Groom card"), action: "Same as last time", onAct: bookAgain(pet)) {
             VStack(alignment: .leading, spacing: Metrics.space12) {
                 if let preferences = pet.preferences {
                     EntryCard {
@@ -359,6 +367,10 @@ struct PetPage: View {
         switch sheet {
         case .facts:
             if let pet = model.detail?.pet { PetFactsSheet(model: model, before: pet, done: done) }
+        case .again:
+            if let pet = model.detail?.pet {
+                NewBookingView(session: model.session, salon: model.salon, start: .init(customerId: pet.clientId, petId: pet.id, again: .init())) { _ in }
+            }
         case .alert: AddAlertSheet(model: model, done: done)
         case .removeAlert(let alert): RemoveAlertSheet(model: model, record: alert, done: done)
         case .note: AddNoteSheet(model: model, done: done)

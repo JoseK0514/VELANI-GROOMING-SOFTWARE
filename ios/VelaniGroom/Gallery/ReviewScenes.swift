@@ -25,15 +25,20 @@ enum ReviewScenes {
             day.attention = changes.map { _ in AttentionItem(kind: .changeToReview, visitId: nil) }
             return AnyView(DebugScene.tabs(salon: SampleDay.salon(day: day)))
         },
-        "deskMore": {
-            AnyView(DebugScene.tabs(
-                as: DebugScene.ownerSalon,
-                salon: SampleDay.salon(),
-                desk: Desk(setup: ScriptedSetup(SampleSetup.working), review: ScriptedReview(changes)),
-                start: .more
-            ))
-        },
+        "deskMore": { more() },
+        "deskMoreUnread": { more { $0.fail(.waiting, with: .offline) } },
     ]
+
+    private static func more(_ prepare: (ScriptedReview) -> Void = { _ in }) -> AnyView {
+        let api = ScriptedReview(changes)
+        prepare(api)
+        return AnyView(DebugScene.tabs(
+            as: DebugScene.ownerSalon,
+            salon: SampleDay.salon(),
+            desk: Desk(setup: ScriptedSetup(SampleSetup.working), review: api),
+            start: .more
+        ))
+    }
 
     private static func review(
         _ changes: [FlaggedChange] = ReviewScenes.changes,

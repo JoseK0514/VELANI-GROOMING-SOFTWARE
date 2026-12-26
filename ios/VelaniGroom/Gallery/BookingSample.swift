@@ -79,6 +79,51 @@ enum BookingSample {
         offersWindows: true, offersExactTimes: false, locations: [place(windows: [], hours: [])], services: [], groomers: []
     )
 
+    // MARK: The last visits, for the next ones to start from
+
+    private static func finished(
+        _ pet: String, _ household: Household, _ day: String, _ from: Date, _ service: BookableService, groomer: PersonRef = kiara, isLarge: Bool = false
+    ) -> BookedVisit {
+        var shown = visit(pet, household.name, .completed, from, id: "scene-last-\(pet.lowercased())", groomer: groomer, service: service.name)
+        shown.customerId = household.id
+        let price = service.prices[isLarge ? .large : .small] ?? PriceRange(fromCents: 0, toCents: 0)
+        var entry = booked(shown, petId: shown.petId)
+        entry.serviceDate = day
+        entry.detail.services = [BookedService(id: service.id, name: service.name, fromCents: price.fromCents, toCents: price.toCents)]
+        return entry
+    }
+
+    /// Max was here this morning. Coco and Canela came together two weeks ago.
+    static let maxToday = finished("Max", santiago, today, at(today, 9), groom)
+    static let lastVisits = [
+        "scene-pet-max": maxToday,
+        "scene-pet-coco": finished("Coco", rivera, "2026-12-10", at("2026-12-10", 9), groom, groomer: sonia),
+        "scene-pet-canela": finished("Canela", rivera, "2026-12-10", at("2026-12-10", 9, 30), bath, isLarge: true),
+    ]
+
+    /// Since Max's last visit the groom went up, nails are gone, and Kiara left.
+    static let changedRules: BookingRules = {
+        var changed = rules
+        var dearer = groom
+        dearer.prices = prices((5000, 6500), (7500, 9500))
+        changed.services = [dearer, bath]
+        changed.groomers = [works(sonia)]
+        return changed
+    }()
+
+    static let withNails: BookedVisit = {
+        var entry = maxToday
+        entry.detail.services.append(BookedService(id: nails.id, name: nails.name, fromCents: 1000, toCents: 1000, isAddOn: true))
+        return entry
+    }()
+
+    /// A booking whose answer was lost, that the server had saved.
+    static let savedUnseen: BookedVisit = {
+        var entry = booked(visit("Max", santiago.name, .scheduled, at(friday, 9, 30), id: "scene-unseen", confirmed: false), petId: "scene-pet-max")
+        entry.serviceDate = friday
+        return entry
+    }()
+
     static let cocosPet = HouseholdPet(id: "scene-pet-coco", name: "Coco", size: .small, isActive: true)
     static let canela = HouseholdPet(id: "scene-pet-canela", name: "Canela", size: .large, isActive: true)
     static let rivera = Household(id: "scene-rivera", name: "Ana Rivera", phone: "+17875550163", pets: [cocosPet, canela])

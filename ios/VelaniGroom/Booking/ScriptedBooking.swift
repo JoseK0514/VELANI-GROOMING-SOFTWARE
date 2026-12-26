@@ -6,7 +6,7 @@ import Foundation
 /// use it; a release build does not contain it.
 final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     enum Call: Hashable, Sendable {
-        case rules, visits, places, households, household, petFile, openTimes, book, booked, change
+        case rules, visits, places, households, household, petFile, lastVisit, openTimes, suitableDays, book, booked, change
     }
 
     struct Script: Sendable {
@@ -17,6 +17,8 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
         var visits: [CalendarVisit] = []
         /// Each of them in full, for the ones a test opens.
         var details: [BookedVisit] = []
+        /// The latest completed visit of each pet that has one.
+        var lastVisits: [String: BookedVisit] = [:]
         var places = DayPlaces(holdingPlaces: 8, plannedPlaces: 0)
         /// The drop-offs a day offers. Each groomer who does the services and works that day has them all.
         var dropOffs: @Sendable (String) -> [DropOff] = { _ in [] }
@@ -41,6 +43,7 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     private var sent: [Sent] = []
     private var changed: [Changed] = []
     private var asked: [TimesQuestion] = []
+    private var askedDays: [DaysQuestion] = []
     private var read: [String] = []
     private var searched: [String] = []
     private var saved: [String: BookedVisit] = [:]
@@ -56,7 +59,7 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
 
     init(_ script: Script) {
         self.script = script
-        for entry in script.details { store(entry) }
+        for entry in script.details + script.lastVisits.values { store(entry) }
     }
 
     var calls: [Call] { lock.withLock { made } }
@@ -64,6 +67,7 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     var bookings: [Sent] { lock.withLock { sent } }
     var changes: [Changed] { lock.withLock { changed } }
     var questions: [TimesQuestion] { lock.withLock { asked } }
+    var dayQuestions: [DaysQuestion] { lock.withLock { askedDays } }
     /// The first and last day of each reading of the calendar.
     var ranges: [String] { lock.withLock { read } }
     var searches: [String] { lock.withLock { searched } }
@@ -191,7 +195,7 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     func household(_ customerId: String, of businessId: String) async throws(APIFailure) -> Household {
         try await run(.household) { () throws(APIFailure) in
             guard var found = script.households.first(where: { $0.id == customerId }) else { throw .notFound }
-            if let salon = script.salon { found.unpaid = salon.stillUnpaid(found.unpaid) }
+            found.unpaid = script.salon?.stillUnpaid(found.unpaid) ?? found.unpaid ?? []
             return found
         }
     }
@@ -221,6 +225,28 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
                         times: free.map { OpenTime(dropOff: $0, placesLeft: 1) }
                     )
                 }
+            )
+        }
+    }
+
+    func lastVisit(_ petId: String, of businessId: String) async throws(APIFailure) -> BookedVisit? {
+        try await run(.lastVisit) { () throws(APIFailure) in script.lastVisits[petId] }
+    }
+
+    func suitableDays(_ question: DaysQuestion, of businessId: String) async throws(APIFailure) -> SuitableDays {
+        try await run(.suitableDays) { () throws(APIFailure) in
+            askedDays.append(question)
+            var days: [SuitableDay] = []
+            var until = question.from
+            for ahead in 0..<28 where days.count < 3 {
+                until = BookingDates.adding(days: ahead, to: question.from)
+                if let places = places(on: until, for: question) { days.append(SuitableDay(serviceDate: until, places: places)) }
+            }
+            return SuitableDays(
+                from: question.from,
+                until: until,
+                quotes: question.pets.map { SuitableDays.Quote(petId: $0.petId, price: quote($0.petId, $0.serviceIds), minutes: 90) },
+                days: days
             )
         }
     }
@@ -264,6 +290,37 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
     }
 
     // MARK: The server's side of it. The lock is held.
+
+    /// A place for each pet, with one pet in each. Nothing when one of them is left out.
+    private func places(on day: String, for question: DaysQuestion) -> [SuitableDay.Place]? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = script.rules.locations.first?.timeZone ?? .gmt
+        var places: [SuitableDay.Place] = []
+        for pet in question.pets {
+            func away(_ dropOff: DropOff) -> Int {
+                guard let near = pet.near else { return 0 }
+                let asked = (Int(near.time.prefix(2)) ?? 0) * 60 + (Int(near.time.suffix(2)) ?? 0)
+                let parts = calendar.dateComponents([.hour, .minute], from: dropOff.start)
+                return abs((parts.hour ?? 0) * 60 + (parts.minute ?? 0) - asked) + (dropOff.isWindow == near.isWindow ? 0 : 10_000)
+            }
+            let free = script.rules.groomers
+                .filter { pet.groomerId == nil || $0.id == pet.groomerId }
+                .filter { groomer in
+                    pet.serviceIds.allSatisfy(groomer.serviceIds.contains) && groomer.shifts.contains { $0.weekday == BookingDates.weekday(of: day) }
+                }
+                .flatMap { groomer in
+                    script.dropOffs(day).map { SuitableDay.Place(petId: pet.petId, groomer: PersonRef(id: groomer.id, name: groomer.name), dropOff: $0) }
+                }
+                .filter { one in
+                    !taken.contains(Self.place(one.groomer.id, one.dropOff))
+                        && !places.contains { $0.groomer.id == one.groomer.id && $0.dropOff.isSameTime(as: one.dropOff) }
+                }
+            // The first of those that are as near.
+            guard let best = free.enumerated().min(by: { (away($0.element.dropOff), $0.offset) < (away($1.element.dropOff), $1.offset) }) else { return nil }
+            places.append(best.element)
+        }
+        return places
+    }
 
     private func after(_ change: BookingChange, _ entry: BookedVisit, _ attempt: Attempt) throws(APIFailure) -> BookedVisit {
         var entry = entry

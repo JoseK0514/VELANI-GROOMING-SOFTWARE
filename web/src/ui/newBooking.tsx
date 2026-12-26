@@ -32,6 +32,7 @@ import type { Session } from "@/core/session";
 import { currentLanguage, t } from "@/core/words";
 import { Days, HeldChoices, MissingSetup, Segments, Times, Unread, useSteadyEnd } from "./bookingParts";
 import { NewClientForm, NewPetForm } from "./clientsForms";
+import { type Option, OptionsMenu } from "./bookingOptions";
 import { Arrow, ChosenIcon, NotChosenIcon } from "./icons";
 import type { ScreenInfo } from "./info";
 import { Owes } from "./owes";
@@ -304,6 +305,7 @@ function Who({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
   const { household } = model;
   if (!household) return null;
   const several = model.bookable.length > 1;
+  const hasNoPet = model.bookable.length === 0;
   const places = model.rules?.locations ?? [];
   return (
     <section className="group enter">
@@ -313,7 +315,13 @@ function Who({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
           {model.bookable.length === 1 ? <span className="quiet">{model.bookable[0]?.name}</span> : null}
           {household.phone ? <span className="quiet numbers">{phone(household.phone)}</span> : null}
         </span>
-        {model.canLeaveHousehold && !model.startsAgain ? <LinkButton onClick={() => model.leaveHousehold()}>{t("Change client")}</LinkButton> : null}
+        {model.startsAgain || model.pets.some((entry) => entry.saved) ? null : (
+          <OptionsMenu
+            label={t("Options for %@", household.name)}
+            disabled={!model.canLeaveHousehold}
+            options={[...(onAdd && !hasNoPet ? [{ id: "pet", title: t("New pet"), onAct: onAdd }] : []), { id: "client", title: t("Change client"), onAct: () => model.leaveHousehold() }]}
+          />
+        )}
         <BalanceLine model={model} />
       </div>
       {places.length > 1 && model.location ? (
@@ -325,7 +333,7 @@ function Who({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
           ))}
         </select>
       ) : null}
-      {model.bookable.length === 0 ? <p className="group-note">{t("This client has no pet that can be booked.")}</p> : null}
+      {hasNoPet ? <p className="group-note">{t("This client has no pet that can be booked.")}</p> : null}
       {several ? (
         <div className="group which-pets">
           <h3 className="field-label group-note">{t("Which pets")}</h3>
@@ -338,7 +346,7 @@ function Who({ model, onAdd }: { model: BookingModel; onAdd?: () => void }) {
           </div>
         </div>
       ) : null}
-      {onAdd ? <LinkButton onClick={onAdd}>{t("New pet")}</LinkButton> : null}
+      {onAdd && hasNoPet ? <LinkButton onClick={onAdd}>{t("New pet")}</LinkButton> : null}
     </section>
   );
 }
@@ -459,9 +467,17 @@ function WhichDate({ model, zone }: { model: BookingModel; zone: string }) {
   const withLast = groomers.filter((groomer) => !groomer.problem);
   const gone = [...new Set(groomers.flatMap((groomer) => lastGroomerText(groomer) ?? []))];
   const canChangeGroomer = withLast.length > 0 && (model.rules?.groomers.length ?? 0) > 1;
+  const options: Option[] = [
+    ...(chosenDate && !model.showsTimes ? [{ id: "times", title: t("Other times that day"), onAct: () => void model.showTimes() }] : []),
+    { id: "date", title: t("Another date"), onAct: () => void model.lookForDay() },
+    ...(canChangeGroomer ? [{ id: "groomer", title: model.anyGroomer ? t("Same groomer as last time") : t("Any groomer"), onAct: () => void model.chooseAnyGroomer(!model.anyGroomer) }] : []),
+  ];
   return (
     <section className="group which-day" data-part="day" tabIndex={-1} aria-label={t("Day")}>
-      <GroupTitle title={t("Day")} />
+      <div className="part-head">
+        <GroupTitle title={t("Day")} />
+        <OptionsMenu label={t("Options for the date")} options={options} />
+      </div>
       {weeks.length > 1 ? (
         <Segments
           label={t("Weeks after the last visit")}
@@ -505,14 +521,6 @@ function WhichDate({ model, zone }: { model: BookingModel; zone: string }) {
           />
         </div>
       )}
-      <div className="date-ways">
-        {canChangeGroomer ? (
-          <LinkButton onClick={() => void model.chooseAnyGroomer(!model.anyGroomer)}>{model.anyGroomer ? t("Same groomer as last time") : t("Any groomer")}</LinkButton>
-        ) : null}
-        <LinkButton onClick={() => void model.lookForDay()}>{t("Another date")}</LinkButton>
-        {/* It comes with the date, and takes a place where it moves no other link. */}
-        {chosenDate && !model.showsTimes ? <LinkButton onClick={() => void model.showTimes()}>{t("Other times that day")}</LinkButton> : null}
-      </div>
     </section>
   );
 }

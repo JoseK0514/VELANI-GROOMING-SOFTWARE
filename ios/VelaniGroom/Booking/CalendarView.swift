@@ -250,7 +250,7 @@ struct CalendarView: View {
         }
         .foregroundStyle(Palette.secondaryText.color)
         .frame(maxWidth: .infinity)
-        .padding(.top, 96)
+        .padding(.top, Metrics.pageTop)
         .accessibilityElement(children: .combine)
     }
 }
