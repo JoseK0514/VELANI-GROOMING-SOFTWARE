@@ -65,6 +65,23 @@ UPDATE sign_in."session" SET "trustedUntil" = now() + interval '30 days' WHERE "
 CREATE UNIQUE INDEX account_one_of_each ON sign_in."account" ("userId", "providerId");
 --> statement-breakpoint
 
+-- Whether the session a change came with is still open, for a change to the
+-- salon's own tables, whose role cannot see sessions. It is asked last, and
+-- the session cannot end before the change is written: either the change came
+-- first, or it is refused.
+CREATE FUNCTION keep_session(session uuid) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  PERFORM 1 FROM sign_in."session" s
+    WHERE s.id = keep_session.session AND s."userId" = current_user_id() AND s."expiresAt" > now() FOR KEY SHARE;
+  RETURN FOUND;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION keep_session(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION keep_session(uuid) TO app_api;
+--> statement-breakpoint
+
 -- ── Invitations of a salon that closed ─────────────────────────────────────
 -- They wait unseen while it is closed. Nor is a person asked to join a salon
 -- they already work in, which can happen when they change their email.

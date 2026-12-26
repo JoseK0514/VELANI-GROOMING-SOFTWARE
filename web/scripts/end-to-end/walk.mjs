@@ -209,8 +209,11 @@ async function walk() {
   // 8. Sign out.
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
+  // The page leaves at once, and the answer that takes the cookie away comes a moment later.
+  const answered = page.waitForResponse((r) => r.request().method() === "DELETE" && r.url().endsWith("/auth/sessions/current"));
   await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  await (await answered).finished();
   const left = (await context.cookies()).find((c) => c.name.includes("velani_session"));
   if (left) throw new Error("the cookie is still there after signing out");
   const after = await api("GET", "/me");

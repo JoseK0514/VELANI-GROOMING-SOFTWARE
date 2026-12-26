@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { operationRule } from "@/contract/paths/all";
 import {
   type AccountSecurity,
   accountSecuritySchema,
@@ -18,7 +17,7 @@ import { closeAuth } from "@/server/auth/auth";
 import { tooCommon } from "@/server/auth/passwords";
 import { limits } from "@/server/auth/throttle";
 import { closeDatabase } from "@/server/db/client";
-import { type Account, address, api, enter, mailbox, unconfirm } from "./fixtures/app";
+import { type Account, address, api, endedMeanwhile, enter, join, mailbox, unconfirm } from "./fixtures/app";
 import { type CallOptions, refusal } from "./fixtures/http";
 import { seedSalon } from "./fixtures/salon";
 
@@ -63,6 +62,53 @@ afterAll(async () => {
 
 // ── The rules every operation keeps ─────────────────────────────────────────
 
+/**
+ * What a PIN on a shared device may do. A new operation fails the test below
+ * until someone writes it in one of these lists. Running the day belongs
+ * here. What changes who controls the salon, where its money goes or how it
+ * is set up does not, and nor does anything about the person's account.
+ */
+const openToAPin = [
+  // Themself: who they are, the language of the screen, whether they have a PIN, and going out.
+  "getMe", "updateMe", "getMyPin", "signOut",
+  // Reading how the salon is set up, which every screen of the day needs.
+  "getBusiness", "listLocations", "listMembers", "getMember", "listServices", "listSurcharges", "listAgreements",
+  // Who is off, which changes on the day itself.
+  "listTimeOff", "createTimeOff", "deleteTimeOff",
+  // Clients and their pets.
+  "listCustomers", "createCustomer", "getCustomer", "updateCustomer", "mergeCustomers", "createContact", "updateContact",
+  "recordConsent", "listCustomerSignatures", "signAgreement", "getSignatureUrl",
+  "createPet", "getPet", "updatePet", "addPetAlert", "removePetAlert", "replacePetServicePrices", "getGroomCard",
+  "listPetNotes", "addNote", "listPetPhotos", "addPhoto", "getPhotoUrl",
+  "createUpload", "createDocument", "reviewDocument", "getDocumentUrl",
+  // Booking.
+  "getAvailability", "getDay", "listAppointments", "createAppointment", "getAppointment", "rescheduleAppointment",
+  "reassignAppointment", "replaceAppointmentServices", "confirmAppointment", "cancelAppointment", "markNoShow",
+  // The visit, its price and its payment.
+  "checkIn", "acceptPrice", "startGrooming", "markReady", "completePickup", "sendReadyMessage", "undoCheckIn", "returnToGrooming",
+  "recordPayment", "getDayMoney", "getCommissionReport",
+  // Messages, and work done without a connection.
+  "listMessages", "retryMessage", "getOfflineBundle", "listFlaggedChanges", "resolveChange",
+];
+const closedToAPin = [
+  // The person's account.
+  "getAccountSecurity", "requestIdentityCode", "confirmIdentity", "setPassword", "createRecoveryCode", "requestEmailChange", "changeEmail",
+  "listSignedInDevices", "setDeviceTrust", "signOutOtherDevices", "signOutDevice", "acceptInvitation", "declineInvitation",
+  "createBusiness", "previewAccountDeletion", "deleteAccount", "leaveSalon", "reopenSalon",
+  // Who controls the salon, and who can get in.
+  "inviteMember", "sendInvitation", "updateMember", "removeMember", "previewSalonClosure", "closeSalon",
+  "listSharedDevices", "authorizeSharedDevice", "removeSharedDevice", "setMyPin", "removePin", "listAuditLog",
+  // How it is set up.
+  "updateBusiness", "createLocation", "updateLocation", "replaceDropOffWindows", "replaceLocationHours",
+  "replaceMemberShifts", "replaceMemberServices", "createService", "updateService", "createSurcharge", "updateSurcharge",
+  "createAgreement", "updateAgreement", "publishAgreementVersion",
+];
+/** Refused until the person has proved in the last ten minutes who they are, whatever is sent. */
+const asksWhoItIs = [
+  "setPassword", "createRecoveryCode", "requestEmailChange", "changeEmail", "setDeviceTrust", "deleteAccount", "leaveSalon",
+  "reopenSalon", "closeSalon", "authorizeSharedDevice", "setMyPin",
+];
+
 describe("every operation of the contract", () => {
   const document = parse(readFileSync(new URL("../../contract/openapi.yaml", import.meta.url), "utf8")) as {
     paths: Record<string, Record<string, { operationId?: string; security?: unknown[] }>>;
@@ -81,11 +127,23 @@ describe("every operation of the contract", () => {
     await refusal(await api(method, filled(path, randomUUID()), { key: null }), 401, "unauthorized");
   });
 
-  const personal = signedIn.filter(({ operationId }) => operationRule(operationId).personal);
-  const identity = signedIn.filter(({ operationId }) => operationRule(operationId).identity);
+  it("has been decided for a session that a PIN opened", () => {
+    expect([...openToAPin, ...closedToAPin].sort()).toEqual(signedIn.map(({ operationId }) => operationId).sort());
+  });
+
+  const named = (names: string[]) => names.map((name) => signedIn.find((one) => one.operationId === name) ?? { operationId: name, method: "", path: "" });
   let salon: Awaited<ReturnType<typeof seedSalon>>;
   let person: Account;
-  let staff: string;
+  let device: string;
+  const staffSession = async () => {
+    const staff = randomUUID();
+    await owner.query(
+      `INSERT INTO sign_in.session (token, "userId", "updatedAt", "expiresAt", "businessId", "sharedDeviceId", "confirmedAt")
+       VALUES ($1, $2, now(), now() + interval '1 hour', $3, $4, now())`,
+      [staff, person.me.id, salon.business, device],
+    );
+    return staff;
+  };
   beforeAll(async () => {
     salon = await seedSalon("rules", "en");
     person = await enter(box);
@@ -93,25 +151,31 @@ describe("every operation of the contract", () => {
       "INSERT INTO memberships (business_id, id, user_id, email, name, status, is_owner, accepted_at) VALUES ($1, $2, $3, $4, 'Rules', 'active', true, now())",
       [salon.business, randomUUID(), person.me.id, person.email],
     );
-    const device = randomUUID();
+    device = randomUUID();
     await owner.query(
       "INSERT INTO sign_in.shared_device (business_id, id, name, device_kind, device_name, token_hash, authorized_by) VALUES ($1, $2, 'Counter', 'ipad', 'iPad', $3, 'x')",
       [salon.business, device, randomUUID()],
     );
-    staff = randomUUID();
-    await owner.query(
-      `INSERT INTO sign_in.session (token, "userId", "updatedAt", "expiresAt", "businessId", "sharedDeviceId", "confirmedAt")
-       VALUES ($1, $2, now(), now() + interval '1 hour', $3, $4, now())`,
-      [staff, person.me.id, salon.business, device],
-    );
   });
 
-  it.each(personal)("$operationId refuses a staff session", async ({ method, path }) => {
-    await refusal(await api(method, filled(path, salon.business), { token: staff }), 403, "personal_sign_in_required");
+  // This owner proved who they are a moment ago, so nothing but the PIN is in the way.
+  it.each(named(closedToAPin))("$operationId refuses a staff session", async ({ method, path }) => {
+    await refusal(await api(method, filled(path, salon.business), { token: await staffSession() }), 403, "personal_sign_in_required");
   });
-  it.each(identity)("$operationId asks who it is after ten minutes", async ({ method, path }) => {
+  it.each(named(openToAPin))("$operationId lets a staff session in", async ({ method, path }) => {
+    const answer = await api(method, filled(path, salon.business), { token: await staffSession() });
+    // Past the door: it answers, or finds fault with what was asked.
+    expect([200, 204, 404, 422]).toContain(answer.status);
+  });
+  it.each(named(asksWhoItIs))("$operationId asks who it is after ten minutes", async ({ method, path }) => {
     await unconfirm(owner, person.token);
     await refusal(await api(method, filled(path, salon.business), { token: person.token }), 403, "identity_required");
+  });
+  it.each(named(closedToAPin.filter((name) => !asksWhoItIs.includes(name))))("$operationId does not ask who it is", async ({ method, path }) => {
+    const own = await enter(box, person.email);
+    await unconfirm(owner, own.token);
+    const answer = await api(method, filled(path, salon.business), { token: own.token });
+    if (answer.status === 403) expect(((await answer.json()) as { code: string }).code).not.toBe("identity_required");
   });
 });
 
@@ -218,6 +282,18 @@ describe("setPassword", () => {
     expect((await withPassword(phone.email, better)).status).toBe(201);
     expect(box.to(phone.email).map((mail) => mail.subject)).toEqual(["Your PomBop password was changed"]);
     expect(JSON.stringify(box.mail)).not.toContain(better);
+  });
+
+  it("answers ten times an hour for one person, on any session", async () => {
+    const person = await withOne();
+    const other = await enter(box, person.email);
+    for (let i = 1; i < limits.passwordChangesPerPerson; i++) {
+      expect((await as(i % 2 ? person : other, "PUT", "/me/password", { newPassword: good })).status).toBe(200);
+    }
+    const refused = await as(person, "PUT", "/me/password", { newPassword: better });
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(3500);
+    await refusal(refused, 429, "rate_limited");
+    expect((await withPassword(person.email, good)).status).toBe(201);
   });
 
   it("refuses short, long and well-known passwords and the person's own email", async () => {
@@ -390,7 +466,7 @@ describe("confirmIdentity", () => {
 describe("the emergency code", () => {
   const make = async (person: { token: string }) =>
     recoveryCodeCreatedSchema.parse(await (await as(person, "POST", "/me/recovery-code")).json()).recoveryCode;
-  const use = (email: string, recoveryCode: string) => post("/auth/recovery-sessions", { email, recoveryCode });
+  const recover = (email: string, recoveryCode: string) => post("/auth/recovery-sessions", { email, recoveryCode });
 
   it("signs in once, however it is typed, and ends the other sessions", async () => {
     const person = await enter(box);
@@ -398,12 +474,12 @@ describe("the emergency code", () => {
     expect(code).toMatch(/^([2-9A-HJ-KM-NP-TV-Z]{5}-){3}[2-9A-HJ-KM-NP-TV-Z]{5}$/);
     expect((await security(person)).recoveryCodeCreatedAt).not.toBeNull();
     box.mail.length = 0;
-    const back = await opened(await use(person.email, code.toLowerCase().replaceAll("-", " ")), person.email);
+    const back = await opened(await recover(person.email, code.toLowerCase().replaceAll("-", " ")), person.email);
     expect(back.me.id).toBe(person.me.id);
     expect(await alive(person)).toBe(false);
     expect((await security(back)).recoveryCodeCreatedAt).toBeNull();
     expect(box.to(person.email).map((mail) => mail.subject)).toEqual(["Your PomBop emergency code was used"]);
-    await refusal(await use(person.email, code), 401, "invalid_recovery_code");
+    await refusal(await recover(person.email, code), 401, "invalid_recovery_code");
   });
 
   it("is kept as a hash, and a new one ends the one before", async () => {
@@ -412,28 +488,69 @@ describe("the emergency code", () => {
     const { rows } = await owner.query(`SELECT password FROM sign_in.account WHERE "userId" = $1`, [person.me.id]);
     expect(rows).toHaveLength(1);
     expect(rows[0].password).not.toContain(second.replaceAll("-", ""));
-    await refusal(await use(person.email, first), 401, "invalid_recovery_code");
-    expect((await use(person.email, second)).status).toBe(201);
+    await refusal(await recover(person.email, first), 401, "invalid_recovery_code");
+    expect((await recover(person.email, second)).status).toBe(201);
   });
 
   it("opens nobody else and says nothing about who has one", async () => {
     const [a, b] = [await enter(box), await enter(box)];
     const code = await make(a);
     const bodies = [
-      await refusal(await use(b.email, code), 401, "invalid_recovery_code"),
-      await refusal(await use(address(), code), 401, "invalid_recovery_code"),
-      await refusal(await use(a.email, "AAAAA-BBBBB-CCCCC-DDDDD"), 401, "invalid_recovery_code"),
+      await refusal(await recover(b.email, code), 401, "invalid_recovery_code"),
+      await refusal(await recover(address(), code), 401, "invalid_recovery_code"),
+      await refusal(await recover(a.email, "AAAAA-BBBBB-CCCCC-DDDDD"), 401, "invalid_recovery_code"),
     ];
     expect(new Set(bodies.map((body) => JSON.stringify(body))).size).toBe(1);
     // It is not a password either.
     await refusal(await withPassword(a.email, code), 401, "invalid_credentials");
-    expect((await use(a.email, code)).status).toBe(201);
+    expect((await recover(a.email, code)).status).toBe(201);
   });
 
-  it("is limited for one email", async () => {
+  it("still works after strangers tried their luck with the person's email, and limits each address", async () => {
     const person = await enter(box);
-    for (let i = 0; i < limits.recoveryTriesPerEmail; i++) await use(person.email, "AAAAA-BBBBB-CCCCC-DDDDD");
-    await refusal(await use(person.email, "AAAAA-BBBBB-CCCCC-DDDDD"), 429, "rate_limited");
+    const code = await make(person);
+    const guess = (from: string) => post("/auth/recovery-sessions", { email: person.email, recoveryCode: "AAAAA-BBBBB-CCCCC-DDDDD" }, { address: from });
+    for (let i = 0; i < limits.triesPerAddress; i++) await refusal(await guess("203.0.113.50"), 401, "invalid_recovery_code");
+    await refusal(await guess("203.0.113.50"), 429, "rate_limited");
+    expect((await recover(person.email, code)).status).toBe(201);
+  });
+
+  it("tells the person by email that one was made, in their language", async () => {
+    const person = await enter(box);
+    for (const [language, subject] of [["en", "A PomBop emergency code was made"], ["es", "Se creó un código de emergencia de PomBop"]]) {
+      await owner.query("UPDATE users SET language = $2 WHERE id = $1", [person.me.id, language]);
+      box.mail.length = 0;
+      const code = await make(person);
+      expect(box.to(person.email).map((mail) => mail.subject)).toEqual([subject]);
+      expect(JSON.stringify(box.mail)).not.toContain(code);
+    }
+  });
+
+  it("stops working when the password is made, changed or reset, and the person can see it", async () => {
+    const person = await enter(box);
+    const stops = async (change: () => Promise<Response>, status: number) => {
+      const code = await make(person);
+      const answer = await change();
+      expect(answer.status).toBe(status);
+      await refusal(await recover(person.email, code), 401, "invalid_recovery_code");
+      return answer;
+    };
+    for (const newPassword of [good, better]) {
+      const answer = await stops(() => as(person, "PUT", "/me/password", { newPassword }), 200);
+      expect(accountSecuritySchema.parse(await answer.json()).recoveryCodeCreatedAt).toBeNull();
+      expect(box.to(person.email).at(-1)!.text).toContain("emergency code");
+    }
+    await post("/auth/password-codes", { email: person.email });
+    const reset = { email: person.email, code: box.code(person.email), newPassword: good };
+    const back = await opened(await stops(() => post("/auth/password-resets", reset), 201), person.email);
+    expect((await security(back)).recoveryCodeCreatedAt).toBeNull();
+  });
+
+  it("stays when the password sent is the one the person has, which changes nothing", async () => {
+    const person = await withOne();
+    const code = await make(person);
+    expect((await as(person, "PUT", "/me/password", { newPassword: good })).status).toBe(200);
+    expect((await recover(person.email, code)).status).toBe(201);
   });
 });
 
@@ -580,5 +697,108 @@ describe("devices", () => {
     await post("/auth/codes", { email });
     const response = await post("/auth/sessions", { email, code: box.code(email), stay: true }, { headers: { "x-pombop-device": "anything" } });
     expect((await opened(response, email)).me.session.trustedUntil).toBeNull();
+  });
+});
+
+// ── A session that ends while its request is running ────────────────────────
+
+describe("a request whose session ended after it was let in", () => {
+  let salon: Awaited<ReturnType<typeof seedSalon>>;
+  let person: Account;
+  /** Everything of this person and their salon that these requests could have changed. */
+  const everything = async () => {
+    const { rows } = await owner.query(
+      `SELECT (SELECT jsonb_agg(a ORDER BY a."providerId") FROM sign_in.account a WHERE a."userId" = u.id) AS secrets,
+              (SELECT jsonb_agg(p) FROM sign_in.staff_pin p WHERE p.user_id = u.id) AS pins,
+              (SELECT jsonb_agg(d) FROM sign_in.shared_device d WHERE d.business_id = b.id) AS devices,
+              (SELECT jsonb_agg(m ORDER BY m.id) FROM memberships m WHERE m.business_id = b.id) AS members,
+              (SELECT jsonb_agg(l ORDER BY l.id) FROM audit_log l WHERE l.business_id = b.id) AS audit,
+              u.email, b.name, b.closed_at
+         FROM sign_in."user" u, businesses b WHERE u.id = $1 AND b.id = $2`,
+      [person.me.id, salon.business],
+    );
+    return rows[0];
+  };
+  beforeEach(async () => {
+    salon = await seedSalon(`ended-${randomUUID().slice(0, 8)}`, "en");
+    person = await withOne();
+    await join(owner, person, salon.business, { owner: true }, "Rosa");
+  });
+
+  const inSalon = (path: string) => `/businesses/${salon.business}${path}`;
+  const change = (method: string, path: () => string, body?: () => unknown, before?: () => Promise<unknown>) => ({ method, path, body, before });
+  const device = { kind: "ipad", name: "iPad" };
+  const changes = {
+    setPassword: change("PUT", () => "/me/password", () => ({ newPassword: better })),
+    createRecoveryCode: change("POST", () => "/me/recovery-code"),
+    deleteAccount: change("POST", () => "/me/deletion"),
+    setDeviceTrust: change("PUT", () => "/me/devices/current/trust", () => ({ trusted: true })),
+    signOutOtherDevices: change("POST", () => "/me/devices/sign-out-others"),
+    signOutDevice: change("DELETE", () => `/me/devices/${otherDevice}`),
+    leaveSalon: change("POST", () => `/me/memberships/${salon.business}/leave`),
+    reopenSalon: change("POST", () => `/me/closed-salons/${salon.business}/reopen`, undefined, () =>
+      owner.query("UPDATE businesses SET closed_at = now() WHERE id = $1", [salon.business]),
+    ),
+    closeSalon: change("POST", () => inSalon("/closure"), () => ({ businessName: everyName })),
+    setMyPin: change("PUT", () => inSalon("/my-pin"), () => ({ pin: "2580" })),
+    authorizeSharedDevice: change("POST", () => inSalon("/shared-devices"), () => ({ id: randomUUID(), name: "Counter", device })),
+    inviteMember: change("POST", () => inSalon("/members"), () => ({ id: randomUUID(), email: address(), name: "New", isOwner: true, isFrontDesk: false, isGroomer: false })),
+    updateBusiness: change("PATCH", () => inSalon(""), () => ({ version: 1, name: "Another name" })),
+  };
+  let everyName: string;
+  let otherDevice: string;
+
+  it.each(Object.keys(changes) as (keyof typeof changes)[])("%s is refused and changes nothing", async (name) => {
+    const { method, path, body, before } = changes[name];
+    everyName = (await owner.query("SELECT name FROM businesses WHERE id = $1", [salon.business])).rows[0].name;
+    await before?.();
+    const other = await enter(box, person.email);
+    otherDevice = other.me.session.id;
+    const was = await everything();
+    const answer = await endedMeanwhile(person, () => api(method, path(), { token: person.token, ...(body ? { body: body() } : {}) }));
+    await refusal(answer, 401, "unauthorized");
+    expect(await everything()).toEqual(was);
+    expect(await alive(other)).toBe(true);
+  });
+
+  it("changeEmail is refused and changes nothing", async () => {
+    const target = address();
+    await as(person, "POST", "/me/email-codes", { email: target });
+    const was = await everything();
+    const body = { email: target, code: box.code(target) };
+    await refusal(await endedMeanwhile(person, () => as(person, "PUT", "/me/email", body)), 401, "unauthorized");
+    expect(await everything()).toEqual(was);
+  });
+
+  it("never leaves a thief's password behind a reset that passed it", async () => {
+    for (let run = 0; run < 8; run++) {
+      await owner.query("TRUNCATE sign_in.throttle");
+      const thief = await enter(box, person.email);
+      await post("/auth/password-codes", { email: person.email });
+      const code = box.code(person.email);
+      const [reset] = await Promise.all([
+        post("/auth/password-resets", { email: person.email, code, newPassword: better }),
+        as(thief, "PUT", "/me/password", { newPassword: "la clave del ladron" }),
+      ]);
+      const back = await opened(reset, person.email);
+      expect([await alive(back), await alive(thief)]).toEqual([true, false]);
+      expect((await withPassword(person.email, "la clave del ladron")).status).toBe(401);
+    }
+  });
+
+  it("answers every way in and every change of one person when they all come together", async () => {
+    const code = recoveryCodeCreatedSchema.parse(await (await as(person, "POST", "/me/recovery-code")).json()).recoveryCode;
+    await as(person, "PUT", inSalon("/my-pin"), { pin: "2580" });
+    const answers = await Promise.all([
+      withPassword(person.email, good),
+      as(person, "PUT", "/me/password", { newPassword: better }),
+      post("/auth/recovery-sessions", { email: person.email, recoveryCode: code }),
+      as(person, "PUT", inSalon("/my-pin"), { pin: "1397" }),
+      as(person, "POST", "/me/recovery-code"),
+      withPassword(person.email, good),
+      as(person, "POST", inSalon("/closure"), { businessName: "not its name" }),
+    ]);
+    // Each is done or refused. None waits for another that waits for it.
+    for (const answer of answers) expect(answer.status).toBeLessThan(500);
   });
 });

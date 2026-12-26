@@ -42,6 +42,7 @@ async function readMe(tx: Transaction, { userId, session }: SignedIn): Promise<M
   const rows = await tx
     .select({
       closedAt: s.businesses.closedAt,
+      nameThere: s.memberships.name,
       membership: {
         businessId: s.memberships.businessId,
         businessName: s.businesses.name,
@@ -67,8 +68,10 @@ async function readMe(tx: Transaction, { userId, session }: SignedIn): Promise<M
   const invitations = personal ? (await tx.execute<InvitationRow>(sql`select * from my_invitations()`)).rows : [];
   return {
     id: user.id,
-    email: user.email,
-    name: user.name,
+    // A shared screen shows who is working, and not how they sign in.
+    email: personal ? user.email : null,
+    // Someone who never wrote their own name goes by the one they picked on the shared device.
+    name: personal ? user.name : user.name || (rows[0]?.nameThere ?? ""),
     language: user.language,
     version: user.version,
     memberships: rows.filter((row) => !row.closedAt).map((row) => row.membership),
@@ -113,7 +116,9 @@ export function updateMe(
   person: SignedIn,
   change: { version: number; name?: string | undefined; language?: Language | undefined },
 ): Promise<Me> {
-  const { userId } = person;
+  const { userId, session } = person;
+  // A PIN changes what the screen speaks. The name belongs to the account.
+  if (session.kind === "staff" && change.name !== undefined) throw new Refusal(403, "personal_sign_in_required");
   return withUser(userId, async (tx) => {
     const { version, ...fields } = change;
     const set = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));

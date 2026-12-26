@@ -33,13 +33,13 @@ export const listSharedDevices = salonRoute("listSharedDevices", {}, async ({ bu
 export const authorizeSharedDevice = salonRoute(
   "authorizeSharedDevice",
   { body: authorizeSharedDeviceBodySchema },
-  async ({ tx, businessId, caller, body, audit }) => {
+  async ({ tx, businessId, person, caller, body, audit }) => {
     const [owner] = await tx
       .select({ name: s.memberships.name })
       .from(s.memberships)
       .where(and(eq(s.memberships.businessId, businessId), eq(s.memberships.id, caller.id)));
     const id = body.id.toLowerCase();
-    const { row, token, added } = await authorizeDevice(businessId, { ...body, id, authorizedBy: owner!.name });
+    const { row, token, added } = await authorizeDevice(person, businessId, { ...body, id, authorizedBy: owner!.name });
     if (added) await audit({ action: "added", entity: "shared_device", entityId: id, changes: { name: body.name } });
     return { sharedDevice: shown(row), deviceToken: token };
   },
@@ -61,7 +61,7 @@ export const getMyPin = salonRoute("getMyPin", {}, async ({ businessId, caller }
 
 export const setMyPin = salonRoute("setMyPin", { body: setPinBodySchema }, async ({ businessId, person, caller, body }) => {
   if (pinTooCommon(body.pin)) throw invalid("pin", "too_common");
-  await storePin(businessId, caller.id, person.userId, body.pin);
+  await storePin(person, businessId, caller.id, body.pin);
   return { hasPin: true };
 });
 

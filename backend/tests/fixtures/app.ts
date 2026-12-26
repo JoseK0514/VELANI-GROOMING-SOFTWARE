@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Client } from "pg";
+import pg, { type Client } from "pg";
 import { expect, vi } from "vitest";
 import { type Me, signedInSchema } from "@/contract/schemas";
 import { call, type CallOptions } from "./http";
@@ -88,6 +88,30 @@ export async function join(
     [businessId, id, account.me.id, account.email, name, roles.owner ?? false, roles.frontDesk ?? false, roles.groomer ?? false],
   );
   return id;
+}
+
+/**
+ * What a request answers when its session ends while it is running: it was
+ * let in, and the session is gone by the time it comes to write.
+ */
+export async function endedMeanwhile(person: { token: string }, request: () => Promise<Response>): Promise<Response> {
+  const other = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+  await other.connect();
+  try {
+    await other.query("BEGIN");
+    // What choosing a new password does, held open half way.
+    await other.query(`SELECT 1 FROM sign_in."user" u JOIN sign_in.session s ON s."userId" = u.id WHERE s.token = $1 FOR UPDATE OF u`, [person.token]);
+    await other.query("DELETE FROM sign_in.session WHERE token = $1", [person.token]);
+    let answered = false;
+    const answer = request().finally(() => (answered = true));
+    const waiting = async () =>
+      (await other.query("SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")).rowCount;
+    while (!answered && !(await waiting())) await new Promise((resolve) => setTimeout(resolve, 10));
+    await other.query("COMMIT");
+    return await answer;
+  } finally {
+    await other.end();
+  }
 }
 
 /** Lets the ten minutes since a session proved who it is run out. */

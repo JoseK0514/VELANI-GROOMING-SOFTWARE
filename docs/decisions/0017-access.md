@@ -20,9 +20,22 @@ open about Face ID.
   whether an email has an account.
 - **Changing or resetting a password signs the person out everywhere else.**
   Making the first one does not.
+- **Any new password ends the emergency code**, the first one included. A
+  person who chooses a password because someone got in must not leave that
+  someone another way back. The apps show that the code is gone and offer a
+  new one, so they ask for the password first.
 - **The emergency code is shown once.** It is 20 characters. The server
-  keeps a hash. Using it or making another ends it. It opens that person's
-  access and nothing else.
+  keeps a hash. Using it, making another or a new password ends it. It opens
+  that person's access and nothing else, and signing in with it, like a
+  password reset by email, also removes the person's PINs in every salon,
+  because a thief could have made one. A password changed while signed in
+  keeps them, and shared devices stay. An email says that one was made.
+  Tries are limited for each address and not for each email: the code cannot
+  be guessed, and a limit on the email would let a stranger block it.
+- **A session that has ended changes nothing**, even when its request was
+  already running. A change to how a person gets in holds that person's row
+  and looks at its own session again before it writes. A change to the salon
+  that only a personal session may make looks again as its last step.
 - **Staying signed in is a choice.** Without it a session ends 12 hours after
   its last use. With it the device is trusted for 90 days at most, and for
   less after 30 days without use. The choice is on by default on an iPhone
@@ -34,6 +47,19 @@ open about Face ID.
   four-digit PIN. The session that opens works in that salon alone, with that
   person's roles, ends after 12 hours and cannot reach their account. Five
   wrong PINs lock that person on that device for 15 minutes.
+- **A PIN runs the day and does not run the salon.** With it a person books,
+  receives pets, changes prices of a visit, takes payments, writes to clients,
+  marks who is off and reads the day's money, as their role allows. What
+  decides who controls the salon or how it is set up asks for the person's own
+  sign-in, an owner's PIN included: the team, shifts and services, PINs,
+  shared devices, closing, the salon's settings, locations and hours, its
+  catalog and agreements, and the record of who changed what. So will the
+  ATH Móvil token when it exists. `backend/tests/access.test.ts` names every
+  operation on one side or the other, and a new one fails there until someone
+  decides.
+- **The owner role needs a recent proof.** Inviting an owner, giving or taking
+  the role and removing an owner ask again who it is, as closing the salon does.
+- **A PIN session shows no account email** and changes only the language.
 - **Switching person clears the screen first.** The earlier person's clients,
   drafts and open pages leave memory before the list of names shows.
   Switching salon and signing out are separate actions with their own names.

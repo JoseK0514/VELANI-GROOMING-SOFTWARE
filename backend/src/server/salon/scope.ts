@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { operationRule } from "@/contract/paths/all";
 import type { Role } from "@/contract/paths/api";
 import { calendarDaySchema, type Problem, type ProblemCode } from "@/contract/schemas";
-import { enforceSession, type SignedIn, signedIn } from "@/server/auth/sessions";
+import { enforceSession, keepSession, type SignedIn, signedIn } from "@/server/auth/sessions";
 import { type Transaction, withBusiness } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { Refusal } from "@/server/http/problem";
@@ -116,6 +116,8 @@ const rolesOf = (caller: Caller): Role[] => [
  * 6. For a change with a key: the request carries it and its body is valid (422), a
  *    key seen before returns the stored answer instead of running again, and
  *    the subscription is active (403).
+ * 7. Once the work is done, for a change that only the person's own session
+ *    may make: that session has not ended meanwhile (401).
  *
  * The work, the stored answer and the audit entries share one transaction
  * scoped to the salon, so a change is recorded completely or not at all. A
@@ -302,6 +304,7 @@ export function salonRoute<
           } else if (key) {
             await tx.insert(s.clientChanges).values(record(answer ?? null));
           }
+          if (rule.personal && rule.changes) await keepSession(tx, person);
           return answer;
         },
         person.userId,

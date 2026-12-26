@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { Refusal } from "@/server/http/problem";
 import { authPool } from "./auth";
-import type { AuthQuery } from "./sessions";
+import type { PoolClient } from "pg";
+import { type AuthQuery, awaitChanges } from "./sessions";
 
 /**
  * A person's password. It sits in the sign-in library's `account` table under
@@ -66,8 +67,8 @@ export interface PasswordRow {
   changedAt: Date;
 }
 
-export async function passwordOf(userId: string): Promise<PasswordRow | undefined> {
-  const { rows } = await authPool().query<PasswordRow>(
+export async function passwordOf(userId: string, client: AuthQuery = authPool()): Promise<PasswordRow | undefined> {
+  const { rows } = await client.query<PasswordRow>(
     `SELECT password AS hash, "updatedAt" AS "changedAt" FROM account WHERE "userId" = $1 AND "providerId" = 'credential' AND password IS NOT NULL`,
     [userId],
   );
@@ -90,12 +91,23 @@ export async function accountAt(email: string): Promise<{ userId: string; hash: 
  * False when it was changed meanwhile, so that no session opened with the old
  * password outlives the change that ends them.
  */
-export async function stillThePassword(client: AuthQuery, userId: string, hash: string): Promise<boolean> {
+export async function stillThePassword(client: PoolClient, userId: string, hash: string): Promise<boolean> {
+  await awaitChanges(client, userId);
   const { rowCount } = await client.query(
     `SELECT 1 FROM account WHERE "userId" = $1 AND "providerId" = 'credential' AND password = $2 FOR SHARE`,
     [userId, hash],
   );
   return rowCount === 1;
+}
+
+/**
+ * Stores a password and ends the emergency code, whoever made it and whether
+ * or not there was a password before. A person who chooses a new password
+ * because someone got in must not leave that someone another way back.
+ */
+export async function storePassword(client: AuthQuery, userId: string, hash: string): Promise<void> {
+  await storeSecret(client, userId, "credential", hash);
+  await client.query(`DELETE FROM account WHERE "userId" = $1 AND "providerId" = 'recovery'`, [userId]);
 }
 
 /** Stores a way in: the password under `credential`, the emergency code under `recovery`. */

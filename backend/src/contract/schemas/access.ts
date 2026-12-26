@@ -68,7 +68,7 @@ export const accountSecuritySchema = z
     hasPassword: z.boolean(),
     passwordChangedAt: instantSchema.nullable(),
     recoveryCodeCreatedAt: instantSchema.nullable().openapi({
-      description: "When the emergency code that works now was made. Null when there is none, or it was used.",
+      description: "When the emergency code that works now was made. Null when there is none, because none was made, it was used, or the password was set, changed or reset after it.",
     }),
     identityConfirmedUntil: instantSchema.nullable().openapi({
       description:

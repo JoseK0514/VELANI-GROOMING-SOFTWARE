@@ -402,9 +402,13 @@ components:
           type: string
           format: uuid
         email:
-          type: string
+          type:
+            - string
+            - "null"
           maxLength: 254
           format: email
+          description: The email the person signs in with. Null in a staff session, which
+            a PIN opened on a shared device.
         name:
           type: string
         language:
@@ -847,7 +851,8 @@ components:
             - "null"
           format: date-time
           description: When the emergency code that works now was made. Null when there is
-            none, or it was used.
+            none, because none was made, it was used, or the password was set,
+            changed or reset after it.
         identityConfirmedUntil:
           type:
             - string
@@ -5713,7 +5718,8 @@ paths:
       summary: Shows who is signed in and which salons they work in.
       description: Open to any signed-in person, whatever their roles. Invitations
         sent to this person's email are listed in `invitations`. None becomes a
-        membership until the person accepts it.
+        membership until the person accepts it. A staff session gets that person
+        in that salon only, without their email.
       tags:
         - account
       security:
@@ -5735,6 +5741,8 @@ paths:
     patch:
       operationId: updateMe
       summary: Changes the signed-in person's name or language.
+      description: A staff session may change the language only. With a name it is
+        refused with `personal_sign_in_required`.
       tags:
         - account
       security:
@@ -5757,6 +5765,12 @@ paths:
                 $ref: "#/components/schemas/Me"
         "401":
           description: "There is no valid token. Code: `unauthorized`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "The caller may not do this. Code: `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -5964,7 +5978,8 @@ paths:
       operationId: resetPassword
       summary: Sets a new password with the emailed code and signs in.
       description: Ends every other session of the person and their trust, on every
-        device. A password that is not accepted does not use up the code.
+        device, their emergency code and their PINs in every salon. A password
+        that is not accepted does not use up the code.
       tags:
         - account
       security: []
@@ -6006,10 +6021,10 @@ paths:
     post:
       operationId: signInWithRecoveryCode
       summary: Signs in with the emergency code when the email cannot be reached.
-      description: The code works once. Using it ends the person's other sessions, and
-        the app offers to change the email, set a password and make a new
-        emergency code. It opens this person's access only. A wrong code and an
-        email nobody uses get the same answer.
+      description: The code works once. Using it ends the person's other sessions and
+        their PINs in every salon, and the app offers to change the email, set a
+        password and make a new emergency code. It opens this person's access
+        only. A wrong code and an email nobody uses get the same answer.
       tags:
         - account
       security: []
@@ -6161,8 +6176,10 @@ paths:
       operationId: setPassword
       summary: Makes the person's first password, or changes it.
       description: Changing a password ends the person's sessions on every other
-        device. Making the first one leaves them. The emailed code keeps working
-        either way.
+        device. Making the first one leaves them. Either way the emergency code
+        stops working and `recoveryCodeCreatedAt` is null, so an app that offers
+        both asks for the password first. The emailed code keeps working.
+        Sending the password the person already has changes nothing.
       tags:
         - account
       security:
@@ -6201,12 +6218,20 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "429":
+          description: "Too many requests. Code: `rate_limited`. `Retry-After` says how
+            long to wait. Ten times an hour for each person."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/me/recovery-code:
     post:
       operationId: createRecoveryCode
       summary: Makes an emergency code and shows it once.
-      description: "An earlier code stops working. If the answer is lost, the app
-        makes another: nobody has seen the lost one."
+      description: "An earlier code stops working, and an email tells the person that
+        a new one was made. If the answer is lost, the app makes another: nobody
+        has seen the lost one."
       tags:
         - account
       security:
@@ -6678,7 +6703,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`."
+          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
+            `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -6767,7 +6793,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`."
+          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
+            `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -6846,7 +6873,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`."
+          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
+            `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -7044,7 +7072,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`."
+          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
+            `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -7125,7 +7154,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -7207,7 +7236,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -7265,7 +7294,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -7335,7 +7364,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -7405,7 +7434,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -7468,13 +7497,15 @@ paths:
     post:
       operationId: inviteMember
       summary: Invites a person to work at the salon.
-      description: No email goes out until `sendInvitation`. After signing in with
+      description: "No email goes out until `sendInvitation`. After signing in with
         this email the person sees the invitation, with the salon's name and the
         name and email of the owner who sent it, and joins by accepting it with
         `acceptInvitation`. Until then they are listed as `invited` and can do
         nothing in the salon. A declined invitation shows as `removed` with no
         `acceptedAt`. An email already used by a member of this salon is refused
-        with `validation_failed` and the field code `taken`.
+        with `validation_failed` and the field code `taken`. Inviting an owner
+        needs a recent proof of who is asking: without one it is refused with
+        `identity_required`."
       tags:
         - team
       security:
@@ -7504,7 +7535,8 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`,
+            `identity_required`."
           content:
             application/problem+json:
               schema:
@@ -7533,7 +7565,8 @@ paths:
         used it. When it cannot be sent the answer is 503 `service_unavailable`,
         the invitation stays and `invitationSentAt` does not change. Refused
         with `validation_failed` on `memberId` when the person already joined
-        (`joined`) or was removed (`removed`)."
+        (`joined`) or was removed (`removed`). An invitation to be an owner is
+        refused with `identity_required` without a recent proof."
       tags:
         - team
       security:
@@ -7563,7 +7596,8 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`,
+            `identity_required`."
           content:
             application/problem+json:
               schema:
@@ -7654,7 +7688,8 @@ paths:
       description: "The salon must keep at least one active owner: taking the owner
         role from the last one is refused with `validation_failed` and the field
         code `last_owner` on `isOwner`. A removed member cannot be changed
-        (`validation_failed`, `memberId`, `removed`)."
+        (`validation_failed`, `memberId`, `removed`). Giving or taking the owner
+        role is refused with `identity_required` without a recent proof."
       tags:
         - team
       security:
@@ -7690,7 +7725,8 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`,
+            `identity_required`."
           content:
             application/problem+json:
               schema:
@@ -7727,7 +7763,8 @@ paths:
         nothing. Refused with `member_has_appointments` while the person is the
         groomer or the bather of an appointment that is still open, today or
         later: the owner reassigns those first, and `listAppointments` with
-        `groomerId` finds them."
+        `groomerId` finds them. Removing an owner is refused with
+        `identity_required` without a recent proof."
       tags:
         - team
       security:
@@ -7757,7 +7794,8 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`,
+            `identity_required`."
           content:
             application/problem+json:
               schema:
@@ -7828,7 +7866,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -7895,7 +7933,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -8162,7 +8200,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -8222,7 +8260,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -8323,7 +8361,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -8382,7 +8420,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -8472,7 +8510,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -8531,7 +8569,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -8598,7 +8636,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
-            `subscription_suspended`."
+            `subscription_suspended`, `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:
@@ -12551,7 +12589,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`."
+          description: "The caller may not do this. Codes: `forbidden`, `salon_closed`,
+            `personal_sign_in_required`."
           content:
             application/problem+json:
               schema:

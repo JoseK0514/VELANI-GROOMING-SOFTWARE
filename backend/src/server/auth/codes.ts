@@ -1,8 +1,9 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import type { ProblemCode } from "@/contract/schemas";
+import type { PoolClient } from "pg";
 import { auth, authPool } from "./auth";
 import { storeSecret } from "./passwords";
-import type { AuthQuery } from "./sessions";
+import { type AuthQuery, holdPerson } from "./sessions";
 
 /**
  * The codes besides the one that signs in: for choosing a new password, for
@@ -61,14 +62,26 @@ const letters = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
 const recoveryHash = (code: string) => createHash("sha256").update(`recovery:${code.toUpperCase().replace(/[\s-]/g, "")}`).digest("base64url");
 
 /** Makes the person's emergency code, which ends the one before. Only its hash is kept. */
-export async function makeRecoveryCode(userId: string): Promise<{ code: string; createdAt: Date }> {
+export async function makeRecoveryCode(client: AuthQuery, userId: string): Promise<{ code: string; createdAt: Date }> {
   const code = Array.from({ length: 4 }, () => Array.from({ length: 5 }, () => letters[randomInt(letters.length)]).join("")).join("-");
   // Twenty random letters cannot be guessed from a fast hash, as a password or a PIN could.
-  return { code, createdAt: await storeSecret(authPool(), userId, "recovery", recoveryHash(code)) };
+  return { code, createdAt: await storeSecret(client, userId, "recovery", recoveryHash(code)) };
 }
 
-/** Uses up an emergency code and says whose it was. One statement whatever was sent, so it always takes as long. */
-export async function takeRecoveryCode(client: AuthQuery, email: string, code: string): Promise<string | undefined> {
+/**
+ * Uses up an emergency code and says whose it was. A wrong one costs a single
+ * read whatever was sent, so it always takes as long. For a right one the
+ * person is held, and the code looked for again: a new password may have
+ * ended it meanwhile.
+ */
+export async function takeRecoveryCode(client: PoolClient, email: string, code: string): Promise<string | undefined> {
+  const found = await client.query<{ id: string }>(
+    `SELECT u.id FROM account a JOIN "user" u ON u.id = a."userId"
+      WHERE u.email = $1 AND a."providerId" = 'recovery' AND a.password = $2`,
+    [email, recoveryHash(code)],
+  );
+  if (!found.rows[0]) return undefined;
+  await holdPerson(client, found.rows[0].id);
   const { rows } = await client.query<{ id: string }>(
     `DELETE FROM account a USING "user" u
       WHERE u.id = a."userId" AND u.email = $1 AND a."providerId" = 'recovery' AND a.password = $2 RETURNING u.id`,

@@ -144,19 +144,36 @@ export const sendSignInCode = (to: string, code: string, language: Language): Pr
 // ── What happened to the person's account ───────────────────────────────────
 
 /** A change the person hears about, in case it was not them who made it. */
-export type Notice = "passwordChanged" | "recoveryUsed" | "emailChanged";
+export type Notice = "passwordChanged" | "recoveryMade" | "recoveryUsed" | "emailChanged";
+
+const pinRemovedCopy: Record<Language, string> = {
+  en: "Your PIN stopped working too: make a new one in PomBop.",
+  es: "Su PIN también dejó de servir: cree uno nuevo en PomBop.",
+};
 
 const noticeCopy: Record<Notice, Record<Language, { subject: string; lead: string; more: string }>> = {
   passwordChanged: {
     en: {
       subject: "Your PomBop password was changed",
       lead: "Your password was changed",
-      more: "If it was you, there is nothing to do. If it wasn't, open PomBop and choose a new password from the sign-in screen.",
+      more: "If you had an emergency code, it no longer works: make a new one in PomBop. If it wasn't you who changed the password, open PomBop and choose a new one from the sign-in screen.",
     },
     es: {
       subject: "Su contraseña de PomBop cambió",
       lead: "Su contraseña cambió",
-      more: "Si fue usted, no tiene que hacer nada. Si no fue usted, abra PomBop y elija una contraseña nueva desde la pantalla de entrada.",
+      more: "Si tenía un código de emergencia, ya no sirve: cree uno nuevo en PomBop. Si no fue usted quien cambió la contraseña, abra PomBop y elija una nueva desde la pantalla de entrada.",
+    },
+  },
+  recoveryMade: {
+    en: {
+      subject: "A PomBop emergency code was made",
+      lead: "An emergency code was made for your account",
+      more: "It signs in without this email, and any earlier one stopped working. If it was you, there is nothing to do. If it wasn't, open PomBop and choose a new password from the sign-in screen. That ends the code and signs out every device.",
+    },
+    es: {
+      subject: "Se creó un código de emergencia de PomBop",
+      lead: "Se creó un código de emergencia para su cuenta",
+      more: "Sirve para entrar sin este correo, y si había uno anterior, ya no sirve. Si fue usted, no tiene que hacer nada. Si no fue usted, abra PomBop y elija una contraseña nueva desde la pantalla de entrada. Eso anula el código y cierra la sesión en todos los dispositivos.",
     },
   },
   recoveryUsed: {
@@ -185,9 +202,10 @@ const noticeCopy: Record<Notice, Record<Language, { subject: string; lead: strin
   },
 };
 
-/** Tells a person what happened to their account. */
-export async function sendNotice(kind: Notice, to: string, language: Language): Promise<void> {
-  const { subject, lead, more } = noticeCopy[kind][language];
+/** Tells a person what happened to their account, and that their PIN went with it when they had one. */
+export async function sendNotice(kind: Notice, to: string, language: Language, { pinRemoved = false } = {}): Promise<void> {
+  const { subject, lead, more: rest } = noticeCopy[kind][language];
+  const more = pinRemoved ? `${pinRemovedCopy[language]} ${rest}` : rest;
   await send(`${kind} notice`, { to, subject, text: `${lead}\n\n${more}\n`, html: [p("lead", lead), p("quiet", more)].join("\n") }, 10_000);
 }
 
