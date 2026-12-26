@@ -338,6 +338,7 @@ describe("a PIN", () => {
     const emergency = async (person: Account) => {
       const { recoveryCode } = (await (await as(person, "POST", "/me/recovery-code")).json()) as { recoveryCode: string };
       expect((await api("POST", "/auth/recovery-sessions", { body: { email: person.email, recoveryCode }, key: null })).status).toBe(201);
+      return box.to(person.email).at(-1)!.text;
     };
     beforeEach(async () => {
       second = await seedSalon(`second-${randomUUID().slice(0, 8)}`, "en");
@@ -363,12 +364,12 @@ describe("a PIN", () => {
       expect((await owner.query("SELECT 1 FROM memberships WHERE id = ANY($1) AND status = 'active'", [[ana.memberId, there]])).rowCount).toBe(2);
     });
 
-    it("is named in the email about a reset, only when there was one, in the person's language", async () => {
-      expect(await reset(ana)).toContain("Your PIN no longer works either: make a new one in PomBop.");
-      // The second time there is no PIN left to speak of.
+    it("is named in the email about it, only when there was one, in the person's language", async () => {
+      expect(await emergency(ana)).toContain("Your PIN stopped working too: make a new one in PomBop.");
+      // The next time there is no PIN left to speak of.
       expect(await reset(ana)).not.toContain("PIN");
       await owner.query("UPDATE users SET language = 'es' WHERE id = $1", [luis.me.id]);
-      expect(await reset(luis)).toContain("Su PIN tampoco sirve ya: cree uno nuevo en PomBop.");
+      expect(await reset(luis)).toContain("Su PIN también dejó de servir: cree uno nuevo en PomBop.");
     });
 
     it("stays when the person changes the password while signed in, or a reset is refused", async () => {

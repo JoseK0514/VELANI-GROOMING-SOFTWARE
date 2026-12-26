@@ -147,8 +147,8 @@ export const sendSignInCode = (to: string, code: string, language: Language): Pr
 export type Notice = "passwordChanged" | "recoveryMade" | "recoveryUsed" | "emailChanged";
 
 const pinRemovedCopy: Record<Language, string> = {
-  en: "Your PIN no longer works either: make a new one in PomBop.",
-  es: "Su PIN tampoco sirve ya: cree uno nuevo en PomBop.",
+  en: "Your PIN stopped working too: make a new one in PomBop.",
+  es: "Su PIN también dejó de servir: cree uno nuevo en PomBop.",
 };
 
 const noticeCopy: Record<Notice, Record<Language, { subject: string; lead: string; more: string }>> = {
