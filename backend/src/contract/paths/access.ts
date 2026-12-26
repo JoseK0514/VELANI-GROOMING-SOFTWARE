@@ -72,7 +72,7 @@ export function registerAccessPaths({ op }: Api): void {
     tag: "account",
     summary: "Sets a new password with the emailed code and signs in.",
     description:
-      "Ends every other session of the person and their trust, on every device. A password that is not accepted does not use up the code.",
+      "Ends every other session of the person and their trust, on every device, and their emergency code. A password that is not accepted does not use up the code.",
     roles: [],
     unauthorized: ["invalid_code", "code_attempts_exceeded"],
     body: resetPasswordBodySchema,
@@ -152,8 +152,9 @@ export function registerAccessPaths({ op }: Api): void {
     tag: "account",
     summary: "Makes the person's first password, or changes it.",
     description:
-      "Changing a password ends the person's sessions on every other device. Making the first one leaves them. The emailed code keeps working either way.",
+      "Changing a password ends the person's sessions on every other device. Making the first one leaves them. Either way the emergency code stops working and `recoveryCodeCreatedAt` is null, so an app that offers both asks for the password first. The emailed code keeps working. Sending the password the person already has changes nothing.",
     roles: everyone,
+    limited: "Ten times an hour for each person.",
     body: setPasswordBodySchema,
     ok: { description: "The person's security after the change.", schema: accountSecuritySchema },
   });
@@ -169,7 +170,7 @@ export function registerAccessPaths({ op }: Api): void {
     tag: "account",
     summary: "Makes an emergency code and shows it once.",
     description:
-      "An earlier code stops working. If the answer is lost, the app makes another: nobody has seen the lost one.",
+      "An earlier code stops working, and an email tells the person that a new one was made. If the answer is lost, the app makes another: nobody has seen the lost one.",
     roles: everyone,
     ok: { status: 201, description: "The code. It is not shown again.", schema: recoveryCodeCreatedSchema },
   });
@@ -336,6 +337,7 @@ export function registerAccessPaths({ op }: Api): void {
   op({
     method: "get",
     path: "/closure",
+    personal: true,
     operationId: "previewSalonClosure",
     tag: "business",
     summary: "Shows what closing the salon would end.",
@@ -364,6 +366,7 @@ export function registerAccessPaths({ op }: Api): void {
   op({
     method: "get",
     path: "/shared-devices",
+    personal: true,
     operationId: "listSharedDevices",
     tag: "team",
     summary: "Lists the devices staff share with a PIN.",
@@ -391,6 +394,7 @@ export function registerAccessPaths({ op }: Api): void {
     method: "delete",
     path: "/shared-devices/{sharedDeviceId}",
     keyless: true,
+    personal: true,
     operationId: "removeSharedDevice",
     tag: "team",
     summary: "Stops a device from being shared.",
@@ -459,6 +463,7 @@ export function registerAccessPaths({ op }: Api): void {
     method: "delete",
     path: "/members/{memberId}/pin",
     keyless: true,
+    personal: true,
     operationId: "removePin",
     tag: "team",
     summary: "Removes someone's PIN, so they have to make a new one.",

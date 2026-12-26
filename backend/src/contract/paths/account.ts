@@ -78,7 +78,7 @@ export function registerAccountPaths({ op }: Api): void {
     tag: "account",
     summary: "Shows who is signed in and which salons they work in.",
     description:
-      "Open to any signed-in person, whatever their roles. Invitations sent to this person's email are listed in `invitations`. None becomes a membership until the person accepts it.",
+      "Open to any signed-in person, whatever their roles. Invitations sent to this person's email are listed in `invitations`. None becomes a membership until the person accepts it. A staff session gets that person in that salon only, without their email.",
     roles: everyone,
     ok: { description: "The signed-in person and their memberships.", schema: meSchema },
   });
@@ -122,7 +122,9 @@ export function registerAccountPaths({ op }: Api): void {
     operationId: "updateMe",
     tag: "account",
     summary: "Changes the signed-in person's name or language.",
+    description: "A staff session may change the language only. With a name it is refused with `personal_sign_in_required`.",
     roles: everyone,
+    forbidden: ["personal_sign_in_required"],
     body: updateMeBodySchema,
     ok: { description: "The person after the change.", schema: meSchema },
   });

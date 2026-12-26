@@ -110,7 +110,7 @@ export interface paths {
         };
         /**
          * Shows who is signed in and which salons they work in.
-         * @description Open to any signed-in person, whatever their roles. Invitations sent to this person's email are listed in `invitations`. None becomes a membership until the person accepts it.
+         * @description Open to any signed-in person, whatever their roles. Invitations sent to this person's email are listed in `invitations`. None becomes a membership until the person accepts it. A staff session gets that person in that salon only, without their email.
          */
         get: operations["getMe"];
         put?: never;
@@ -118,7 +118,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes the signed-in person's name or language. */
+        /**
+         * Changes the signed-in person's name or language.
+         * @description A staff session may change the language only. With a name it is refused with `personal_sign_in_required`.
+         */
         patch: operations["updateMe"];
         trace?: never;
     };
@@ -213,7 +216,7 @@ export interface paths {
         put?: never;
         /**
          * Sets a new password with the emailed code and signs in.
-         * @description Ends every other session of the person and their trust, on every device. A password that is not accepted does not use up the code.
+         * @description Ends every other session of the person and their trust, on every device, and their emergency code. A password that is not accepted does not use up the code.
          */
         post: operations["resetPassword"];
         delete?: never;
@@ -306,7 +309,7 @@ export interface paths {
         get?: never;
         /**
          * Makes the person's first password, or changes it.
-         * @description Changing a password ends the person's sessions on every other device. Making the first one leaves them. The emailed code keeps working either way.
+         * @description Changing a password ends the person's sessions on every other device. Making the first one leaves them. Either way the emergency code stops working and `recoveryCodeCreatedAt` is null, so an app that offers both asks for the password first. The emailed code keeps working. Sending the password the person already has changes nothing.
          */
         put: operations["setPassword"];
         post?: never;
@@ -327,7 +330,7 @@ export interface paths {
         put?: never;
         /**
          * Makes an emergency code and shows it once.
-         * @description An earlier code stops working. If the answer is lost, the app makes another: nobody has seen the lost one.
+         * @description An earlier code stops working, and an email tells the person that a new one was made. If the answer is lost, the app makes another: nobody has seen the lost one.
          */
         post: operations["createRecoveryCode"];
         delete?: never;
@@ -768,7 +771,7 @@ export interface paths {
         put?: never;
         /**
          * Invites a person to work at the salon.
-         * @description No email goes out until `sendInvitation`. After signing in with this email the person sees the invitation, with the salon's name and the name and email of the owner who sent it, and joins by accepting it with `acceptInvitation`. Until then they are listed as `invited` and can do nothing in the salon. A declined invitation shows as `removed` with no `acceptedAt`. An email already used by a member of this salon is refused with `validation_failed` and the field code `taken`.
+         * @description No email goes out until `sendInvitation`. After signing in with this email the person sees the invitation, with the salon's name and the name and email of the owner who sent it, and joins by accepting it with `acceptInvitation`. Until then they are listed as `invited` and can do nothing in the salon. A declined invitation shows as `removed` with no `acceptedAt`. An email already used by a member of this salon is refused with `validation_failed` and the field code `taken`. Inviting an owner needs a recent proof of who is asking: without one it is refused with `identity_required`.
          */
         post: operations["inviteMember"];
         delete?: never;
@@ -788,7 +791,7 @@ export interface paths {
         put?: never;
         /**
          * Emails an invited person that their invitation is waiting.
-         * @description `inviteMember` records the invitation and this sends it, the first time or again. The email names the salon and the owner who sent it, in the language the person uses in the app, or in both when they have never used it. When it cannot be sent the answer is 503 `service_unavailable`, the invitation stays and `invitationSentAt` does not change. Refused with `validation_failed` on `memberId` when the person already joined (`joined`) or was removed (`removed`).
+         * @description `inviteMember` records the invitation and this sends it, the first time or again. The email names the salon and the owner who sent it, in the language the person uses in the app, or in both when they have never used it. When it cannot be sent the answer is 503 `service_unavailable`, the invitation stays and `invitationSentAt` does not change. Refused with `validation_failed` on `memberId` when the person already joined (`joined`) or was removed (`removed`). An invitation to be an owner is refused with `identity_required` without a recent proof.
          */
         post: operations["sendInvitation"];
         delete?: never;
@@ -816,7 +819,7 @@ export interface paths {
         head?: never;
         /**
          * Changes a staff member's name, roles, limits or commission.
-         * @description The salon must keep at least one active owner: taking the owner role from the last one is refused with `validation_failed` and the field code `last_owner` on `isOwner`. A removed member cannot be changed (`validation_failed`, `memberId`, `removed`).
+         * @description The salon must keep at least one active owner: taking the owner role from the last one is refused with `validation_failed` and the field code `last_owner` on `isOwner`. A removed member cannot be changed (`validation_failed`, `memberId`, `removed`). Giving or taking the owner role is refused with `identity_required` without a recent proof.
          */
         patch: operations["updateMember"];
         trace?: never;
@@ -832,7 +835,7 @@ export interface paths {
         put?: never;
         /**
          * Removes a person from the salon.
-         * @description The person can no longer sign in to this salon. Everything they recorded stays. The salon must keep at least one active owner: removing the last one is refused with `validation_failed` and the field code `last_owner` on `memberId`. Removing someone already removed changes nothing. Refused with `member_has_appointments` while the person is the groomer or the bather of an appointment that is still open, today or later: the owner reassigns those first, and `listAppointments` with `groomerId` finds them.
+         * @description The person can no longer sign in to this salon. Everything they recorded stays. The salon must keep at least one active owner: removing the last one is refused with `validation_failed` and the field code `last_owner` on `memberId`. Removing someone already removed changes nothing. Refused with `member_has_appointments` while the person is the groomer or the bather of an appointment that is still open, today or later: the owner reassigns those first, and `listAppointments` with `groomerId` finds them. Removing an owner is refused with `identity_required` without a recent proof.
          */
         post: operations["removeMember"];
         delete?: never;
@@ -2142,8 +2145,11 @@ export interface components {
         Me: {
             /** Format: uuid */
             id: string;
-            /** Format: email */
-            email: string;
+            /**
+             * Format: email
+             * @description The email the person signs in with. Null in a staff session, which a PIN opened on a shared device.
+             */
+            email: string | null;
             name: string;
             language: components["schemas"]["Language"];
             /** @description Raised by one on every change. An edit sends the version it read; an older one is refused with `version_conflict`. */
@@ -2320,7 +2326,7 @@ export interface components {
             passwordChangedAt: string | null;
             /**
              * Format: date-time
-             * @description When the emergency code that works now was made. Null when there is none, or it was used.
+             * @description When the emergency code that works now was made. Null when there is none, because none was made, it was used, or the password was set, changed or reset after it.
              */
             recoveryCodeCreatedAt: string | null;
             /**
@@ -4389,6 +4395,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The caller may not do this. Code: `personal_sign_in_required`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description The change cannot be applied as sent. Codes: `version_conflict`, `idempotency_key_reused`. */
             409: {
                 headers: {
@@ -4903,6 +4918,15 @@ export interface operations {
             };
             /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests. Code: `rate_limited`. `Retry-After` says how long to wait. Ten times an hour for each person. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5483,7 +5507,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5590,7 +5614,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5684,7 +5708,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5926,7 +5950,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6033,7 +6057,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6140,7 +6164,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6207,7 +6231,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6283,7 +6307,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6359,7 +6383,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6475,7 +6499,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`, `identity_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6538,7 +6562,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`, `identity_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6683,7 +6707,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`, `identity_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6755,7 +6779,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`, `identity_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6831,7 +6855,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6907,7 +6931,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7224,7 +7248,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7291,7 +7315,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7418,7 +7442,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7485,7 +7509,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7601,7 +7625,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7668,7 +7692,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7744,7 +7768,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `subscription_suspended`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11589,7 +11613,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`, `personal_sign_in_required`. */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -53,7 +53,9 @@ export const meInvitationSchema = z
 export const meSchema = z
   .object({
     id: idSchema,
-    email: emailSchema,
+    email: emailSchema.nullable().openapi({
+      description: "The email the person signs in with. Null in a staff session, which a PIN opened on a shared device.",
+    }),
     name: z.string(),
     language: languageSchema,
     version: versionSchema,

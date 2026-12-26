@@ -24,6 +24,7 @@ export function registerBusinessPaths({ op }: Api): void {
   op({
     method: "patch",
     path: "",
+    personal: true,
     operationId: "updateBusiness",
     tag: "business",
     summary: "Changes the salon's name or settings.",
@@ -46,6 +47,7 @@ export function registerBusinessPaths({ op }: Api): void {
   op({
     method: "post",
     path: "/locations",
+    personal: true,
     operationId: "createLocation",
     tag: "business",
     summary: "Adds a location to the salon.",
@@ -57,6 +59,7 @@ export function registerBusinessPaths({ op }: Api): void {
   op({
     method: "patch",
     path: "/locations/{locationId}",
+    personal: true,
     operationId: "updateLocation",
     tag: "business",
     summary: "Changes a location, or archives it and brings it back.",
@@ -69,6 +72,7 @@ export function registerBusinessPaths({ op }: Api): void {
   op({
     method: "put",
     path: "/locations/{locationId}/drop-off-windows",
+    personal: true,
     operationId: "replaceDropOffWindows",
     tag: "business",
     summary: "Sets the drop-off windows a location offers.",
@@ -83,6 +87,7 @@ export function registerBusinessPaths({ op }: Api): void {
   op({
     method: "put",
     path: "/locations/{locationId}/hours",
+    personal: true,
     operationId: "replaceLocationHours",
     tag: "business",
     summary: "Sets the hours a location is open on each day of the week.",

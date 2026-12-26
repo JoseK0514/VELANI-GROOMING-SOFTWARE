@@ -107,7 +107,8 @@ type Me = components["schemas"]["Me"];
 export function personFrom(me: Me): Person {
   return {
     id: me.id,
-    email: me.email,
+    // Null only in a staff session, whose pages never show it.
+    email: me.email ?? "",
     name: me.name,
     language: me.language,
     version: me.version,

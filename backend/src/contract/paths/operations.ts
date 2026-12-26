@@ -138,6 +138,7 @@ export function registerReportPaths({ op }: Api): void {
   op({
     method: "get",
     path: "/audit-log",
+    personal: true,
     operationId: "listAuditLog",
     tag: "reports",
     summary: "Shows who changed settings, roles, prices and records, and when.",
