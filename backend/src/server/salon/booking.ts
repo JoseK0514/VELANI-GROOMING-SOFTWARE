@@ -695,6 +695,8 @@ export const getAvailability = salonRoute(
 /** How far ahead of the day asked for the server looks, and how many days it answers with. */
 const daysLookedAt = 28;
 const daysFound = 3;
+/** How many times the pets of one day are placed again before the day counts as full. */
+const mostLooks = 150;
 
 type OpenDays = z.infer<typeof openDaysSchema>;
 type Place = OpenDays["days"][number]["pets"][number];
@@ -743,37 +745,59 @@ export const findOpenDays = salonRoute("findOpenDays", { body: findOpenDaysBodyS
     });
   }
 
-  /** A place for each pet, counting the ones that already got theirs. Nothing when one of them is left out. */
+  /**
+   * A place for each pet, counting the ones that already got theirs. Nothing
+   * when one of them is left out.
+   *
+   * The pet with the fewest ways to come chooses first. When its first choice
+   * leaves another pet without a place, it takes its next one, so the answer
+   * does not depend on the order the pets are named in.
+   */
   const together = async (day: OpenDay): Promise<Place[] | undefined> => {
     // The drop-offs to stay near, as moments of this day.
     const near = await instantsAt(tx, location.timeZone, day.serviceDate, pets.map((pet) => pet.wish.near?.time ?? "00:00"));
-    const placed: Load[] = [];
-    const places: Place[] = [];
-    for (const [index, pet] of pets.entries()) {
-      const found = timesOn(shop, day, pet, [...day.loads, ...placed], pet.wish.groomerId).flatMap(({ groomer, windows, exactTimes }) => [
-        ...windows.map((window) => ({ groomer, windowId: window.windowId, dropOffFrom: window.dropOffFrom, dropOffTo: window.dropOffTo })),
-        ...exactTimes.map(({ exactTime }) => ({ groomer, windowId: null, dropOffFrom: exactTime, dropOffTo: exactTime })),
-      ]);
-      const rank = (place: (typeof found)[number]): [number, number, number] => [
+    /** Every place open to one pet, the best first. */
+    const placesOf = (index: number, placed: Load[]): Place[] => {
+      const pet = pets[index]!;
+      const rank = (place: Place): [number, number, number] => [
         Number(place.groomer.id !== pet.preferredId),
         Number(pet.wish.near !== undefined && pet.wish.near.isWindow !== (place.windowId !== null)),
         Math.abs(Date.parse(place.dropOffFrom) - near[index]!.getTime()),
       ];
-      const [best] = found.sort((a, b) => {
-        const [one, other] = [rank(a), rank(b)];
-        return one[0] - other[0] || one[1] - other[1] || one[2] - other[2];
+      return timesOn(shop, day, pet, [...day.loads, ...placed], pet.wish.groomerId)
+        .flatMap(({ groomer, windows, exactTimes }): Place[] => [
+          ...windows.map(({ windowId, dropOffFrom, dropOffTo }) => ({ petId: pet.quoted.petId, groomer, windowId, dropOffFrom, dropOffTo })),
+          ...exactTimes.map(({ exactTime }) => ({ petId: pet.quoted.petId, groomer, windowId: null, dropOffFrom: exactTime, dropOffTo: exactTime })),
+        ])
+        .sort((a, b) => {
+          const [one, other] = [rank(a), rank(b)];
+          return one[0] - other[0] || one[1] - other[1] || one[2] - other[2];
+        });
+    };
+
+    const alone = pets.map((_, index) => placesOf(index, []));
+    if (alone.some((places) => places.length === 0)) return undefined;
+    const order = [...pets.keys()].sort((a, b) => alone[a]!.length - alone[b]!.length);
+    const chosen = new Map<number, Place>();
+    let looks = mostLooks;
+    const place = (step: number, placed: Load[]): boolean => {
+      const index = order[step];
+      if (index === undefined) return true;
+      if (looks-- <= 0) return false;
+      return (step === 0 ? alone[index]! : placesOf(index, placed)).some((one) => {
+        const load: Load = {
+          ...pets[index]!.load,
+          serviceDate: day.serviceDate,
+          groomerId: one.groomer.id,
+          from: new Date(one.dropOffFrom),
+          to: new Date(one.dropOffTo),
+        };
+        if (!place(step + 1, [...placed, load])) return false;
+        chosen.set(index, one);
+        return true;
       });
-      if (!best) return undefined;
-      places.push({ petId: pet.quoted.petId, ...best });
-      placed.push({
-        ...pet.load,
-        serviceDate: day.serviceDate,
-        groomerId: best.groomer.id,
-        from: new Date(best.dropOffFrom),
-        to: new Date(best.dropOffTo),
-      });
-    }
-    return places;
+    };
+    return place(0, []) ? pets.map((_, index) => chosen.get(index)!) : undefined;
   };
 
   const found: OpenDays["days"] = [];

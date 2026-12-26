@@ -865,6 +865,40 @@ describe("the next days with room", () => {
     expect(datesOf(await daysFor({ ...both, pets: both.pets.slice(0, 1) }))[0]).toBe(on(14));
   });
 
+  it("finds a place for every pet in whatever order they are named", async () => {
+    const groomerId = await staff(1, null);
+    // Somebody else who can take the other pet.
+    await staff(null, null);
+    const [either, only] = [await pet(), await pet()];
+    await owner.query("UPDATE pets SET preferred_groomer_id = $1 WHERE id = $2", [groomerId, either.petId]);
+    const near = { time: "09:00", isWindow: false };
+    const pets = [
+      { petId: either.petId, serviceIds: [salon.bath], near },
+      { petId: only.petId, serviceIds: [salon.bath], groomerId, near },
+    ];
+    // The groomer takes one pet that day. The pet that could go to anybody leaves the place to the other one.
+    for (const named of [pets, [...pets].reverse()]) {
+      const answer = await daysFor({ from: on(28), pets: named });
+      const { days } = answer;
+      expect(datesOf(answer)).toEqual([on(28), on(29), on(30)]);
+      expect(days[0]!.pets.map((place) => place.petId)).toEqual(named.map((one) => one.petId));
+      const placeOf = (petId: string) => days[0]!.pets.find((place) => place.petId === petId)!;
+      expect(placeOf(only.petId).groomer.id).toBe(groomerId);
+      expect(placeOf(either.petId).groomer.id).not.toBe(groomerId);
+    }
+  });
+
+  it("moves the first pet to another time when its best one leaves no room for the second", async () => {
+    const groomerId = await staff(null, 1);
+    const day = on(35);
+    // Only the morning is left, from 8:00 to 12:00: two baths of 1 hour 40 minutes, but not with one of them at 9:00.
+    for (const time of ["12:00", "14:00", "16:00"]) await book({ groomerId, day, time });
+    const pets = [await pet(), await pet()].map(({ petId }) => ({ petId, serviceIds: [salon.bath], groomerId, near: { time: "09:00", isWindow: false } }));
+    const [first] = (await daysFor({ from: day, pets })).days;
+    expect(first!.serviceDate).toBe(day);
+    expect(first!.pets.map((place) => place.dropOffFrom).sort()).toEqual([pr(day, "08:00"), pr(day, "10:00")]);
+  });
+
   it("prefers the pet's own groomer when any will do, and leaves out the days the pet is already booked", async () => {
     const [groomerId, anyone] = [await staff(1, 1), await staff(null, null)];
     const { petId } = await pet();
