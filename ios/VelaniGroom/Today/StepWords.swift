@@ -88,7 +88,7 @@ extension VisitModel.Trouble {
             return Notice(head: work.notDone, detail: reason.text)
         case .booking(let reason):
             return Notice(head: work.notDone, detail: reason.text(pet: ""))
-        case .noAnswer, .unexpected, .signedOut, .wrongCode, .tooManyTries:
+        case .noAnswer, .unexpected, .signedOut, .wrongCode, .tooManyTries, .account:
             return Notice(
                 head: work.notDone,
                 detail: String(localized: "The server did not answer. Trying again cannot save it twice.")
@@ -114,6 +114,8 @@ extension APIFailure.Refusal {
         case .notAllowed: String(localized: "Your role at this salon does not include this step.")
         case .salonSuspended: String(localized: "This salon's subscription is paused. Ask an owner.")
         case .notToday: String(localized: "This appointment is for another day. Move it to today first.")
+        case .salonClosed: String(localized: "This salon is closed. Nothing was saved.")
+        case .personalNeeded: String(localized: "This needs your own sign-in, not a PIN. Do it on your own phone or computer.")
         }
     }
 }

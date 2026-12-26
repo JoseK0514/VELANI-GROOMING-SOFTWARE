@@ -55,11 +55,11 @@ enum DebugScene: String, CaseIterable {
     @MainActor @ViewBuilder var view: some View {
         switch self {
         case .signInEmail:
-            SignInView(model: SignInModel(session: Self.session(), email: "kiara@salonpatitas.example"))
+            Self.signIn(SignInModel(session: Self.session(), email: "kiara@salonpatitas.example"))
         case .signInCode:
-            SignInView(model: SignInModel(session: Self.session(), email: "kiara@salonpatitas.example", code: "4827", step: .code))
+            Self.signIn(SignInModel(session: Self.session(), email: "kiara@salonpatitas.example", code: "4827", step: .code))
         case .signInWrongCode:
-            SignInView(model: SignInModel(
+            Self.signIn(SignInModel(
                 session: Self.session(),
                 email: "kiara@salonpatitas.example",
                 step: .code,
@@ -67,7 +67,7 @@ enum DebugScene: String, CaseIterable {
                 failed: .checkingCode
             ))
         case .signInChecking:
-            SignInView(model: SignInModel(
+            Self.signIn(SignInModel(
                 session: Self.session(),
                 email: "kiara@salonpatitas.example",
                 code: "48271930",
@@ -75,7 +75,7 @@ enum DebugScene: String, CaseIterable {
                 work: .checkingCode
             ))
         case .signInOffline:
-            SignInView(model: SignInModel(
+            Self.signIn(SignInModel(
                 session: Self.session(),
                 email: "kiara@salonpatitas.example",
                 problem: .offline,
@@ -319,6 +319,11 @@ enum DebugScene: String, CaseIterable {
             salons: salons,
             invitations: invitations
         )
+    }
+
+    @MainActor
+    private static func signIn(_ model: SignInModel) -> SignInView {
+        SignInView(session: session(), model: model)
     }
 
     /// A session that never touches the server or the Keychain.

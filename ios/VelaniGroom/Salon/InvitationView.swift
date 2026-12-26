@@ -37,16 +37,16 @@ struct InvitationView: View {
             VStack(spacing: Metrics.space8) {
                 switch model.work {
                 case .joining?:
-                    WorkingLine("Joining")
+                    WorkingLine(model.isSlow ? "Still waiting for the server" : "Joining")
                 case .declining?:
-                    WorkingLine("Declining")
+                    WorkingLine(model.isSlow ? "Still waiting for the server" : "Declining")
                 case .none:
                     Button("Join \(invitation.businessName)") { Task { await model.accept(invitation) } }
                         .buttonStyle(.primary)
                 }
                 LinkButton("Decline", isDestructive: true) { isAsking = true }
                     .disabled(model.work != nil)
-                    .confirmationDialog("Decline the invitation?", isPresented: $isAsking, titleVisibility: .visible) {
+                    .confirmationDialog("Decline \(invitation.businessName)?", isPresented: $isAsking, titleVisibility: .visible) {
                         Button("Decline", role: .destructive) { Task { await model.decline(invitation) } }
                         Button("Cancel", role: .cancel) {}
                     } message: {
@@ -65,7 +65,7 @@ struct InvitationView: View {
         case .offline:
             return Notice(head: head, detail: String(localized: "Answering an invitation needs a connection."))
         case .noAnswer:
-            return Notice(head: head, detail: String(localized: "The server did not answer. Try again."))
+            return Notice(head: String(localized: "Not confirmed."), detail: String(localized: "The server did not answer. Trying again is safe."))
         case .closed:
             return Notice(head: head, detail: String(localized: "That invitation is no longer open."))
         }

@@ -9,7 +9,7 @@ enum EntryPart {
 /// name, one question, one or two lines that explain it, and what to do.
 struct EntryPage<Content: View>: View {
     let title: Text
-    let text: Text
+    let text: Text?
     let showsWordmark: Bool
     /// Set on the first page after signing in, where Velo greets a new person.
     let welcomes: Session?
@@ -19,8 +19,12 @@ struct EntryPage<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// On the shortest phones the logo gives way, so the button stays in sight over the keyboard.
     @State private var isShort = false
+    /// Whether the keyboard is up. On the shortest phones the logo then makes room for the whole form.
+    @State private var isTyping = false
 
-    init(title: Text, text: Text, showsWordmark: Bool = true, welcomes: Session? = nil, notice: Notice? = nil, @ViewBuilder content: () -> Content) {
+    private var isTight: Bool { isShort && isTyping }
+
+    init(title: Text, text: Text? = nil, showsWordmark: Bool = true, welcomes: Session? = nil, notice: Notice? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.text = text
         self.showsWordmark = showsWordmark
@@ -44,8 +48,8 @@ struct EntryPage<Content: View>: View {
 
     private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.space24) {
-                if showsWordmark {
+            VStack(alignment: .leading, spacing: isTight ? Metrics.space12 : Metrics.space24) {
+                if showsWordmark, !isTight {
                     EntryLogo(welcomes: welcomes, isSmall: isShort)
                         .padding(.bottom, isShort ? 0 : Metrics.space8)
                         .padding(.horizontal, Metrics.space4)
@@ -56,9 +60,11 @@ struct EntryPage<Content: View>: View {
                         .fontWeight(.bold)
                         .foregroundStyle(Palette.text.color)
                         .accessibilityAddTraits(.isHeader)
-                    text
-                        .font(.body)
-                        .foregroundStyle(Palette.secondaryText.color)
+                    if let text {
+                        text
+                            .font(.body)
+                            .foregroundStyle(Palette.secondaryText.color)
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 // Words start a little inside the edge of the cards and fields, here as on every page.
@@ -73,6 +79,8 @@ struct EntryPage<Content: View>: View {
         }
         .tellsRoom()
         .scrollDismissesKeyboard(.interactively)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
         // Behind the keyboard too, whose rounded corners let the page show.
         .background {
             Surfaces.brand.screen.color
@@ -116,6 +124,8 @@ struct EntryField: View {
     @Binding var text: String
     /// Opens the keyboard as soon as the field appears.
     var focusesOnAppear = false
+    /// Raised when the field was emptied for another try. The keyboard comes back to it.
+    var refocus = 0
     /// Spreads the characters apart, for a code read digit by digit.
     var isSpaced = false
 
@@ -146,6 +156,7 @@ struct EntryField: View {
         .onAppear {
             if focusesOnAppear { isFocused = true }
         }
+        .onChange(of: refocus) { isFocused = true }
     }
 }
 

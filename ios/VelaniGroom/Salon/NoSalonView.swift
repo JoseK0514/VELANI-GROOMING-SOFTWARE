@@ -15,28 +15,43 @@ struct NoSalonView: View {
 
     var body: some View {
         NavigationStack {
-            EntryPage(title: Text("No salon yet"), text: text, welcomes: session, notice: notice) {
+            EntryPage(title: title, text: text, welcomes: session, notice: notice) {
                 if let notice {
                     StatusNote(.failed, notice: notice)
                         .comesIntoView(as: EntryPart.notice)
                 }
-                VStack(spacing: Metrics.space8) {
-                    NavigationLink("Create a new salon") {
+                ClosedSalons(session: session)
+                RowCard {
+                    NavigationLink {
                         CreateSalonView(session: session)
+                    } label: {
+                        SetupRow(title: String(localized: "Create a new salon"))
                     }
-                    .buttonStyle(.primary)
-
+                    .buttonStyle(RowPressStyle())
+                    if session.person?.session.isStaff == false {
+                        EntryDivider()
+                        NavigationLink {
+                            AccountView(session: session)
+                        } label: {
+                            SetupRow(title: String(localized: "Your account"))
+                        }
+                        .buttonStyle(RowPressStyle())
+                    }
+                }
+                VStack(alignment: .leading, spacing: 0) {
                     if check == .working {
                         WorkingLine("Checking")
+                            .environment(\.linksLead, true)
                     } else {
-                        LinkButton("Check for an invitation") { Task { await look() } }
+                        TextAction("Check for an invitation") { Task { await look() } }
                     }
                     if check == .nothing {
                         Text("No invitation for this email yet.")
                             .font(.footnote)
                             .foregroundStyle(Palette.secondaryText.color)
+                            .padding(.horizontal, Metrics.space4)
                     }
-                    LinkButton("Sign out") { Task { await session.signOut() } }
+                    LeaveButton(session: session)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -44,8 +59,19 @@ struct NoSalonView: View {
         }
     }
 
-    private var text: Text {
-        if let declined = session.declined {
+    /// Whoever just lost their salon reads that first, not that nobody ever invited them.
+    private var closedName: String? {
+        session.closedName ?? (session.declined == nil ? session.person?.closedSalons.last?.businessName : nil)
+    }
+
+    private var title: Text {
+        closedName.map { Text("\($0) is closed") } ?? Text("No salon yet")
+    }
+
+    private var text: Text? {
+        if closedName != nil {
+            nil
+        } else if let declined = session.declined {
             Text("You declined the invitation from \(declined.businessName). If that was a mistake, ask \(declined.inviterName) to invite you again.")
         } else {
             Text("No salon has invited \(email). If your salon already uses PomBop, ask its owner to invite this email.")

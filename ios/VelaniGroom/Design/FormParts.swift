@@ -155,6 +155,8 @@ struct ActionBar: View {
     /// The button's label, already in the person's language. Nil when there is no step to take.
     var title: String?
     var isEnabled = true
+    /// The step cannot be taken back.
+    var isDestructive = false
     /// What is being saved. The button gives way to this line until the server answers.
     var working: String?
     /// The same, for a step that says what was saved in that place.
@@ -192,7 +194,7 @@ struct ActionBar: View {
                 Button(action: action) {
                     Text(verbatim: title)
                 }
-                .buttonStyle(.primary)
+                .buttonStyle(PrimaryButtonStyle(kind: isDestructive ? .destructive : .brand))
                 .disabled(!isEnabled)
                 .transition(.asymmetric(insertion: .opacity.animation((reduceMotion ? Motion.fade : Motion.swap).animation), removal: .identity))
             }
@@ -272,6 +274,7 @@ struct SheetPage<Content: View>: View {
     /// The button that saves. Nil while there is nothing to save yet.
     let action: String?
     var canAct = true
+    var isDestructive = false
     var working: String?
     /// For a sheet that says what was saved before it leaves.
     var saving: Saving?
@@ -295,6 +298,7 @@ struct SheetPage<Content: View>: View {
         text: String? = nil,
         action: String?,
         canAct: Bool = true,
+        isDestructive: Bool = false,
         working: String? = nil,
         saving: Saving? = nil,
         notice: Notice? = nil,
@@ -310,6 +314,7 @@ struct SheetPage<Content: View>: View {
         self.text = text
         self.action = action
         self.canAct = canAct
+        self.isDestructive = isDestructive
         self.working = working
         self.saving = saving
         self.notice = notice
@@ -364,6 +369,7 @@ struct SheetPage<Content: View>: View {
                     ActionBar(
                         title: saving == nil ? action : nil,
                         isEnabled: canAct,
+                        isDestructive: isDestructive,
                         working: working,
                         saving: saving,
                         notice: notice,

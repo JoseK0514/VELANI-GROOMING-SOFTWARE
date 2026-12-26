@@ -3,7 +3,8 @@ import Foundation
 import Security
 #endif
 
-/// Where the session token lives between launches.
+/// Where a token lives between launches: the one of the session, the ones the
+/// server has yet to hear are over, and the one that opens a shared phone.
 protocol TokenStore: Sendable {
     func read() -> String?
     func save(_ token: String)
@@ -15,7 +16,11 @@ protocol TokenStore: Sendable {
 /// app works when it wakes in the background, and it never leaves this device
 /// in a backup or a transfer.
 struct KeychainTokenStore: TokenStore {
-    var service = "com.velanigroom.session"
+    var service = Self.session
+
+    static let session = "com.velanigroom.session"
+    static let leaving = "com.velanigroom.leaving"
+    static let device = "com.velanigroom.device"
 
     private var item: [String: Any] {
         [
