@@ -191,7 +191,7 @@ export function petTrouble(entry: PetBooking): Notice | undefined {
   if (!trouble) return undefined;
   const reason = because(trouble, pet.name);
   if (entry.saved) return { head: t("%@ is booked, not checked in.", pet.name), detail: reason ?? t("The server did not answer. Trying again cannot save it twice.") };
-  if (reason) return { head: t("%@ is not booked.", pet.name), detail: reason };
+  if (reason) return { head: entry.mayBeSaved ? t("Not sure %@ is booked.", pet.name) : t("%@ is not booked.", pet.name), detail: reason };
   // The request left and nothing came back, so the visit may exist.
   return { head: t("Not sure %@ is booked.", pet.name), detail: t("The server did not answer. Trying again cannot save it twice.") };
 }

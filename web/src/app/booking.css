@@ -249,6 +249,8 @@
 .held .pick-text .bar {
   display: block;
   width: 60%;
+  /* As tall as the line of words it stands for. */
+  margin-block: calc((1lh - 0.875rem) / 2);
 }
 /* One line of its own, so what it says can change without moving the page. */
 .balance-line {
@@ -276,6 +278,41 @@
 }
 .booking .link {
   align-self: flex-start;
+}
+/* The room for a finger under the words is part of the gap, so every part is as far from the next. */
+.booking .group > .link:last-child {
+  margin-bottom: calc((1lh - var(--target)) / 2);
+}
+.booking-when {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+.booking-when:empty {
+  display: none;
+}
+.client-and-pets > .booking-client {
+  background: none;
+  border-radius: 0;
+}
+.client-and-pets > [role="group"] > * + * {
+  border-top: 1px solid var(--separator);
+}
+/* Words that stand where three dates would. */
+.in-place {
+  display: grid;
+}
+.in-place > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.in-place > .held {
+  visibility: hidden;
+}
+.held-weeks {
+  min-height: var(--target);
+  border-radius: var(--radius);
+  background: var(--fill);
 }
 .which-pets {
   padding-top: var(--space-8);

@@ -126,6 +126,35 @@ export default async function booking({ walk, open, desktop, phone }) {
     await says(page, "Thursday, February 18, 2:30 PM with Kiara Vega");
   });
 
+  await walk("next visit: the weeks and all three dates are in view when it opens, and still when it can be booked", phone, async (page) => {
+    const dialog = page.getByRole("dialog");
+    const inView = async (control, name) => {
+      const box = await control.boundingBox();
+      const foot = (await dialog.locator(".action-bar").boundingBox()).y;
+      if (!box || box.y < 0 || box.y + box.height > foot) throw new Error(`${name} is out of sight: ${JSON.stringify(box)} over ${foot}`);
+    };
+    for (const scene of ["bookingNext", "bookingNextTwo", "bookingNextChanged"]) {
+      await open(page, scene);
+      await dialog.getByRole("radio").nth(2).waitFor();
+      await inView(dialog.getByRole("group", { name: "Weeks after the last visit" }), `the weeks of ${scene}`);
+      for (const at of [0, 1, 2]) await inView(dialog.getByRole("radio").nth(at), `date ${at + 1} of ${scene}`);
+      await dialog.getByRole("radio").nth(2).click();
+      const book = dialog.locator(".action-bar").getByRole("button");
+      if (await book.isDisabled()) throw new Error("a date does not turn the button on");
+      await inView(dialog.getByRole("radio", { checked: true }), `the chosen date of ${scene}`);
+      const heads = await dialog.locator(".sheet-body h2, .sheet-body h3").allTextContents();
+      if (heads.indexOf("Day") > heads.findIndex((head) => head.startsWith("Services"))) throw new Error(`the headings are ${heads.join()}`);
+    }
+    // What is not as it was last time is said once, where the dates are.
+    for (const words of ["Kiara Vega no longer works here.", "Full groom was $45.00 to $60.00", "The salon no longer offers Nail trim."]) {
+      if ((await dialog.getByText(words).count()) !== 1) throw new Error(`"${words}" is not said once`);
+      await inView(dialog.locator('[data-part="day"]').getByText(words), words);
+    }
+    await open(page, "bookingPets");
+    const heads = await dialog.locator(".sheet-body h2, .sheet-body h3").allTextContents();
+    if (heads.indexOf("Day") < heads.findIndex((head) => head.startsWith("Services"))) throw new Error(`a new appointment has ${heads.join()}`);
+  });
+
   await walk("next visit: leaving books nothing, and what was left is offered and not used", desktop, async (page) => {
     await open(page, "bookingNextRow");
     const dialog = page.getByRole("dialog");
@@ -233,6 +262,26 @@ export default async function booking({ walk, open, desktop, phone }) {
     await open(page, "bookingNext");
     await press(dialog.getByRole("radio", { name: /^Friday, February 5/ }), "a date");
     await press(dialog.getByRole("button", { name: "8 weeks" }), "other weeks");
+    // The services stand under the dates, which are looked for again each time.
+    const service = (name) => dialog.getByRole("checkbox", { name });
+    // The link is gone once it is pressed, so the row over it is what has to stay.
+    const others = dialog.getByRole("button", { name: "Other services" });
+    await others.scrollIntoViewIfNeeded();
+    await still(service(/^Full groom/), book, "the other services", () => others.click());
+    await press(service(/^Nail trim/), "one more service of the next visit");
+    await press(service(/^Nail trim/), "one service less of the next visit");
+    await press(service(/^Full groom/), "the last service of the next visit");
+    await dialog.getByText("Choose the services to see the dates.").waitFor();
+    await press(service(/^Full groom/), "the first service of the next visit");
+    await press(service(/^Same as last time/), "letting go of the last visit");
+    await press(service(/^Same as last time/), "the last visit again");
+    await dialog.getByRole("radio").nth(2).waitFor();
+    for (const scene of ["bookingNextTimes", "bookingNextNoDates", "bookingNextTwo", "bookingNextOffline"]) {
+      await open(page, scene);
+      await press(service(/^Full groom/).first(), `the service of ${scene}`);
+      await press(service(/^Full groom/).first(), `the service of ${scene} again`);
+    }
+    await open(page, "bookingNext");
     // The menu closes under the finger, so its button is what has to stay.
     await still(dialog.getByRole("button", { name: "Options for the date" }), book, "any groomer", () => option(page, "the date", "Any groomer"));
   });

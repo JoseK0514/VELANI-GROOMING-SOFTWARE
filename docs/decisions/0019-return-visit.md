@@ -27,10 +27,20 @@ again.
 - "Another date" opens the calendar of a new appointment. "Other times that
   day" shows all of them.
 
+**The date comes first.** The page asks for the client, the pets when there
+are several, the day, and then shows the services with their total. On a phone
+at normal text size the weeks and all three dates are in view when it opens.
+Several pets share one day. Changing a service looks for dates again, and what
+was pressed stays where it is. "New appointment" keeps its order: services
+first, then the day.
+
 **The services are checked against today's catalog.** The price is today's. A
 service the salon stopped offering, one with no price for the pet's size, a
 price that changed, and a groomer who left or no longer does the services are
-each said in one sentence, with what can be done.
+each said once, in one sentence, with what can be done. The sentences stand
+over the dates, where they are read before Book is pressed. When a service
+chosen just now is what the last groomer does not do, that is said under the
+services.
 
 **A groomer can leave at any moment** ([0018](0018-leaving.md)). If the last
 one is gone, the dates are with others and the page says so. If they leave
@@ -42,10 +52,22 @@ name, phone or note. Opening the pet again shows what was left and one link to
 go on with it. If the time has been taken, it says so. Signing out, or passing
 a shared device to the next person, forgets all of it.
 
-**Still never twice.** A try whose answer was lost keeps its visit id in that
-draft. When the page opens again, the app asks the server for that visit. If
-it is there, it says that the pet was already booked. If the server cannot
-say, a new try uses the same id, so there can only be one visit.
+**Still never twice.** A try whose answer was lost keeps its visit id, in the
+page and in that draft. From then on the page says "Not sure Max is booked"
+until the server says otherwise, whatever is changed, let go of or opened
+again. The app asks the server for that visit before it uses another id, and
+while the server cannot say, a new try uses the same one. The draft of a try
+that was sent is not dropped to make room for others. This holds for every way
+of booking: a new appointment, several pets, a walk-in and a next visit.
+
+What the server says about that visit decides:
+
+- **Scheduled, or any step after it, completed included:** the pet was booked.
+  The page says so and does not book it again.
+- **Cancelled or no-show:** that visit is over and is not a booking. Nobody is
+  told that the pet is booked. Pressing the button books the choice under a new
+  id, and a page that opens again offers the choice as unfinished.
+- **Not there:** the try goes on with the same id.
 
 **The balance of earlier visits** has four answers while booking: "Checking
 balance", "No balance due", the amount, or "Couldn't check earlier visits" with

@@ -3535,6 +3535,16 @@
         }
       }
     },
+    "Choose the services to see the dates." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija los servicios para ver las fechas."
+          }
+        }
+      }
+    },
     "Choose who accepts the price." : {
       "localizations" : {
         "es" : {

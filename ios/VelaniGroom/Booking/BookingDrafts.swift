@@ -60,9 +60,15 @@ struct BookingDrafts {
     private func write(_ kept: [Kept]) {
         if kept.isEmpty {
             defaults.removeObject(forKey: key)
-        } else if let data = try? JSONEncoder().encode(Array(kept.suffix(Self.mostKept))) {
+        } else if let data = try? JSONEncoder().encode(Self.latest(kept)) {
             defaults.set(data, forKey: key)
         }
+    }
+
+    /// One that may be saved stays, or its pet could be booked twice.
+    private static func latest(_ kept: [Kept]) -> [Kept] {
+        let left = Set(kept.filter { !$0.draft.isSent }.suffix(mostKept).map(\.petId))
+        return kept.filter { $0.draft.isSent || left.contains($0.petId) }
     }
 
     /// What cannot be read, such as a draft of an older version of the app, is as good as gone.

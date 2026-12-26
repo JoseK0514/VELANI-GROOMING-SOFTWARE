@@ -23,6 +23,9 @@ struct NewBookingView: View {
     @State private var showing: String?
     /// The unpaid visit that is open over the booking.
     @State private var unpaidId: String?
+    /// How tall the day and the times are now, and how tall they have to stay while the services under them change.
+    @State private var dayHeight: CGFloat = 0
+    @State private var heldDayHeight: CGFloat?
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -51,6 +54,10 @@ struct NewBookingView: View {
     private var notice: Notice? { model.pets.lazy.compactMap(\.notice).first }
     /// Some pets are booked and another one is not. What is left comes first.
     private var isPartial: Bool { !booked.isEmpty && !waiting.isEmpty }
+    /// What a person chooses over the services. Once one of them changes, the day may take the height it needs again.
+    private var choicesOverServices: [String] {
+        waiting.map(\.id) + ["\(model.weeks)", "\(model.anyGroomer)", "\(model.suggestsDates)"]
+    }
 
     var body: some View {
         SheetPage(
@@ -155,7 +162,7 @@ struct NewBookingView: View {
     /// The times of a pet that was refused, while none of them is chosen.
     private var refusedPart: String? {
         guard model.working == nil, !model.isDone, !(model.needsDeposit && model.depositCents == 0) else { return nil }
-        return waiting.first { $0.trouble != nil && $0.choice == nil }.map { "times-\($0.id)" }
+        return waiting.first { $0.trouble != nil && !$0.mayBeSaved && $0.choice == nil }.map { "times-\($0.id)" }
     }
 
     /// What still has to be chosen. It comes into view, with the others left where they are.
@@ -222,6 +229,20 @@ struct NewBookingView: View {
                 when
                 services
                 who
+            } else if model.startsAgain {
+                // A next visit is about its date, so the services come after it.
+                who
+                if hasDay {
+                    VStack(alignment: .leading, spacing: Metrics.space24) { when }
+                        // What is pressed under it stays where it is while the dates are looked for again.
+                        .frame(minHeight: heldDayHeight, alignment: .top)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dayHeight = $0 }
+                        .onChange(of: choicesOverServices) { _, _ in heldDayHeight = nil }
+                        .onChange(of: model.chosenDate) { _, date in
+                            if date != nil { heldDayHeight = nil }
+                        }
+                }
+                services
             } else {
                 who
                 services
@@ -239,16 +260,26 @@ struct NewBookingView: View {
 
     private var services: some View {
         ForEach(waiting) { entry in
-            ServicesPart(model: model, entry: entry)
+            ServicesPart(model: model, entry: entry) { heldDayHeight = dayHeight }
                 .transition(.opacity)
         }
     }
 
+    /// False when the last visit could not be read, so there is nothing to look for a day with.
+    private var hasDay: Bool {
+        !waiting.isEmpty && !(waiting.allSatisfy { $0.file == nil } && waiting.contains { $0.readFailure != nil })
+    }
+
     @ViewBuilder private var when: some View {
-        // Until the last visit is read, nobody knows whether dates or days belong here.
-        if !waiting.isEmpty, !isWalkIn, !(model.startsAgain && waiting.contains { $0.file == nil }) {
+        if model.startsAgain {
+            ForEach(waiting) { BookedBefore(entry: $0, zone: model.zone) }
+        }
+        if !waiting.isEmpty, !isWalkIn, !model.startsAgain || hasDay {
             Group {
-                if model.suggestsDates {
+                if model.startsAgain, waiting.allSatisfy({ $0.file == nil }) {
+                    // Until the last visit is read, nobody knows whether dates or days belong here.
+                    HeldDay(pets: waiting.count)
+                } else if model.suggestsDates {
                     DatesPart(model: model, waiting: waiting)
                 } else {
                     DayPart(model: model)
@@ -256,6 +287,9 @@ struct NewBookingView: View {
             }
             .id("day")
             .transition(.opacity)
+        }
+        if model.startsAgain {
+            ForEach(waiting) { KeptBefore(model: model, entry: $0) }
         }
         if !model.suggestsDates || model.showsTimes {
             ForEach(waiting.filter { !$0.services.isEmpty }) { entry in
@@ -377,28 +411,19 @@ private struct ClientPart: View {
     var body: some View {
         if let household = model.household {
             VStack(alignment: .leading, spacing: Metrics.space8) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .center, spacing: Metrics.space12) {
-                        HouseholdLines(
-                            name: household.name,
-                            pets: model.bookable.count == 1 ? model.bookable.first?.name : nil,
-                            phone: household.phone
-                        )
-                        if hasOptions {
-                            OptionsMenu(label: String(localized: "Options for \(household.name)")) {
-                                if !model.bookable.isEmpty { Button("New pet", action: onAdd) }
-                                Button("Change client") { Task { await model.leaveHousehold() } }
-                            }
-                            .disabled(!model.canLeaveHousehold)
-                        }
+                if model.startsAgain, model.bookable.count > 1 {
+                    // The pets stand in the client's card, so the dates come into view.
+                    RowCard {
+                        client(household)
+                        EntryDivider()
+                        VStack(spacing: 0) { petRows }
+                            .accessibilityElement(children: .contain)
+                            .accessibilityLabel("Which pets")
                     }
-                    BalanceLine(model: model)
+                } else {
+                    client(household)
+                        .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                 }
-                .padding(.leading, Metrics.space16)
-                .padding(.trailing, hasOptions ? Metrics.space4 : Metrics.space16)
-                .padding(.vertical, Metrics.space8)
-                .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-                .background(Palette.card.color, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                 if let rules = model.rules, let location = model.location, rules.locations.count > 1 {
                     LocationMenu(locations: rules.locations, current: location) { id in
                         Task { await model.chooseLocation(id) }
@@ -409,8 +434,12 @@ private struct ClientPart: View {
                     PartNote(String(localized: "This client has no pet that can be booked."))
                     if model.canLeaveHousehold { ClientsLink("New pet", action: onAdd) }
                 }
-                if model.bookable.count > 1 {
-                    pets
+                if model.bookable.count > 1, !model.startsAgain {
+                    VStack(alignment: .leading, spacing: Metrics.space8) {
+                        FieldTitle("Which pets")
+                            .padding(.top, Metrics.space8)
+                        RowCard { petRows }
+                    }
                 }
             }
         }
@@ -421,17 +450,36 @@ private struct ClientPart: View {
         !model.startsAgain && !model.pets.contains { $0.saved != nil }
     }
 
-    private var pets: some View {
-        let choices = model.bookable.filter { model.entry($0.id)?.saved == nil }
-        return VStack(alignment: .leading, spacing: Metrics.space8) {
-            FieldTitle("Which pets")
-                .padding(.top, Metrics.space8)
-            RowCard {
-                ForEach(Array(choices.enumerated()), id: \.element.id) { index, pet in
-                    if index > 0 { EntryDivider() }
-                    PickRow(title: pet.name, isChosen: model.entry(pet.id) != nil) { Task { await model.toggle(pet) } }
+    private func client(_ household: Household) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: Metrics.space12) {
+                HouseholdLines(
+                    name: household.name,
+                    pets: model.bookable.count == 1 ? model.bookable.first?.name : nil,
+                    // Whoever books a next visit comes from this client, and is here for a date.
+                    phone: model.startsAgain ? nil : household.phone
+                )
+                if hasOptions {
+                    OptionsMenu(label: String(localized: "Options for \(household.name)")) {
+                        if !model.bookable.isEmpty { Button("New pet", action: onAdd) }
+                        Button("Change client") { Task { await model.leaveHousehold() } }
+                    }
+                    .disabled(!model.canLeaveHousehold)
                 }
             }
+            BalanceLine(model: model)
+        }
+        .padding(.leading, Metrics.space16)
+        .padding(.trailing, hasOptions ? Metrics.space4 : Metrics.space16)
+        .padding(.vertical, Metrics.space8)
+        .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+    }
+
+    @ViewBuilder private var petRows: some View {
+        let choices = model.bookable.filter { model.entry($0.id)?.saved == nil }
+        ForEach(Array(choices.enumerated()), id: \.element.id) { index, pet in
+            if index > 0 { EntryDivider() }
+            PickRow(title: pet.name, isChosen: model.entry(pet.id) != nil) { Task { await model.toggle(pet) } }
         }
     }
 }
@@ -460,14 +508,14 @@ private struct BalanceLine: View {
         Text(text)
             .font(.subheadline)
             .foregroundStyle(Palette.secondaryText.color)
-            // As tall as the line with a button, so nothing under it moves.
-            .frame(minHeight: Metrics.minimumTarget)
             .transition(.opacity)
     }
 
     @ViewBuilder private var unread: some View {
         line("Couldn't check earlier visits")
         Button { Task { await model.readUnpaid(again: true) } } label: { Text("Try again").fingerRoom() }
+            // The room for a finger reaches over the lines beside it, so the line is as tall as with no button and nothing under it moves.
+            .padding(.vertical, -Metrics.space12)
             .font(.subheadline.weight(.semibold))
             .multilineTextAlignment(.leading)
             .tint(Palette.accentText.color)
@@ -521,20 +569,87 @@ private struct Standing: View {
 
 // MARK: What each pet comes for, and when
 
+extension BookingModel {
+    /// In a next visit, a groomer who cannot do what was just chosen is named under the services, where the person is.
+    fileprivate func saysGroomerByServices(_ entry: PetBooking) -> Bool {
+        startsAgain && suggestsDates && !isSameAsLast(entry) && groomerOfLast(entry)?.problem == .otherServices
+    }
+
+    /// The services of the last visit come first in a next one, so the others open under them and nothing that was pressed moves.
+    fileprivate func offers(for entry: PetBooking) -> [Offer] {
+        let all = services(for: entry.id)
+        guard startsAgain, let last = entry.last else { return all }
+        let before = Set(last.detail.services.map(\.id))
+        return all.filter { before.contains($0.id) } + all.filter { !before.contains($0.id) }
+    }
+}
+
+/// A try from before that nobody saw an answer to turned out to be booked.
+private struct BookedBefore: View {
+    let entry: PetBooking
+    let zone: TimeZone
+
+    var body: some View {
+        if let visit = entry.bookedBefore {
+            StatusNote(.review, notice: Notice(
+                head: String(localized: "\(entry.pet.name) was already booked."),
+                detail: BookingWords.whenAndWho(visit, in: zone)
+            ))
+            .padding(.horizontal, Metrics.space4)
+        }
+    }
+}
+
+/// What was left unfinished for this pet, with a way to go on with it.
+private struct KeptBefore: View {
+    let model: BookingModel
+    let entry: PetBooking
+
+    var body: some View {
+        if let kept = BookingWords.kept(entry, in: model) {
+            StatusNote(.review, notice: kept, link: NoticeLink(title: "Continue with it") {
+                Task { await model.useKept(entry.id) }
+            })
+            .tint(Palette.accentText.color)
+            .padding(.horizontal, Metrics.space4)
+        }
+    }
+}
+
+/// What is not as it was at the last visit, in one sentence each.
+private struct SinceLastNotes: View {
+    let model: BookingModel
+    let entries: [PetBooking]
+
+    var body: some View {
+        ForEach(entries) { entry in
+            ForEach(Array(model.sinceLast(entry).enumerated()), id: \.offset) { _, change in
+                let text = BookingWords.sinceLast(change)
+                PartNote(entries.count > 1 ? String(localized: "\(entry.pet.name): \(text)") : text)
+            }
+        }
+    }
+}
+
 private struct ServicesPart: View {
     let model: BookingModel
     let entry: PetBooking
+    /// Runs before a service changes.
+    let onTouch: () -> Void
     @State private var showsAll = false
 
     var body: some View {
-        let offers = model.services(for: entry.id)
+        let offers = model.offers(for: entry)
         let changes = model.sinceLast(entry)
         // A next visit is about its date. The other services wait behind a link, unless one has to be replaced.
         let isShort = model.startsAgain && !showsAll && model.isSameAsLast(entry) && !entry.services.isEmpty && changes.allSatisfy(\.isPrice)
         let shown = isShort ? offers.filter { entry.services.contains($0.id) } : offers
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: model.pets.count > 1 ? String(localized: "Services for \(entry.pet.name)") : String(localized: "Services"))
-            fromBefore
+            if !model.startsAgain {
+                BookedBefore(entry: entry, zone: model.zone)
+                KeptBefore(model: model, entry: entry)
+            }
             if entry.file == nil {
                 if let failure = entry.readFailure {
                     UnreadPart(notice: BookingWords.unread(failure)) { Task { await model.readTimes(entry.id) } }
@@ -546,32 +661,24 @@ private struct ServicesPart: View {
             } else {
                 card(shown)
             }
-            ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
-                PartNote(BookingWords.sinceLast(change))
+            if !model.startsAgain {
+                SinceLastNotes(model: model, entries: [entry])
+            }
+            if model.saysGroomerByServices(entry), let groomer = model.groomerOfLast(entry), let cannot = BookingWords.lastGroomer(groomer) {
+                PartNote(cannot)
             }
             if shown.count < offers.count {
                 ClientsLink("Other services") { showsAll = true }
+                    .endsPart()
             }
         }
         .motion(Motion.row, value: shown.map(\.id))
     }
 
-    /// What was left unfinished for this pet, or turned out to be booked.
-    @ViewBuilder private var fromBefore: some View {
-        if let visit = entry.bookedBefore {
-            StatusNote(.review, notice: Notice(
-                head: String(localized: "\(entry.pet.name) was already booked."),
-                detail: BookingWords.whenAndWho(visit, in: model.zone)
-            ))
-            .padding(.horizontal, Metrics.space4)
-        }
-        if let kept = BookingWords.kept(entry, in: model) {
-            StatusNote(.review, notice: kept, link: NoticeLink(title: "Continue with it") {
-                Task { await model.useKept(entry.id) }
-            })
-            .tint(Palette.accentText.color)
-            .padding(.horizontal, Metrics.space4)
-        }
+    /// Once something changed, the other services stay open.
+    private func touch() {
+        onTouch()
+        showsAll = true
     }
 
     private func card(_ shown: [BookingModel.Offer]) -> some View {
@@ -582,6 +689,7 @@ private struct ServicesPart: View {
                     value: ClientWords.day(last.serviceDate),
                     isChosen: model.isSameAsLast(entry)
                 ) {
+                    touch()
                     Task { await model.toggleAgain(entry.id) }
                 }
                 EntryDivider()
@@ -593,6 +701,7 @@ private struct ServicesPart: View {
                     value: DayWords.price(from: offer.price.fromCents, to: offer.price.toCents),
                     isChosen: entry.services.contains(offer.id)
                 ) {
+                    touch()
                     Task { await model.toggleService(offer.id, for: entry.id) }
                 }
             }
@@ -601,6 +710,14 @@ private struct ServicesPart: View {
                 TotalRow(quote: entry.quote, isReading: entry.isReading || (model.suggestsDates && model.isFindingDays))
             }
         }
+    }
+}
+
+extension View {
+    /// For a link that ends a part of the page. The room for a finger under its words
+    /// is part of the gap to the next one, so every part is as far from the next.
+    fileprivate func endsPart() -> some View {
+        padding(.bottom, -Metrics.space12)
     }
 }
 
@@ -655,8 +772,7 @@ private struct DatesPart: View {
     let waiting: [PetBooking]
 
     var body: some View {
-        // A pet with no service has nothing to look for a date with.
-        if waiting.allSatisfy({ !$0.services.isEmpty }) {
+        if !waiting.contains(where: { $0.file == nil && $0.readFailure != nil }) {
             VStack(alignment: .leading, spacing: Metrics.space8) {
                 HStack(spacing: Metrics.space8) {
                     GroupTitle(title: String(localized: "Day"))
@@ -666,6 +782,7 @@ private struct DatesPart: View {
                 .frame(minHeight: Metrics.minimumTarget)
                 if model.weekChoices.count > 1 { weeks }
                 ForEach(gone, id: \.self) { PartNote($0) }
+                if model.startsAgain { SinceLastNotes(model: model, entries: waiting) }
                 dates
             }
         }
@@ -676,6 +793,7 @@ private struct DatesPart: View {
     /// Why a date cannot be with the groomer of the last visit, once for each of them.
     private var gone: [String] {
         var lines: [String] = []
+        let groomers = waiting.filter { !model.saysGroomerByServices($0) }.compactMap(model.groomerOfLast)
         for line in groomers.compactMap(BookingWords.lastGroomer) where !lines.contains(line) { lines.append(line) }
         return lines
     }
@@ -711,31 +829,44 @@ private struct DatesPart: View {
         .pickerStyle(.segmented)
     }
 
+    private var isLooking: Bool { model.isFindingDays || waiting.contains { $0.file == nil } }
+
     @ViewBuilder private var dates: some View {
         if let failure = model.daysFailure {
-            UnreadPart(notice: BookingWords.readTrouble(failure)) { Task { await model.tryDaysAgain() } }
+            InPlaceOfDates(pets: waiting.count) {
+                UnreadPart(notice: BookingWords.readTrouble(failure)) { Task { await model.tryDaysAgain() } }
+            }
+        } else if waiting.contains(where: { $0.file != nil && $0.services.isEmpty }) {
+            InPlaceOfDates(pets: waiting.count) {
+                CardLine(String(localized: "Choose the services to see the dates."))
+            }
         } else if let suitable = model.suitable {
-            RowCard {
+            Group {
                 if suitable.days.isEmpty {
-                    CardLine(BookingWords.noDates(model))
-                    if asksForOthers {
-                        Button { Task { await model.chooseAnyGroomer(true) } } label: { Text("Any groomer").fingerRoom() }
-                            .font(.body.weight(.semibold))
-                            .tint(Palette.accentText.color)
-                            .padding(.horizontal, Metrics.space16)
-                            .padding(.bottom, Metrics.space4)
+                    InPlaceOfDates(pets: waiting.count) {
+                        CardLine(BookingWords.noDates(model))
+                        if asksForOthers {
+                            Button { Task { await model.chooseAnyGroomer(true) } } label: { Text("Any groomer").fingerRoom() }
+                                .font(.body.weight(.semibold))
+                                .tint(Palette.accentText.color)
+                                .padding(.horizontal, Metrics.space16)
+                                .padding(.bottom, Metrics.space4)
+                        }
                     }
-                }
-                ForEach(Array(suitable.days.enumerated()), id: \.element.serviceDate) { index, day in
-                    if index > 0 { EntryDivider() }
-                    PickRow(title: BookingWords.dayTitle(day.serviceDate), lines: lines(day), isChosen: day.serviceDate == model.chosenDate) {
-                        Task { await model.chooseDate(day.serviceDate) }
+                } else {
+                    RowCard {
+                        ForEach(Array(suitable.days.enumerated()), id: \.element.serviceDate) { index, day in
+                            if index > 0 { EntryDivider() }
+                            PickRow(title: BookingWords.dayTitle(day.serviceDate), lines: lines(day), isChosen: day.serviceDate == model.chosenDate) {
+                                Task { await model.chooseDate(day.serviceDate) }
+                            }
+                        }
                     }
                 }
             }
-            .opacity(model.isFindingDays ? 0.45 : 1)
-            .disabled(model.isFindingDays)
-            .motion(Motion.swap, value: model.isFindingDays)
+            .opacity(isLooking ? 0.45 : 1)
+            .disabled(isLooking)
+            .motion(Motion.swap, value: isLooking)
         } else {
             HeldDates(pets: waiting.count)
         }
@@ -746,6 +877,40 @@ private struct DatesPart: View {
             guard let place = model.place(on: day, of: entry.id) else { return nil }
             let text = BookingWords.place(place, in: model.zone)
             return waiting.count > 1 ? String(localized: "\(entry.pet.name): \(text)") : text
+        }
+    }
+}
+
+/// Words where the dates would be. They take the room of three dates, so the services under them stay where they are.
+private struct InPlaceOfDates<Content: View>: View {
+    let pets: Int
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        EntryCard {
+            ZStack(alignment: .topLeading) {
+                HeldDates(pets: pets)
+                    .hidden()
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) { content }
+            }
+        }
+    }
+}
+
+/// The day while the last visit is read, as tall as what comes.
+private struct HeldDay: View {
+    let pets: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            GroupTitle(title: String(localized: "Day"))
+                .frame(minHeight: Metrics.minimumTarget)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Palette.fill.color)
+                .frame(height: 32)
+                .accessibilityHidden(true)
+            HeldDates(pets: pets)
         }
     }
 }
@@ -780,6 +945,7 @@ private struct DayPart: View {
         let day = model.day ?? model.today
         VStack(alignment: .leading, spacing: Metrics.space8) {
             GroupTitle(title: String(localized: "Day"))
+            if model.startsAgain { SinceLastNotes(model: model, entries: model.pets.filter { $0.saved == nil }) }
             DaysGrid(
                 days: BookingDates.week(of: day),
                 day: day,
@@ -793,6 +959,7 @@ private struct DayPart: View {
             )
             if model.isReturning {
                 ClientsLink("Show the suggested dates") { Task { await model.showDates() } }
+                    .endsPart()
             }
         }
     }
