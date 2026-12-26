@@ -395,4 +395,30 @@ export default async function booking({ walk, open, desktop, phone }) {
       }
     });
   }
+
+  // Safari's text at 200% leaves an iPhone this much room.
+  await walk("large text: no word of Today, More or the next visit breaks inside", { width: 195, height: 422 }, async (page) => {
+    for (const scene of ["today", "more", "bookingNext", "bookingNextTwo", "bookingNextChanged"]) {
+      for (const lang of ["en", "es"]) {
+        await open(page, scene, lang);
+        const broken = await page.evaluate(() => {
+          const found = [];
+          const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let text; (text = texts.nextNode()); ) {
+            const parent = text.parentElement;
+            if (!parent?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || parent.closest("[aria-hidden=true], [inert], script, style")) continue;
+            if (parent.getBoundingClientRect().width < 4 || text.data.includes("@")) continue;
+            for (const word of text.data.matchAll(/[^\s\-/]+/g)) {
+              const range = document.createRange();
+              range.setStart(text, word.index);
+              range.setEnd(text, word.index + word[0].length);
+              if (new Set([...range.getClientRects()].filter((one) => one.width > 0).map((one) => Math.round(one.top))).size > 1) found.push(word[0]);
+            }
+          }
+          return found;
+        });
+        if (broken.length > 0) throw new Error(`${scene} in ${lang}: ${broken.join(", ")}`);
+      }
+    }
+  });
 }

@@ -801,6 +801,34 @@ a.row:active {
   height: 0.875rem;
   color: var(--secondary);
 }
+/* At the largest text a row's words take its whole width: under the photo, and above what stands at the right. */
+@media (max-width: 15rem) {
+  .row:has(> .face, > .row-side) {
+    flex-wrap: wrap;
+  }
+  .row > .face ~ .arrow {
+    order: 1;
+    margin-left: auto;
+  }
+  .row > .face ~ .row-main {
+    order: 2;
+    flex: 1 0 100%;
+  }
+  .row:not(:has(> .face)):has(> .row-side) > .row-main {
+    flex: 1 0 calc(100% - 2rem);
+  }
+  .row > .row-side {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: none;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .money-row .money-top {
+    flex-wrap: wrap;
+    gap: 0 var(--space-12);
+  }
+}
 
 /* A choice among a few: one row each, with a mark on the chosen one. */
 

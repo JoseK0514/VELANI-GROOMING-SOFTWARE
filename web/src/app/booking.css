@@ -218,6 +218,27 @@
   min-width: 0;
   padding-inline: var(--space-4);
 }
+/* At the largest text the weeks stand under each other and a date has the width of its card, so no word breaks inside. */
+.which-day {
+  container-type: inline-size;
+}
+@container (max-width: 14rem) {
+  .which-day .segments {
+    flex-direction: column;
+  }
+  .which-day .segments button {
+    flex: none;
+  }
+  .which-day .held-weeks {
+    min-height: calc(7.5rem + 4px);
+  }
+  .which-day .pick {
+    flex-wrap: wrap;
+  }
+  .which-day .pick-text {
+    flex: 1 0 100%;
+  }
+}
 .change-row .working {
   justify-content: flex-start;
   flex-wrap: wrap;

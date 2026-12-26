@@ -30,14 +30,17 @@
   font: var(--body);
   appearance: none;
 }
+:is(.search, .clients-sheet .field, .booking .field) input:placeholder-shown {
+  text-overflow: ellipsis;
+}
 .search input::placeholder {
   color: var(--secondary);
 }
 .search input::placeholder,
 .clients-sheet .field input::placeholder,
 .booking .field input::placeholder {
-  /* At the largest text the whole prompt still fits in the field. */
-  font-size: min(1rem, 4.1vw);
+  /* On a narrow phone the whole prompt still fits in the field, and at the largest text it stays large enough to read. */
+  font-size: clamp(0.75rem, 4.1vw, 1rem);
 }
 .search input::-webkit-search-cancel-button {
   cursor: pointer;

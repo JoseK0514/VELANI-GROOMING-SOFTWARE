@@ -35,7 +35,7 @@ async function walk(name, viewport, work) {
   }
   await context.close();
 }
-const open = (page, scene) => page.goto(`${address}/scenes/${scene}?lang=en`, { waitUntil: "networkidle" });
+const open = (page, scene, lang = "en") => page.goto(`${address}/scenes/${scene}?lang=${lang}`, { waitUntil: "networkidle" });
 const expectText = async (page, text) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 4000 });
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
