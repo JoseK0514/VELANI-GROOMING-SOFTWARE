@@ -31,6 +31,7 @@ export function registerCatalogPaths({ op }: Api): void {
   op({
     method: "post",
     path: "/services",
+    personal: true,
     operationId: "createService",
     tag: "catalog",
     summary: "Adds a service to the salon's catalog.",
@@ -42,6 +43,7 @@ export function registerCatalogPaths({ op }: Api): void {
   op({
     method: "patch",
     path: "/services/{serviceId}",
+    personal: true,
     operationId: "updateService",
     tag: "catalog",
     summary: "Changes a service or its prices, or retires it and brings it back.",
@@ -67,6 +69,7 @@ export function registerCatalogPaths({ op }: Api): void {
   op({
     method: "post",
     path: "/surcharges",
+    personal: true,
     operationId: "createSurcharge",
     tag: "catalog",
     summary: "Adds an extra charge to the salon's catalog.",
@@ -78,6 +81,7 @@ export function registerCatalogPaths({ op }: Api): void {
   op({
     method: "patch",
     path: "/surcharges/{surchargeId}",
+    personal: true,
     operationId: "updateSurcharge",
     tag: "catalog",
     summary: "Changes an extra charge, or retires it and brings it back.",
@@ -103,6 +107,7 @@ export function registerCatalogPaths({ op }: Api): void {
   op({
     method: "post",
     path: "/agreements",
+    personal: true,
     operationId: "createAgreement",
     tag: "catalog",
     summary: "Adds an agreement with its first text in both languages.",
@@ -114,6 +119,7 @@ export function registerCatalogPaths({ op }: Api): void {
   op({
     method: "patch",
     path: "/agreements/{agreementId}",
+    personal: true,
     operationId: "updateAgreement",
     tag: "catalog",
     summary: "Renames an agreement, sets whether it is required, or retires it.",
@@ -127,6 +133,7 @@ export function registerCatalogPaths({ op }: Api): void {
   op({
     method: "post",
     path: "/agreements/{agreementId}/versions",
+    personal: true,
     operationId: "publishAgreementVersion",
     tag: "catalog",
     summary: "Publishes a new text for an agreement.",

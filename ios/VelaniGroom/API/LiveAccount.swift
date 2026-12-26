@@ -600,7 +600,8 @@ extension Person {
     init(_ me: Components.Schemas.Me) {
         self.init(
             id: me.id,
-            email: me.email,
+            // Null only in a staff session, whose pages never show it.
+            email: me.email ?? "",
             name: me.name,
             language: AppLanguage(me.language),
             version: me.version,
