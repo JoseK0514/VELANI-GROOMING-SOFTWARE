@@ -89,7 +89,7 @@ async function walk() {
   await dialog.getByLabel("Phone").fill("787 555 0177");
   await dialog.getByRole("button", { name: "Add contact" }).click();
   await saved("Carlos Santiago was added");
-  await main.getByRole("link", { name: "Call Carlos Santiago" }).waitFor();
+  await main.getByRole("button", { name: "Options for Carlos Santiago" }).waitFor();
   log("ok   a second contact was added");
 
   // 5. A signature drawn with the mouse.

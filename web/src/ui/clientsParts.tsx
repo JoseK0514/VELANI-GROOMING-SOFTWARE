@@ -12,6 +12,7 @@ import { Arrow } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
 import { SavingLine } from "./motion";
 import { LinkButton, PickGroup, PrimaryButton, StatusNote, useDialog, useSteadyHeight } from "./parts";
+import { AddButton } from "./options";
 
 /**
  * A dialog for one change. After the server confirms, the line in the
@@ -231,7 +232,20 @@ export function LanguagePick({ label, chosen, onChoose }: { label: string; chose
 }
 
 /** A part of a page, with its one action beside the title. */
-export function Part({ title, action, onAct, children }: { title: string; action?: string; onAct?: () => void; children: ReactNode }) {
+export function Part({
+  title,
+  action,
+  adds,
+  onAct,
+  children,
+}: {
+  title: string;
+  action?: string;
+  /** The action adds one more of what the part holds, so a plus sign says it. */
+  adds?: string;
+  onAct?: () => void;
+  children: ReactNode;
+}) {
   return (
     <section className="group">
       <div className="part-head">
@@ -239,6 +253,7 @@ export function Part({ title, action, onAct, children }: { title: string; action
           <span>{title}</span>
         </h2>
         {action && onAct ? <LinkButton onClick={onAct}>{action}</LinkButton> : null}
+        {adds && onAct ? <AddButton title={adds} onClick={onAct} /> : null}
       </div>
       {children}
     </section>

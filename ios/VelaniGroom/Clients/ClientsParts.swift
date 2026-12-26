@@ -479,26 +479,42 @@ struct ClientsLanguage: View {
 struct ClientsPart<Content: View>: View {
     let title: String
     var action: LocalizedStringKey?
+    /// The action adds one more of what the part holds, so a plus sign says it.
+    var adds: LocalizedStringKey?
     var onAct: (() -> Void)?
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space4) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+            if let adds, let onAct {
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
                     GroupTitle(title: title)
                     Spacer(minLength: 0)
-                    link
+                    AddButton(title: adds, action: onAct)
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    GroupTitle(title: title)
-                    link
-                }
+                // It lines up with the marks of the rows under it.
+                .padding(.trailing, Metrics.space4)
+            } else {
+                head
             }
-            .frame(minHeight: Metrics.minimumTarget)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var head: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.space16) {
+                GroupTitle(title: title)
+                Spacer(minLength: 0)
+                link
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                GroupTitle(title: title)
+                link
+            }
+        }
+        .frame(minHeight: Metrics.minimumTarget)
     }
 
     @ViewBuilder private var link: some View {
@@ -525,20 +541,6 @@ struct ClientsLink: View {
                 .fingerRoom()
         }
         .tint(Palette.accentText.color)
-    }
-}
-
-/// A row's words with its button beside them, or under them when the text is at its largest.
-struct ClientsBeside<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Metrics.space12))
-        layout { content }
     }
 }
 
@@ -691,8 +693,6 @@ struct ClientsHeldRows: View {
     let label: LocalizedStringKey
     /// How many lines of text each row has once it is read.
     var lines = 2
-    /// Ends in the line with the ways to reach a person.
-    var hasWays = false
     @State private var isDim = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -705,15 +705,9 @@ struct ClientsHeldRows: View {
                         bar(width: line == 0 ? 180 : 112)
                             .font(line == 0 ? .headline : .subheadline)
                     }
-                    if hasWays {
-                        bar(width: 240)
-                            .font(.body)
-                            .frame(minHeight: Metrics.minimumTarget)
-                    }
                 }
                 .padding(.horizontal, Metrics.space16)
-                .padding(.top, Metrics.space12)
-                .padding(.bottom, hasWays ? Metrics.space4 : Metrics.space12)
+                .padding(.vertical, Metrics.space12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

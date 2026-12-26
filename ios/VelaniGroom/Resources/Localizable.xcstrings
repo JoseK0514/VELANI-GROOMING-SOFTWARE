@@ -3095,6 +3095,16 @@
         }
       }
     },
+    "Copy the number" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar el número"
+          }
+        }
+      }
+    },
     "Correction: %@" : {
       "localizations" : {
         "es" : {
@@ -3511,6 +3521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Correo"
+          }
+        }
+      }
+    },
+    "Email %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un correo a %@"
           }
         }
       }
@@ -6775,6 +6795,16 @@
         }
       }
     },
+    "Number copied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número copiado"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "es" : {
@@ -6931,6 +6961,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opcional"
+          }
+        }
+      }
+    },
+    "Options for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones para %@"
           }
         }
       }
@@ -7815,16 +7855,6 @@
         }
       }
     },
-    "Remove %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar: %@"
-          }
-        }
-      }
-    },
     "Remove %@?" : {
       "localizations" : {
         "es" : {
@@ -7855,12 +7885,32 @@
         }
       }
     },
+    "Remove the alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar el aviso"
+          }
+        }
+      }
+    },
     "Remove the contact" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitar el contacto"
+          }
+        }
+      }
+    },
+    "Remove the days off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar los días libres"
           }
         }
       }
@@ -8485,12 +8535,12 @@
         }
       }
     },
-    "Send %@ a text message" : {
+    "Send a WhatsApp message" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviar un mensaje de texto a %@"
+            "value" : "Enviar mensaje de WhatsApp"
           }
         }
       }
@@ -9315,6 +9365,16 @@
         }
       }
     },
+    "The address was copied. You can use it on another device." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dirección se copió. Puede usarla en otro dispositivo."
+          }
+        }
+      }
+    },
     "The answer about photos covers the report card and the salon's posts. Each answer can change later on the client's page." : {
       "localizations" : {
         "es" : {
@@ -9681,6 +9741,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El número debajo de un día"
+          }
+        }
+      }
+    },
+    "The number was copied. You can use it on another device." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El número se copió. Puede usarlo en otro dispositivo."
           }
         }
       }
@@ -10381,6 +10451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este cliente se unió a otro, con todas sus mascotas y visitas."
+          }
+        }
+      }
+    },
+    "This device could not open it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo no pudo abrirlo"
           }
         }
       }

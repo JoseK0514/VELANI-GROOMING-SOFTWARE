@@ -935,3 +935,34 @@ struct WhosePetTests {
         #expect(shelf.pet("p-9", of: "c-9").known?.name == "Max")
     }
 }
+
+@Suite("The options of a contact")
+@MainActor
+struct ContactWayTests {
+    private func carlos(phone: String? = "+17875550177", email: String? = "carlos@santiago.example", channel: ContactChannel? = .sms) -> ClientContact {
+        ClientContact(id: "k-1", name: "Carlos", phone: phone, email: email, channel: channel, language: .en, isPrimary: false, mayPickUp: true, isEmergency: true, version: 1)
+    }
+
+    @Test("Calling, writing and copying the number come in one order, each only when it applies")
+    func order() {
+        let ways = ContactWay.all(for: carlos())
+        #expect(ways == [.call("+17875550177"), .text("+17875550177"), .email("carlos@santiago.example"), .copyNumber("+17875550177")])
+        #expect(ways.map { $0.address?.absoluteString } == ["tel:+17875550177", "sms:+17875550177", "mailto:carlos@santiago.example", nil])
+        #expect(ContactWay.all(for: carlos(phone: nil)) == [.email("carlos@santiago.example")])
+        #expect(ContactWay.all(for: carlos(phone: nil, email: nil)).isEmpty)
+    }
+
+    @Test("A person who chose WhatsApp is written to there")
+    func whatsApp() {
+        let ways = ContactWay.all(for: carlos(email: nil, channel: .whatsapp))
+        #expect(ways == [.call("+17875550177"), .whatsApp("+17875550177"), .copyNumber("+17875550177")])
+        #expect(ways[1].address?.absoluteString == "https://wa.me/17875550177")
+    }
+
+    @Test("What cannot be opened is copied the way it is shown")
+    func copies() {
+        #expect(ContactWay.call("+17875550177").written == "(787) 555-0177")
+        #expect(ContactWay.email("carlos@santiago.example").written == "carlos@santiago.example")
+        #expect(ContactWay.call("+17875550177").copied != ContactWay.email("carlos@santiago.example").copied)
+    }
+}

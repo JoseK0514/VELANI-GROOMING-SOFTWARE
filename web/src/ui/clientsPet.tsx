@@ -46,6 +46,7 @@ import { BackTo, ClientField, ClientsSheet, HeldPage, HeldRows, LanguagePick, Mo
 import { Arrow, CareIcon } from "./icons";
 import { InfoButton } from "./info";
 import { Card, CheckRow, Fact, LinkButton, PickGroup, useModel } from "./parts";
+import { OptionsMenu } from "./options";
 
 export type PetSheet =
   | { kind: "facts" }
@@ -161,7 +162,7 @@ export function PetPage({
         </header>
         {model.failure ? <Unread failure={model.failure} onAgain={() => void model.load()} /> : null}
 
-        <Part title={t("Handle with care")} action={t("Add an alert")} onAct={open({ kind: "alert" })}>
+        <Part title={t("Handle with care")} adds={t("Add an alert")} onAct={open({ kind: "alert" })}>
           {detail ? (
             detail.alerts.length > 0 ? (
               <MovingRows items={detail.alerts} keyOf={(alert) => alert.id}>
@@ -224,7 +225,7 @@ export function PetPage({
         ) : null}
 
         {detail ? (
-          <Part title={t("Photos")} action={model.photos ? t("Add a photo") : undefined} onAct={open({ kind: "photo" })}>
+          <Part title={t("Photos")} adds={model.photos ? t("Add a photo") : undefined} onAct={open({ kind: "photo" })}>
             {model.photos && zone ? (
               model.photos.length > 0 ? (
                 <ul className="photos">
@@ -259,7 +260,7 @@ export function PetPage({
         ) : null}
 
         {detail ? (
-          <Part title={t("Documents")} action={t("Add a document")} onAct={open({ kind: "document" })}>
+          <Part title={t("Documents")} adds={t("Add a document")} onAct={open({ kind: "document" })}>
             {missing.length > 0 ? (
               <Card list>
                 {missing.map((one) => (
@@ -278,7 +279,7 @@ export function PetPage({
         ) : null}
 
         {detail ? (
-          <Part title={t("Notes")} action={t("Add a note")} onAct={open({ kind: "note" })}>
+          <Part title={t("Notes")} adds={t("Add a note")} onAct={open({ kind: "note" })}>
             {model.notes ? (
               model.notes.length > 0 ? (
                 <MovingRows items={model.notes} keyOf={(note) => note.id}>
@@ -368,9 +369,7 @@ function AlertRow({ alert, onRemove }: { alert: PetAlert; onRemove?: () => void 
         {note?.original ? <Original text={note.original} /> : null}
       </div>
       {onRemove ? (
-        <button type="button" className="link" aria-label={t("Remove %@", name)} onClick={onRemove}>
-          {t("Remove")}
-        </button>
+        <OptionsMenu label={t("Options for %@", name)} groups={[[{ id: "remove", title: t("Remove the alert"), destructive: true, onAct: onRemove }]]} />
       ) : null}
     </div>
   );

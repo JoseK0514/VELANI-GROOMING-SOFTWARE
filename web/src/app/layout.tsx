@@ -6,6 +6,7 @@ import "./globals.css";
 import "./info.css";
 import "./booking.css";
 import "./clients.css";
+import "./options.css";
 import "./motion.css";
 import "./payments.css";
 import "./public.css";

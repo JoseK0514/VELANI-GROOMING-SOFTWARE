@@ -1,3 +1,4 @@
+import { contactWays } from "@/core/contactOptions";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Membership } from "@/core/account";
 import { type ClientDetail, type ClientsChange, liveClients, type PetDetail, requestFor } from "@/core/clients";
@@ -669,5 +670,25 @@ describe("Client calls", () => {
     vi.unstubAllGlobals();
     expect(owing.unpaid).toEqual([{ id: "a-1", serviceDate: "2026-12-14", petName: "Max", dueCents: 4500 }]);
     expect(forGroomer.unpaid).toBeUndefined();
+  });
+});
+
+describe("the options of a contact", () => {
+  const carlos = { id: "k-1", name: "Carlos", phone: "+17875550177", email: "carlos@santiago.example", language: "en", isPrimary: false, mayPickUp: true, isEmergency: true, isArchived: false, version: 1 } as const;
+  const shown = (contact: Parameters<typeof contactWays>[0]) => contactWays(contact).map((way) => ("href" in way ? [way.title, way.href] : [way.title, way.copies]));
+
+  test("Calling, writing and copying the number come in one order, each only when it applies", () => {
+    expect(shown({ ...carlos, channel: "sms" })).toEqual([
+      ["Call (787) 555-0177", "tel:+17875550177"],
+      ["Send a text message", "sms:+17875550177"],
+      ["Email carlos@santiago.example", "mailto:carlos@santiago.example"],
+      ["Copy the number", "(787) 555-0177"],
+    ]);
+    expect(shown({ ...carlos, phone: undefined })).toEqual([["Email carlos@santiago.example", "mailto:carlos@santiago.example"]]);
+    expect(shown({ ...carlos, phone: undefined, email: undefined })).toEqual([]);
+  });
+
+  test("A person who chose WhatsApp is written to there", () => {
+    expect(shown({ ...carlos, email: undefined, channel: "whatsapp" })[1]).toEqual(["Send a WhatsApp message", "https://wa.me/17875550177"]);
   });
 });
