@@ -153,7 +153,7 @@ export default async function booking({ walk, open, desktop, phone }) {
     await open(page, "bookingNextNoDates");
     const dialog = page.getByRole("dialog");
     await dialog.getByText("Kiara Vega has no open time from").waitFor();
-    await option(page, "the date", "Any groomer");
+    await page.getByRole("dialog").getByRole("button", { name: "Any groomer", exact: true }).click();
     await dialog.getByRole("radio", { name: /Sonia Rosario/ }).first().waitFor();
   });
 

@@ -60,8 +60,13 @@ screen that can end half done, which is why it names every pet.
   nothing is read again and what was chosen for the other pets stays.
 - A client's page opens a booking for that client.
 
+## Since then
+
+Booking the next visit after a pickup is in [0019](0019-return-visit.md),
+with the days that have room, the balance of earlier visits while booking,
+and the menus that hold what is used less.
+
 ## What is missing
 
-- Booking the next visit at pickup.
 - Places left for a whole week or month, which needs one answer from the
   server for a range of days.

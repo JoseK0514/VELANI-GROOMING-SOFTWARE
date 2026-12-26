@@ -677,13 +677,22 @@ private struct DatesPart: View {
         return lines
     }
 
+    private var canChangeGroomer: Bool {
+        groomers.contains { $0.problem == nil } && (model.rules?.groomers.count ?? 0) > 1
+    }
+
+    /// With no date to choose, the way on stands next to the reason instead of in the menu.
+    private var asksForOthers: Bool {
+        canChangeGroomer && !model.anyGroomer && model.daysFailure == nil && model.suitable?.days.isEmpty == true
+    }
+
     private var options: [MenuOption] {
         var options: [MenuOption] = []
         if model.chosenDate != nil, !model.showsTimes {
             options.append(MenuOption(id: "times", title: "Other times that day") { Task { await model.showTimes() } })
         }
         options.append(MenuOption(id: "date", title: "Another date") { Task { await model.lookForDay() } })
-        if groomers.contains(where: { $0.problem == nil }), (model.rules?.groomers.count ?? 0) > 1 {
+        if canChangeGroomer, !asksForOthers {
             options.append(MenuOption(id: "groomer", title: model.anyGroomer ? "Same groomer as last time" : "Any groomer") {
                 Task { await model.chooseAnyGroomer(!model.anyGroomer) }
             })
@@ -708,7 +717,17 @@ private struct DatesPart: View {
             UnreadPart(notice: BookingWords.readTrouble(failure)) { Task { await model.tryDaysAgain() } }
         } else if let suitable = model.suitable {
             RowCard {
-                if suitable.days.isEmpty { CardLine(BookingWords.noDates(model)) }
+                if suitable.days.isEmpty {
+                    CardLine(BookingWords.noDates(model))
+                    if asksForOthers {
+                        Button("Any groomer") { Task { await model.chooseAnyGroomer(true) } }
+                            .font(.body.weight(.semibold))
+                            .tint(Palette.accentText.color)
+                            .frame(minHeight: Metrics.minimumTarget)
+                            .padding(.horizontal, Metrics.space16)
+                            .padding(.bottom, Metrics.space4)
+                    }
+                }
                 ForEach(Array(suitable.days.enumerated()), id: \.element.serviceDate) { index, day in
                     if index > 0 { EntryDivider() }
                     PickRow(title: BookingWords.dayTitle(day.serviceDate), lines: lines(day), isChosen: day.serviceDate == model.chosenDate) {

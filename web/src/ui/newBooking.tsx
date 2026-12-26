@@ -467,10 +467,12 @@ function WhichDate({ model, zone }: { model: BookingModel; zone: string }) {
   const withLast = groomers.filter((groomer) => !groomer.problem);
   const gone = [...new Set(groomers.flatMap((groomer) => lastGroomerText(groomer) ?? []))];
   const canChangeGroomer = withLast.length > 0 && (model.rules?.groomers.length ?? 0) > 1;
+  // With no date to choose, the way on stands next to the reason instead of in the menu.
+  const asksForOthers = canChangeGroomer && !model.anyGroomer && !model.daysFailure && suitable?.days.length === 0;
   const options: Option[] = [
     ...(chosenDate && !model.showsTimes ? [{ id: "times", title: t("Other times that day"), onAct: () => void model.showTimes() }] : []),
     { id: "date", title: t("Another date"), onAct: () => void model.lookForDay() },
-    ...(canChangeGroomer ? [{ id: "groomer", title: model.anyGroomer ? t("Same groomer as last time") : t("Any groomer"), onAct: () => void model.chooseAnyGroomer(!model.anyGroomer) }] : []),
+    ...(canChangeGroomer && !asksForOthers ? [{ id: "groomer", title: model.anyGroomer ? t("Same groomer as last time") : t("Any groomer"), onAct: () => void model.chooseAnyGroomer(!model.anyGroomer) }] : []),
   ];
   return (
     <section className="group which-day" data-part="day" tabIndex={-1} aria-label={t("Day")}>
@@ -499,9 +501,12 @@ function WhichDate({ model, zone }: { model: BookingModel; zone: string }) {
       ) : !suitable ? (
         <HeldDates pets={waiting.length} />
       ) : suitable.days.length === 0 ? (
-        <p className={`card card-line${isFindingDays ? " reading" : ""}`} role="status">
-          {noDates(model)}
-        </p>
+        <div className={`stale no-dates${isFindingDays ? " reading" : ""}`} inert={isFindingDays}>
+          <p className="quiet" role="status">
+            {noDates(model)}
+          </p>
+          {asksForOthers ? <LinkButton onClick={() => void model.chooseAnyGroomer(true)}>{t("Any groomer")}</LinkButton> : null}
+        </div>
       ) : (
         // Dates of the weeks before cannot be chosen any more while the new ones are looked for.
         <div className={isFindingDays ? "reading" : undefined} aria-busy={isFindingDays} inert={isFindingDays}>

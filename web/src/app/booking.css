@@ -401,6 +401,10 @@
   gap: var(--space-16);
   transition: opacity var(--motion-swap);
 }
+/* A link has room around it to press. Its word still starts where the text above it does. */
+.stale > .link {
+  margin-inline-start: calc(-1 * var(--space-4));
+}
 .reading {
   opacity: 0.45;
 }
