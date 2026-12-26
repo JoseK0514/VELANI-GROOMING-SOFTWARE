@@ -5,6 +5,7 @@ import type {
   BookedService,
   DayVisit,
   PetAlert,
+  PetSize,
   SalonDay,
   SalonLocation,
   StaffMember,
@@ -13,7 +14,9 @@ import type {
   VisitDetail,
   VisitStatus,
 } from "@/core/salon";
+import type { ClientsScript } from "@/core/clientsScripted";
 import { stepsFrom } from "@/core/scripted";
+import { drawing } from "./drawing";
 
 /** A made-up day at a made-up salon, for the scenes. Nobody here is real. It is the iPhone app's sample day. */
 
@@ -32,7 +35,7 @@ export const location: SalonLocation = { id: "scene-location", name: "Salón Pat
 export const secondLocation: SalonLocation = { id: "scene-location-2", name: "Patitas Bayamón", timeZone: "America/Puerto_Rico" };
 
 export const kiara: StaffMember = { id: "scene-kiara", name: "Kiara Vega", isGroomer: true };
-export const sonia: StaffMember = { id: "scene-sonia", name: "Sonia Rosario", isGroomer: true };
+export const sonia: StaffMember = { id: "scene-sonia", name: "Sonia Rosario", isGroomer: true, isOwner: true };
 export const andres: StaffMember = { id: "scene-andres", name: "Andrés Colón", isGroomer: false };
 export const staff = [kiara, sonia, andres];
 
@@ -69,23 +72,31 @@ interface Some {
   dueCents?: number;
   since?: Date;
   alerts?: PetAlert[];
+  breed?: string;
+  size?: PetSize;
+  photo?: string;
+  /** For a second pet with a name that is taken. */
+  id?: string;
 }
 
 function visit(pet: string, client: string, status: VisitStatus, from: Date, some: Some = {}): DayVisit {
   const minutes = (count: number) => new Date(from.getTime() + count * 60_000);
+  const id = some.id ?? pet.toLowerCase();
   const who = some.groomer === null ? undefined : (some.groomer ?? kiara);
   return {
-    id: `scene-${pet.toLowerCase()}`,
+    id: `scene-${id}`,
     status,
     statusSince: some.since ?? minutes(12),
     dropOffFrom: from,
     dropOffTo: minutes(some.window ?? 30),
     expectedPickupAt: minutes(240),
-    petId: `scene-pet-${pet.toLowerCase()}`,
-    petSize: "small",
+    petId: `scene-pet-${id}`,
+    petSize: some.size ?? "small",
     petName: pet,
+    ...(some.breed ? { breed: some.breed } : {}),
+    ...(some.photo ? { photoId: some.photo } : {}),
     alerts: some.alerts ?? [],
-    customerId: `scene-client-${pet.toLowerCase()}`,
+    customerId: `scene-client-${id}`,
     customerName: client,
     groomer: who ? { id: who.id, name: who.name } : undefined,
     services: some.services ?? [fullGroom],
@@ -99,15 +110,24 @@ function visit(pet: string, client: string, status: VisitStatus, from: Date, som
 }
 
 export const max = visit("Max", "María Santiago", "checked_in", at(9), {
+  breed: "Beagle",
+  photo: "scene-face-max",
   since: at(9, 12),
   alerts: [{ code: "bites", detail: "Muerde al cortar las uñas", detailLanguage: "es", translation: "Bites during nail trims" }, { code: "senior" }],
 });
-export const coco = visit("Coco", "Ana Rivera", "scheduled", at(10), { confirmed: false });
-const nala = visit("Nala", "Luis Ortiz", "scheduled", at(10, 30), { window: 0, groomer: sonia, services: [bath, nails] });
+export const coco = visit("Coco", "Ana Rivera", "scheduled", at(10), { confirmed: false, breed: "Poodle", photo: "scene-face-coco" });
+const nala = visit("Nala", "Luis Ortiz", "scheduled", at(10, 30), { window: 0, groomer: sonia, services: [bath, nails], breed: "Golden retriever", size: "large", alerts: [{ code: "escape_risk" }, { code: "aggressive_with_dogs" }] });
 const rocky = visit("Rocky", "Carmen Díaz", "scheduled", at(11), { confirmed: false });
-export const luna = visit("Luna", "Javier Rivera", "checked_in", at(8, 30), { groomer: sonia, priceAccepted: true, dueCents: 4800 });
-export const toby = visit("Toby", "Elena Cruz", "in_progress", at(8), { dueCents: 5500, since: at(8, 35) });
-export const bella = visit("Bella", "Pedro Morales", "ready", at(8), { groomer: sonia, dueCents: 5500, since: at(10, 42) });
+export const luna = visit("Luna", "Javier Rivera", "checked_in", at(8, 30), { groomer: sonia, priceAccepted: true, dueCents: 4800, breed: "Shih tzu", photo: "scene-face-luna" });
+/** Another pet named Luna, of another household. */
+export const otherLuna = visit("Luna", "Marta Peña", "scheduled", at(10, 45), {
+  id: "other-luna",
+  breed: "Pastor alemán",
+  size: "large",
+  alerts: [{ code: "heart_condition", detail: "Toma su pastilla a las 12", detailLanguage: "es", translation: "Takes a pill at 12" }, { code: "seizures" }, { code: "senior" }],
+});
+export const toby = visit("Toby", "Elena Cruz", "in_progress", at(8), { dueCents: 5500, since: at(8, 35), breed: "Schnauzer" });
+export const bella = visit("Bella", "Pedro Morales", "ready", at(8), { groomer: sonia, dueCents: 5500, since: at(10, 42), breed: "Yorkie", photo: "scene-face-bella" });
 const simba = visit("Simba", "Rosa Vélez", "completed", at(8), { services: [bath], since: at(10, 5) });
 const kira = visit("Kira", "Ángel Torres", "no_show", at(8, 30), { groomer: sonia });
 
@@ -122,6 +142,9 @@ export const busyDay: SalonDay = {
     { kind: "messageNotSent", visitId: bella.id },
   ],
 };
+
+/** A day with two pets named Luna. */
+export const twoLunas: SalonDay = { ...busyDay, visits: [toby, bella, luna, max, coco, nala, otherLuna] };
 
 /** A groomer left: two of the pets they had are here today and one comes next week. */
 const inAWeek = (one: DayVisit): DayVisit => {
@@ -177,6 +200,7 @@ export const maxInFull: VisitDetail = {
     { id: "scene-contact-1", name: "María Santiago", phone: "(787) 555-0142", isPrimary: true, mayPickUp: true },
     { id: "scene-contact-2", name: "Carlos Santiago", phone: "(787) 555-0177", isPrimary: false, mayPickUp: true },
   ],
+  groomPreference: { text: "Cuerpo a máquina con peine 3. La cara redonda y las orejas largas.", language: "es", translation: "Body with a number 3 comb. Round face and long ears.", writtenAt: at(15, 10, 41) },
   events: [
     { id: "scene-event-1", status: "scheduled", at: at(14, 15, 4), actorId: andres.id },
     { id: "scene-event-2", status: "checked_in", from: "scheduled", at: at(9, 12), actorId: kiara.id },
@@ -186,13 +210,29 @@ export const maxInFull: VisitDetail = {
   services: [groomService],
 };
 
+const byMaria = { id: "scene-try", by: "María Santiago", method: "in_person", at: at(9, 20) } as const;
+
 /** Max with the price accepted and the vaccination record still missing: only an owner can start. */
-export const maxAccepted: VisitDetail = { ...maxInFull, visit: { ...max, isPriceAccepted: true, dueCents: 6000 }, acceptedTotalCents: 6000 };
+export const maxAccepted: VisitDetail = { ...maxInFull, visit: { ...max, isPriceAccepted: true, dueCents: 6000 }, acceptedTotalCents: 6000, acceptance: byMaria };
+
+/** Max while an agreement still has to be signed. */
+export const maxUnsigned: VisitDetail = { ...maxInFull, missingAgreements: [{ en: "Grooming agreement", es: "Acuerdo de grooming" }], missingDocuments: [] };
 
 export const cocoInFull: VisitDetail = {
   visit: coco,
   contacts: [{ id: "scene-contact-4", name: "Ana Rivera", phone: "(787) 555-0163", isPrimary: true, mayPickUp: true }],
   events: [{ id: "scene-event-7", status: "scheduled", at: at(11, 20, 3), actorId: andres.id }],
+  missingAgreements: [],
+  missingDocuments: [],
+  services: [groomService],
+};
+
+/** The other Luna, who has not arrived. */
+export const otherLunaInFull: VisitDetail = {
+  visit: otherLuna,
+  contacts: [{ id: "scene-contact-9", name: "Marta Peña", phone: "(787) 555-0190", isPrimary: true, mayPickUp: true }],
+  groomPreference: { text: "Solo tijera. No le gusta la secadora.", language: "es", translation: "Scissors only. Dislikes the dryer.", writtenAt: at(11, 0, 63) },
+  events: [{ id: "scene-event-13", status: "scheduled", at: at(13, 5, 2), actorId: andres.id }],
   missingAgreements: [],
   missingDocuments: [],
   services: [groomService],
@@ -215,6 +255,7 @@ export const lunaInFull: VisitDetail = {
     { id: "scene-event-9", status: "checked_in", from: "scheduled", at: at(8, 42), actorId: andres.id },
   ],
   acceptedTotalCents: 4800,
+  acceptance: { id: "scene-try-luna", by: "Marta Rivera", method: "phone", at: at(8, 50) },
   missingAgreements: [],
   missingDocuments: [],
   services: [groomService],
@@ -272,4 +313,15 @@ export const tobyDiscounted: VisitDetail = {
   acceptedLines: [{ kind: "service", id: groomService.id, cents: 5500 }, { kind: "discount", cents: -500, reason: "Décima visita" }],
 };
 
-export const everyVisit = [maxInFull, cocoInFull, lunaInFull, tobyInFull, bellaInFull];
+/** The clients of the day, for the photos of their pets and what each owes from before. */
+export const clients: ClientsScript = {
+  clients: [...busyDay.visits, otherLuna].map((one) => ({ id: one.customerId, name: one.customerName, isArchived: false, version: 1, contacts: [], pets: [], noShows: 0, consents: [], unpaid: [] })),
+  addresses: {
+    "scene-face-max": drawing("#b98a5a", "#5b3a22"),
+    "scene-face-coco": drawing("#e9e2d6", "#cbbfa9"),
+    "scene-face-luna": drawing("#8d8f94", "#e4e4e6"),
+    "scene-face-bella": drawing("#c08a4a", "#3c4654"),
+  },
+};
+
+export const everyVisit = [maxInFull, cocoInFull, lunaInFull, tobyInFull, bellaInFull, otherLunaInFull];

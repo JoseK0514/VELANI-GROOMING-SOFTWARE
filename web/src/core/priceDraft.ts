@@ -35,6 +35,24 @@ export interface Discount {
 /** Why a discount cannot be saved as it is typed. */
 export type DiscountProblem = "notANumber" | "nothing" | "tooMuch" | "notLower" | "noReason";
 
+/** Why a price typed for a service cannot be used. */
+export type AmountTypedProblem = "notANumber" | "outsideQuote";
+
+/** The first thing still missing before the price can be sent. */
+export type PriceNeed = "amount" | "discount" | "person" | "method";
+
+/** A draft as this device keeps it while the person does something else. */
+export interface KeptPrice {
+  /** What the draft was made over. A visit that changed since starts a new one. */
+  base: string;
+  services: ServiceLine[];
+  /** The extra charges chosen, with their names and prices, so the total stands before the list is read again. */
+  extras: Surcharge[];
+  discount?: Discount;
+  acceptedBy?: Accepter;
+  method?: AcceptanceMethod;
+}
+
 /** Where the salon's own lists come from, when someone else reads them. Undefined until they are read. */
 export interface PriceSources {
   surcharges?: () => Surcharge[] | undefined;
@@ -52,6 +70,9 @@ export interface PriceSources {
  * client accepted before stands when the list changes. Only an owner takes
  * something off.
  *
+ * Who accepts and how is chosen each time. A household with one person has
+ * nobody else to choose, so that person is suggested. How they accepted never is.
+ *
  * Once the pet is ready the work is done, so the lines stay as they were
  * accepted and the price can only go down.
  */
@@ -61,9 +82,11 @@ export class PriceDraft {
 
   services: ServiceLine[];
   readonly people: Accepter[];
-  acceptedBy: Accepter;
-  method: AcceptanceMethod = "in_person";
+  acceptedBy: Accepter | undefined;
+  method: AcceptanceMethod | undefined;
   discount: Discount | undefined;
+  /** How many times the button was pressed with something missing. Nothing is asked for before the first. */
+  asks = 0;
   /** True while the services are being picked from the salon's list. */
   isChoosing = false;
   /** True once the pet is ready. */
@@ -74,15 +97,21 @@ export class PriceDraft {
   private listed: Surcharge[] | undefined;
   /** The extra charges the client accepted before. */
   private readonly agreed: Surcharge[] = [];
+  /** Extras chosen before the draft was put away, until the list is read again. */
+  private remembered: Surcharge[] = [];
   private readonly chosen = new Set<string>();
   /** The services on the visit, at the price each had when this opened. */
   private readonly booked: readonly ServiceLine[];
   /** What the client already paid and did not get back. */
   private readonly keptCents: number;
+  /** What was typed for a service, as typed. */
+  private readonly typed = new Map<string, string>();
+  private readonly base: string;
 
   constructor(
     detail: VisitDetail,
     private readonly sources: PriceSources = {},
+    kept?: KeptPrice,
   ) {
     const before = detail.acceptedLines ?? [];
     this.booked = detail.services.map((service) => ({
@@ -105,8 +134,34 @@ export class PriceDraft {
     if (this.onlyLowers) this.discount ??= { way: "dollars", amount: "", reason: "" };
     const contacts = detail.contacts.map((contact) => ({ contactId: contact.id, name: contact.name }));
     this.people = contacts.length > 0 ? contacts : [{ name: detail.visit.customerName }];
-    const main = detail.contacts.find((contact) => contact.isPrimary);
-    this.acceptedBy = (main && this.people.find((person) => person.contactId === main.id)) ?? this.people[0]!;
+    if (this.people.length === 1) this.acceptedBy = this.people[0];
+    this.base = JSON.stringify([this.onlyLowers, this.beforeCents, this.booked.map(({ service, cents }) => [service.id, service.fromCents, service.toCents, cents])]);
+    if (kept?.base === this.base) this.restore(kept);
+  }
+
+  // ── Kept while the person does something else ──────────────────────────────
+
+  /** What this device keeps of the draft. */
+  get kept(): KeptPrice {
+    return {
+      base: this.base,
+      services: this.services,
+      extras: this.surcharges.filter((one) => this.includes(one)),
+      discount: this.discount,
+      acceptedBy: this.acceptedBy,
+      method: this.method,
+    };
+  }
+
+  private restore(kept: KeptPrice): void {
+    this.services = kept.services.map((line) => ({ ...line }));
+    this.chosen.clear();
+    for (const extra of kept.extras) this.chosen.add(extra.id);
+    this.remembered = kept.extras;
+    this.discount = kept.discount && { ...kept.discount };
+    // Someone may have left the household since.
+    this.acceptedBy = this.people.find((person) => person.contactId === kept.acceptedBy?.contactId && person.name === kept.acceptedBy?.name) ?? this.acceptedBy;
+    this.method = kept.method;
   }
 
   // ── Services ──────────────────────────────────────────────────────────────
@@ -128,6 +183,7 @@ export class PriceDraft {
     const offers = this.offers;
     if (!offers) return;
     if (this.has(id)) {
+      this.typed.delete(id);
       if (this.services.length > 1) this.services = this.services.filter((line) => line.service.id !== id);
       return;
     }
@@ -168,6 +224,29 @@ export class PriceDraft {
     return line !== undefined && line.cents > line.service.fromCents;
   }
 
+  /** What the field of a service shows: what was typed, or the price it stands at. */
+  typedText(id: string): string {
+    return this.typed.get(id) ?? amountText(this.line(id)?.cents ?? 0);
+  }
+
+  /** The exact price of a service. One outside its quote stays on the field and changes nothing. */
+  type(id: string, text: string): void {
+    const line = this.line(id);
+    if (!line) return;
+    this.typed.set(id, text);
+    const cents = centsFrom(text);
+    if (cents !== undefined && cents >= line.service.fromCents && cents <= line.service.toCents) line.cents = cents;
+  }
+
+  amountProblem(id: string): AmountTypedProblem | undefined {
+    const line = this.line(id);
+    const text = this.typed.get(id);
+    if (!line || text === undefined) return undefined;
+    const cents = centsFrom(text);
+    if (cents === undefined) return "notANumber";
+    return cents < line.service.fromCents || cents > line.service.toCents ? "outsideQuote" : undefined;
+  }
+
   raise(id: string): void {
     this.move(id, PriceDraft.step);
   }
@@ -183,7 +262,7 @@ export class PriceDraft {
    * also when the salon stopped using one. Once the pet is ready they are the only ones.
    */
   get surcharges(): Surcharge[] {
-    const list = this.sources.surcharges?.() ?? this.listed ?? [];
+    const list = this.sources.surcharges?.() ?? this.listed ?? this.remembered.filter((one) => !this.agreed.some((other) => other.id === one.id));
     const agreedOn = (id: string) => this.agreed.find((one) => one.id === id);
     if (this.onlyLowers) return this.agreed.map((one) => ({ ...one, name: list.find((other) => other.id === one.id)?.name ?? one.name }));
     return [
@@ -246,8 +325,23 @@ export class PriceDraft {
     return Math.max(0, this.keptCents - this.totalCents);
   }
 
-  /** What goes to the server: the services, the chosen extras in the price list's order, then the discount. */
-  accepted(language: Language): AcceptedPrice {
+  /** What stands between this draft and the button, the first thing first. */
+  get need(): PriceNeed | undefined {
+    if (this.services.some((line) => this.amountProblem(line.service.id))) return "amount";
+    if (this.discountProblem) return "discount";
+    if (!this.acceptedBy) return "person";
+    return this.method ? undefined : "method";
+  }
+
+  /** What the screen asks for, beside the field it is about. */
+  get missing(): PriceNeed | undefined {
+    return this.asks > 0 ? this.need : undefined;
+  }
+
+  /** What goes to the server: the services, the chosen extras in the price list's order, then the discount. Nothing while something is missing. */
+  accepted(language: Language): AcceptedPrice | undefined {
+    const { acceptedBy, method } = this;
+    if (this.need || !acceptedBy || !method) return undefined;
     const lines: PriceLine[] = [
       ...this.services.map((line) => ({ kind: "service" as const, id: line.service.id, cents: line.cents })),
       ...this.surcharges
@@ -260,7 +354,7 @@ export class PriceDraft {
         })),
     ];
     if (this.discount && this.discountCents > 0) lines.push({ kind: "discount", cents: -this.discountCents, reason: this.discount.reason.trim() });
-    return { lines, contactId: this.acceptedBy.contactId, acceptedBy: this.acceptedBy.name, method: this.method };
+    return { lines, contactId: acceptedBy.contactId, acceptedBy: acceptedBy.name, method };
   }
 
   private line(id: string): ServiceLine | undefined {
@@ -274,6 +368,7 @@ export class PriceDraft {
   private move(id: string, cents: number): void {
     const line = this.line(id);
     if (!line) return;
+    this.typed.delete(id);
     line.cents = Math.min(line.service.toCents, Math.max(line.service.fromCents, line.cents + cents));
   }
 }

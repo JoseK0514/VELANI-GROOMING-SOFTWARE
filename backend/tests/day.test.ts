@@ -14,10 +14,12 @@ import * as returnRoutes from "@/app/api/v1/businesses/[businessId]/appointments
 import * as appointmentRoutes from "@/app/api/v1/businesses/[businessId]/appointments/[appointmentId]/route";
 import * as startRoutes from "@/app/api/v1/businesses/[businessId]/appointments/[appointmentId]/start/route";
 import * as appointmentsRoutes from "@/app/api/v1/businesses/[businessId]/appointments/route";
+import * as petRoutes from "@/app/api/v1/businesses/[businessId]/pets/[petId]/route";
 import * as dayRoutes from "@/app/api/v1/businesses/[businessId]/locations/[locationId]/days/[serviceDate]/route";
 import {
   appointmentSchema,
   daySchema,
+  petSchema,
   priceAcceptanceSchema,
   recordedPaymentSchema,
   statusConflictDataSchema,
@@ -407,6 +409,73 @@ describe("whose appointment it is", () => {
 });
 
 // ── Arrival ─────────────────────────────────────────────────────────────────
+
+describe("telling two pets apart", () => {
+  const photo = async (petId: string, kind: "condition" | "report_card", minutes: number) => {
+    const id = randomUUID();
+    await quietly(
+      `INSERT INTO photos (business_id, id, pet_id, kind, file_key, taken_by, taken_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [salon.business, id, petId, kind, `${salon.business}/photos/${id}`, salon.owner, ago(minutes)],
+    );
+    return id;
+  };
+
+  it("gives each Luna her own household, breed, photo and alerts", async () => {
+    const [first, second] = [await book(), await book()];
+    await owner.query("UPDATE pets SET breed = 'Poodle' WHERE id = $1", [first.petId]);
+    await owner.query("INSERT INTO pet_alerts (business_id, pet_id, code, created_by) VALUES ($1, $2, 'bites', $3)", [
+      salon.business,
+      second.petId,
+      salon.owner,
+    ]);
+    const face = await photo(first.petId, "condition", 5);
+    const [one, two] = [await read(first.id), await read(second.id)];
+    expect(one.pet).toMatchObject({ id: first.petId, name: "Luna", breed: "Poodle", photoId: face, alerts: [] });
+    expect(one.customer.id).toBe(first.customerId);
+    expect(two.pet).toMatchObject({ id: second.petId, name: "Luna", alerts: [{ code: "bites" }] });
+    expect(two.pet).not.toHaveProperty("breed");
+    expect(two.pet).not.toHaveProperty("photoId");
+    expect(two.customer.id).toBe(second.customerId);
+  });
+
+  it("prefers the newest photo made for the customer over one of the pet's condition", async () => {
+    const booked = await book();
+    await photo(booked.petId, "report_card", 60);
+    const best = await photo(booked.petId, "report_card", 30);
+    await photo(booked.petId, "condition", 1);
+    expect((await read(booked.id)).pet.photoId).toBe(best);
+  });
+});
+
+describe("the groom card on a visit", () => {
+  it("carries the pet's standing preference and when it was written", async () => {
+    const booked = await book();
+    expect(await read(booked.id)).not.toHaveProperty("groomPreference");
+    const change = async (body: Record<string, unknown>) => {
+      const { rows } = await owner.query("SELECT version FROM pets WHERE id = $1", [booked.petId]);
+      return ok(
+        await at(petRoutes.PATCH, "PATCH", `/pets/${booked.petId}`, as("owner", { params: { petId: booked.petId }, body: { version: rows[0].version, ...body } })),
+        200,
+        petSchema,
+      );
+    };
+    await change({ preferences: "Corte corto, sin perfume", preferencesLanguage: "es" });
+    const written = (await read(booked.id, as("groomer"))).groomPreference!;
+    expect(written).toMatchObject({ text: "Corte corto, sin perfume", language: "es", translation: null });
+    expect(Date.now() - new Date(written.writtenAt).getTime()).toBeLessThan(60_000);
+    // Changing something else on the pet does not make the text newer.
+    await change({ breed: "Poodle" });
+    expect((await read(booked.id)).groomPreference).toEqual(written);
+    await change({ preferences: null });
+    expect(await read(booked.id)).not.toHaveProperty("groomPreference");
+  });
+
+  it("dates a preference that came with the pet from the day the pet was added", async () => {
+    const booked = await book();
+    await owner.query("UPDATE pets SET preferences = 'Short', preferences_language = 'en', created_at = '2026-01-05T12:00:00Z' WHERE id = $1", [booked.petId]);
+    expect((await read(booked.id)).groomPreference?.writtenAt).toBe("2026-01-05T12:00:00.000Z");
+  });
+});
 
 describe("checking a pet in", () => {
   it("records the arrival, who recorded it and when it happened", async () => {

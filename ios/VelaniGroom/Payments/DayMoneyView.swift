@@ -124,9 +124,11 @@ struct DayMoneyView: View {
                         .fontWeight(.bold)
                         .monospacedDigit()
                         .foregroundStyle(Palette.text.color)
-                        // An amount is never broken over two lines, at the largest text either.
+                        // An amount is never broken over two lines and never cut. It has the whole width of the
+                        // card, so only a long one at the largest text is drawn a little smaller.
                         .lineLimit(1)
-                        .minimumScaleFactor(0.4)
+                        .minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .accessibilityElement(children: .combine)
             }

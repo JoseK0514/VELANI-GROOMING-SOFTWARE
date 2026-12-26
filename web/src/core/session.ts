@@ -5,6 +5,7 @@ import { type Failure, failureOf } from "./failure";
 import { leaveRequestsBehind } from "./http";
 import type { Memory } from "./memory";
 import { Model } from "./model";
+import { forgetFaces } from "./petFaces";
 import type { SalonAPI } from "./salon";
 import { forgetSetups } from "./setupModel";
 
@@ -394,6 +395,7 @@ export class Session extends Model {
     const hadPerson = this.phase.kind === "signedIn";
     leaveRequestsBehind();
     forgetSetups(this);
+    forgetFaces(this.desk.clients);
     if (tellsOthers) {
       this.memory.forgetAllBut(staysOnDevice);
       if (hadPerson) this.memory.write(holderKey, "");

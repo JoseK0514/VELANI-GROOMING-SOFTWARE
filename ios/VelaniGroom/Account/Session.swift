@@ -395,6 +395,7 @@ final class Session {
     private func clear(to next: Phase, tellsServer: Bool = true) {
         requests.leaveBehind()
         SetupModel.forget()
+        PetFaces.forget()
         if tellsServer, let token = tokens.read() {
             leaving.save([leaving.read(), token].compactMap { $0 }.joined(separator: "\n"))
         }
@@ -418,5 +419,5 @@ final class Session {
         personKeys.contains { key == $0 || key.hasPrefix($0 + ".") }
     }
 
-    private static let personKeys = [chosenSalonKey, "chosenLocationId", AppLock.key]
+    private static let personKeys = [chosenSalonKey, "chosenLocationId", AppLock.key, Unfinished.key]
 }

@@ -12,6 +12,11 @@ paymentsPickupSaving
 paymentsPickupOffline
 paymentsPickupRefused
 paymentsPickupChanged
+paymentsPickupAth
+paymentsPickupOtherWays
+paymentsPickupEarlier
+paymentsPickupInterrupted
+paymentsPickupNotThere
 paymentsPickupNotConfirmed
 paymentsPickupPartSaved
 paymentsPickupRetrying

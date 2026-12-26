@@ -15,6 +15,8 @@ struct StaffMember: Equatable, Identifiable, Sendable {
     let id: String
     var name: String
     var isGroomer: Bool
+    /// Owners accept what costs less than was agreed, so the app can say who to ask.
+    var isOwner = false
 }
 
 struct PersonRef: Equatable, Sendable {
@@ -23,7 +25,7 @@ struct PersonRef: Equatable, Sendable {
 }
 
 /// A name the salon wrote in both languages, such as a service.
-struct TwoNames: Equatable, Sendable {
+struct TwoNames: Equatable, Codable, Sendable {
     var en: String
     var es: String
 
@@ -33,7 +35,7 @@ struct TwoNames: Equatable, Sendable {
 }
 
 /// Where a visit stands. The server moves it; the app only reads it here.
-enum VisitStatus: String, Equatable, Sendable, CaseIterable {
+enum VisitStatus: String, Equatable, Codable, Sendable, CaseIterable {
     case scheduled
     case checkedIn
     case inProgress
@@ -61,10 +63,32 @@ struct PetAlert: Equatable, Sendable {
     /// the salon wrote it in the other language, with the original under it.
     func note(for language: AppLanguage) -> (main: String, original: String?)? {
         guard let detail, !detail.isEmpty else { return nil }
-        guard let detailLanguage, detailLanguage != language, let translation, !translation.isEmpty else {
-            return (detail, nil)
-        }
-        return (translation, detail)
+        return Self.note(detail, written: detailLanguage, translation: translation, for: language)
+    }
+
+    /// Any text of the salon, by the same rule.
+    static func note(
+        _ text: String, written: AppLanguage?, translation: String?, for language: AppLanguage
+    ) -> (main: String, original: String?) {
+        guard let written, written != language, let translation, !translation.isEmpty else { return (text, nil) }
+        return (translation, text)
+    }
+}
+
+extension PetAlert.Code {
+    /// What can hurt the pet, another pet or a person, in the order it matters.
+    /// A row carries these before anyone touches the pet.
+    static let critical: [PetAlert.Code] = [.bites, .aggressiveWithDogs, .escapeRisk, .heartCondition, .seizures, .allergies]
+}
+
+extension [PetAlert] {
+    /// Every alert, the critical ones first. The rest keep the order the salon wrote them in.
+    var inUrgency: [PetAlert] {
+        critical + filter { !PetAlert.Code.critical.contains($0.code) }
+    }
+
+    var critical: [PetAlert] {
+        PetAlert.Code.critical.flatMap { code in filter { $0.code == code } }
     }
 }
 
@@ -81,6 +105,9 @@ struct DayVisit: Equatable, Identifiable, Sendable {
     var petId: String
     var petName: String
     var petSize: PetSize
+    var breed: String?
+    /// A photo to know the pet by, when it has one. Its file is fetched through a short-lived address.
+    var photoId: String?
     var alerts: [PetAlert] = []
     var customerId: String
     var customerName: String
@@ -163,6 +190,10 @@ struct VisitDetail: Equatable, Sendable {
     var acceptedTotalCents: Int?
     /// What that total is made of, so a price agreed again starts from it.
     var acceptedLines: [AcceptedPrice.Line] = []
+    /// Who accepted the price in force, how and when.
+    var acceptance: Acceptance?
+    /// What the pet's groom card says to do, and when it was written.
+    var groomPreference: GroomPreference?
     var missingAgreements: [TwoNames]
     var missingDocuments: [DocumentKind]
     var cancellationReason: String?
@@ -172,8 +203,26 @@ struct VisitDetail: Equatable, Sendable {
     var money: VisitMoney?
 }
 
+/// The price a client said yes to, as the server keeps it.
+struct Acceptance: Equatable, Sendable {
+    /// The key of the try that recorded it.
+    let id: String
+    var by: String
+    var method: AcceptanceMethod
+    var at: Date
+}
+
+/// How this pet is groomed, whatever the visit.
+struct GroomPreference: Equatable, Sendable {
+    var text: String
+    var language: AppLanguage
+    /// The automatic translation of `text` into the other language.
+    var translation: String?
+    var writtenAt: Date
+}
+
 /// One service on a visit and the range it was quoted at when it was booked.
-struct BookedService: Equatable, Identifiable, Sendable {
+struct BookedService: Equatable, Codable, Identifiable, Sendable {
     let id: String
     var name: TwoNames
     var fromCents: Int
@@ -182,28 +231,28 @@ struct BookedService: Equatable, Identifiable, Sendable {
 }
 
 /// An extra charge from the salon's price list, such as matting.
-struct Surcharge: Equatable, Identifiable, Sendable {
+struct Surcharge: Equatable, Codable, Identifiable, Sendable {
     let id: String
     var name: TwoNames
     var amountCents: Int
 }
 
 /// How the grooming ended.
-enum ServiceOutcome: String, Equatable, Sendable, CaseIterable {
+enum ServiceOutcome: String, Equatable, Codable, Sendable, CaseIterable {
     case complete
     case partial
     case notPerformed
 }
 
 /// How the client said yes to the price.
-enum AcceptanceMethod: String, Equatable, Sendable, CaseIterable {
+enum AcceptanceMethod: String, Equatable, Codable, Sendable, CaseIterable {
     case inPerson
     case phone
     case message
 }
 
 /// A step that moves a visit forward, or takes one back.
-enum VisitChange: Equatable, Sendable {
+enum VisitChange: Equatable, Codable, Sendable {
     case checkIn
     /// The reason stays in the visit's history.
     case undoCheckIn(reason: String)
@@ -215,8 +264,8 @@ enum VisitChange: Equatable, Sendable {
 }
 
 /// The price a client accepted, line by line.
-struct AcceptedPrice: Equatable, Sendable {
-    enum Line: Equatable, Sendable {
+struct AcceptedPrice: Equatable, Codable, Sendable {
+    enum Line: Equatable, Codable, Sendable {
         case service(id: String, cents: Int)
         /// The server keeps a reason with every extra charge. The app sends the charge's name.
         case surcharge(id: String, cents: Int, reason: String)
@@ -239,7 +288,7 @@ struct AcceptedPrice: Equatable, Sendable {
 
 /// One try at a change. The server applies a try once, however often it arrives,
 /// so a try that got no answer can be sent again as it is.
-struct Attempt: Equatable, Sendable {
+struct Attempt: Equatable, Codable, Sendable {
     /// A UUID. It names the try to the server.
     let key: String
     /// When the person did it, which can be before the server hears of it.

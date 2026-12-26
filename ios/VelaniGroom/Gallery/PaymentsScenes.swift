@@ -9,6 +9,35 @@ enum PaymentsScenes {
         var all: [String: () -> AnyView] = [:]
         all["paymentsReady"] = { scene(bella([deposit])) }
         all["paymentsPickup"] = { pickup([]) { _ in } }
+        all["paymentsPickupAth"] = {
+            pickup([]) {
+                $0.choice = .paid(.athMovil)
+                $0.taker = .contact("scene-contact-3")
+            }
+        }
+        all["paymentsPickupOtherWays"] = { pickup([]) { $0.hasOtherWaysOpen = true } }
+        // The client owes for two earlier visits.
+        all["paymentsPickupEarlier"] = {
+            pickup([deposit], cash) {
+                $0.earlier = [
+                    UnpaidVisit(id: "scene-old-1", serviceDate: "2026-10-02", petName: "Bella", dueCents: 2000),
+                    UnpaidVisit(id: "scene-old-2", serviceDate: "2026-11-14", petName: "Bella", dueCents: 3500),
+                ]
+            }
+        }
+        // The app closed after the payment was saved. Only the pet is left to hand over.
+        all["paymentsPickupInterrupted"] = {
+            scene(bella([inFull, tip])) {
+                $0.stuck = plan(.saved, .saved, .waiting)
+                $0.trouble = PaymentsModel.Trouble(part: .handOver, cause: .interrupted, saved: [paid, tipped])
+            }
+        }
+        all["paymentsPickupNotThere"] = {
+            pickup([], cash) {
+                $0.stuck = plan(.waiting, .waiting, .waiting)
+                $0.trouble = PaymentsModel.Trouble(part: .payment, cause: .notThere)
+            }
+        }
         all["paymentsPickupMissing"] = { pickup([]) { $0.asks = 1 } }
         all["paymentsPickupFilled"] = { pickup([deposit], cash) }
         all["paymentsPickupEnd"] = { atEnd(pickup([deposit], cash)) }
@@ -345,7 +374,7 @@ enum PaymentsScenes {
         salon.set(detail)
         let payments = ScriptedPayments(salon, me: membership.memberId, isOwner: membership.roles.owner)
         return AnyView(
-            DebugScene.visitScreen(detail.visit, as: membership, salon: salon, desk: Desk(payments: payments), detail: detail, payments: start)
+            DebugScene.visitScreen(detail.visit, as: membership, salon: salon, desk: Desk(payments: payments, clients: SampleDay.clients()), detail: detail, payments: start)
         )
     }
 

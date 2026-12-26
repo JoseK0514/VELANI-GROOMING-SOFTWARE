@@ -138,6 +138,11 @@ export interface Saving {
   isDone: boolean;
 }
 
+export interface Second {
+  title: string;
+  onAct: () => void;
+}
+
 /**
  * One primary button, with what went wrong above it and what is being saved
  * in its place. Once the server confirms, the paw there closes into a check.
@@ -153,8 +158,14 @@ export function ActionBar({
   noticeIsReview = false,
   onAct,
   submit = false,
+  second,
+  before,
 }: {
   title?: string;
+  /** Another way on, quieter than the button and under it. */
+  second?: Second;
+  /** What the button is about to do, said right over it. */
+  before?: ReactNode;
   enabled?: boolean;
   destructive?: boolean;
   working?: string;
@@ -178,6 +189,7 @@ export function ActionBar({
       ) : working ? (
         <WorkingLine>{working}</WorkingLine>
       ) : null}
+      {before && !isBusy && !saving ? before : null}
       {title && !isBusy ? (
         <div className={saving ? "motion-next" : undefined}>
           <div>
@@ -186,6 +198,11 @@ export function ActionBar({
             </PrimaryButton>
           </div>
         </div>
+      ) : null}
+      {second && !isBusy && !saving ? (
+        <LinkButton className="second" onClick={second.onAct}>
+          {second.title}
+        </LinkButton>
       ) : null}
     </div>
   );
@@ -497,6 +514,8 @@ export function Sheet({
   notice,
   noticeIsReview,
   info,
+  second,
+  before,
   onAct,
   onClose,
   children,
@@ -516,6 +535,8 @@ export function Sheet({
   noticeIsReview?: boolean;
   /** What the (i) across from Cancel explains. */
   info?: ScreenInfo;
+  second?: Second;
+  before?: ReactNode;
   onAct: () => void;
   onClose: () => void;
   children?: ReactNode;
@@ -565,7 +586,7 @@ export function Sheet({
           </div>
           {children}
         </div>
-        <ActionBar title={saving ? undefined : action} enabled={canAct} destructive={destructive} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} submit />
+        <ActionBar title={saving ? undefined : action} enabled={canAct} destructive={destructive} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} second={second} before={before} submit />
       </form>
     </dialog>
   );

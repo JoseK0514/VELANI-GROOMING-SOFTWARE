@@ -1,9 +1,9 @@
-import { clock, dayInSentence, money } from "./dayWords";
+import { clock, dayInSentence, moment, money, serviceNames } from "./dayWords";
 import type { Failure, Refusal } from "./failure";
 import type { PriceDraft } from "./priceDraft";
-import type { AcceptanceMethod, ServiceOutcome } from "./salon";
-import type { Trouble, Work } from "./visitModel";
-import { t } from "./words";
+import type { Acceptance, AcceptanceMethod, ServiceOutcome, StaffMember } from "./salon";
+import { isUnconfirmed, type Trouble, type Work } from "./visitModel";
+import { currentLocale, t } from "./words";
 
 /** A short head and the sentence under it, for a step that did not go through. */
 export interface Notice {
@@ -71,6 +71,34 @@ export function notDone(work: Work): string {
   }
 }
 
+/** The step may be saved or not, because its answer was lost. Never said as "not saved". */
+export function notConfirmed(work: Work): string {
+  switch (work) {
+    case "checkingIn":
+      return t("Check-in not confirmed.");
+    case "undoingCheckIn":
+      return t("Undo not confirmed.");
+    case "savingPrice":
+    case "loweringPrice":
+      return t("Price not confirmed.");
+    case "returning":
+      return t("Return to grooming not confirmed.");
+    case "starting":
+      return t("Start not confirmed.");
+    case "markingReady":
+      return t("Ready for pickup not confirmed.");
+  }
+}
+
+/** Why an answer was lost, for every step and every payment. */
+export const lostText = (failure: { kind: string }): string =>
+  failure.kind === "offline"
+    ? t("The connection dropped. Trying again cannot save it twice.")
+    : t("The server did not answer. Trying again cannot save it twice.");
+
+/** The button that reads the visit to find out. */
+export const checkTitle = (work: Work): string => (work === "savingPrice" || work === "loweringPrice" ? t("Check price") : t("Check the visit"));
+
 /**
  * True when someone else changed the visit first. Nothing failed in this
  * browser, so the screen asks the person to look and offers no second try.
@@ -86,6 +114,11 @@ export function troubleNotice(trouble: Trouble, zone: string): Notice {
     head: t("Already changed."),
     detail: t("Someone else changed this visit first. This screen shows where it stands now."),
   };
+  if (trouble.checked === "notThere") return { head: notDone(trouble.work), detail: t("The visit was checked and does not show it. What you chose is still here.") };
+  if (isUnconfirmed(trouble)) {
+    if (trouble.checked === "notRead") return { head: notConfirmed(trouble.work), detail: t("The visit could not be checked. What you chose is still here.") };
+    return { head: notConfirmed(trouble.work), detail: lostText(failure) };
+  }
   switch (failure.kind) {
     case "moved":
       if (failure.conflict.byName && failure.conflict.at) {
@@ -103,8 +136,6 @@ export function troubleNotice(trouble: Trouble, zone: string): Notice {
       return changedFirst;
     case "notFound":
       return { head: t("Not found."), detail: t("This visit is no longer in your list.") };
-    case "offline":
-      return { head: notDone(trouble.work), detail: t("This device has no connection.") };
     case "wait":
       return { head: notDone(trouble.work), detail: t("The server is busy. Try again in a moment.") };
     case "invalid":
@@ -115,7 +146,7 @@ export function troubleNotice(trouble: Trouble, zone: string): Notice {
       }
       return { head: notDone(trouble.work), detail: refusalText(failure.reason) };
     default:
-      return { head: notDone(trouble.work), detail: t("The server did not answer. Trying again cannot save it twice.") };
+      return { head: notDone(trouble.work), detail: t("Try again in a moment.") };
   }
 }
 
@@ -164,14 +195,72 @@ export function methodName(method: AcceptanceMethod): string {
   }
 }
 
+/** Who said yes to the price in force, how and when: "Ana Rivera, by phone, 9:20 AM". */
+export function acceptanceLine(one: Acceptance, visitDay: Date, zone: string): string {
+  return [one.by, methodName(one.method).toLocaleLowerCase(currentLocale()), moment(one.at, visitDay, zone)].join(", ");
+}
+
+/** The agreement in one sentence, beside the button that records it. */
+export function agreementLine(draft: PriceDraft): string {
+  const who = draft.acceptedBy?.name;
+  if (!who) return t("Choose who accepts the price.");
+  if (draft.need === "amount" || draft.need === "discount") return t("Correct the price first.");
+  const total = money(draft.totalCents);
+  switch (draft.method) {
+    case undefined:
+      return t("Choose how %@ accepts.", who);
+    case "in_person":
+      return t("%@ accepts %@ in person.", who, total);
+    case "phone":
+      return t("%@ accepts %@ by phone.", who, total);
+    case "message":
+      return t("%@ accepts %@ by message.", who, total);
+  }
+}
+
+/** Says a price cannot be used as typed, beside its field. */
+export function typedPriceText(draft: PriceDraft, id: string): string | undefined {
+  const line = draft.services.find((one) => one.service.id === id);
+  switch (draft.amountProblem(id)) {
+    case "notANumber":
+      return t("Write an amount, such as 25.50.");
+    case "outsideQuote":
+      return line && t("It was quoted from %@ to %@.", money(line.service.fromCents), money(line.service.toCents));
+    default:
+      return undefined;
+  }
+}
+
+/** The owners by name, as "Sonia Rosario or Luis Vega". "An owner" when the list is not here yet. */
+export function ownersText(staff: StaffMember[]): string {
+  const names = staff.filter((member) => member.isOwner).map((member) => member.name);
+  return names.length === 0 ? t("An owner") : new Intl.ListFormat(currentLocale(), { style: "long", type: "disjunction" }).format(names);
+}
+
+/** Who can accept a price that costs less, where, and what to tell them. The rule itself is the server's. */
+export function ownerNotice(draft: PriceDraft, staff: StaffMember[]): Notice {
+  const services = serviceNames(draft.services.map((line) => line.service.name));
+  return {
+    head: t("An owner has to accept this."),
+    detail: [
+      t("Part of it costs less than what was agreed."),
+      t("%@ can open this visit on their phone or on a shared device.", ownersText(staff)),
+      t("Tell them: %@, total %@.", services, money(draft.totalCents)),
+      t("Your choices stay here until you sign out."),
+    ].join(" "),
+  };
+}
+
 /** The reasons a ready pet goes back. The chosen one stays in the visit's history as written here. */
 export function returnReasons(): string[] {
   return [t("Needs more work"), t("Client asked for a change"), t("Marked ready by mistake")];
 }
 
-/** What to fix in a discount before it can be saved. A field still empty says nothing yet. */
+/** What to fix in a discount before it can be saved. A field still empty is asked for only after the button was pressed. */
 export function discountText(draft: PriceDraft): string | undefined {
   switch (draft.discountProblem) {
+    case "nothing":
+      return draft.asks > 0 ? t("Write how much.") : undefined;
     case "notANumber":
       return draft.discount?.way === "percent" ? t("Write a percent, such as 10.") : t("Write an amount, such as 25.50.");
     case "tooMuch":

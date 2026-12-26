@@ -42,6 +42,13 @@ enum DayWords {
         return line.prefix(1).uppercased(with: locale) + line.dropFirst()
     }
 
+    /// "December 3, 2026", for something written on any day.
+    static func dayInYear(_ date: Date, in zone: TimeZone, locale: Locale = .autoupdatingCurrent) -> String {
+        var style = Date.FormatStyle(locale: locale).year().month(.wide).day()
+        style.timeZone = zone
+        return date.formatted(style)
+    }
+
     /// The same day inside a sentence, where Spanish keeps its lower case.
     static func dayInSentence(_ date: Date, in zone: TimeZone, language: AppLanguage = .current, locale: Locale = .autoupdatingCurrent) -> String {
         let line = dateLine(date, in: zone, locale: locale)
@@ -163,8 +170,11 @@ extension DayVisit {
         status == .noShow || status == .cancelled || (status == .completed && owedCents == nil)
     }
 
-    /// The warning everyone has to see before they touch the pet, so its row carries it.
-    var bites: Bool { alerts.contains { $0.code == .bites } }
+    /// What tells two pets with one name apart: the breed, or the size when the salon did not write one.
+    var kindName: String { breed ?? petSize.shortName }
+
+    /// A word of the pet's name is too long to stand beside the photo on a phone. The name then goes under it.
+    var hasLongWord: Bool { petName.split(whereSeparator: \.isWhitespace).contains { $0.count > 7 } }
 
     /// What the client still owes, for a pet that is ready or already gone.
     var owedCents: Int? {

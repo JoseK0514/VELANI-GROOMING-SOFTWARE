@@ -1,3 +1,4 @@
+import { drawing } from "./drawing";
 import type { AgreementSignature, ClientContact, ClientDetail, GroomCard, PetDetail, PetNote, PetPhoto, PetRow, SalonAgreement, SalonService, UnpaidVisit } from "@/core/clients";
 import type { ClientsScript } from "@/core/clientsScripted";
 import { type MoneyEntry, noMoney } from "@/core/paymentsMoney";
@@ -216,10 +217,6 @@ const longInFull: PetDetail = {
   prices: [{ serviceId: "scene-full", priceCents: 123_456 }],
 };
 
-/** A drawing that stands in for a photo of a dog. */
-export const dogDrawing = (fur: string, ears: string): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#dfe6ea"/><ellipse cx="200" cy="330" rx="130" ry="110" fill="${fur}"/><circle cx="200" cy="150" r="78" fill="${fur}"/><ellipse cx="126" cy="150" rx="26" ry="56" fill="${ears}"/><ellipse cx="274" cy="150" rx="26" ry="56" fill="${ears}"/><circle cx="174" cy="140" r="8"/><circle cx="226" cy="140" r="8"/><ellipse cx="200" cy="172" rx="15" ry="11"/></svg>`;
-const drawing = (fur: string, ears: string): string => `data:image/svg+xml,${encodeURIComponent(dogDrawing(fur, ears))}`;
 const paper = `data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#eceae4"/><rect x="95" y="18" width="210" height="270" fill="#fff"/><g fill="#8b8f94"><rect x="120" y="44" width="110" height="12"/><rect x="120" y="80" width="160" height="6"/><rect x="120" y="98" width="140" height="6"/><rect x="120" y="116" width="150" height="6"/><rect x="120" y="156" width="70" height="6"/><rect x="210" y="156" width="70" height="6"/><rect x="120" y="180" width="70" height="6"/><rect x="210" y="180" width="70" height="6"/></g><path d="M125 250c20-30 25 12 45-6s18-10 40 2" fill="none" stroke="#2b4a8b" stroke-width="3"/></svg>`,
 )}`;

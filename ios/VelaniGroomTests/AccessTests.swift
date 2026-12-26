@@ -613,6 +613,7 @@ struct NextPersonTests {
         stage.defaults.set("b-1", forKey: "chosenSalonId")
         stage.defaults.set("l-2", forKey: "chosenLocationId.b-1")
         stage.defaults.set(true, forKey: "motion.welcome.p-2")
+        stage.defaults.set(Data("{}".utf8), forKey: Unfinished.key)
         stage.account.hold()
         let switching = Task { await stage.session.switchPerson() }
         await wait { stage.account.calls == [.signOut] }
@@ -623,6 +624,7 @@ struct NextPersonTests {
         #expect(stage.tokens.read() == nil)
         #expect(stage.defaults.string(forKey: "chosenSalonId") == nil)
         #expect(stage.defaults.string(forKey: "chosenLocationId.b-1") == nil)
+        #expect(stage.defaults.data(forKey: Unfinished.key) == nil)
         #expect(stage.defaults.bool(forKey: "motion.welcome.p-2"))
         stage.account.release()
         await switching.value
@@ -638,6 +640,16 @@ struct NextPersonTests {
         #expect(SetupModel.shared(stage.session, Fixture.salon) === first)
         await stage.session.switchPerson()
         #expect(SetupModel.shared(stage.session, Fixture.salon) !== first)
+    }
+
+    @Test("The photos of the pets leave the phone's memory with the person")
+    func photosAreForgotten() async {
+        let stage = Stage(Stage.sonia, AccessScript(sharedPlace: Stage.place), isShared: true)
+        weak var first: PetFaces?
+        do { first = PetFaces.of(stage.session, Fixture.salon.businessId) }
+        #expect(first != nil)
+        await stage.session.switchPerson()
+        #expect(first == nil)
     }
 
     @Test("An answer about the first person that comes late is let go")

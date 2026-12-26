@@ -32,7 +32,7 @@ struct LiveSalon: SalonAPI {
             return body.items.compactMap { $0.value2 ?? $0.value1?.value1 }
                 // Someone invited who has not signed in yet already takes pets, and tips.
                 .filter { $0.status != .removed }
-                .map { StaffMember(id: $0.id, name: $0.name, isGroomer: $0.isGroomer) }
+                .map { StaffMember(id: $0.id, name: $0.name, isGroomer: $0.isGroomer, isOwner: $0.isOwner) }
         case .unauthorized: throw .signedOut
         case .forbidden: throw .unexpected(status: 403)
         case .undocumented(let status, _): throw .unexpected(status: status)
@@ -255,6 +255,14 @@ extension ServiceOutcome {
 }
 
 extension AcceptanceMethod {
+    init(_ wire: Components.Schemas.AcceptanceMethod) {
+        switch wire {
+        case .inPerson: self = .inPerson
+        case .phone: self = .phone
+        case .message: self = .message
+        }
+    }
+
     var wire: Components.Schemas.AcceptanceMethod {
         switch self {
         case .inPerson: .inPerson
@@ -323,6 +331,8 @@ extension DayVisit {
             petId: row.pet.id,
             petName: row.pet.name,
             petSize: PetSize(row.pet.size),
+            breed: row.pet.breed,
+            photoId: row.pet.photoId,
             alerts: row.pet.alerts.map {
                 PetAlert(
                     code: PetAlert.Code($0.code),
@@ -367,6 +377,12 @@ extension VisitDetail {
             },
             acceptedTotalCents: more.priceAcceptances.last?.totalCents,
             acceptedLines: (more.priceAcceptances.last?.lines ?? []).compactMap { AcceptedPrice.Line($0) },
+            acceptance: more.priceAcceptances.last.map {
+                Acceptance(id: $0.id, by: $0.acceptedByName, method: AcceptanceMethod($0.method), at: $0.acceptedAt)
+            },
+            groomPreference: more.groomPreference.map {
+                GroomPreference(text: $0.text, language: AppLanguage($0.language), translation: $0.translation, writtenAt: $0.writtenAt)
+            },
             missingAgreements: more.requirements.missingAgreements.map { TwoNames(en: $0.nameEn, es: $0.nameEs) },
             missingDocuments: more.requirements.missingDocuments.map(DocumentKind.init),
             cancellationReason: more.cancellationReason,

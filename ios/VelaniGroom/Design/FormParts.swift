@@ -151,6 +151,19 @@ struct Saving: Equatable {
 /// the one main button, or the line that stands in for it while the server
 /// works. Once the server confirms, the paw there closes into a check, and
 /// the next step can be pressed at once, under what was saved.
+/// Another way on, as plain text under the button of a bar.
+struct BarStep {
+    let title: String
+    let action: () -> Void
+}
+
+/// What the button of a bar is about to record, right over it.
+struct BarLine {
+    let text: String
+    /// Goes back to what the line says, to change it.
+    var onEdit: (() -> Void)?
+}
+
 struct ActionBar: View {
     /// The button's label, already in the person's language. Nil when there is no step to take.
     var title: String?
@@ -166,6 +179,9 @@ struct ActionBar: View {
     var noticeIsReview = false
     /// What the server just confirmed.
     var done: Notice?
+    /// Shows with the button and never alone.
+    var second: BarStep?
+    var line: BarLine?
     var action: () -> Void = {}
 
     @Environment(\.displayScale) private var displayScale
@@ -190,6 +206,9 @@ struct ActionBar: View {
             } else if let working {
                 SavingLine(working: working, done: "", isDone: false)
             }
+            if let line, title != nil, !isBusy, saving == nil {
+                NoteInBar { BarLineView(line: line) }
+            }
             if let title, !isBusy, isOpen || saving == nil {
                 Button(action: action) {
                     Text(verbatim: title)
@@ -197,6 +216,12 @@ struct ActionBar: View {
                 .buttonStyle(PrimaryButtonStyle(kind: isDestructive ? .destructive : .brand))
                 .disabled(!isEnabled)
                 .transition(.asymmetric(insertion: .opacity.animation((reduceMotion ? Motion.fade : Motion.swap).animation), removal: .identity))
+                if let second, saving == nil {
+                    Button(second.title, action: second.action)
+                        .font(.body)
+                        .tint(Palette.accentText.color)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget)
+                }
             }
         }
         .frame(maxWidth: 640)
@@ -228,6 +253,31 @@ struct ActionBar: View {
             }
         }
         .announces(isBusy ? nil : notice)
+    }
+}
+
+/// The line over the button, with the way back to change it at its side.
+private struct BarLineView: View {
+    let line: BarLine
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Metrics.space12))
+        layout {
+            Text(verbatim: line.text)
+                .font(.body)
+                .foregroundStyle(Palette.text.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: .leading)
+            if let onEdit = line.onEdit {
+                Button("Edit", action: onEdit)
+                    .font(.body)
+                    .tint(Palette.accentText.color)
+                    .frame(minWidth: Metrics.minimumTarget, minHeight: Metrics.minimumTarget)
+            }
+        }
     }
 }
 
@@ -286,6 +336,9 @@ struct SheetPage<Content: View>: View {
     var info: ScreenInfo?
     /// Everything is saved, so the main button is the only one.
     var isSaved = false
+    /// Under the button, and right over it.
+    var second: BarStep?
+    var line: BarLine?
     /// The part of the page to bring into view, by its `id`. The title is `SheetPart.title`.
     var showing: String?
     let onAct: () -> Void
@@ -306,6 +359,8 @@ struct SheetPage<Content: View>: View {
         closeTitle: String? = nil,
         info: ScreenInfo? = nil,
         isSaved: Bool = false,
+        second: BarStep? = nil,
+        line: BarLine? = nil,
         showing: String? = nil,
         onAct: @escaping () -> Void,
         @ViewBuilder content: () -> Content
@@ -322,6 +377,8 @@ struct SheetPage<Content: View>: View {
         self.closeTitle = closeTitle
         self.info = info
         self.isSaved = isSaved
+        self.second = second
+        self.line = line
         self.showing = showing
         self.onAct = onAct
         self.content = content()
@@ -374,6 +431,8 @@ struct SheetPage<Content: View>: View {
                         saving: saving,
                         notice: notice,
                         noticeIsReview: noticeIsReview,
+                        second: second,
+                        line: line,
                         action: onAct
                     )
                 }

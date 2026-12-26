@@ -45,10 +45,13 @@ export type AccountRefusal =
   /** The salon would be left without an owner. */
   | "onlyOwner";
 
-/** Why a request did not do what the person asked. */
-/** It may have reached the server before the answer was lost. */
-export const mayBeSaved = (failure: Failure): boolean => failure.kind === "noAnswer" || failure.kind === "unexpected";
+/**
+ * True when the request left and may have reached the server. Without a
+ * connection from the start it never left, and that can be said for sure.
+ */
+export const mayHaveArrived = (failure: Failure): boolean => failure.kind === "noAnswer" || failure.kind === "unexpected";
 
+/** Why a request did not do what the person asked. */
 export type Failure =
   /** The browser has no connection. */
   | { kind: "offline" }
@@ -90,5 +93,11 @@ export class APIError extends Error {
 export function failureOf(error: unknown): Failure {
   return error instanceof APIError ? error.failure : { kind: "noAnswer" };
 }
+
+/**
+ * True when the request may have reached the server although no usable answer
+ * came back. What it asked for is then not confirmed, and never "not saved".
+ */
+export const mayBeSaved = (failure: Failure): boolean => failure.kind === "offline" || failure.kind === "noAnswer" || failure.kind === "unexpected";
 
 export const fail = (failure: Failure): APIError => new APIError(failure);

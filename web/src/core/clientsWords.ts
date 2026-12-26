@@ -3,7 +3,7 @@ import type { FileProblem } from "./clientsFile";
 import { type Answer, poundsFrom } from "./clientsForms";
 import type { ClientsTrouble, ClientsWork } from "./clientsSend";
 import { documentName, type Line, money } from "./dayWords";
-import { type Failure, mayBeSaved } from "./failure";
+import { type Failure, mayHaveArrived } from "./failure";
 import { type Notice, refusalText } from "./stepWords";
 import { currentLanguage, currentLocale, type Language, t } from "./words";
 
@@ -275,7 +275,7 @@ export function clientsNotice(trouble: ClientsTrouble): Notice {
   if (isClientsOvertaken(trouble)) {
     return { head: t("Already changed."), detail: t("Someone else changed this first. Close this to see how it stands now.") };
   }
-  return mayBeSaved(trouble.failure) ? notConfirmed() : { head: notDone(trouble.work), detail: reason(trouble.failure) };
+  return mayHaveArrived(trouble.failure) ? notConfirmed() : { head: notDone(trouble.work), detail: reason(trouble.failure) };
 }
 
 /** The answer was lost, so nobody knows whether it is saved. */

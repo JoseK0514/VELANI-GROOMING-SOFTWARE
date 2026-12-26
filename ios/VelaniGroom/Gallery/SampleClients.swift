@@ -378,7 +378,7 @@ enum SampleClients {
     // MARK: Drawings
 
     /// A file on this phone stands in for the salon's storage.
-    private static func stored(_ name: String, _ picture: UIImage) -> URL {
+    static func stored(_ name: String, _ picture: UIImage) -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: "scene-\(name).png")
         try? picture.pngData()?.write(to: url)
         return url

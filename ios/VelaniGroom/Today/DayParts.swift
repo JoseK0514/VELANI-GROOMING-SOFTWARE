@@ -122,13 +122,16 @@ struct RowArrow: View {
 
 /// One pet's visit as a row. The pet and its time or what is owed share the
 /// first line, the client and the groomer the second, and the third says where
-/// the visit stands and since when, unless the title over the row says it.
+/// the visit stands and since when, unless the title over the row says it. Last
+/// come the alerts that can hurt someone, in words.
 struct DayRow: View {
     let visit: DayVisit
     let zone: TimeZone
     let showsGroomer: Bool
     /// The row is in a group of one status, such as Done.
     var isUnderItsTitle = false
+    /// Where the small photos come from. A list without them shows no place for one.
+    var faces: PetFaces?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -136,24 +139,34 @@ struct DayRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Metrics.space12) {
-            VStack(alignment: .leading, spacing: 2) {
-                line {
-                    pet
-                } end: {
-                    when
-                        .font(.subheadline)
-                        .monospacedDigit()
-                        // It stays on one line. A long name wraps beside it.
-                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+            // At the largest text the photo goes above the words, so a name keeps the width of the row.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.space8))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.space12))
+            layout {
+                if let faces {
+                    PetFace(name: visit.petName, photoId: visit.photoId, faces: faces)
                 }
-                line {
-                    Text(verbatim: visit.customerName)
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.secondaryText.color)
-                } end: {
-                    if showsGroomer { groomer }
+                VStack(alignment: .leading, spacing: 2) {
+                    line {
+                        pet
+                    } end: {
+                        when
+                            .font(.subheadline)
+                            .monospacedDigit()
+                            // It stays on one line. A long name wraps beside it.
+                            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+                    }
+                    line {
+                        Text(verbatim: visit.customerName)
+                            .font(.subheadline)
+                            .foregroundStyle(Palette.secondaryText.color)
+                    } end: {
+                        if showsGroomer { groomer }
+                    }
+                    if !isShort { standing }
+                    if !visit.alerts.critical.isEmpty { alerts }
                 }
-                if !isShort { standing }
             }
             RowArrow()
         }
@@ -164,19 +177,27 @@ struct DayRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The mark follows the name in one text, so it goes on in the next line when a long name leaves it no room.
+    /// The name, and what tells it from another pet with the same one.
     private var pet: Text {
-        let name = Text(verbatim: visit.petName)
-            .font(.headline)
-            .foregroundStyle(Palette.text.color)
-        guard visit.bites else { return name }
-        let word = PetAlert.Code.bites.name
-        let mark = (Text(Image(systemName: "exclamationmark.triangle")) + Text(verbatim: "\u{00A0}" + word))
+        let name = Text(verbatim: visit.petName).font(.headline).foregroundStyle(Palette.text.color)
+        let kind = Text(verbatim: visit.kindName).font(.subheadline).foregroundStyle(Palette.secondaryText.color)
+        return Text("\(name) \(kind)")
+    }
+
+    /// Each alert keeps its mark beside its words, and the next goes on in the same line or the one after.
+    private var alerts: some View {
+        let names = visit.alerts.critical.map(\.code.name)
+        let marked = names.reduce(Text(verbatim: "")) { all, name in
+            all + Text(Image(systemName: "exclamationmark.triangle"))
+                + Text(verbatim: "\u{00A0}" + name + "   ")
+        }
+        return marked
             .font(.subheadline)
             .fontWeight(.medium)
             .foregroundStyle(Palette.caution.color)
-        return (name + Text(verbatim: "  ") + mark)
-            .accessibilityLabel(Text(verbatim: "\(visit.petName), \(word)"))
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(Text(verbatim: names.joined(separator: ", ")))
     }
 
     /// Two parts on one baseline. At the largest text the second goes under the first.

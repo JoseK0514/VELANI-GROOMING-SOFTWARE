@@ -1,12 +1,13 @@
 #if DEBUG
 import Foundation
+import UIKit
 
 /// A made-up day at a made-up salon, for the debug scenes. Nobody here is real.
 enum SampleDay {
     static let location = SalonLocation(id: "scene-location", name: "Salón Patitas", timeZoneId: "America/Puerto_Rico")
 
     static let kiara = StaffMember(id: "scene-kiara", name: "Kiara Vega", isGroomer: true)
-    static let sonia = StaffMember(id: "scene-sonia", name: "Sonia Rosario", isGroomer: true)
+    static let sonia = StaffMember(id: "scene-sonia", name: "Sonia Rosario", isGroomer: true, isOwner: true)
     static let andres = StaffMember(id: "scene-andres", name: "Andrés Colón", isGroomer: false)
     static let staff = [kiara, sonia, andres]
 
@@ -35,20 +36,28 @@ enum SampleDay {
         priceAccepted: Bool? = nil,
         dueCents: Int = 0,
         since: Date? = nil,
-        alerts: [PetAlert] = []
+        alerts: [PetAlert] = [],
+        breed: String? = nil,
+        size: PetSize = .small,
+        photo: String? = nil,
+        /// For a second pet with a name that is taken.
+        id given: String? = nil
     ) -> DayVisit {
-        DayVisit(
-            id: "scene-\(pet.lowercased())",
+        let id = given ?? pet.lowercased()
+        return DayVisit(
+            id: "scene-\(id)",
             status: status,
             statusSince: since ?? from.addingTimeInterval(12 * 60),
             dropOffFrom: from,
             dropOffTo: from.addingTimeInterval(Double(window) * 60),
             expectedPickupAt: from.addingTimeInterval(4 * 3600),
-            petId: "scene-pet-\(pet.lowercased())",
+            petId: "scene-pet-\(id)",
             petName: pet,
-            petSize: .small,
+            petSize: size,
+            breed: breed,
+            photoId: photo,
             alerts: alerts,
-            customerId: "scene-client-\(pet.lowercased())",
+            customerId: "scene-client-\(id)",
             customerName: client,
             groomer: groomer.map { PersonRef(id: $0.id, name: $0.name) },
             services: services,
@@ -66,20 +75,34 @@ enum SampleDay {
         alerts: [
             PetAlert(code: .bites, detail: "Muerde al cortar las uñas", detailLanguage: .es, translation: "Bites during nail trims"),
             PetAlert(code: .senior),
-        ]
+        ],
+        breed: "Beagle", photo: "scene-face-max"
     )
 
-    static let coco = visit("Coco", "Ana Rivera", .scheduled, from: at(10), confirmed: false)
+    static let coco = visit("Coco", "Ana Rivera", .scheduled, from: at(10), confirmed: false, breed: "Poodle", photo: "scene-face-coco")
     private static let nala = visit(
-        "Nala", "Luis Ortiz", .scheduled, from: at(10, 30), window: 0, groomer: sonia, services: [bath, nails]
+        "Nala", "Luis Ortiz", .scheduled, from: at(10, 30), window: 0, groomer: sonia, services: [bath, nails],
+        alerts: [PetAlert(code: .escapeRisk), PetAlert(code: .aggressiveWithDogs)], breed: "Golden retriever", size: .large
     )
     private static let rocky = visit("Rocky", "Carmen Díaz", .scheduled, from: at(11), confirmed: false)
     static let luna = visit(
-        "Luna", "Javier Rivera", .checkedIn, from: at(8, 30), groomer: sonia, priceAccepted: true, dueCents: 4800
+        "Luna", "Javier Rivera", .checkedIn, from: at(8, 30), groomer: sonia, priceAccepted: true, dueCents: 4800,
+        breed: "Shih tzu", photo: "scene-face-luna"
     )
-    static let toby = visit("Toby", "Elena Cruz", .inProgress, from: at(8), dueCents: 5500, since: at(8, 35))
+    /// Another pet named Luna, of another household.
+    static let otherLuna = visit(
+        "Luna", "Marta Peña", .scheduled, from: at(10, 45),
+        alerts: [
+            PetAlert(code: .heartCondition, detail: "Toma su pastilla a las 12", detailLanguage: .es, translation: "Takes a pill at 12"),
+            PetAlert(code: .seizures),
+            PetAlert(code: .senior),
+        ],
+        breed: "Pastor alemán", size: .large, id: "other-luna"
+    )
+    static let toby = visit("Toby", "Elena Cruz", .inProgress, from: at(8), dueCents: 5500, since: at(8, 35), breed: "Schnauzer")
     static let bella = visit(
-        "Bella", "Pedro Morales", .ready, from: at(8), groomer: sonia, dueCents: 5500, since: at(10, 42)
+        "Bella", "Pedro Morales", .ready, from: at(8), groomer: sonia, dueCents: 5500, since: at(10, 42),
+        breed: "Yorkie", photo: "scene-face-bella"
     )
     private static let simba = visit(
         "Simba", "Rosa Vélez", .completed, from: at(8), services: [bath], since: at(10, 5)
@@ -97,6 +120,13 @@ enum SampleDay {
             AttentionItem(kind: .messageNotSent, visitId: bella.id),
         ]
     )
+
+    /// A day with two pets named Luna.
+    static let twoLunas: SalonDay = {
+        var day = busyDay
+        day.visits = [toby, bella, luna, max, coco, nala, otherLuna]
+        return day
+    }()
 
     /// A groomer left: two of the pets they had are here today and one comes next week.
     static let groomerLeft: SalonDay = {
@@ -201,6 +231,12 @@ enum SampleDay {
             VisitEvent(id: "scene-event-2", status: .checkedIn, from: .scheduled, at: at(9, 12), actorId: kiara.id),
         ],
         acceptedTotalCents: nil,
+        groomPreference: GroomPreference(
+            text: "Cuerpo a máquina con peine 3. La cara redonda y las orejas largas.",
+            language: .es,
+            translation: "Body with a number 3 comb. Round face and long ears.",
+            writtenAt: at(15, 10, daysAgo: 41)
+        ),
         missingAgreements: [],
         missingDocuments: [.vaccinationRecord],
         services: [groomService]
@@ -219,8 +255,38 @@ enum SampleDay {
         detail.visit.isPriceAccepted = true
         detail.visit.dueCents = 6000
         detail.acceptedTotalCents = 6000
+        detail.acceptance = Acceptance(id: "scene-try", by: "María Santiago", method: .inPerson, at: at(9, 20))
         return detail
     }()
+
+    /// Max while an agreement still has to be signed.
+    static let maxUnsigned: VisitDetail = {
+        var detail = maxInFull
+        detail.missingAgreements = [TwoNames(en: "Grooming agreement", es: "Acuerdo de grooming")]
+        detail.missingDocuments = []
+        return detail
+    }()
+
+    /// The other Luna, who has not arrived.
+    static let otherLunaInFull = VisitDetail(
+        visit: otherLuna,
+        contacts: [
+            VisitContact(id: "scene-contact-9", name: "Marta Peña", phone: "(787) 555-0190", isPrimary: true, mayPickUp: true),
+        ],
+        events: [
+            VisitEvent(id: "scene-event-13", status: .scheduled, from: nil, at: at(13, 5, daysAgo: 2), actorId: andres.id),
+        ],
+        acceptedTotalCents: nil,
+        groomPreference: GroomPreference(
+            text: "Solo tijera. No le gusta la secadora.",
+            language: .es,
+            translation: "Scissors only. Dislikes the dryer.",
+            writtenAt: at(11, 0, daysAgo: 63)
+        ),
+        missingAgreements: [],
+        missingDocuments: [],
+        services: [groomService]
+    )
 
     static let cocoInFull = VisitDetail(
         visit: coco,
@@ -261,6 +327,7 @@ enum SampleDay {
             VisitEvent(id: "scene-event-9", status: .checkedIn, from: .scheduled, at: at(8, 42), actorId: andres.id),
         ],
         acceptedTotalCents: 4800,
+        acceptance: Acceptance(id: "scene-try-luna", by: "Marta Rivera", method: .phone, at: at(8, 50)),
         missingAgreements: [],
         missingDocuments: [],
         services: [groomService]
@@ -305,7 +372,7 @@ enum SampleDay {
             locations: [location],
             staff: staff,
             day: day,
-            visits: [max, bellaInFull, cocoInFull, lunaInFull, tobyInFull],
+            visits: [max, bellaInFull, cocoInFull, lunaInFull, tobyInFull, otherLunaInFull],
             surcharges: surcharges,
             services: BookingSample.offers
         )
@@ -313,6 +380,22 @@ enum SampleDay {
             salon.fail(failing, with: .offline)
         }
         return salon
+    }
+
+    /// The clients of the day, for the photos of their pets.
+    @MainActor
+    static func clients() -> ScriptedClients {
+        ScriptedClients(.init(
+            clients: (busyDay.visits + [otherLuna]).map {
+                ClientDetail(id: $0.customerId, name: $0.customerName, version: 1, contacts: [], pets: [], unpaid: [])
+            },
+            addresses: [
+                "scene-face-max": SampleClients.stored("face-max", SampleClients.dog(fur: 0xB98A5A, ears: 0x5B3A22)),
+                "scene-face-coco": SampleClients.stored("face-coco", SampleClients.dog(fur: 0xE9E2D6, ears: 0xCBBFA9)),
+                "scene-face-luna": SampleClients.stored("face-luna", SampleClients.dog(fur: 0x8D8F94, ears: 0xE4E4E6)),
+                "scene-face-bella": SampleClients.stored("face-bella", SampleClients.dog(fur: 0xC08A4A, ears: 0x3C4654)),
+            ]
+        ))
     }
 }
 

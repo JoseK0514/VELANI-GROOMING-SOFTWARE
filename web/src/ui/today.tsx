@@ -3,7 +3,8 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as words from "@/core/dayWords";
 import { lengths, timings } from "@/core/motion";
-import { type AttentionKind, bites, type DayVisit } from "@/core/salon";
+import { type AttentionKind, criticalAlerts, type DayVisit } from "@/core/salon";
+import { facesOf, type PetFaces } from "@/core/petFaces";
 import type { Session } from "@/core/session";
 import type { Notice } from "@/core/stepWords";
 import { type Attention, everyoneHasGone, showsCount, type TodayModel } from "@/core/todayModel";
@@ -14,6 +15,7 @@ import { Arrow, CareIcon, NoAnswerIcon, NoConnectionIcon, NoLocationIcon } from 
 import { VeloArrives, VeloLeaves } from "./brand";
 import { CombedLine, moveRows, PlayedOnce } from "./motion";
 import { GroupTitle, LinkButton, Owed, Paw, PrimaryButton, StatusNote, useModel } from "./parts";
+import { PetFace } from "./petFace";
 import { Review } from "./review";
 import type { Router } from "./router";
 import { Setup, SetupSteps } from "./setup";
@@ -104,6 +106,7 @@ export function Today({
         : undefined,
     [openId, session, model, visitStart],
   );
+  const faces = facesOf(session.desk.clients, model.salon.businessId);
   const open = (id: string) => router.go({ place: "today", visitId: id });
   const back = () => router.go(route.attention ? { place: "today", attention: route.attention } : { place: "today" });
   const paneOpen = visit !== undefined;
@@ -137,14 +140,16 @@ export function Today({
     <div className={`today${paneOpen ? " open" : ""}`}>
       <div className="list-scroll">
         {route.attention ? (
-          <AttentionList model={model} kind={route.attention} zone={zone} openId={openId} onOpen={open} onBack={() => router.go({ place: "today" })} />
+          <AttentionList model={model} faces={faces} kind={route.attention} zone={zone} openId={openId} onOpen={open} onBack={() => router.go({ place: "today" })} />
         ) : (
           <DayList
             session={session}
             model={model}
+            faces={faces}
             zone={zone}
             openId={openId}
             onOpen={open}
+            onClients={() => router.go({ place: "clients" })}
             onAttention={(kind) => router.go({ place: "today", attention: kind })}
             onMoney={isOffice ? () => router.go({ place: "today", money: true }) : undefined}
             action={
@@ -214,12 +219,46 @@ function GoneHome({ session, model, date }: { session: Session; model: TodayMode
   );
 }
 
+/** Finds a pet or a client among the visits of the day. */
+function DaySearch({ model }: { model: TodayModel }) {
+  return (
+    <div className="search">
+      <input
+        type="search"
+        value={model.search}
+        aria-label={t("Find a pet or client today")}
+        placeholder={t("Pet or client")}
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="search"
+        maxLength={120}
+        onChange={(event) => model.find(event.target.value)}
+        onKeyDown={(event) => event.key === "Escape" && model.find("")}
+      />
+    </div>
+  );
+}
+
+/** Nobody on the day has that name. The pet may still be a client of the salon. */
+function NotToday({ search, onClients }: { search: string; onClients: () => void }) {
+  return (
+    <div className="center" role="status">
+      <h2>{t("“%@” is not on today", search)}</h2>
+      <p>{t("Only today's visits are searched here. Every client and pet is in Clients.")}</p>
+      <LinkButton onClick={onClients}>{t("Look in Clients")}</LinkButton>
+    </div>
+  );
+}
+
 function DayList({
   session,
   model,
+  faces,
   zone,
   openId,
   onOpen,
+  onClients,
   onAttention,
   onMoney,
   action,
@@ -227,9 +266,11 @@ function DayList({
 }: {
   session: Session;
   model: TodayModel;
+  faces: PetFaces;
   zone: string;
   openId?: string;
   onOpen: (id: string) => void;
+  onClients: () => void;
   onAttention: (kind: AttentionKind) => void;
   /** Opens the day's money, for those who may see it. */
   onMoney?: () => void;
@@ -300,7 +341,9 @@ function DayList({
         )
       ) : (
         <>
-          {attention.length > 0 ? (
+          {day.visits.length > 0 ? <DaySearch model={model} /> : null}
+          {model.isSearching && model.sections.length === 0 ? <NotToday search={model.search.trim()} onClients={onClients} /> : null}
+          {attention.length > 0 && !model.isSearching ? (
             <section className="group" data-makes-room="attention">
               <GroupTitle title={t("Needs attention")} attention />
               <ul className="card">
@@ -322,7 +365,7 @@ function DayList({
                 {section.visits.map((visit) => (
                   <li key={visit.id} className="motion-row" data-moves={visit.id}>
                     {justReady.has(visit.id) ? <CombedLine /> : null}
-                    <DayRow visit={visit} zone={zone} showsGroomer={model.showsGroomers} isUnderItsTitle isOpen={visit.id === openId} onOpen={onOpen} />
+                    <DayRow visit={visit} faces={faces} zone={zone} showsGroomer={model.showsGroomers} isUnderItsTitle isOpen={visit.id === openId} onOpen={onOpen} />
                   </li>
                 ))}
               </ul>
@@ -337,10 +380,12 @@ function DayList({
 /**
  * One pet's visit as a row. The pet and its time or what is owed share the first
  * line, the client and the groomer the second, and the third says where the visit
- * stands and since when, unless the title over the row says it.
+ * stands and since when, unless the title over the row says it. Last come the
+ * alerts that can hurt someone, in words.
  */
 export function DayRow({
   visit,
+  faces,
   zone,
   showsGroomer,
   isUnderItsTitle = false,
@@ -348,6 +393,8 @@ export function DayRow({
   onOpen,
 }: {
   visit: DayVisit;
+  /** Where the small photos come from. A list without them shows no place for one. */
+  faces?: PetFaces;
   zone: string;
   showsGroomer: boolean;
   /** The row is in a group of one status, such as Done. */
@@ -357,22 +404,15 @@ export function DayRow({
 }) {
   const line = words.rowLine(visit, zone);
   const owed = words.owedCents(visit);
+  const alerts = criticalAlerts(visit);
   const isShort = isUnderItsTitle && words.isSaidByItsTitle(visit);
   return (
     <button type="button" className="row" aria-current={isOpen ? "true" : undefined} onClick={() => onOpen(visit.id)}>
+      {faces ? <PetFace visit={visit} faces={faces} /> : null}
       <span className="row-main">
         <span className="row-line">
           <span className="row-pet">
-            <strong>{visit.petName}</strong>
-            {bites(visit) ? (
-              <>
-                {" "}
-                <span className="bites">
-                  <CareIcon />
-                  {words.alertName("bites")}
-                </span>
-              </>
-            ) : null}
+            <strong>{visit.petName}</strong> <span className="quiet">{words.kindName(visit)}</span>
           </span>
           {owed ? (
             <span className="time numbers">
@@ -394,6 +434,16 @@ export function DayRow({
           {!showsGroomer ? null : visit.groomer ? <span className="quiet">{visit.groomer.name}</span> : <span className="warning">{t("No groomer")}</span>}
         </span>
         {isShort ? null : <span className={line.tone}>{line.text}</span>}
+        {alerts.length > 0 ? (
+          <span className="row-alerts">
+            {alerts.map((alert, index) => (
+              <span className="bites" key={`${alert.code}-${index}`}>
+                <CareIcon />
+                {words.alertName(alert.code)}
+              </span>
+            ))}
+          </span>
+        ) : null}
       </span>
       <Arrow />
     </button>
@@ -424,6 +474,7 @@ function AttentionRow({ item, onOpen, onAttention }: { item: Attention; onOpen: 
 
 function AttentionList({
   model,
+  faces,
   kind,
   zone,
   openId,
@@ -431,6 +482,7 @@ function AttentionList({
   onBack,
 }: {
   model: TodayModel;
+  faces: PetFaces;
   kind: AttentionKind;
   zone: string;
   openId?: string;
@@ -462,7 +514,7 @@ function AttentionList({
             <ul className="card">
               {onDay.map((visit) => (
                 <li key={visit.id}>
-                  <DayRow visit={visit} zone={zone} showsGroomer={model.showsGroomers || day !== ""} isOpen={visit.id === openId} onOpen={onOpen} />
+                  <DayRow visit={visit} faces={faces} zone={zone} showsGroomer={model.showsGroomers || day !== ""} isOpen={visit.id === openId} onOpen={onOpen} />
                 </li>
               ))}
             </ul>

@@ -45,6 +45,23 @@ The app decides these:
   `nextActions`. The roles checked on the phone are a convenience; the
   server decides.
 
+## Added later, on both apps
+
+- **A lost answer is never called unsaved.** The screen says the step is not
+  confirmed and offers to check the visit or to send the same try again.
+  "Not saved" appears after a refusal, or after the visit was read and does
+  not show the step.
+- **What was typed and a step with no answer stay on the device** for 48
+  hours, for that person, salon and visit. Signing out, another person
+  signing in, or a session that ended removes them.
+- **Nobody is chosen for the client.** With one contact that person is
+  suggested. How they accepted is always asked. The page says who, how and
+  how much above the button.
+- **An amount can be typed** beside the $5 steps, inside what was quoted.
+- **Secondary actions sit behind one "⋯" button** beside what they act on: a
+  contact's call, message and edit, and the pet's corrections. The main
+  step, safety alerts and money owed stay in view.
+
 ## Why
 
 A wrong status on a pet is worse than a slow one. Showing a step as done

@@ -3488,6 +3488,13 @@ export interface components {
             name: string;
             species: components["schemas"]["Species"];
             size: components["schemas"]["PetSize"];
+            /** @description Not there when nobody wrote one. */
+            breed?: string;
+            /**
+             * Format: uuid
+             * @description A photo to recognise the pet by: the newest one made for the customer, or else the newest there is. Not there when the pet has none. Its file is fetched through a short-lived address, as every photo's is.
+             */
+            photoId?: string;
             alerts: components["schemas"]["AlertSummary"][];
         };
         CustomerRef: {
@@ -3554,6 +3561,7 @@ export interface components {
              */
             groupId: string | null;
             depositRequiredCents: number;
+            groomPreference?: components["schemas"]["GroomPreference"];
             /** @description The household's contacts that are not archived. Those with `mayPickUp` may collect the pet. */
             contacts: components["schemas"]["Contact"][];
             services: components["schemas"]["AppointmentService"][];
@@ -3574,6 +3582,17 @@ export interface components {
             payments: components["schemas"]["Payment"][];
             balance: components["schemas"]["Balance"];
             requirements: components["schemas"]["Requirements"];
+        };
+        /** @description Not there when the pet's card says nothing about how to groom it. */
+        GroomPreference: {
+            text: string;
+            language: components["schemas"]["Language"];
+            translation: string | null;
+            /**
+             * Format: date-time
+             * @description When this text was last changed.
+             */
+            writtenAt: string;
         };
         AppointmentService: {
             /** Format: uuid */
