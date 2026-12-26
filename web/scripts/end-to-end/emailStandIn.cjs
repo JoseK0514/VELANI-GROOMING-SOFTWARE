@@ -11,6 +11,8 @@ globalThis.fetch = async (input, init) => {
   if (url.startsWith("https://api.resend.com/")) {
     if (fs.existsSync(`${process.env.CAPTURE_FILE}.refuse`)) return new Response("{}", { status: 500 });
     fs.writeFileSync(process.env.CAPTURE_FILE, String(init?.body ?? ""));
+    // And every one of them, a line each, for a check that reads several people's letters.
+    fs.appendFileSync(`${process.env.CAPTURE_FILE}.all`, `${String(init?.body ?? "")}\n`);
     return new Response(JSON.stringify({ id: "local" }), { status: 200, headers: { "content-type": "application/json" } });
   }
   return real(input, init);
