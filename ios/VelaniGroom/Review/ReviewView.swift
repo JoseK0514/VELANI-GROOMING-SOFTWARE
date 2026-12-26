@@ -181,9 +181,8 @@ struct ReviewView: View {
         } description: {
             Text(isOffline ? "The changes show here once the connection is back." : "Try again in a moment.")
         } actions: {
-            Button("Try again") { Task { await model.load() } }
+            Button { Task { await model.load() } } label: { Text("Try again").fingerRoom(.center) }
                 .font(.body.weight(.semibold))
-                .frame(minHeight: Metrics.minimumTarget)
                 .disabled(model.isLoading)
         }
     }

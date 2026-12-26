@@ -448,10 +448,9 @@ struct UnreadPart: View {
         VStack(alignment: .leading, spacing: 0) {
             StatusNote(.review, notice: notice)
                 .padding(.top, Metrics.space4)
-            Button("Try again", action: onRetry)
+            Button(action: onRetry) { Text("Try again").fingerRoom() }
                 .font(.body.weight(.semibold))
                 .tint(Palette.accentText.color)
-                .frame(minHeight: Metrics.minimumTarget)
         }
         .padding(.horizontal, Metrics.space16)
         .padding(.vertical, Metrics.space8)
@@ -484,9 +483,8 @@ struct NothingRead: View {
                 }
             } actions: {
                 if failure != .notFound {
-                    Button("Try again", action: onRetry)
+                    Button(action: onRetry) { Text("Try again").fingerRoom(.center) }
                         .font(.body.weight(.semibold))
-                        .frame(minHeight: Metrics.minimumTarget)
                 }
             }
             .padding(.top, Metrics.space24)

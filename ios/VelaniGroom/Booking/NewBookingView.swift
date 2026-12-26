@@ -467,11 +467,10 @@ private struct BalanceLine: View {
 
     @ViewBuilder private var unread: some View {
         line("Couldn't check earlier visits")
-        Button("Try again") { Task { await model.readUnpaid(again: true) } }
+        Button { Task { await model.readUnpaid(again: true) } } label: { Text("Try again").fingerRoom() }
             .font(.subheadline.weight(.semibold))
             .multilineTextAlignment(.leading)
             .tint(Palette.accentText.color)
-            .frame(minHeight: Metrics.minimumTarget)
     }
 }
 
@@ -720,10 +719,9 @@ private struct DatesPart: View {
                 if suitable.days.isEmpty {
                     CardLine(BookingWords.noDates(model))
                     if asksForOthers {
-                        Button("Any groomer") { Task { await model.chooseAnyGroomer(true) } }
+                        Button { Task { await model.chooseAnyGroomer(true) } } label: { Text("Any groomer").fingerRoom() }
                             .font(.body.weight(.semibold))
                             .tint(Palette.accentText.color)
-                            .frame(minHeight: Metrics.minimumTarget)
                             .padding(.horizontal, Metrics.space16)
                             .padding(.bottom, Metrics.space4)
                     }
