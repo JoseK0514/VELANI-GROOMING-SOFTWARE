@@ -22,6 +22,7 @@ SMALLEST="${4:-}"
 
 # The scenes come from scripts/scenes, one file for each part of the app.
 # SCENE_GROUPS picks some of them, such as "clients"; without it, all.
+# ONLY picks single scenes out of those, such as "clientsPet clientsClient".
 LISTS="$(cd "$(dirname "$0")" && pwd)/scenes"
 GROUP_NAMES="${SCENE_GROUPS:-$(ls "$LISTS" | sed 's/\.txt$//')}"
 SCENES=""
@@ -36,6 +37,7 @@ for group in $GROUP_NAMES; do
   if [ "$group" = base ]; then GALLERY="0 1 2"; fi
   while read -r scene marks; do
     case "$scene" in ""|\#*) continue ;; esac
+    case " ${ONLY:-$scene} " in *" $scene "*) ;; *) continue ;; esac
     SCENES="$SCENES $scene"
     large="" keyboard="" small=""
     for mark in $marks; do
