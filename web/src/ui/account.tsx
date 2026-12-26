@@ -263,7 +263,7 @@ export function Devices({ session, back, onBack, model: given }: { session: Sess
   const trouble = model.working ? undefined : model.trouble;
   const isUnsure = trouble?.failure.kind === "noAnswer" || trouble?.failure.kind === "unexpected";
   return (
-    <AccountPage title={t("Your devices")} back={back} onBack={onBack} failure={model.failure} isRead={model.devices !== undefined} onRetry={() => void model.load()}>
+    <AccountPage title={t("Your devices")} back={back} onBack={onBack} failure={model.failure} isRead={model.devices !== undefined} onRetry={() => model.load()}>
       <ul className="card setup-links">
         {model.devices?.map((device) => (
           <OptionsRow
@@ -326,7 +326,7 @@ export function MyPin({ session, salon, back, onBack, model: given }: { session:
   const isSaved = model.saved === "savingPin";
   const notice = model.trouble && !model.working ? accountNotice(model.trouble) : undefined;
   return (
-    <AccountPage title={t("My PIN")} back={back} onBack={onBack} failure={model.failure} isRead={model.hasPin !== undefined} onRetry={() => void model.load()}>
+    <AccountPage title={t("My PIN")} back={back} onBack={onBack} failure={model.failure} isRead={model.hasPin !== undefined} onRetry={() => model.load()}>
       <p className="account-text">
         {model.hasPin ? t("It opens %@ on the devices your salon shares. A new one replaces it.", salon.businessName) : t("It opens %@ on the devices your salon shares, and nothing else.", salon.businessName)}
       </p>
@@ -414,7 +414,7 @@ export function SharedDevices({ session, salon, back, onBack, model: given, open
   const trouble = !model.working && model.trouble?.work === "removing" ? model.trouble : undefined;
   const devices = model.devices ?? [];
   return (
-    <AccountPage title={t("Shared devices")} info={sharedInfo()} back={back} onBack={onBack} failure={model.failure} isRead={model.devices !== undefined} onRetry={() => void model.load()}>
+    <AccountPage title={t("Shared devices")} info={sharedInfo()} back={back} onBack={onBack} failure={model.failure} isRead={model.devices !== undefined} onRetry={() => model.load()}>
       {devices.length > 0 ? (
         <ul className="card setup-links">
           {devices.map((device) => (

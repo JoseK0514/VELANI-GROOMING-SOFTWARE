@@ -57,6 +57,23 @@ Of the flags Codex picked out of the 136: R015, R061, R071 and R095 fixed on the
 
 **Decided by José on December 26, 2026:** one tap is not a signature. One drawn line has to reach across 24 points; simple marks count, no full name is asked for, and paper stays as the other way. Same rule and cases on both apps: `signing.test.ts`, `SigningTests.swift`, walk "a dot is not a signature". The rule and its reason are in `docs/decisions/0011`.
 
+## Found by Codex on `9fe7c95`
+
+From `Complete-findings.md`, December 26, 2026. Each was repeated in the code before it was changed. All go in one batch.
+
+| ID | Found | Where | What changed | Evidence | State |
+| --- | --- | --- | --- | --- | --- |
+| PB01 | A signature could be accepted with less than 24 points of ink to be seen. | Both apps, confirmed. Points outside the pad counted, and the curve stopped before the last point. | Each step is cut at the edge of the pad and the ink reaches where the hand was lifted. What is measured is what is drawn. | `signatureInk.test.ts`, `SignatureInkTests.swift`; `SignaturePaperTests.swift` counts the black pixels of the saved picture; walk "only a line that is seen on the pad is a signature, at every edge" | Fixed in both apps |
+| PB02 | Two fingers at rest made a signature. | Web, confirmed. | One finger draws until it is lifted, and any other is ignored. The iPhone follows one touch the same way. | Walk "two fingers that rest on the pad draw no signature", with real touch events | Fixed |
+| PB03 | A pad that changed its size could be empty, or show only a dot, with Save on. | Both apps, confirmed. It is the open part of C5. | The drawing moves with the pad and gets smaller only when it no longer fits. | As PB01; walk "the whole signature stays on a pad that gets narrower and wide again" | Fixed in both apps |
+| PB04 | Save could send the picture of the line before. | Web, as reported. The iPhone also kept the earlier picture during a new line. | A new line puts the old picture aside, and Save waits for the new one. A picture that cannot be made is said. | `signing.test.ts`, `SigningTests.swift`; walk "a signature is saved only once the picture of its last line is there"; `clients.mjs` against the real server compares the file that was sent with the pad, byte by byte | Fixed in both apps |
+| R304 | After a copy that failed, the button still said "Copied". | Web. On the iPhone a copy cannot fail. | Each try starts over, and a failure says what to do. | Walk "a copy that fails says so, also after one that worked" | Fixed |
+| R306 | Links opened a new tab without saying so. | Web: these three, WhatsApp and a client's file. | Each says "Opens in a new tab", in both languages. | Walk "every link that opens a new tab says so, in both languages" | Fixed |
+| P1 | Found in the iPhone pictures: with the largest text on a small iPhone, the main button was cut ("Try again", "Check price") when nobody could confirm a pickup or a price. | iPhone only. It was there before `9fe7c95`. | A button always shows its whole label. The note over it gives way and scrolls. | Pictures `paymentsPickupPartSaved` and `visitPriceNotConfirmed`, small iPhone, largest text | Fixed in the shared bar |
+| P2 | Found by a walk that failed now and then: a discount with no reason asked for one, and put the cursor in the amount over it. The reason was typed into the amount. | Web only. It was there before `9fe7c95`. The iPhone brings the part into view and moves no cursor. | The cursor goes to the field that is missing. | Walk "a service and a discount join the price in one sheet" types the reason with the keyboard where the cursor is | Fixed |
+
+The 311 flags Codex listed are in `08-rams-flags-9fe7c95.csv`. Of the 53 that needed another look, 5 are fixed here (R108, R121, R159, R176, R256), 46 are not a defect, with the reason, and 2 need a real iPhone (R129, R158). So do R099 and R133, which Codex left open.
+
 ## Kept apart, not built
 
 One opt-in "Ready" message, commissions checked against a real week, appointment requests, intake forms, report cards, full offline use, Android, payroll and mandatory payments. Each needs what the first salon shows, or a decision on cost.

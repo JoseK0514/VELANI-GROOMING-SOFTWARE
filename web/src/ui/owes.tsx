@@ -6,7 +6,7 @@ import { dayText, owesTitle } from "@/core/clientsWords";
 import { money } from "@/core/dayWords";
 import { t } from "@/core/words";
 import { Arrow } from "./icons";
-import { GroupTitle, LinkButton } from "./parts";
+import { GroupTitle, NewTab, ShowAll } from "./parts";
 
 /** How many unpaid visits show before the person asks for the rest. */
 const few = 3;
@@ -40,7 +40,7 @@ export function Owes({
                   <span className="numbers">{money(visit.dueCents)}</span>
                 </span>
                 <span className="quiet">{dayText(visit.serviceDate)}</span>
-                {pathOf ? <span className="spoken">{t("Opens in a new tab")}</span> : null}
+                {pathOf ? <NewTab /> : null}
               </span>
               <Arrow />
             </>
@@ -61,9 +61,7 @@ export function Owes({
         })}
       </ul>
       {shown.length < visits.length ? (
-        <LinkButton className="under-card" onClick={() => setShowsAll(true)}>
-          {t("Show all %lld unpaid visits", visits.length)}
-        </LinkButton>
+        <ShowAll title={t("Show all %lld unpaid visits", visits.length)} onShow={() => setShowsAll(true)} />
       ) : null}
     </section>
   );

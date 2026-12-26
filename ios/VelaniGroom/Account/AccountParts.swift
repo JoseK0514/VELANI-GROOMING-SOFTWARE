@@ -13,13 +13,15 @@ struct AccountPage<Content: View>: View {
     /// What went wrong on the page, to bring it into view.
     var notice: Notice?
     @ViewBuilder let content: Content
+    /// The page is being read again, so it waits as it did the first time.
+    @State private var isRetrying = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space24) {
                 if isRead {
                     content
-                } else if let failure {
+                } else if let failure, !isRetrying {
                     unread(failure)
                 } else {
                     GhostRows(rows: 3)
@@ -62,7 +64,13 @@ struct AccountPage<Content: View>: View {
                 Text("Try again in a moment.")
             }
         } actions: {
-            Button { Task { await onRetry() } } label: { Text("Try again").font(.body.weight(.semibold)).fingerRoom(.center) }
+            Button {
+                isRetrying = true
+                Task {
+                    await onRetry()
+                    isRetrying = false
+                }
+            } label: { Text("Try again").font(.body.weight(.semibold)).fingerRoom(.center) }
         }
         .padding(.top, Metrics.space24)
     }

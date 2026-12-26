@@ -285,6 +285,7 @@ struct MemberPage: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
             if model.isOffice {
                 OptionsMenu(label: String(localized: "Options for \(days)")) {
                     Button("Remove the days off", role: .destructive) {

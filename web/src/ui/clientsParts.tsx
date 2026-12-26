@@ -11,7 +11,7 @@ import { type Language, t } from "@/core/words";
 import { Arrow } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
 import { SavingLine } from "./motion";
-import { LinkButton, PickGroup, PrimaryButton, StatusNote, useDialog, useSteadyHeight } from "./parts";
+import { LinkButton, NewTab, PickGroup, PrimaryButton, StatusNote, useDialog, useSteadyHeight } from "./parts";
 import { AddButton } from "./options";
 
 /**
@@ -405,6 +405,7 @@ export function StoredPicture({
       <div className={box}>
         <a className="link" href={address} target="_blank" rel="noopener noreferrer">
           {t("Open the file")}
+          <NewTab />
         </a>
         <LinkButton onClick={again}>{t("Try again")}</LinkButton>
       </div>

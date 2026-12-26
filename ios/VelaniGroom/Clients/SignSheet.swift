@@ -28,6 +28,7 @@ struct SignSheet: View {
                 .init(text: String(localized: "Sign with a finger. If that is hard, sign on paper and add a photo of it.")),
             ]),
             done: done,
+            showing: signing.method == .onDevice && signing.drawn.problem != nil ? SignatureField.notKept : nil,
             onAct: save
         ) {
             ClientsLanguage(title: "The client reads it in", chosen: language)
@@ -74,20 +75,28 @@ struct SignSheet: View {
 
 /// The pad with the name of who signs, and what is missing after a mark that is too small.
 struct SignatureField: View {
-    @Bindable var signing: SigningModel
+    let signing: SigningModel
+
+    /// Marks the note, so the sheet brings it out from under its button.
+    static let notKept = "notKept"
 
     var body: some View {
         let drawn = signing.drawn
+        let failure = drawn.problem == nil ? nil : Notice(
+            head: String(localized: "The signature was not kept."),
+            detail: String(localized: "Clear the pad and sign again.")
+        )
         let isLocked = drawn.step == .sending || drawn.step == .saving || drawn.step == .saved
         VStack(alignment: .leading, spacing: Metrics.space8) {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
                 FieldTitle("Signature of \(signing.contact?.name ?? "")")
                 Spacer(minLength: 0)
                 ClientsLink("Clear", action: signing.clearPad)
-                    .disabled(signing.mark == .empty || isLocked)
+                    .disabled(signing.mark == .empty || isLocked || signing.isWriting)
             }
-            SignaturePad(strokes: $signing.strokes, isWriting: $signing.isWriting, isLocked: isLocked) { picture in
-                Task { await signing.keep(picture: picture) }
+            SignaturePad(ink: signing.ink, isLocked: isLocked, onStart: signing.startLine) { ink, picture in
+                signing.endLine(ink)
+                Task { await signing.keep(picture, of: ink) }
             }
             .frame(height: 176)
             .overlay(alignment: .bottom) { hint }
@@ -102,7 +111,15 @@ struct SignatureField: View {
             .accessibilityAddTraits(.allowsDirectInteraction)
             // Said when the pad is signed, when a mark is too small, and when the pad is cleared. Not for every line.
             .speaks(spoken)
+            if let failure {
+                StatusNote(.failed, notice: failure)
+                    .padding(.horizontal, Metrics.space4)
+                    .comesIntoView(as: Self.notKept)
+                    .transition(.arriving)
+            }
         }
+        .motion(Motion.noticeIn, value: failure)
+        .announces(failure)
     }
 
     /// On the pad, so nothing moves under the finger. It is not part of the picture, and it leaves while the person writes.
@@ -140,87 +157,103 @@ struct SignatureField: View {
 /// White paper to sign on with a finger. The page behind it does not scroll
 /// while the finger writes.
 private struct SignaturePad: UIViewRepresentable {
-    @Binding var strokes: [[CGPoint]]
-    @Binding var isWriting: Bool
+    let ink: SignatureInk
     let isLocked: Bool
-    let onSigned: (Data) -> Void
+    let onStart: () -> Void
+    let onEnd: (SignatureInk, Data) -> Void
 
-    func makeUIView(context: Context) -> Paper { Paper() }
+    func makeUIView(context: Context) -> SignaturePaper { SignaturePaper() }
 
-    func updateUIView(_ paper: Paper, context: Context) {
+    func updateUIView(_ paper: SignaturePaper, context: Context) {
         paper.isUserInteractionEnabled = !isLocked
-        paper.onChange = { strokes = $0 }
-        paper.onWriting = { isWriting = $0 }
-        paper.onSigned = onSigned
+        paper.onStart = onStart
+        paper.onEnd = onEnd
         // A page that reads itself again does not wipe a line that is being written.
-        if !paper.isWriting, paper.strokes != strokes { paper.strokes = strokes }
+        if !paper.ink.isWriting, paper.ink != ink { paper.ink = ink }
+    }
+}
+
+final class SignaturePaper: UIView {
+    var ink = SignatureInk() { didSet { setNeedsDisplay() } }
+    var onStart: () -> Void = {}
+    var onEnd: (SignatureInk, Data) -> Void = { _, _ in }
+    /// The one finger that is drawing. Any other that touches the pad meanwhile leaves no ink.
+    private var writer: UITouch?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        // The picture is white paper with black ink in the dark too.
+        backgroundColor = .white
+        contentMode = .redraw
+        isMultipleTouchEnabled = false
     }
 
-    final class Paper: UIView {
-        var strokes: [[CGPoint]] = [] { didSet { setNeedsDisplay() } }
-        var onChange: ([[CGPoint]]) -> Void = { _ in }
-        var onSigned: (Data) -> Void = { _ in }
-        var onWriting: (Bool) -> Void = { _ in }
-        private(set) var isWriting = false { didSet { onWriting(isWriting) } }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
 
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            // The picture is white paper with black ink in the dark too.
-            backgroundColor = .white
-            contentMode = .redraw
-        }
+    /// Keeps the page from scrolling and the sheet from closing under the finger that signs.
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { false }
 
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { nil }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard writer == nil, let touch = touches.first else { return }
+        writer = touch
+        ink.start(at: touch.location(in: self), on: bounds.size)
+        onStart()
+    }
 
-        /// Keeps the page from scrolling and the sheet from closing under the finger that signs.
-        override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { false }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let writer, touches.contains(writer) else { return }
+        follow(writer, event)
+    }
 
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard let touch = touches.first else { return }
-            isWriting = true
-            strokes.append([touch.location(in: self)])
-        }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let writer, touches.contains(writer) else { return }
+        // The last place counts too, so the ink ends where the finger did.
+        follow(writer, event)
+        self.writer = nil
+        ink.end()
+        onEnd(ink, picture())
+    }
 
-        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard let touch = touches.first, !strokes.isEmpty else { return }
-            let points = (event?.coalescedTouches(for: touch) ?? [touch]).map { $0.location(in: self) }
-            strokes[strokes.count - 1] += points
-        }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let writer, touches.contains(writer) else { return }
+        self.writer = nil
+        ink.cancel()
+        onEnd(ink, picture())
+    }
 
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { finish() }
+    override func draw(_ rect: CGRect) { paint() }
 
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { finish() }
+    /// The picture of what the pad shows now.
+    func picture() -> Data {
+        UIGraphicsImageRenderer(bounds: bounds).pngData { _ in paint() }
+    }
 
-        private func finish() {
-            onChange(strokes)
-            isWriting = false
-            let picture = UIGraphicsImageRenderer(bounds: bounds).pngData { _ in paint() }
-            onSigned(picture)
-        }
+    private func follow(_ touch: UITouch, _ event: UIEvent?) {
+        var moved = ink
+        for part in event?.coalescedTouches(for: touch) ?? [touch] { moved.move(to: part.location(in: self)) }
+        ink = moved
+    }
 
-        override func draw(_ rect: CGRect) { paint() }
+    private func paint() {
+        UIColor.white.setFill()
+        UIBezierPath(rect: bounds).fill()
+        UIColor.black.setStroke()
+        let view = ink.view(on: bounds.size)
+        for line in ink.lines { path(SignatureInk.smooth(line), view).stroke() }
+    }
 
-        private func paint() {
-            UIColor.white.setFill()
-            UIBezierPath(rect: bounds).fill()
-            UIColor.black.setStroke()
-            for stroke in strokes { line(through: stroke).stroke() }
-        }
-
-        /// One stroke as a smooth line through its points. A single press is a dot.
-        private func line(through points: [CGPoint]) -> UIBezierPath {
-            let path = UIBezierPath()
-            path.lineWidth = 2.5
-            path.lineCapStyle = .round
-            path.lineJoinStyle = .round
-            guard let first = points.first else { return path }
-            path.move(to: first)
-            if points.count == 1 { path.addLine(to: CGPoint(x: first.x + 0.1, y: first.y)) }
-            for (from, to) in zip(points, points.dropFirst()) {
-                path.addQuadCurve(to: CGPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2), controlPoint: from)
-            }
-            return path
-        }
+    /// The ink that was measured, and nothing else. A single touch is a dot.
+    private func path(_ points: [CGPoint], _ view: SignatureInk.View) -> UIBezierPath {
+        let path = UIBezierPath()
+        path.lineWidth = 2.5
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        let shown = points.map { CGPoint(x: ($0.x - view.x) * view.scale, y: ($0.y - view.y) * view.scale) }
+        guard let first = shown.first else { return path }
+        path.move(to: first)
+        for point in shown.dropFirst() { path.addLine(to: point) }
+        if shown.count == 1 { path.addLine(to: CGPoint(x: first.x + 0.1, y: first.y)) }
+        return path
     }
 }

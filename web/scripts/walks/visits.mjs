@@ -30,7 +30,9 @@ export default async function visits({ walk, open, desktop, phone }) {
       await dialog.getByLabel("Take off").fill("10");
       await accept.click();
       await near(dialog, "Write why it costs less.");
-      await dialog.getByLabel("Reason").fill("Tenth visit");
+      // The cursor is already where the reason goes.
+      await page.waitForFunction(() => document.activeElement?.labels?.[0]?.textContent === "Reason", undefined, { timeout: 4000 });
+      await page.keyboard.type("Tenth visit");
       await dialog.getByRole("button", { name: "Accept $49.50" }).click();
       // Nobody is chosen for the client, so the button asks and saves nothing.
       await near(dialog, "Choose who accepts the price.");

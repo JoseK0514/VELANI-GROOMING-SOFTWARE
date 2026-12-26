@@ -18,8 +18,15 @@ import { Waiting } from "./setupParts";
 /** The parts the account's pages share. Their look is in account.css. */
 
 /** One page about the account: the way back, its title, and what it shows once it is read. */
-export function AccountPage({ title, back, onBack, info, failure, isRead = true, onRetry, children }: { title: string; back: string; onBack: () => void; info?: ScreenInfo; failure?: Failure; /** False until there is something to show. */ isRead?: boolean; onRetry?: () => void; children: ReactNode }) {
+export function AccountPage({ title, back, onBack, info, failure, isRead = true, onRetry, children }: { title: string; back: string; onBack: () => void; info?: ScreenInfo; failure?: Failure; /** False until there is something to show. */ isRead?: boolean; onRetry?: () => Promise<void>; children: ReactNode }) {
   const isOffline = failure?.kind === "offline";
+  /** The page is being read again, so it waits as it did the first time. */
+  const [isRetrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    await onRetry?.();
+    setRetrying(false);
+  };
   return (
     <div className="setup-page account-page">
       <div className="list">
@@ -35,12 +42,12 @@ export function AccountPage({ title, back, onBack, info, failure, isRead = true,
         </header>
         {isRead ? (
           children
-        ) : failure ? (
+        ) : failure && !isRetrying ? (
           <div className="center">
             {isOffline ? <NoConnectionIcon /> : <NoAnswerIcon />}
             <h2>{isOffline ? t("No connection") : t("The server did not answer")}</h2>
             <p>{isOffline ? t("These settings open once the connection is back.") : t("Try again in a moment.")}</p>
-            <PrimaryButton onClick={onRetry}>{t("Try again")}</PrimaryButton>
+            <PrimaryButton onClick={() => void retry()}>{t("Try again")}</PrimaryButton>
           </div>
         ) : (
           <Waiting rows={3} />
@@ -143,7 +150,7 @@ export function OptionsRow({ title, lines, options = [], working, disabled }: { 
 
 /** Makes the emergency code and shows it once. Closing is always possible, because another can be made. */
 export function RecoverySheet({ model, isAfterPassword = false, onClose }: { model: AccountModel; /** A new password just ended the code there was. */ isAfterPassword?: boolean; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "no" | undefined>();
   const code = model.recoveryCode;
   const has = model.security?.recoveryCodeAt !== undefined;
   if (!code) {
@@ -165,11 +172,13 @@ export function RecoverySheet({ model, isAfterPassword = false, onClose }: { mod
     );
   }
   const copy = async () => {
+    // Said again for each try, so an old answer never stands for a new one.
+    setCopied(undefined);
     try {
       await navigator.clipboard.writeText(code);
-      setCopied(true);
+      setCopied("yes");
     } catch {
-      // The code stays on the screen to be written down.
+      setCopied("no");
     }
   };
   return (
@@ -179,12 +188,16 @@ export function RecoverySheet({ model, isAfterPassword = false, onClose }: { mod
           <span key={part}>{part}</span>
         ))}
       </p>
-      <div className="ways" role="status">
-        <LinkButton onClick={() => void copy()}>{copied ? t("Copied") : t("Copy")}</LinkButton>
+      <div className="ways">
+        <LinkButton onClick={() => void copy()}>{copied === "yes" ? t("Copied") : t("Copy")}</LinkButton>
         <a className="link" download="PomBop.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(`${t("PomBop emergency code")}\n${code}\n`)}`}>
           {t("Save as a file")}
         </a>
       </div>
+      {copied === "no" ? <p className="group-note bad">{t("The code could not be copied. Write it down or save it as a file.")}</p> : null}
+      <span className="hidden-words" role="status">
+        {copied === "yes" ? t("Copied") : copied === "no" ? t("The code could not be copied. Write it down or save it as a file.") : ""}
+      </span>
     </Sheet>
   );
 }

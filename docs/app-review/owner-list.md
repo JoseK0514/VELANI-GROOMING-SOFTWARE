@@ -18,4 +18,4 @@ Nothing here was done or started. In the order that unblocks the most.
 | 12 | **Answers about privacy, age and encryption** | You sign them. Drafts are in this folder | The App Store |
 | 13 | **Who answers Apple**, with a phone | A real person | Every review |
 | 14 | **A groomer from Puerto Rico who reads the Spanish** | Nobody who works in a salon has read it | The first real salon |
-| 15 | **Real iPhones**: sign-in, camera, Face ID, a call, large text, VoiceOver, a bad connection | A simulator does none of these well | External testers |
+| 15 | **Real iPhones**: sign-in, camera, Face ID, a call, large text, VoiceOver, a bad connection. With VoiceOver, listen to: the signature pad and the way to paper in Safari (R099), a sheet that closes by itself after it saved (R133), and the lock page, which must hide the salon behind it (R129). On an older iPhone, watch a part of a page open on the web (R158) | A simulator does none of these well | External testers |

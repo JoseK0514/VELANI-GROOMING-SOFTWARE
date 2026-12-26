@@ -30,7 +30,7 @@ import { NewBooking } from "./newBooking";
 import { InfoButton } from "./info";
 import { type Option, OptionsMenu } from "./options";
 import { Owes } from "./owes";
-import { CheckRow, LinkButton, moveInGroup, PickGroup, useModel } from "./parts";
+import { CheckRow, LinkButton, moveInGroup, PickGroup, ShowAll, useModel } from "./parts";
 
 export type ClientSheet =
   | { kind: "name" }
@@ -224,9 +224,7 @@ export function ClientPage({
                 <Part title={t("Past visits")}>
                   <VisitRows visits={past} zone={zone} onOpen={onVisit} />
                   {past.length < model.past.length ? (
-                    <LinkButton className="under-card" onClick={() => model.showAll("visits")}>
-                      {t("Show all %lld past visits", model.past.length)}
-                    </LinkButton>
+                    <ShowAll title={t("Show all %lld past visits", model.past.length)} onShow={() => model.showAll("visits")} />
                   ) : null}
                 </Part>
               ) : null}
@@ -421,9 +419,7 @@ function EarlierSignatures({ model, zone }: { model: ClientModel; zone: string }
         })}
       </ul>
       {rows.length < all.length ? (
-        <LinkButton className="under-card" onClick={() => model.showAll("signatures")}>
-          {t("Show all %lld earlier signatures", all.length)}
-        </LinkButton>
+        <ShowAll title={t("Show all %lld earlier signatures", all.length)} onShow={() => model.showAll("signatures")} />
       ) : null}
     </Part>
   );

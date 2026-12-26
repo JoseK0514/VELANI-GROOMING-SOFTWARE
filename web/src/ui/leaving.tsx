@@ -137,7 +137,7 @@ export function LeaveSalon({ session, businessId, back, onBack, model: given, op
     }
   }, [isGone, decision, model, onBack, model.isBusy]);
   return (
-    <AccountPage title={t("Leave %@", name)} back={back} onBack={onBack} failure={model.failure} isRead={model.salons !== undefined} onRetry={() => void model.load()}>
+    <AccountPage title={t("Leave %@", name)} back={back} onBack={onBack} failure={model.failure} isRead={model.salons !== undefined} onRetry={() => model.load()}>
       {salon?.isOnlyOwner ? (
         <SalonCard salon={salon} onDecide={setDecision} />
       ) : salon ? (
@@ -176,7 +176,7 @@ export function DeleteAccount({ session, back, onBack, onLast, isLast, model: gi
   const person = session.person;
   if (!person) return null;
   const trouble = !model.working && model.trouble?.work === "deleting" ? model.trouble : undefined;
-  const page = { back, onBack, failure: model.failure, isRead: model.salons !== undefined, onRetry: () => void model.load() };
+  const page = { back, onBack, failure: model.failure, isRead: model.salons !== undefined, onRetry: () => model.load() };
   if (isLast && model.canDelete) {
     return (
       <AccountPage title={t("Delete your account?")} {...page}>

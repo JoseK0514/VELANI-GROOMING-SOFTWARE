@@ -29,6 +29,8 @@ private struct PrimaryButtonBody: View {
             .font(.headline)
             .multilineTextAlignment(.center)
             .foregroundStyle(label)
+            // The whole label shows, however little room its bar has.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Metrics.space16)
             .padding(.vertical, Metrics.space12)
             .frame(maxWidth: .infinity, minHeight: Metrics.controlHeight)

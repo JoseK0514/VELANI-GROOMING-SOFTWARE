@@ -3,7 +3,7 @@
 import { type PublicPageName, publicPages } from "@/core/publicPages";
 import { currentLanguage, t } from "@/core/words";
 import { Arrow } from "./icons";
-import { GroupTitle } from "./parts";
+import { GroupTitle, NewTab } from "./parts";
 
 const title = (page: PublicPageName): string => {
   switch (page) {
@@ -26,6 +26,7 @@ export function PublicLinks() {
       {publicPages.map((page) => (
         <a key={page} className="link" {...beside(page)}>
           {title(page)}
+          <NewTab />
         </a>
       ))}
     </nav>
@@ -43,6 +44,7 @@ export function PublicRows() {
             <a className="row" {...beside(page)}>
               <span className="row-main">
                 <strong>{title(page)}</strong>
+                <NewTab />
               </span>
               <Arrow />
             </a>

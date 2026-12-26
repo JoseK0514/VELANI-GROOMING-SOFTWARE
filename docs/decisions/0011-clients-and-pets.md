@@ -41,6 +41,14 @@ alerts, facts, groom card, photos, documents, notes and prices.
   purpose; a dot or a finger that rests does not. Until then "Save the
   signature" stays off and the pad says what is missing. Signing on paper and
   adding a photo stays there for whoever cannot draw.
+- **What is seen is what is measured, and what is saved.** Only ink on the pad
+  counts: what a finger draws past the edge does not, and coming back starts
+  another line. One finger draws at a time. A line the system takes away is
+  gone. When the pad changes its size the drawing moves with it, and gets
+  smaller only when it no longer fits. A new line puts the picture of the one
+  before aside, and Save waits for the picture of the pad as it stands. The
+  rule is written once for each app, in `signatureInk.ts` and
+  `SignatureInk.swift`, with the same test cases.
 - **Merging goes one way.** The open client stays and the chosen duplicate
   disappears into it.
 - **The web page talks to storage directly**, so its content policy names

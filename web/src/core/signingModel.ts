@@ -3,28 +3,14 @@ import type { ClientContact, SalonAgreement, SignatureMethod } from "./clients";
 import { FileModel, type Redraw } from "./clientsFile";
 import { Model } from "./model";
 import type { Session } from "./session";
+import { type PadMark, type Point, SignatureInk, type Size } from "./signatureInk";
 import type { Language } from "./words";
-
-export type Point = { x: number; y: number };
-
-/** How far one line has to reach, in points, to be meant as a signature. An X or an initial does; a tap or a hand that rests does not. */
-export const shortestStroke = 24;
-
-/** What stands on the pad: nothing, marks too small to be a signature, or a signature. */
-export type PadMark = "empty" | "tooSmall" | "signed";
-
-/** How far apart the ends of the space a line covers are. A trembling finger draws a long line in one place, and that stays small. */
-function reach(stroke: Point[]): number {
-  const [xs, ys] = [stroke.map((point) => point.x), stroke.map((point) => point.y)];
-  return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-}
 
 /** What one person gave as a signature, for one text in one language. It never passes to another. */
 interface Signature {
   contact: ClientContact | undefined;
   language: Language;
-  strokes: Point[][];
-  mark: PadMark;
+  ink: SignatureInk;
   drawn: FileModel;
   paper: FileModel;
 }
@@ -41,9 +27,9 @@ export class SigningModel extends Model {
   method: SignatureMethod = "on_device";
   /** Grows with each new start, so the page begins its pad and its file field again too. */
   turn = 0;
-  /** A finger or the mouse is on the pad. */
-  isWriting = false;
   private signature: Signature;
+  /** Counts the pictures of the pad, so a slow one does not replace a newer one. */
+  private pictures = 0;
   private stopListening = () => {};
 
   constructor(
@@ -77,17 +63,22 @@ export class SigningModel extends Model {
     return this.method === "on_device" ? this.drawn : this.paper;
   }
 
-  get strokes(): readonly Point[][] {
-    return this.signature.strokes;
+  get ink(): SignatureInk {
+    return this.signature.ink;
   }
 
   /** What the lines that were finished add up to. */
   get mark(): PadMark {
-    return this.signature.mark;
+    return this.ink.mark;
+  }
+
+  /** A finger or the mouse is on the pad. Until it is lifted nothing else about the signature changes. */
+  get isWriting(): boolean {
+    return this.ink.isWriting;
   }
 
   get canSave(): boolean {
-    if (this.method === "on_device" && this.mark !== "signed") return false;
+    if (this.method === "on_device" && (this.isWriting || this.mark !== "signed")) return false;
     return this.contact !== undefined && this.file.file !== undefined && !this.file.isBusy && this.file.step !== "saved";
   }
 
@@ -102,41 +93,59 @@ export class SigningModel extends Model {
   }
 
   chooseMethod(method: SignatureMethod): void {
-    if (this.isLeaving) return;
+    if (this.isHeld) return;
     this.method = method;
     this.changed();
   }
 
-  startStroke(point: Point): void {
-    this.signature.strokes.push([point]);
-    this.isWriting = true;
+  /** The picture there was shows less than the pad does from here on, so it is let go of. */
+  startLine(at: Point, pad: Size): void {
+    if (this.isHeld) return;
+    this.ink.start(at, pad);
+    this.drawn.clear();
     this.changed();
   }
 
-  addToStroke(point: Point): void {
-    this.signature.strokes.at(-1)?.push(point);
+  /** Not told to the page: the pad draws it, and nothing else changes with it. */
+  addToLine(to: Point): void {
+    this.ink.move(to);
+  }
+
+  /** The hand was lifted. */
+  async endLine(picture: () => Promise<Blob | null>): Promise<void> {
+    if (!this.isWriting) return;
+    this.ink.end();
+    await this.keep(picture);
+  }
+
+  /** The system took the finger away, so its line does not count. */
+  async cancelLine(picture: () => Promise<Blob | null>): Promise<void> {
+    if (!this.isWriting) return;
+    this.ink.cancel();
+    await this.keep(picture);
+  }
+
+  clearPad(): void {
+    if (this.isHeld) return;
+    this.signature.ink = new SignatureInk();
+    this.drawn.clear();
+    this.changed();
   }
 
   /**
    * Keeps the picture of the pad once it holds a signature. It takes a moment
-   * to make, and one of a pad that was cleared meanwhile is dropped.
+   * to make. One that comes after the pad changed again is dropped, and Save
+   * waits for the one of what the pad shows. With no picture at all the page
+   * says so, and the person signs again.
    */
-  async endStroke(picture: () => Promise<Blob | null>): Promise<void> {
-    const { drawn, strokes } = this.signature;
-    this.isWriting = false;
-    this.signature.mark = strokes.some((stroke) => reach(stroke) >= shortestStroke) ? "signed" : "tooSmall";
+  private async keep(picture: () => Promise<Blob | null>): Promise<void> {
+    const mine = (this.pictures += 1);
     this.changed();
     if (this.mark !== "signed") return;
-    const made = await picture();
-    if (made && strokes === this.signature.strokes) await drawn.choose(made, "image/png");
-  }
-
-  clearPad(): void {
-    if (this.isLeaving) return;
-    this.signature.strokes = [];
-    this.signature.mark = "empty";
-    this.drawn.clear();
-    this.changed();
+    const { drawn, ink } = this.signature;
+    const made = await picture().catch(() => null);
+    if (mine !== this.pictures || ink !== this.signature.ink || ink.isWriting) return;
+    await drawn.choose(made ?? new Blob(), "image/png");
   }
 
   /** @returns The name that signed, once the server confirmed it. */
@@ -163,8 +172,13 @@ export class SigningModel extends Model {
     return step === "sending" || step === "saving" || step === "saved";
   }
 
+  /** A line that is being drawn is finished first, by the hand that draws it. */
+  private get isHeld(): boolean {
+    return this.isLeaving || this.isWriting;
+  }
+
   private startOver(contact: ClientContact | undefined, language: Language): void {
-    if (this.isLeaving) return;
+    if (this.isHeld) return;
     this.signature = this.begin(contact, language);
     this.turn += 1;
     this.changed();
@@ -176,6 +190,6 @@ export class SigningModel extends Model {
     const [drawn, paper] = [file(), file()];
     const stops = [drawn, paper].map((one) => one.subscribe(() => this.changed()));
     this.stopListening = () => stops.forEach((stop) => stop());
-    return { contact, language, strokes: [], mark: "empty", drawn, paper };
+    return { contact, language, ink: new SignatureInk(), drawn, paper };
   }
 }

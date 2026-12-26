@@ -5,6 +5,7 @@ import { liveDesk } from "@/core/desk";
 import { PlainMemory } from "@/core/memory";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
 import { Session } from "@/core/session";
+import type { Point } from "@/core/signatureInk";
 import { SigningModel } from "@/core/signingModel";
 import { setLanguage } from "@/core/words";
 import * as fx from "./fixtures";
@@ -28,11 +29,24 @@ function signing({ redraw = async () => undefined as Blob | undefined } = {}) {
   return { api, model: new SigningModel(session, membership, redraw, waiver, maria) };
 }
 
-const draw = async (model: SigningModel, what = "a line") => {
-  model.startStroke({ x: 1, y: 1 });
-  model.addToStroke({ x: 40, y: 30 });
-  await model.endStroke(() => Promise.resolve(picture(what)));
+const pad = { width: 343, height: 176 };
+
+/** One line on the pad, until the hand is lifted. */
+const write = (model: SigningModel, [first, ...rest]: Point[] = [{ x: 1, y: 1 }, { x: 40, y: 30 }]) => {
+  model.startLine(first!, pad);
+  for (const point of rest) model.addToLine(point);
 };
+const draw = async (model: SigningModel, what = "a line") => {
+  write(model);
+  await model.endLine(() => Promise.resolve(picture(what)));
+};
+/** A picture that is ready when the test says so. */
+const slow = () => {
+  let ready: (picture: Blob | null) => void = () => undefined;
+  return { make: () => new Promise<Blob | null>((resolve) => (ready = resolve)), ready: (picture: Blob | null) => ready(picture) };
+};
+/** What would be sent. */
+const kept = async (model: SigningModel) => model.drawn.file?.bytes.text();
 
 beforeEach(() => setLanguage("en"));
 
@@ -79,15 +93,14 @@ describe("What was signed belongs to the person who signed it", () => {
   });
 
   it("does not give a drawing that was still being made to the next person", async () => {
-    let made: (picture: Blob) => void = () => undefined;
+    const { make, ready } = slow();
     const { model } = signing();
-    model.startStroke({ x: 1, y: 1 });
-    model.addToStroke({ x: 40, y: 30 });
-    const ending = model.endStroke(() => new Promise((resolve) => (made = resolve)));
+    write(model);
+    const ending = model.endLine(make);
     model.chooseContact(carlos);
-    made(picture("María's line"));
+    ready(picture("María's line"));
     await ending;
-    expect([model.drawn.file, model.strokes.length, model.canSave]).toEqual([undefined, 0, false]);
+    expect([model.drawn.file, model.ink.lines.length, model.canSave]).toEqual([undefined, 0, false]);
   });
 
   it("clears the other way to sign too", async () => {
@@ -134,7 +147,7 @@ describe("What was signed belongs to the words that were read", () => {
     else await draw(model);
     expect(model.canSave).toBe(true);
     model.chooseLanguage("en");
-    expect([model.contact?.id, model.file.file, model.strokes.length, model.canSave]).toEqual(["k-1", undefined, 0, false]);
+    expect([model.contact?.id, model.file.file, model.ink.lines.length, model.canSave]).toEqual(["k-1", undefined, 0, false]);
     model.chooseLanguage("es");
     expect(model.canSave).toBe(false);
   });
@@ -161,73 +174,113 @@ describe("The pad shows what would be saved", () => {
     model.chooseMethod("paper");
     expect(model.canSave).toBe(false);
     model.chooseMethod("on_device");
-    expect([model.strokes.length, model.canSave]).toEqual([1, true]);
+    expect([model.ink.lines.length, model.canSave]).toEqual([1, true]);
   });
 
   it("is empty after it was cleared, also when its picture comes late", async () => {
-    let made: (picture: Blob) => void = () => undefined;
+    const { make, ready } = slow();
     const { model } = signing();
-    model.startStroke({ x: 1, y: 1 });
-    model.addToStroke({ x: 40, y: 30 });
-    const ending = model.endStroke(() => new Promise((resolve) => (made = resolve)));
+    write(model);
+    const ending = model.endLine(make);
     model.clearPad();
-    made(picture("a line"));
+    ready(picture("a line"));
     await ending;
-    expect([model.strokes.length, model.drawn.file, model.canSave]).toEqual([0, undefined, false]);
+    expect([model.ink.lines.length, model.drawn.file, model.canSave]).toEqual([0, undefined, false]);
+  });
+
+  it("cannot be saved while a line is being drawn, or while its picture is made", async () => {
+    const { model } = signing();
+    await draw(model, "one line");
+    expect([model.canSave, await kept(model)]).toEqual([true, "one line"]);
+    write(model, [{ x: 50, y: 50 }, { x: 90, y: 90 }]);
+    expect([model.canSave, model.drawn.file]).toEqual([false, undefined]);
+    const { make, ready } = slow();
+    const ending = model.endLine(make);
+    expect(model.canSave).toBe(false);
+    expect(await model.save("c-1")).toBeUndefined();
+    ready(picture("two lines"));
+    await ending;
+    expect([model.canSave, await kept(model)]).toEqual([true, "two lines"]);
+  });
+
+  it("keeps the picture of the last line, whichever comes last", async () => {
+    const { model } = signing();
+    const [first, second] = [slow(), slow()];
+    write(model);
+    const one = model.endLine(first.make);
+    write(model, [{ x: 50, y: 50 }, { x: 90, y: 90 }]);
+    const two = model.endLine(second.make);
+    second.ready(picture("two lines"));
+    await two;
+    first.ready(picture("one line"));
+    await one;
+    expect([model.canSave, await kept(model)]).toEqual([true, "two lines"]);
+  });
+
+  it("does not take the picture of the line before while the next one is drawn", async () => {
+    const { model } = signing();
+    const { make, ready } = slow();
+    write(model);
+    const one = model.endLine(make);
+    write(model, [{ x: 50, y: 50 }, { x: 90, y: 90 }]);
+    ready(picture("one line"));
+    await one;
+    expect([model.canSave, model.drawn.file]).toEqual([false, undefined]);
+  });
+
+  it.each([["comes back empty", () => Promise.resolve(null)], ["fails", () => Promise.reject(new Error("no memory"))]])("says so when the picture %s, and a new one can be drawn", async (_, make) => {
+    const { model } = signing();
+    write(model);
+    await model.endLine(make);
+    expect([model.canSave, model.drawn.problem]).toEqual([false, "unreadable"]);
+    model.clearPad();
+    expect(model.drawn.problem).toBeUndefined();
+    await draw(model);
+    expect(model.canSave).toBe(true);
+  });
+
+  it("goes back to what it was when the system takes the finger away", async () => {
+    const { model } = signing();
+    write(model);
+    await model.cancelLine(async () => picture("nothing"));
+    expect([model.mark, model.ink.lines.length, model.canSave]).toEqual(["empty", 0, false]);
+    await draw(model);
+    write(model, [{ x: 50, y: 50 }, { x: 90, y: 90 }]);
+    await model.cancelLine(async () => picture("one line again"));
+    expect([model.mark, model.ink.lines.length, model.canSave, await kept(model)]).toEqual(["signed", 1, true, "one line again"]);
+  });
+
+  it("holds the person, the language and the way to sign while a line is drawn", async () => {
+    const { model } = signing();
+    write(model);
+    model.chooseContact(carlos);
+    model.chooseLanguage("en");
+    model.chooseMethod("paper");
+    model.clearPad();
+    expect([model.contact?.id, model.language, model.method, model.ink.lines.length]).toEqual(["k-1", "es", "on_device", 1]);
+    await model.endLine(async () => picture("a line"));
+    expect(model.canSave).toBe(true);
   });
 });
 
-describe("A signature is a line drawn on purpose", () => {
-  const line = async (model: SigningModel, ...points: [number, number][]) => {
-    const [first, ...rest] = points.map(([x, y]) => ({ x, y }));
-    model.startStroke(first!);
-    for (const point of rest) model.addToStroke(point);
-    await model.endStroke(async () => picture("the pad"));
-  };
-
-  it.each<[string, [number, number][]]>([
-    ["a tap", [[50, 50]]],
-    ["a finger that rests and trembles", Array.from({ length: 200 }, (_, index) => [50 + (index % 5), 50 + (index % 3)] as [number, number])],
-    ["a line that is just too short", [[50, 50], [73, 50]]],
-  ])("is not %s", async (_, points) => {
+describe("A dot is not a signature", () => {
+  it("keeps no picture of it, and a line can follow", async () => {
     const { model, api } = signing();
-    await line(model, ...points);
+    write(model, [{ x: 50, y: 50 }]);
+    await model.endLine(async () => picture("a dot"));
     expect([model.mark, model.drawn.file, model.canSave]).toEqual(["tooSmall", undefined, false]);
     expect(await model.save("c-1")).toBeUndefined();
     expect(api.received).toEqual([]);
-  });
-
-  it("is not many dots", async () => {
-    const { model } = signing();
-    for (const x of [10, 60, 110, 160]) await line(model, [x, 50]);
-    expect([model.mark, model.canSave]).toEqual(["tooSmall", false]);
-  });
-
-  it.each<[string, [number, number][][]]>([
-    ["a short line", [[[50, 50], [74, 50]]]],
-    ["an X", [[[50, 50], [70, 70]], [[70, 50], [50, 70]]]],
-    ["an initial", [[[50, 80], [50, 50], [60, 65], [70, 50], [70, 80]]]],
-    ["a small loop", [[[50, 50], [70, 45], [70, 65], [50, 65], [50, 50]]]],
-  ])("is %s", async (_, strokes) => {
-    const { model } = signing();
-    for (const stroke of strokes) await line(model, ...stroke);
+    await draw(model);
     expect([model.mark, model.canSave]).toEqual(["signed", true]);
-  });
-
-  it("can follow a dot, and keeps the dots that belong to it", async () => {
-    const { model } = signing();
-    await line(model, [50, 50]);
-    await line(model, [50, 60], [50, 90]);
-    expect([model.mark, model.canSave]).toEqual(["signed", true]);
-    await line(model, [80, 50]);
-    expect([model.mark, model.strokes.length, model.canSave]).toEqual(["signed", 3, true]);
     model.clearPad();
     expect([model.mark, model.canSave]).toEqual(["empty", false]);
   });
 
   it("is not asked of a signed paper", async () => {
     const { model } = signing();
-    await line(model, [50, 50]);
+    write(model, [{ x: 50, y: 50 }]);
+    await model.endLine(async () => picture("a dot"));
     model.chooseMethod("paper");
     await model.paper.choose(photoOf("María"), "image/jpeg");
     expect(model.canSave).toBe(true);

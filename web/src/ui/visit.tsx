@@ -504,7 +504,9 @@ function PriceSheet({ model, detail, staff, zone, onClose, sheet }: PriceProps) 
   const goTo = (need: PriceNeed) => {
     const place = document.querySelector(`dialog.sheet[open] [data-need="${need}"]`);
     place?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    place?.querySelector<HTMLElement>("[aria-invalid=true], [role=radio][tabindex='0'], input")?.focus({ preventScroll: true });
+    // The field that is wrong comes first, also where another one stands above it.
+    const field = place?.querySelector<HTMLElement>("[aria-invalid=true]") ?? place?.querySelector<HTMLElement>("[role=radio][tabindex='0'], input");
+    field?.focus({ preventScroll: true });
   };
   const { onlyLowers, discount, isChoosing } = draft;
   useEffect(() => {
@@ -529,6 +531,7 @@ function PriceSheet({ model, detail, staff, zone, onClose, sheet }: PriceProps) 
     send: save,
   });
   const asked = draft.missing;
+  const needsReason = asked === "discount" && draft.discountProblem === "noReason";
   const choose = () => {
     void model.loadOffers();
     change(() => (draft.isChoosing = true));
@@ -625,7 +628,7 @@ function PriceSheet({ model, detail, staff, zone, onClose, sheet }: PriceProps) 
                 onChange={(amount) => change(() => (discount.amount = amount))}
               />
             </div>
-            <Field label={t("Reason")} placeholder={t("Why it costs less")} value={discount.reason} onChange={(reason) => change(() => (discount.reason = reason))} maxLength={500} note={asked === "discount" && draft.discountProblem === "noReason" ? t("Write why it costs less.") : undefined} />
+            <Field label={t("Reason")} placeholder={t("Why it costs less")} value={discount.reason} onChange={(reason) => change(() => (discount.reason = reason))} maxLength={500} note={needsReason ? t("Write why it costs less.") : undefined} isWrong={needsReason} />
             {onlyLowers ? null : (
               <LinkButton className="under-card" onClick={() => change(() => (draft.discount = undefined))}>
                 {t("Remove the discount")}

@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SalonAgreement } from "@/core/clients";
 import type { ClientModel } from "@/core/clientsPage";
 import { nameIn } from "@/core/salon";
-import { type PadMark, type Point, SigningModel } from "@/core/signingModel";
+import { type PadMark, type Point, smooth } from "@/core/signatureInk";
+import { SigningModel } from "@/core/signingModel";
 import { t } from "@/core/words";
 import { fileProgress, FileField, redrawInBrowser } from "./clientsFiles";
 import { ClientsSheet, LanguagePick } from "./clientsParts";
-import { LinkButton, PickGroup, useModel } from "./parts";
+import { LinkButton, PickGroup, showNote, StatusNote, useModel } from "./parts";
 
 /** The client reads the salon's own words in their language, then signs here or on paper. */
 export function SignSheet({
@@ -81,25 +82,22 @@ export function SignSheet({
 
 const padName = (mark: PadMark) => (mark === "signed" ? t("Signature pad, signed") : mark === "empty" ? t("Signature pad, empty") : t("Signature pad, not signed yet"));
 
-/** Draws one stroke as a smooth line through its points. A single press is a dot. */
-function drawStroke(context: CanvasRenderingContext2D, points: Point[]): void {
-  const [first] = points;
+/** Draws the ink that was measured, and nothing else. A single press is a dot. */
+function drawLine(context: CanvasRenderingContext2D, line: Point[]): void {
+  const [first, ...rest] = smooth(line);
   if (!first) return;
   context.beginPath();
   context.moveTo(first.x, first.y);
-  if (points.length === 1) context.lineTo(first.x + 0.1, first.y);
-  for (let index = 1; index < points.length; index += 1) {
-    const from = points[index - 1]!;
-    const to = points[index]!;
-    context.quadraticCurveTo(from.x, from.y, (from.x + to.x) / 2, (from.y + to.y) / 2);
-  }
+  if (rest.length === 0) context.lineTo(first.x + 0.1, first.y);
+  for (const point of rest) context.lineTo(point.x, point.y);
   context.stroke();
 }
 
 /** A white sheet to sign on with a finger, a pen or the mouse. */
 function SignaturePad({ signing, name }: { signing: SigningModel; name: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef(false);
+  /** The one finger, pen or mouse that is drawing. Any other that touches the pad meanwhile leaves no ink. */
+  const writer = useRef<number | undefined>(undefined);
   const [touched, setTouched] = useState(false);
   const { mark } = signing;
   const needsLine = mark === "tooSmall";
@@ -111,7 +109,7 @@ function SignaturePad({ signing, name }: { signing: SigningModel; name: string }
     const context = element?.getContext("2d");
     if (!element || !context) return;
     const scale = window.devicePixelRatio || 1;
-    const { width, height } = element.getBoundingClientRect();
+    const [width, height] = [element.clientWidth, element.clientHeight];
     element.width = Math.round(width * scale);
     element.height = Math.round(height * scale);
     context.scale(scale, scale);
@@ -119,31 +117,53 @@ function SignaturePad({ signing, name }: { signing: SigningModel; name: string }
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, width, height);
     context.strokeStyle = "#000000";
-    context.lineWidth = 2.5;
     context.lineCap = "round";
     context.lineJoin = "round";
-    for (const stroke of signing.strokes) drawStroke(context, stroke);
+    const view = signing.ink.view({ width, height });
+    context.translate(-view.x * view.scale, -view.y * view.scale);
+    context.scale(view.scale, view.scale);
+    context.lineWidth = 2.5 / view.scale;
+    for (const line of signing.ink.lines) drawLine(context, line);
   }, [signing]);
 
   useEffect(() => {
     redraw();
     const element = canvas.current;
     if (!element) return;
-    // Turning a tablet changes the width. The strokes are drawn again instead of being stretched.
+    // Turning a tablet changes the width. The lines are drawn again, all of them, instead of being stretched or cut.
     const watch = new ResizeObserver(redraw);
     watch.observe(element);
     return () => watch.disconnect();
   }, [redraw]);
 
   const at = (event: React.PointerEvent<HTMLCanvasElement>): Point => {
-    const box = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - box.left, y: event.clientY - box.top };
+    const pad = event.currentTarget;
+    const box = pad.getBoundingClientRect();
+    return { x: event.clientX - box.left - pad.clientLeft, y: event.clientY - box.top - pad.clientTop };
   };
-  const end = () => {
-    if (!drawing.current) return;
-    drawing.current = false;
-    const element = canvas.current;
-    if (element) void signing.endStroke(() => new Promise((resolve) => element.toBlob(resolve, "image/png")));
+  /** The picture is of what the pad shows at that moment. */
+  const picture = () => {
+    redraw();
+    return new Promise<Blob | null>((resolve) => (canvas.current ? canvas.current.toBlob(resolve, "image/png") : resolve(null)));
+  };
+  // The note comes under the pad, where the button at the foot may cover it.
+  const failure = useRef<HTMLDivElement>(null);
+  const hasFailed = model.problem !== undefined;
+  useEffect(() => {
+    if (hasFailed) showNote(failure.current, { glides: true });
+  }, [hasFailed]);
+  const end = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (writer.current !== event.pointerId) return;
+    writer.current = undefined;
+    // The last place counts too, so the ink ends where the finger did.
+    signing.addToLine(at(event));
+    void signing.endLine(picture);
+  };
+  const cancel = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (writer.current !== event.pointerId) return;
+    writer.current = undefined;
+    void signing.cancelLine(picture);
+    redraw();
   };
   const clear = () => {
     signing.clearPad();
@@ -153,7 +173,7 @@ function SignaturePad({ signing, name }: { signing: SigningModel; name: string }
     <div className="group">
       <div className="part-head">
         <h3 className="field-label group-note">{t("Signature of %@", name)}</h3>
-        <LinkButton disabled={mark === "empty" || locked} onClick={clear}>
+        <LinkButton disabled={mark === "empty" || locked || signing.isWriting} onClick={clear}>
           {t("Clear")}
         </LinkButton>
       </div>
@@ -168,20 +188,21 @@ function SignaturePad({ signing, name }: { signing: SigningModel; name: string }
           role="img"
           aria-label={padName(mark)}
           onPointerDown={(event) => {
-            if (locked || (event.pointerType === "mouse" && event.button !== 0)) return;
+            if (locked || writer.current !== undefined || (event.pointerType === "mouse" && event.button !== 0)) return;
             event.currentTarget.setPointerCapture(event.pointerId);
-            drawing.current = true;
-            signing.startStroke(at(event));
+            writer.current = event.pointerId;
+            signing.startLine(at(event), { width: event.currentTarget.clientWidth, height: event.currentTarget.clientHeight });
             setTouched(true);
             redraw();
           }}
           onPointerMove={(event) => {
-            if (!drawing.current) return;
-            signing.addToStroke(at(event));
+            if (writer.current !== event.pointerId) return;
+            signing.addToLine(at(event));
             redraw();
           }}
           onPointerUp={end}
-          onPointerCancel={end}
+          onPointerCancel={cancel}
+          onLostPointerCapture={cancel}
         />
         {/* On the pad, so nothing moves under the finger. It is not part of the picture, and it leaves while the person writes. */}
         {needsLine && !signing.isWriting ? (
@@ -190,6 +211,11 @@ function SignaturePad({ signing, name }: { signing: SigningModel; name: string }
           </p>
         ) : null}
       </div>
+      {hasFailed ? (
+        <div className="arriving" ref={failure}>
+          <StatusNote kind="failed" notice={{ head: t("The signature was not kept."), detail: t("Clear the pad and sign again.") }} />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -207,7 +207,7 @@ struct ActionBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             if let notice, !isBusy, saving == nil {
-                NoteInBar { StatusNote(noticeIsReview ? .review : .failed, notice: notice, link: noticeLink) }
+                NoteInBar(most: second == nil ? 280 : 150) { StatusNote(noticeIsReview ? .review : .failed, notice: notice, link: noticeLink) }
             }
             if let done, !isBusy, saving == nil {
                 NoteInBar { DoneNote(notice: done) }
@@ -306,13 +306,15 @@ private struct BarLineView: View {
 /// A note above the button. It grows with the text like everything else. A very
 /// large one scrolls in its own space, so it does not cover the page it is about.
 private struct NoteInBar<Content: View>: View {
+    /// Two steps under the note leave less room for it.
+    var most: CGFloat = 280
     @ViewBuilder let content: Content
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if typeSize.isAccessibilitySize {
-            HeightLimit(most: 280) {
+            HeightLimit(most: most) {
                 ScrollView { content }
                     .scrollBounceBehavior(.basedOnSize)
             }
@@ -324,13 +326,17 @@ private struct NoteInBar<Content: View>: View {
     }
 }
 
-/// As tall as what is inside, up to a limit.
+/// As tall as what is inside, up to a limit. In a bar with too little room it
+/// gives way before a button does, and keeps enough to read a line.
 private struct HeightLimit: Layout {
     let most: CGFloat
+    private let least: CGFloat = 80
+
+    init(most: CGFloat) { self.most = most }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let ideal = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-        return CGSize(width: proposal.width ?? ideal.width, height: min(ideal.height, most))
+        return CGSize(width: proposal.width ?? ideal.width, height: min(ideal.height, most, max(least, proposal.height ?? most)))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

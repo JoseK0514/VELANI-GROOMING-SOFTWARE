@@ -2,6 +2,7 @@
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { MoreIcon, PlusIcon } from "./icons";
+import { NewTab } from "./parts";
 
 /** One choice under the three dots. It opens an address or does something on the page. */
 export type Option = { id: string; title: string; destructive?: boolean } & ({ href: string; newTab?: boolean } | { onAct: () => void });
@@ -106,6 +107,7 @@ export function OptionsMenu({ label, groups, disabled = false }: { label: string
               return "href" in option ? (
                 <a key={option.id} role="menuitem" tabIndex={-1} className={className} href={option.href} {...(option.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={close}>
                   {option.title}
+                  {option.newTab ? <NewTab /> : null}
                 </a>
               ) : (
                 <button

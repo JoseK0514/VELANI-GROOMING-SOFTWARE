@@ -296,6 +296,171 @@ export default async function add({ walk, open, desktop, phone }) {
     }
   });
 
+  /** Where the black ink of the pad lies, in the page's own pixels. */
+  const inkOf = (pad) =>
+    pad.evaluate((one) => {
+      const { data } = one.getContext("2d").getImageData(0, 0, one.width, one.height);
+      const box = { left: one.width, right: -1 };
+      for (let at = 0; at < data.length; at += 4) {
+        if (data[at] >= 128) continue;
+        const x = (at / 4) % one.width;
+        box.left = Math.min(box.left, x);
+        box.right = Math.max(box.right, x);
+      }
+      const scale = one.width / one.clientWidth;
+      return { ...box, width: Math.max(0, box.right - box.left + 1) / scale };
+    });
+  const signing = async (page) => {
+    await open(page, "clientsSign");
+    const dialog = page.getByRole("dialog");
+    const pad = dialog.locator("canvas");
+    const place = async () => {
+      await pad.scrollIntoViewIfNeeded();
+      return pad.boundingBox();
+    };
+    return {
+      dialog,
+      pad,
+      place,
+      save: dialog.getByRole("button", { name: "Save the signature" }),
+      canSave: () => page.waitForFunction(() => [...document.querySelectorAll("dialog button")].some((one) => one.textContent === "Save the signature" && !one.disabled), undefined, { timeout: 4000 }),
+      line: async (from, to, steps = 5) => {
+        const box = await place();
+        await page.mouse.move(box.x + from[0], box.y + from[1]);
+        await page.mouse.down();
+        await page.mouse.move(box.x + to[0], box.y + to[1], { steps });
+        await page.mouse.up();
+      },
+    };
+  };
+
+  await walk("clients: only a line that is seen on the pad is a signature, at every edge", phone, async (page) => {
+    const { dialog, pad, place, save, canSave, line } = await signing(page);
+    const { width, height } = await place();
+    const past = [
+      [[5, 80], [-60, 80]],
+      [[width - 5, 80], [width + 60, 80]],
+      [[80, 5], [80, -60]],
+      [[80, height - 5], [80, height + 60]],
+      [[60, 80], [83, 80]],
+    ];
+    for (const [from, to] of past) {
+      await line(from, to, 6);
+      await dialog.locator(".signature-hint").waitFor();
+      if (!(await save.isDisabled())) throw new Error(`a line from ${from} to ${to} can be saved`);
+      await dialog.getByRole("button", { name: "Clear", exact: true }).click();
+    }
+    // One quick step gives the browser only two places.
+    await line([60, 80], [84, 80], 1);
+    await canSave();
+    const ink = await inkOf(pad);
+    if (ink.width < 24) throw new Error(`the ink is ${ink.width} wide`);
+  });
+
+  await walk("clients: two fingers that rest on the pad draw no signature", desktop, async (page) => {
+    const { dialog, pad, place, save, canSave } = await signing(page);
+    const box = await place();
+    const hand = await page.context().newCDPSession(page);
+    const touch = (type, ...touchPoints) => hand.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const one = { x: box.x + 60, y: box.y + 66, id: 1 };
+    const two = { x: box.x + 210, y: box.y + 66, id: 2 };
+    await touch("touchStart", one);
+    await touch("touchStart", one, two);
+    await touch("touchMove", { ...one, x: one.x + 3 }, two);
+    await touch("touchEnd");
+    await dialog.locator(".signature-hint").waitFor();
+    const rested = await inkOf(pad);
+    if (rested.width > 10 || !(await save.isDisabled())) throw new Error(`two fingers left ${rested.width} of ink`);
+    // The second one moves, and still draws nothing.
+    await touch("touchStart", one);
+    await touch("touchStart", one, two);
+    await touch("touchMove", one, { ...two, x: two.x + 90 });
+    await touch("touchEnd");
+    const moved = await inkOf(pad);
+    if (moved.width > 10 || !(await save.isDisabled())) throw new Error(`the second finger left ${moved.width} of ink`);
+    // A line the system takes away leaves nothing behind.
+    await touch("touchStart", one);
+    await touch("touchMove", { ...one, x: one.x + 90 });
+    await touch("touchCancel");
+    const taken = await inkOf(pad);
+    if (taken.width > 10 || !(await save.isDisabled())) throw new Error(`a line that was taken away left ${taken.width} of ink`);
+    await touch("touchStart", one);
+    for (const far of [30, 60, 90]) await touch("touchMove", { ...one, x: one.x + far });
+    await touch("touchEnd");
+    await canSave();
+  });
+
+  await walk("clients: the whole signature stays on a pad that gets narrower and wide again", desktop, async (page) => {
+    const { dialog, pad, place, canSave, line } = await signing(page);
+    const { width } = await place();
+    await line([width - 110, 80], [width - 20, 60]);
+    await canSave();
+    const before = await inkOf(pad);
+    await dialog.getByRole("radio", { name: "On paper, with a photo of it" }).click();
+    await dialog.getByRole("radio", { name: "On this screen" }).click();
+    await page.setViewportSize({ width: 320, height: 810 });
+    const drawnAgain = (fits) =>
+      page.waitForFunction(
+        ([least, most]) => {
+          const one = document.querySelector("dialog canvas");
+          return one.clientWidth >= least && one.clientWidth <= most && one.width === Math.round(one.clientWidth * devicePixelRatio);
+        },
+        fits,
+      );
+    await drawnAgain([1, 300]);
+    const narrow = await inkOf(pad);
+    if (Math.abs(narrow.width - before.width) > 1) throw new Error(`${before.width} of ink became ${narrow.width}`);
+    // A dot after that is added to the signature, and does not take its place.
+    const box = await place();
+    await page.mouse.click(box.x + 20, box.y + 20);
+    await canSave();
+    if ((await inkOf(pad)).width < before.width) throw new Error("the signature left the pad");
+    await page.setViewportSize(desktop);
+    await drawnAgain([width - 3, width]);
+    if ((await inkOf(pad)).width < before.width) throw new Error("the signature did not come back");
+  });
+
+  await walk("clients: a signature is saved only once the picture of its last line is there", phone, async (page) => {
+    const { save, canSave, line } = await signing(page);
+    await line([40, 40], [140, 40]);
+    await canSave();
+    await page.evaluate(() => {
+      const real = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+        real.call(this, (blob) => (window.release = () => done(blob)), ...rest);
+      };
+    });
+    await line([60, 100], [160, 130]);
+    await page.waitForFunction(() => window.release);
+    if (!(await save.isDisabled())) throw new Error("the picture of the first line can be saved");
+    await page.evaluate(() => window.release());
+    await canSave();
+    // A picture the browser cannot make is said, and nothing old is sent in its place.
+    await page.evaluate(() => (HTMLCanvasElement.prototype.toBlob = (done) => done(null)));
+    await line([60, 60], [160, 90]);
+    const note = page.getByRole("dialog").getByText("The signature was not kept.");
+    await note.waitFor();
+    await page.waitForTimeout(700);
+    const [said, body] = [await note.boundingBox(), await page.locator("dialog .sheet-body").boundingBox()];
+    if (said.y + said.height > body.y + body.height) throw new Error("the button covers what went wrong");
+    if (!(await save.isDisabled())) throw new Error("a signature with no picture can be saved");
+  });
+
+  await walk("clients: Show all moves on to the first row that came", desktop, async (page) => {
+    await open(page, "clientsClient");
+    const all = page.getByRole("button", { name: /^Show all \d+ past visits/ });
+    await all.waitFor();
+    const before = await all.evaluate((one) => one.previousElementSibling.children.length);
+    await all.focus();
+    await page.keyboard.press("Enter");
+    await all.waitFor({ state: "detached" });
+    const at = await page.evaluate(() => {
+      const row = document.activeElement?.closest("li");
+      return row ? [...row.parentElement.children].indexOf(row) : -1;
+    });
+    if (at !== before) throw new Error(`the focus is on row ${at}, not ${before}`);
+  });
+
   await walk("clients: the arrow keys choose the duplicate to merge with", desktop, async (page) => {
     await open(page, "clientsClient");
     await page.getByRole("button", { name: "Merge with a duplicate" }).click();

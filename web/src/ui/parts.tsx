@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, type ReactNode, type RefObject, useContext, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import type { Model } from "@/core/model";
 import { money } from "@/core/dayWords";
 import { timings } from "@/core/motion";
@@ -88,6 +89,29 @@ export function LinkButton({
   return (
     <button type="button" className={`link${destructive ? " destructive" : ""} ${className}`.trim()} disabled={disabled} onClick={onClick}>
       {children}
+    </button>
+  );
+}
+
+/** Said after the name of a link that opens beside the app. */
+export const NewTab = () => <span className="spoken">{t("Opens in a new tab")}</span>;
+
+/** Under a list that shows only its first rows. It leaves once all are there, so the focus goes to the first row that came. */
+export function ShowAll({ title, onShow }: { title: string; onShow: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const show = () => {
+    const list = button.current?.previousElementSibling;
+    const before = list?.children.length ?? 0;
+    flushSync(onShow);
+    const row = list?.children[before];
+    if (!(row instanceof HTMLElement)) return;
+    const opens = row.querySelector<HTMLElement>("a, button");
+    if (!opens) row.tabIndex = -1;
+    (opens ?? row).focus();
+  };
+  return (
+    <button ref={button} type="button" className="link under-card" onClick={show}>
+      {title}
     </button>
   );
 }

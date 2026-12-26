@@ -107,6 +107,46 @@ export default async function account({ walk, open, desktop, phone }) {
     await page.getByRole("button", { name: /^Emergency code\s*Made on/ }).waitFor();
   });
 
+  await walk("account: a copy that fails says so, also after one that worked", phone, async (page) => {
+    await page.addInitScript(() => {
+      let tries = 0;
+      const writeText = async () => {
+        tries += 1;
+        if (tries === 2) throw new Error("not allowed");
+      };
+      Object.defineProperty(navigator, "clipboard", { value: { writeText } });
+    });
+    await open(page, "accountCodeShown");
+    const dialog = page.getByRole("dialog");
+    const failed = "The code could not be copied. Write it down or save it as a file.";
+    await dialog.getByRole("button", { name: "Copy", exact: true }).click();
+    await dialog.getByRole("status").filter({ hasText: "Copied" }).waitFor();
+    await dialog.getByRole("button", { name: "Copied", exact: true }).click();
+    await dialog.getByRole("status").filter({ hasText: failed }).waitFor();
+    await dialog.locator("p.bad", { hasText: failed }).waitFor();
+    if (await dialog.getByText("Copied", { exact: true }).count()) throw new Error("it still says it was copied");
+    await dialog.getByRole("button", { name: "Copy", exact: true }).click();
+    await dialog.getByRole("button", { name: "Copied", exact: true }).waitFor();
+    if (await dialog.getByText(failed).count()) throw new Error("the failure stays after it worked");
+  });
+
+  await walk("account: every link that opens a new tab says so, in both languages", desktop, async (page) => {
+    for (const [lang, said, names] of [
+      ["en", "Opens in a new tab", ["Help", "Privacy", "Terms"]],
+      ["es", "Se abre en otra pestaña", ["Ayuda", "Privacidad", "Términos"]],
+    ]) {
+      for (const scene of ["signIn", "deskMore"]) {
+        await open(page, scene, lang);
+        for (const name of names) await page.getByRole("link", { name: new RegExp(`^${name}\\s*${said}$`) }).waitFor();
+        const silent = await page.locator('a[target="_blank"]').evaluateAll((all, words) => all.filter((one) => !one.textContent.includes(words)).length, said);
+        if (silent) throw new Error(`${scene} has ${silent} links that do not say so`);
+      }
+      await open(page, "clientsLongNames", lang);
+      await page.getByRole("button", { name: /^(Options for|Opciones para) Maximiliana/ }).first().click();
+      await page.getByRole("menuitem", { name: new RegExp(`WhatsApp.*${said}$`) }).first().waitFor();
+    }
+  });
+
   await walk("closing a salon: the button waits for its name", phone, async (page) => {
     await open(page, "accountClose");
     const act = page.getByRole("dialog").getByRole("button", { name: "Close the salon" });

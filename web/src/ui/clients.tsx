@@ -219,6 +219,7 @@ function ClientList({ model: given, openId, onOpen, onNew }: { model: ClientList
           placeholder={t("Owner, pet or phone")}
           autoComplete="off"
           autoCorrect="off"
+          spellCheck={false}
           enterKeyHint="search"
           maxLength={120}
           onChange={(event) => model.setSearch(event.target.value)}

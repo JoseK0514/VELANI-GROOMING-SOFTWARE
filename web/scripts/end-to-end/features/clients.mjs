@@ -103,10 +103,27 @@ async function walk() {
   await page.mouse.move(box.x + 160, box.y + 40, { steps: 8 });
   await page.mouse.move(box.x + 260, box.y + 110, { steps: 8 });
   await page.mouse.up();
+  // The window gets narrower, a second line follows, and what is sent is the pad as it stands.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 340, height: size.height });
+  await pad.scrollIntoViewIfNeeded();
+  const now = await pad.boundingBox();
+  await page.mouse.move(now.x + 30, now.y + 140);
+  await page.mouse.down();
+  await page.mouse.move(now.x + 120, now.y + 150, { steps: 4 });
+  await page.mouse.up();
   await picture("4-sign");
+  const onPad = await pad.evaluate((one) => one.toDataURL("image/png").split(",")[1]);
+  const sending = page.waitForRequest((request) => request.method() === "PUT" && request.headers()["content-type"] === "image/png");
   await dialog.getByRole("button", { name: "Save the signature" }).click();
+  const sent = await sending;
   await saved("Signed by María Santiago");
-  log("ok   the agreement was read in Spanish and signed, and the drawing is in storage");
+  // Read from storage the way the API does, which has no signed address.
+  const { origin, pathname } = new URL(sent.url());
+  const stored = await fetch(origin + pathname, { headers: { authorization: "the API" } });
+  if (Buffer.from(await stored.arrayBuffer()).toString("base64") !== onPad) throw new Error("the picture in storage is not what the pad showed");
+  await page.setViewportSize(size);
+  log("ok   the agreement was read in Spanish and signed, and the picture in storage is what the pad showed");
   await page.reload({ waitUntil: "networkidle" });
   await main.getByText("Signed by María Santiago, ").waitFor();
   await must("new text", api("POST", `${base}/agreements/${agreementId}/versions`, {

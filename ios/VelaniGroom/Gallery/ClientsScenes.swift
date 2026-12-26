@@ -106,7 +106,14 @@ enum ClientsScenes {
             session: DebugScene.session(), salon: DebugScene.ownerSalon, agreement: SampleClients.waiver, contact: SampleClients.maria.contacts.first,
             redraw: { _, _ in nil }
         )
-        model.strokes = strokes
+        var ink = SignatureInk()
+        for stroke in strokes {
+            ink.start(at: stroke[0], on: CGSize(width: 343, height: 176))
+            for point in stroke.dropFirst() { ink.move(to: point) }
+            ink.end()
+        }
+        model.startLine()
+        model.endLine(ink)
         return AnyView(Color.clear.sheet(isPresented: .constant(true)) {
             ClientsSheet(title: model.agreement.name.text(in: model.language), action: String(localized: "Save the signature"), canAct: model.mark == .signed) {
                 SignatureField(signing: model)

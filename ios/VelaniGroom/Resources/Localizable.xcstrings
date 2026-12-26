@@ -3595,6 +3595,16 @@
         }
       }
     },
+    "Clear the pad and sign again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borre y firme otra vez."
+          }
+        }
+      }
+    },
     "Clear the search" : {
       "localizations" : {
         "es" : {
@@ -12831,6 +12841,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los servicios no cambiaron."
+          }
+        }
+      }
+    },
+    "The signature was not kept." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó la firma."
           }
         }
       }

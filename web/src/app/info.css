@@ -46,6 +46,7 @@
   color: var(--text);
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.18);
   overflow-y: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 .info-panel:popover-open {
