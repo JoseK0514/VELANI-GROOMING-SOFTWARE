@@ -220,11 +220,18 @@
 }
 .change-row .working {
   justify-content: flex-start;
+  flex-wrap: wrap;
   flex: 1;
   min-width: 0;
   min-height: 0;
   margin: 0;
   white-space: normal;
+}
+/* It goes under the paw only where its longest word has no room beside it. */
+.change-row .working > span {
+  flex: 1 1 min-content;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .change-row {
   display: flex;

@@ -56,6 +56,16 @@ const openAgain = async () => {
   await dialog.getByRole("heading", { name: "Next visit" }).waitFor();
 };
 
+// From the page of the visit that just ended. Looking at the dates books nothing and changes nothing.
+await page.goto(`${process.argv[2]}/calendar/visits/${last.split("/").pop()}`, { waitUntil: "networkidle" });
+await page.getByRole("button", { name: "Book next visit" }).click();
+await dialog.getByRole("heading", { name: "Next visit" }).waitFor();
+await dialog.getByRole("radio").nth(2).waitFor();
+await shot("next-visit-from-the-visit");
+await dialog.getByRole("button", { name: "Cancel" }).click();
+if ((await coming()).length !== 0 || JSON.stringify(await must("GET visit", api("GET", last))) !== before) throw new Error("looking at the dates changed something");
+log("ok   a completed visit leads to the dates of the next one");
+
 await openAgain();
 await dialog.getByText("No balance due").waitFor();
 await dialog.getByRole("radio").first().waitFor();
