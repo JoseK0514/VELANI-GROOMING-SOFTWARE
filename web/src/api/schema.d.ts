@@ -1520,6 +1520,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{businessId}/availability/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finds the next three days with room for one or more pets.
+         * @description Looks at 28 days from the one asked for and answers with the first three on which every pet has a place, each with one open time for each pet. The times pass the same rules as `getAvailability`, and the pets are counted against the limits together, so two pets are never offered the last place of one groomer. A pet with no `groomerId` gets its preferred groomer where that one has room. Nothing is changed or held: the booking checks the limits again. It is a question asked with a body, because each pet has its own services.
+         */
+        post: operations["findOpenDays"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/businesses/{businessId}/locations/{locationId}/days/{serviceDate}": {
         parameters: {
             query?: never;
@@ -3439,6 +3459,76 @@ export interface components {
             exactTime: string;
             /** @description Places still free under the tightest limit that applies, before this pet is booked. A large dog can take two. */
             placesLeft: number;
+        };
+        OpenDays: {
+            /**
+             * Format: date
+             * @description The first day looked at.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day looked at. Later than the last day found only when fewer than three were found.
+             */
+            until: string;
+            /** @description What each pet's services cost and take, by today's catalog. */
+            pets: {
+                /** Format: uuid */
+                petId: string;
+                quotedFromCents: number;
+                quotedToCents: number;
+                totalMinutes: number;
+            }[];
+            days: {
+                /** Format: date */
+                serviceDate: string;
+                /** @description One open time for each pet, in the order asked. All of them fit together. */
+                pets: {
+                    /** Format: uuid */
+                    petId: string;
+                    groomer: components["schemas"]["MemberRef"];
+                    /**
+                     * Format: uuid
+                     * @description Null for an exact time.
+                     */
+                    windowId: string | null;
+                    /** Format: date-time */
+                    dropOffFrom: string;
+                    /**
+                     * Format: date-time
+                     * @description The same as `dropOffFrom` for an exact time.
+                     */
+                    dropOffTo: string;
+                }[];
+            }[];
+        };
+        FindOpenDaysBody: {
+            /** Format: uuid */
+            locationId: string;
+            /**
+             * Format: date
+             * @description The first day to look at. A day already gone counts as today.
+             */
+            from: string;
+            /** @description The pets that come together, each one once. */
+            pets: {
+                /** Format: uuid */
+                petId: string;
+                /** @description The services, each one once. */
+                serviceIds: string[];
+                /**
+                 * Format: uuid
+                 * @description Only days with room for this groomer. Left out, any groomer who performs the services will do.
+                 */
+                groomerId?: string;
+                /** @description The drop-off to stay near, such as the one of the last visit. Left out, the earliest. */
+                near?: {
+                    /** @description A time of day at the location, HH:MM in 24-hour form. */
+                    time: string;
+                    /** @description Drop-off windows come before exact times, or the other way round. */
+                    isWindow: boolean;
+                };
+            }[];
         };
         Day: {
             /** Format: uuid */
@@ -9718,6 +9808,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Availability"];
+                };
+            };
+            /** @description There is no valid token. Code: `unauthorized`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. Codes: `forbidden`, `salon_closed`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The question cannot be answered as asked. Codes: `pet_not_bookable`, `service_retired`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid. Code: `validation_failed`, with one entry in `fields` for each field at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    findOpenDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The salon. The caller must be an active member of it. */
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindOpenDaysBody"];
+            };
+        };
+        responses: {
+            /** @description The days found, the first one first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenDays"];
                 };
             };
             /** @description There is no valid token. Code: `unauthorized`. */

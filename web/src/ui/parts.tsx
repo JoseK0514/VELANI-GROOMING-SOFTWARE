@@ -128,6 +128,11 @@ export function showNote(note: Element | null | undefined, { at = "nearest", gli
   });
 }
 
+export interface NoticeAction {
+  title: string;
+  onAct: () => void;
+}
+
 /** A save with its own words for the work and for the end of it. */
 export interface Saving {
   working: string;
@@ -156,6 +161,7 @@ export function ActionBar({
   saving,
   notice,
   noticeIsReview = false,
+  noticeAction,
   onAct,
   submit = false,
   second,
@@ -172,6 +178,8 @@ export function ActionBar({
   saving?: Saving;
   notice?: Notice;
   noticeIsReview?: boolean;
+  /** A way to where the notice can be put right. */
+  noticeAction?: NoticeAction;
   onAct?: () => void;
   submit?: boolean;
 }) {
@@ -179,7 +187,7 @@ export function ActionBar({
   const isBusy = working !== undefined || saving?.isDone === false;
   return (
     <div className="action-bar">
-      {notice && !isBusy && !saving ? <StatusNote kind={noticeIsReview ? "review" : "failed"} notice={notice} /> : null}
+      {notice && !isBusy && !saving ? <StatusNote kind={noticeIsReview ? "review" : "failed"} notice={notice} actionTitle={noticeAction?.title} onAction={noticeAction?.onAct} /> : null}
       {saving ? (
         <div className={`motion-said${saving.isDone ? " done" : ""}`}>
           <div>
@@ -323,7 +331,7 @@ export function PickGroup<T extends string>({
   line,
 }: {
   label: string;
-  options: { id: T; title: string; value?: string }[];
+  options: { id: T; title: string; value?: string; /** What goes with it, under its title. */ lines?: string[] }[];
   chosen: T | undefined;
   onChoose: (id: T) => void;
   /** For a group right under a heading that already names it. */
@@ -359,7 +367,14 @@ export function PickGroup<T extends string>({
             onKeyDown={(event) => move(event, index)}
           >
             {option.id === chosen ? <ChosenIcon /> : <NotChosenIcon />}
-            <span className="pick-text">{option.title}</span>
+            <span className="pick-text">
+              {option.title}
+              {option.lines?.map((text) => (
+                <span className="quiet pick-line" key={text}>
+                  {text}
+                </span>
+              ))}
+            </span>
             {option.value ? <span className="pick-value">{option.value}</span> : null}
           </button>
         ))}
@@ -513,6 +528,7 @@ export function Sheet({
   saving,
   notice,
   noticeIsReview,
+  noticeAction,
   info,
   second,
   before,
@@ -533,6 +549,7 @@ export function Sheet({
   notice?: Notice;
   /** The notice asks the person to look, and nothing failed. */
   noticeIsReview?: boolean;
+  noticeAction?: NoticeAction;
   /** What the (i) across from Cancel explains. */
   info?: ScreenInfo;
   second?: Second;
@@ -586,7 +603,7 @@ export function Sheet({
           </div>
           {children}
         </div>
-        <ActionBar title={saving ? undefined : action} enabled={canAct} destructive={destructive} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} second={second} before={before} submit />
+        <ActionBar title={saving ? undefined : action} enabled={canAct} destructive={destructive} working={working} saving={saving} notice={notice} noticeIsReview={noticeIsReview} noticeAction={noticeAction} second={second} before={before} submit />
       </form>
     </dialog>
   );

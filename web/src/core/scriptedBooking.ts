@@ -5,6 +5,7 @@ import {
   type BookingRules,
   type CalendarVisit,
   type DayPlaces,
+  type DaysQuestion,
   type DropOff,
   endOf,
   type Household,
@@ -15,17 +16,20 @@ import {
   type PetFile,
   type PriceRange,
   priceFor,
+  sameTime,
   startOf,
+  type SuitableDay,
+  type SuitableDays,
   type TimesQuestion,
 } from "./booking";
-import { weekdayOf } from "./bookingDates";
+import { addDays, weekdayOf } from "./bookingDates";
 import type { BookingRefusal } from "./bookingRefusals";
 import { type Failure, fail } from "./failure";
 import type { Attempt, VisitDetail, VisitStatus } from "./salon";
 import { serviceDate } from "./dayWords";
 import { type ScriptedSalon, stepsFrom } from "./scripted";
 
-export type BookingCall = "rules" | "visits" | "places" | "households" | "household" | "petFile" | "openTimes" | "book" | "booked" | "change";
+export type BookingCall = "rules" | "visits" | "places" | "households" | "household" | "petFile" | "lastVisit" | "openTimes" | "suitableDays" | "book" | "booked" | "change";
 
 export interface BookingScript {
   rules: BookingRules;
@@ -35,6 +39,8 @@ export interface BookingScript {
   visits?: CalendarVisit[];
   /** Each of them in full, for the ones a test opens. */
   details?: BookedVisit[];
+  /** The latest completed visit of each pet that has one. */
+  lastVisits?: Record<string, BookedVisit>;
   places?: DayPlaces;
   /** The drop-offs a day offers. Each groomer who does the services and works that day has them all. */
   dropOffs?: (serviceDate: string) => DropOff[];
@@ -49,6 +55,7 @@ export class ScriptedBooking implements BookingAPI {
   readonly bookings: { visit: NewVisit; attempt: Attempt }[] = [];
   readonly changes: { change: BookingChange; visitId: string; attempt: Attempt }[] = [];
   readonly questions: TimesQuestion[] = [];
+  readonly dayQuestions: DaysQuestion[] = [];
   /** The first and last day of each reading of the calendar. */
   readonly ranges: string[] = [];
   readonly searches: string[] = [];
@@ -62,7 +69,7 @@ export class ScriptedBooking implements BookingAPI {
   private holds: { calls: readonly BookingCall[]; until: Promise<void> } | undefined;
 
   constructor(public script: BookingScript) {
-    for (const entry of script.details ?? []) this.saved.set(entry.detail.visit.id, entry);
+    for (const entry of [...(script.details ?? []), ...Object.values(script.lastVisits ?? {})]) this.saved.set(entry.detail.visit.id, entry);
   }
 
   /** Makes every later call of this kind fail, until `succeed` undoes it. */
@@ -154,7 +161,7 @@ export class ScriptedBooking implements BookingAPI {
     return this.run("household", () => {
       const found = this.script.households?.find((one) => one.id === customerId);
       if (!found) throw fail({ kind: "notFound" });
-      return { ...found, unpaid: this.script.salon?.stillUnpaid(found.unpaid) ?? found.unpaid };
+      return { ...found, unpaid: this.script.salon?.stillUnpaid(found.unpaid) ?? found.unpaid ?? [] };
     });
   }
 
@@ -184,6 +191,52 @@ export class ScriptedBooking implements BookingAPI {
           })),
       };
     });
+  }
+
+  lastVisit(petId: string): Promise<BookedVisit | undefined> {
+    return this.run("lastVisit", () => this.script.lastVisits?.[petId]);
+  }
+
+  suitableDays(question: DaysQuestion): Promise<SuitableDays> {
+    return this.run("suitableDays", () => {
+      this.dayQuestions.push(question);
+      // Someone who left the salon takes no appointments.
+      const works = (id: string) => this.script.rules.groomers.some((groomer) => groomer.id === id);
+      if (question.pets.some(({ groomerId }) => groomerId && !works(groomerId))) throw fail({ kind: "booking", reason: "groomerGone" });
+      const days: SuitableDay[] = [];
+      let until = question.from;
+      for (let ahead = 0; ahead < 28 && days.length < 3; ahead += 1) {
+        until = addDays(question.from, ahead);
+        const places = this.placesOn(until, question);
+        if (places) days.push({ serviceDate: until, places });
+      }
+      const quotes = question.pets.map(({ petId, serviceIds }) => ({ petId, price: this.quote(petId, serviceIds), minutes: 90 }));
+      return { from: question.from, until, quotes, days };
+    });
+  }
+
+  /** A place for each pet, with one pet in each. Nothing when one of them is left out. */
+  private placesOn(day: string, question: DaysQuestion): SuitableDay["places"] | undefined {
+    const places: SuitableDay["places"] = [];
+    const drops = this.script.dropOffs?.(day) ?? [];
+    for (const { petId, serviceIds, groomerId, near } of question.pets) {
+      const clock = near && Number(near.time.slice(0, 2)) * 60 + Number(near.time.slice(3));
+      const away = (dropOff: DropOff) => {
+        if (clock === undefined) return 0;
+        const [hour, minute] = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: this.script.rules.locations[0]?.timeZone }).format(startOf(dropOff)).split(":");
+        return Math.abs(Number(hour) * 60 + Number(minute) - clock) + ((dropOff.kind === "window") === near?.isWindow ? 0 : 10_000);
+      };
+      const free = this.script.rules.groomers
+        .filter((groomer) => groomerId === undefined || groomer.id === groomerId)
+        .filter((groomer) => serviceIds.every((id) => groomer.serviceIds.includes(id)) && groomer.shifts.some((shift) => shift.weekday === weekdayOf(day)))
+        .flatMap((groomer) => drops.map((dropOff) => ({ petId, groomer: { id: groomer.id, name: groomer.name }, dropOff })))
+        .filter(({ groomer, dropOff }) => !this.taken.has(placeKey(groomer.id, dropOff)) && !places.some((one) => one.groomer.id === groomer.id && sameTime(one.dropOff, dropOff)))
+        .sort((one, other) => away(one.dropOff) - away(other.dropOff));
+      const [first] = free;
+      if (!first) return undefined;
+      places.push(first);
+    }
+    return places;
   }
 
   book(visit: NewVisit, _businessId: string, attempt: Attempt): Promise<VisitDetail> {

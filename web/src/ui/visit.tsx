@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import * as words from "@/core/dayWords";
 import { facesOf } from "@/core/petFaces";
 import { type DiscountWay, PriceDraft, type PriceNeed } from "@/core/priceDraft";
@@ -40,6 +40,7 @@ import {
 import { isUnconfirmed, type MainStep, type Outcome, type VisitModel, type Work } from "@/core/visitModel";
 import { currentLanguage, t } from "@/core/words";
 import { Arrow, AttentionIcon, CareIcon, MinusIcon, PlusIcon } from "./icons";
+import { BookNextVisitRow } from "./bookNextVisitRow";
 import { Segments } from "./bookingParts";
 import { type Option, OptionsMenu } from "./options";
 import { PetFace } from "./petFace";
@@ -84,7 +85,6 @@ export function Visit({
   onClient,
   backTitle,
   changes,
-  nextVisit,
 }: {
   model: VisitModel;
   zone: string;
@@ -97,8 +97,6 @@ export function Visit({
   backTitle?: string;
   /** For scenes: how the changes to the booking start. */
   changes?: VisitChangesStart;
-  /** The place at the end of a completed visit for booking the next one. */
-  nextVisit?: ReactNode;
 }) {
   const model = useModel(given);
   const [sheet, setSheet] = useState<VisitSheet | undefined>(opening);
@@ -261,6 +259,8 @@ export function Visit({
         </section>
 
         <VisitChanges visit={model} zone={zone} start={changes} />
+        {/* A completed visit has nothing to change. Its next one takes that place. */}
+        <BookNextVisitRow session={model.session} salon={model.salon} zone={zone} visit={visit} now={model.now} />
         <VisitMoney model={model} staff={staff} zone={zone} />
 
         {visit.status !== "ready" && model.detail ? <Contacts detail={model.detail} onEdit={() => onClient(visit)} /> : null}
@@ -285,9 +285,6 @@ export function Visit({
             </ol>
           </section>
         ) : null}
-
-        {/* "Book next visit" goes here: <BookNextVisitRow /> from bookNextVisitRow.tsx, the one thing left to do once the pet is home. */}
-        {visit.status === "completed" && nextVisit ? nextVisit : null}
 
         {!model.detail ? model.failure ? <RestFailed model={model} /> : <WorkingLine>{t("Getting the rest of the visit")}</WorkingLine> : null}
       </div>

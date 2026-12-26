@@ -1563,6 +1563,10 @@ button.missing {
 .contact .row-main {
   flex: 1 1 9rem;
 }
+/* The dots stand in one line down the page. */
+.contact > .row-options {
+  margin-right: calc(var(--space-4) - var(--space-16));
+}
 .contact .row-main small {
   font: var(--sub);
   color: var(--secondary);

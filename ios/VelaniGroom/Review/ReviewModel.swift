@@ -44,6 +44,8 @@ final class ReviewModel {
     private(set) var staff: [StaffMember] = []
     /// How many wait, for the row in More. The server is asked for a hundred at most.
     private(set) var waiting: Waiting?
+    /// The last count did not work, so how many wait is not known. That is not the same as none.
+    private(set) var countFailure: APIFailure?
     private var next: String?
 
     let session: Session
@@ -51,6 +53,7 @@ final class ReviewModel {
     let sender: ClientsSender
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored private var reads = 0
+    @ObservationIgnored private var counts = 0
 
     /// - Parameter trouble: For a debug scene: why the last review was not saved.
     init(session: Session, salon: Membership, now: @escaping () -> Date = Date.init, trouble: APIFailure? = nil) {
@@ -79,13 +82,20 @@ final class ReviewModel {
 
     // MARK: Reading
 
+    /// Counts the ones that wait, now and each time the person comes back.
     func count() async {
+        counts += 1
+        let mine = counts
         do {
             let page = try await session.desk.review.waiting(Self.countedAtMost, after: nil, of: salon.businessId)
+            guard mine == counts else { return }
+            countFailure = nil
             waiting = Waiting(count: page.items.count, hasMore: page.next != nil)
         } catch {
-            // The row opens the page without its count, and the page says what is wrong.
-            _ = fell(error)
+            guard mine == counts else { return }
+            // The row says that it has to be checked, and the page it opens says what is wrong.
+            countFailure = fell(error)
+            waiting = nil
         }
     }
 

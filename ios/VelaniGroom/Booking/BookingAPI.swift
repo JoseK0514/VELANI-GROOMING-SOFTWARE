@@ -150,11 +150,13 @@ struct HouseholdPage: Equatable, Sendable {
 /// What booking needs from a pet's record.
 struct PetFile: Equatable, Sendable {
     var usualGroomerId: String?
+    /// How often the pet comes, in weeks.
+    var usualWeeks: Int?
     /// Prices agreed for this pet, by service. They stand in for the price of its size.
     var agreedCents: [String: Int] = [:]
 }
 
-enum DropOff: Equatable, Hashable, Sendable {
+enum DropOff: Codable, Equatable, Hashable, Sendable {
     case window(id: String, from: Date, to: Date)
     case exact(Date)
 
@@ -209,6 +211,54 @@ struct TimesQuestion: Equatable, Sendable {
     var movingVisitId: String?
 }
 
+/// Which days have room for these pets at once, each with its own services.
+struct DaysQuestion: Equatable, Sendable {
+    /// The salon's clock time of the last drop-off, to stay near it.
+    struct Near: Equatable, Sendable {
+        /// Such as "09:00".
+        var time: String
+        var isWindow: Bool
+    }
+
+    struct Pet: Equatable, Sendable {
+        var petId: String
+        var serviceIds: [String]
+        /// Left out, any groomer who does the services will do.
+        var groomerId: String?
+        var near: Near?
+    }
+
+    var locationId: String
+    var from: String
+    var pets: [Pet]
+}
+
+/// A day with room, and the place of each pet on it.
+struct SuitableDay: Equatable, Sendable {
+    struct Place: Equatable, Sendable {
+        var petId: String
+        var groomer: PersonRef
+        var dropOff: DropOff
+    }
+
+    var serviceDate: String
+    var places: [Place]
+}
+
+struct SuitableDays: Equatable, Sendable {
+    struct Quote: Equatable, Sendable {
+        var petId: String
+        var price: PriceRange
+        var minutes: Int
+    }
+
+    var from: String
+    /// The last day the server looked at.
+    var until: String
+    var quotes: [Quote]
+    var days: [SuitableDay]
+}
+
 struct NewVisit: Equatable, Sendable {
     /// Chosen by the app, so the same visit can never be booked twice.
     var id: String
@@ -249,7 +299,11 @@ protocol BookingAPI: Sendable {
     func households(matching search: String, of businessId: String) async throws(APIFailure) -> HouseholdPage
     func household(_ customerId: String, of businessId: String) async throws(APIFailure) -> Household
     func petFile(_ petId: String, of businessId: String) async throws(APIFailure) -> PetFile
+    /// The pet's most recent completed visit. Nil for a pet that has none.
+    func lastVisit(_ petId: String, of businessId: String) async throws(APIFailure) -> BookedVisit?
     func openTimes(_ question: TimesQuestion, of businessId: String) async throws(APIFailure) -> OpenTimes
+    /// The next three days with room, by the server's own rules. Nothing is held.
+    func suitableDays(_ question: DaysQuestion, of businessId: String) async throws(APIFailure) -> SuitableDays
     func book(_ visit: NewVisit, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail
     func booked(_ visitId: String, of businessId: String) async throws(APIFailure) -> BookedVisit
     func change(_ change: BookingChange, visit visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail
@@ -263,7 +317,9 @@ struct NoBooking: BookingAPI {
     func households(matching search: String, of businessId: String) async throws(APIFailure) -> HouseholdPage { throw .noAnswer }
     func household(_ customerId: String, of businessId: String) async throws(APIFailure) -> Household { throw .noAnswer }
     func petFile(_ petId: String, of businessId: String) async throws(APIFailure) -> PetFile { throw .noAnswer }
+    func lastVisit(_ petId: String, of businessId: String) async throws(APIFailure) -> BookedVisit? { throw .noAnswer }
     func openTimes(_ question: TimesQuestion, of businessId: String) async throws(APIFailure) -> OpenTimes { throw .noAnswer }
+    func suitableDays(_ question: DaysQuestion, of businessId: String) async throws(APIFailure) -> SuitableDays { throw .noAnswer }
     func book(_ visit: NewVisit, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail { throw .noAnswer }
     func booked(_ visitId: String, of businessId: String) async throws(APIFailure) -> BookedVisit { throw .noAnswer }
     func change(_ change: BookingChange, visit visitId: String, of businessId: String, attempt: Attempt) async throws(APIFailure) -> VisitDetail {

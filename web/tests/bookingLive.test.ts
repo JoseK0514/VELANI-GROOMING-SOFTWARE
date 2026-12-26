@@ -2,6 +2,7 @@ import type { components } from "@/api/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { liveBooking } from "@/core/booking";
 import { APIError } from "@/core/failure";
+import { failureFrom } from "@/core/http";
 import { at, thursday } from "./bookingFixtures";
 
 type Sent = { method: string; path: string; query: URLSearchParams; body: unknown; key: string | null };
@@ -106,6 +107,44 @@ describe("booking against the server's contract", () => {
     ]);
   });
 
+  it("reads the last completed visit whole, and a pet that never came has none", async () => {
+    const summary = { appointmentId: "a-7", serviceDate: thursday };
+    const sent = server({ "/pets/p-max/groom-card": { latestVisit: summary }, "/pets/p-new/groom-card": { latestVisit: null }, "/appointments/a-7": { ...appointment("a-7"), status: "completed" } });
+    const last = await liveBooking.lastVisit("p-max", "b-1");
+    expect(last).toMatchObject({ locationId: "l-1", serviceDate: thursday, petId: "p-max", detail: { visit: { id: "a-7", status: "completed" } } });
+    expect(await liveBooking.lastVisit("p-new", "b-1")).toBeUndefined();
+    expect(sent.map((one) => `${one.method} ${one.path.split("/b-1")[1]}`)).toEqual(["GET /pets/p-max/groom-card", "GET /appointments/a-7", "GET /pets/p-new/groom-card"]);
+  });
+
+  it("asks for days with room for every pet at once, and holds nothing by asking", async () => {
+    const place = { groomer: { id: "m-1", name: "Kiara Vega" }, dropOffFrom: at(thursday, 9).toISOString() };
+    const sent = server({
+      "/availability/days": {
+        from: thursday,
+        until: "2027-01-20",
+        pets: [{ petId: "p-max", quotedFromCents: 4500, quotedToCents: 6000, totalMinutes: 90 }],
+        days: [
+          {
+            serviceDate: thursday,
+            pets: [
+              { ...place, petId: "p-max", windowId: null, dropOffTo: place.dropOffFrom },
+              { ...place, petId: "p-luna", windowId: "w-1", dropOffTo: at(thursday, 11).toISOString() },
+            ],
+          },
+        ],
+      },
+    });
+    const pets = [{ petId: "p-max", serviceIds: ["s-1"], groomerId: "m-1", near: { time: "09:00", isWindow: false } }, { petId: "p-luna", serviceIds: ["s-2"] }];
+    const found = await liveBooking.suitableDays({ locationId: "l-1", from: thursday, pets }, "b-1");
+    expect(sent[0]).toMatchObject({ method: "POST", key: null, body: { locationId: "l-1", from: thursday, pets } });
+    expect(found.until).toBe("2027-01-20");
+    expect(found.quotes).toEqual([{ petId: "p-max", price: { fromCents: 4500, toCents: 6000 }, minutes: 90 }]);
+    expect(found.days[0]?.places.map((one) => [one.petId, one.groomer.name, one.dropOff])).toEqual([
+      ["p-max", "Kiara Vega", { kind: "exact", at: at(thursday, 9) }],
+      ["p-luna", "Kiara Vega", { kind: "window", id: "w-1", from: at(thursday, 9), to: at(thursday, 11) }],
+    ]);
+  });
+
   it("books with the visit's own id, the group and the try key, and leaves out a deposit nobody asked for", async () => {
     const sent = server({ "/appointments": appointment("a-9") });
     await liveBooking.book(
@@ -157,6 +196,14 @@ describe("booking against the server's contract", () => {
     const error = await work.catch((one: unknown) => one);
     expect(error).toBeInstanceOf(APIError);
     expect((error as APIError).failure).toEqual({ kind: "booking", reason });
+  });
+
+  it.each([
+    ["pets.0.groomerId", "invalid", "groomerGone"],
+    ["groomerId", "invalid", "groomerGone"],
+    ["pets.1.serviceIds.0", "no_price", "noPrice"],
+  ])("what is refused about one pet of several is understood too: %s", (path, code, reason) => {
+    expect(failureFrom({ code: "validation_failed", status: 422, fields: [{ path, code }] } as never, 422)).toEqual({ kind: "booking", reason });
   });
 
   it("a window that no longer fits the hours means another time has to be picked", async () => {

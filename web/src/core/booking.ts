@@ -105,6 +105,8 @@ export interface HouseholdPage {
 /** What booking needs from a pet's record. */
 export interface PetFile {
   usualGroomerId?: string;
+  /** How often the pet comes, in weeks. */
+  usualWeeks?: number;
   /** Prices agreed for this pet, by service. They stand in for the price of its size. */
   agreedCents: Record<string, number>;
 }
@@ -150,6 +152,34 @@ export interface TimesQuestion {
   movingVisitId?: string;
 }
 
+/** Which days have room for these pets at once, each with its own services. */
+export interface DaysQuestion {
+  locationId: string;
+  from: string;
+  pets: {
+    petId: string;
+    serviceIds: string[];
+    /** Left out, any groomer who does the services will do. */
+    groomerId?: string;
+    /** The salon's clock time of the last drop-off, to stay near it. */
+    near?: { time: string; isWindow: boolean };
+  }[];
+}
+
+/** A day with room, and the place of each pet on it. */
+export interface SuitableDay {
+  serviceDate: string;
+  places: { petId: string; groomer: PersonRef; dropOff: DropOff }[];
+}
+
+export interface SuitableDays {
+  from: string;
+  /** The last day the server looked at. */
+  until: string;
+  quotes: { petId: string; price: PriceRange; minutes: number }[];
+  days: SuitableDay[];
+}
+
 export interface NewVisit {
   /** Chosen by the app, so the same visit can never be booked twice. */
   id: string;
@@ -189,7 +219,11 @@ export interface BookingAPI {
   households(search: string, businessId: string): Promise<HouseholdPage>;
   household(customerId: string, businessId: string): Promise<Household>;
   petFile(petId: string, businessId: string): Promise<PetFile>;
+  /** The pet's most recent completed visit. Undefined for a pet that has none. */
+  lastVisit(petId: string, businessId: string): Promise<BookedVisit | undefined>;
   openTimes(question: TimesQuestion, businessId: string): Promise<OpenTimes>;
+  /** The next three days with room, by the server's own rules. Nothing is held. */
+  suitableDays(question: DaysQuestion, businessId: string): Promise<SuitableDays>;
   book(visit: NewVisit, businessId: string, attempt: Attempt): Promise<VisitDetail>;
   booked(visitId: string, businessId: string): Promise<BookedVisit>;
   change(change: BookingChange, visitId: string, businessId: string, attempt: Attempt): Promise<VisitDetail>;
@@ -289,7 +323,34 @@ export const liveBooking: BookingAPI = {
     const profile = (await call<Schemas["PetProfile"]>("GET", `/businesses/${businessId}/pets/${petId}`)).body;
     return {
       usualGroomerId: profile.pet.preferredGroomerId ?? undefined,
+      usualWeeks: profile.pet.usualIntervalWeeks ?? undefined,
       agreedCents: Object.fromEntries(profile.servicePrices.flatMap((price) => (price.priceCents === null ? [] : [[price.serviceId, price.priceCents]]))),
+    };
+  },
+  async lastVisit(petId, businessId) {
+    const card = (await call<Schemas["GroomCard"]>("GET", `/businesses/${businessId}/pets/${petId}/groom-card`)).body;
+    return card.latestVisit ? this.booked(card.latestVisit.appointmentId, businessId) : undefined;
+  },
+  async suitableDays(question, businessId) {
+    const answer = (await call<Schemas["OpenDays"]>("POST", `/businesses/${businessId}/availability/days`, { body: question satisfies Schemas["FindOpenDaysBody"] })).body;
+    return {
+      from: answer.from,
+      until: answer.until,
+      quotes: answer.pets.map((pet) => ({ petId: pet.petId, price: { fromCents: pet.quotedFromCents, toCents: pet.quotedToCents }, minutes: pet.totalMinutes })),
+      days: answer.days.map((day) => ({
+        serviceDate: day.serviceDate,
+        places: day.pets.flatMap(({ petId, groomer, windowId, dropOffFrom, dropOffTo }) =>
+          groomer
+            ? [
+                {
+                  petId,
+                  groomer: { id: groomer.id, name: groomer.name },
+                  dropOff: windowId ? { kind: "window" as const, id: windowId, from: new Date(dropOffFrom), to: new Date(dropOffTo) } : { kind: "exact" as const, at: new Date(dropOffFrom) },
+                },
+              ]
+            : [],
+        ),
+      })),
     };
   },
   async openTimes(question, businessId) {

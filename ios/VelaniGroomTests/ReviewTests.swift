@@ -143,6 +143,22 @@ struct ReviewTests {
         let many = setup((0..<101).map { Self.change("c-\($0)") })
         await many.model.count()
         #expect(many.model.waiting == .init(count: 100, hasMore: true))
+        #expect(ReviewWords.count(many.model) == "100+")
+    }
+
+    @Test("A count that failed is not the same as none")
+    func countFailed() async {
+        let made = setup([])
+        #expect(ReviewWords.count(made.model) == nil)
+        await made.model.count()
+        #expect(ReviewWords.count(made.model) == "None")
+        made.review.fail(.waiting, with: .offline)
+        await made.model.count()
+        // The number from before may be wrong by now, so it does not stay.
+        #expect(ReviewWords.count(made.model) == "Check changes")
+        made.review.succeed(.waiting)
+        await made.model.count()
+        #expect(ReviewWords.count(made.model) == "None")
     }
 
     // MARK: Why a step was not applied

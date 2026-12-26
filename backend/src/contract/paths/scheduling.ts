@@ -6,9 +6,11 @@ import {
   cancelAppointmentBodySchema,
   createAppointmentBodySchema,
   daySchema,
+  findOpenDaysBodySchema,
   getAvailabilityQuerySchema,
   idSchema,
   listAppointmentsQuerySchema,
+  openDaysSchema,
   reassignAppointmentBodySchema,
   replaceAppointmentServicesBodySchema,
   rescheduleAppointmentBodySchema,
@@ -31,6 +33,21 @@ export function registerSchedulingPaths({ op }: Api): void {
     query: getAvailabilityQuerySchema,
     conflicts: ["pet_not_bookable", "service_retired"],
     ok: { description: "The open times for that day.", schema: availabilitySchema },
+  });
+
+  op({
+    method: "post",
+    path: "/availability/days",
+    operationId: "findOpenDays",
+    tag: "scheduling",
+    summary: "Finds the next three days with room for one or more pets.",
+    description:
+      "Looks at 28 days from the one asked for and answers with the first three on which every pet has a place, each with one open time for each pet. The times pass the same rules as `getAvailability`, and the pets are counted against the limits together, so two pets are never offered the last place of one groomer. A pet with no `groomerId` gets its preferred groomer where that one has room. Nothing is changed or held: the booking checks the limits again. It is a question asked with a body, because each pet has its own services.",
+    roles: office,
+    keyless: true,
+    body: findOpenDaysBodySchema,
+    conflicts: ["pet_not_bookable", "service_retired"],
+    ok: { description: "The days found, the first one first.", schema: openDaysSchema },
   });
 
   op({

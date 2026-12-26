@@ -20,6 +20,7 @@ deskReviewWaiting
 deskReviewOffline
 deskReviewOnToday
 deskMore
+deskMoreUnread
 deskHelp
 deskPrivacy
 deskTerms

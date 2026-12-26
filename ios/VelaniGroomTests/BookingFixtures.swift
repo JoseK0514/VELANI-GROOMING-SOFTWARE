@@ -103,6 +103,31 @@ enum BookingFixture {
         return Made(session: session, booking: booking, salon: salon, defaults: Fixture.defaults(), clock: TestClock(Fixture.morning))
     }
 
+    /// A visit that is over: Max's on Thursday, December 3 at 9:00 with Kiara, for a groom and nails, unless told otherwise.
+    static func finished(
+        id: String = "a-last", pet: HouseholdPet = max, day: String = "2026-12-03", groomer: PersonRef = kiara, services: [BookedService]? = nil
+    ) -> BookedVisit {
+        var entry = booked {
+            $0 = Fixture.visit(id)
+            $0.petId = pet.id
+            $0.petName = pet.name
+            $0.customerId = "c-1"
+            $0.status = .completed
+            $0.groomer = groomer
+            $0.dropOffFrom = at(day, 9)
+            $0.dropOffTo = at(day, 9)
+            $0.steps = []
+        }
+        entry.detail.services = services ?? [
+            BookedService(id: "s-1", name: groom.name, fromCents: 4500, toCents: 6000),
+            BookedService(id: "s-3", name: nails.name, fromCents: 1000, toCents: 1000, isAddOn: true),
+        ]
+        entry.detail.acceptedTotalCents = 9900
+        entry.serviceDate = day
+        entry.petId = pet.id
+        return entry
+    }
+
     /// Max's visit on Thursday at 9:00 with Kiara, booked and waiting.
     static func booked(_ edit: (inout DayVisit) -> Void = { _ in }) -> BookedVisit {
         var visit = Fixture.visit("a-1")

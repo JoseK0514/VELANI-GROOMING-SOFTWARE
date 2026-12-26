@@ -22,6 +22,25 @@ bookingWalkInHalf
 bookingWalkInDone
 bookingOwes large small
 bookingWalkInOwes
+bookingBalanceChecking
+bookingBalanceUnread large
+bookingOneLeft large
+bookingSameAsLast
+bookingNextRow
+bookingNext small
+bookingNextChosen large small
+bookingNextTimes
+bookingNextTwo large small
+bookingNextChanged large
+bookingNextNoDates
+bookingNextWaiting
+bookingNextOffline
+bookingNextUnread
+bookingNextSoon
+bookingNextAnotherDate
+bookingNextDone
+bookingKept large
+bookingWasBooked
 bookingVisit large small
 bookingConfirming
 bookingConfirmed

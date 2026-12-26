@@ -97,5 +97,12 @@ export const reviewScenes: Record<string, () => ReactNode> = {
   deskReviewWaiting: () => review({ first: "waiting" }),
   deskReviewOffline: () => review({ first: { kind: "offline" } }),
   deskReviewOnToday: () => today({ day: toReview }),
+  deskMoreUnread: () => {
+    const api = new ScriptedReview(changes);
+    api.fail("waiting", { kind: "offline" });
+    // The connection comes back when the browser says so.
+    if (typeof window !== "undefined") window.addEventListener("online", () => api.succeed("waiting"), { once: true });
+    return place("/more", sample.owner, [sample.owner], { review: api }, visits);
+  },
   deskMore: () => place("/more", sample.owner, [sample.owner], { review: new ScriptedReview(changes) }, visits),
 };

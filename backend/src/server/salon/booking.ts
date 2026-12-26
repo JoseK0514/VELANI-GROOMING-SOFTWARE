@@ -6,7 +6,9 @@ import {
   cancelAppointmentBodySchema,
   createAppointmentBodySchema,
   type dropOffChoiceSchema,
+  findOpenDaysBodySchema,
   getAvailabilityQuerySchema,
+  type openDaysSchema,
   reassignAppointmentBodySchema,
   replaceAppointmentServicesBodySchema,
   rescheduleAppointmentBodySchema,
@@ -41,6 +43,7 @@ type Hours = typeof s.locationHours.$inferSelect;
 /** Exact times are offered on the hour and the half hour. */
 const slotMinutes = 30;
 const minute = 60_000;
+const dayLong = 86_400_000;
 
 /** A service as it is kept on an appointment: the name, the time and the price quoted. */
 export interface Quoted {
@@ -425,19 +428,18 @@ async function mustFit(tx: Transaction, candidate: Load, limits: Map<string, Lim
   throw new Refusal(409, "capacity_full", { data });
 }
 
-/**
- * The drop-off windows and exact times of one day that pass every limit, for
- * each groomer who performs the services and works that day.
- */
-async function openTimes(
-  tx: Transaction,
-  businessId: string,
-  asking: Load,
-  context: Context,
-  only?: string,
-): Promise<Availability["groomers"]> {
-  const { business, location } = context;
-  const serviceDate = asking.serviceDate;
+/** What the open times of any day depend on: who grooms, how the salon takes drop-offs, and when it is open. */
+interface Shop {
+  business: Business;
+  location: Location;
+  groomers: { id: string; name: string }[];
+  limits: Map<string, Limits>;
+  windows: (typeof s.dropOffWindows.$inferSelect)[];
+  hours: Hours[];
+  now: { day: string; instant: Date };
+}
+
+async function shopOf(tx: Transaction, business: Business, location: Location): Promise<Shop> {
   const everyone = await tx
     .select({
       id: s.memberships.id,
@@ -446,114 +448,178 @@ async function openTimes(
       atOnce: s.memberships.maxPetsAtOnce,
     })
     .from(s.memberships)
-    .where(and(eq(s.memberships.businessId, businessId), ne(s.memberships.status, "removed"), eq(s.memberships.isGroomer, true)))
+    .where(and(eq(s.memberships.businessId, business.id), ne(s.memberships.status, "removed"), eq(s.memberships.isGroomer, true)))
     .orderBy(asc(s.memberships.name), asc(s.memberships.id));
-  const performs = await tx
-    .select({ membershipId: s.staffServices.membershipId })
-    .from(s.staffServices)
-    .where(and(eq(s.staffServices.businessId, businessId), inArray(s.staffServices.serviceId, context.serviceIds)))
-    .groupBy(s.staffServices.membershipId)
-    .having(sql`count(*) = ${context.serviceIds.length}`);
-  const shifts = await working(
-    tx,
-    businessId,
-    everyone.map((member) => member.id),
-    location.id,
-    serviceDate,
-  );
-  const groomers = everyone.filter(
-    (member) =>
-      (only === undefined || member.id === only) &&
-      member.id !== asking.batherId &&
-      performs.some((entry) => entry.membershipId === member.id) &&
-      shifts.some((shift) => shift.membershipId === member.id),
-  );
-  const limits = new Map(everyone.map((member) => [member.id, { perDay: member.perDay, atOnce: member.atOnce }]));
-
-  const now = await nowAt(tx, location.timeZone);
-  const hours = await hoursOn(tx, businessId, location.id, serviceDate);
-  const batherWorks = !asking.batherId || shifts.some((shift) => shift.membershipId === asking.batherId);
-  if (serviceDate < now.day || !hours || !batherWorks) {
-    return groomers.map((member) => ({ groomer: { id: member.id, name: member.name }, windows: [], exactTimes: [] }));
-  }
-
-  const windows = business.offersDropOffWindows
-    ? (
-        await tx
+  return {
+    business,
+    location,
+    groomers: everyone.map(({ id, name }) => ({ id, name })),
+    limits: new Map(everyone.map((member) => [member.id, { perDay: member.perDay, atOnce: member.atOnce }])),
+    windows: business.offersDropOffWindows
+      ? await tx
           .select()
           .from(s.dropOffWindows)
-          .where(and(eq(s.dropOffWindows.businessId, businessId), eq(s.dropOffWindows.locationId, location.id)))
+          .where(and(eq(s.dropOffWindows.businessId, business.id), eq(s.dropOffWindows.locationId, location.id)))
           .orderBy(asc(s.dropOffWindows.opensAt), asc(s.dropOffWindows.id))
-      ).filter((window) => fits(window, hours))
-    : [];
-  const edges = await instantsAt(
-    tx,
-    location.timeZone,
-    serviceDate,
-    windows.flatMap((window) => [window.opensAt, window.closesAt]),
-  );
+      : [],
+    hours: await tx
+      .select()
+      .from(s.locationHours)
+      .where(and(eq(s.locationHours.businessId, business.id), eq(s.locationHours.locationId, location.id))),
+    now: await nowAt(tx, location.timeZone),
+  };
+}
+
+/** The groomers who perform every one of these services. */
+async function performersOf(tx: Transaction, businessId: string, serviceIds: string[]): Promise<Set<string>> {
+  const rows = await tx
+    .select({ id: s.staffServices.membershipId })
+    .from(s.staffServices)
+    .where(and(eq(s.staffServices.businessId, businessId), inArray(s.staffServices.serviceId, serviceIds)))
+    .groupBy(s.staffServices.membershipId)
+    .having(sql`count(*) = ${serviceIds.length}`);
+  return new Set(rows.map((row) => row.id));
+}
+
+/** One day at a location: who works, the drop-offs it can take, and what is booked. */
+interface OpenDay {
+  serviceDate: string;
+  shifts: { membershipId: string; startsAt: string; endsAt: string }[];
+  windows: { id: string; from: Date; to: Date }[];
+  /** The exact times of each groomer. */
+  exact: Map<string, Date[]>;
+  loads: Load[];
+}
+
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const label = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** @param lasting The longest any of the pets asked about stays, in milliseconds. */
+async function openDay(tx: Transaction, shop: Shop, serviceDate: string, lasting: number): Promise<OpenDay> {
+  const { business, location } = shop;
+  const everyone = shop.groomers.map((member) => member.id);
+  const shifts = await working(tx, business.id, everyone, location.id, serviceDate);
+  const day: OpenDay = { serviceDate, shifts, windows: [], exact: new Map(), loads: [] };
+  const hours = shop.hours.find((entry) => entry.weekday === weekdayOf(serviceDate));
+  if (serviceDate < shop.now.day || !hours) return day;
+
+  const windows = shop.windows.filter((window) => fits(window, hours));
   // Exact times: on the hour and the half hour, while the location is open and the groomer is in.
-  const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-  const label = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-  const slotsOf = (memberId: string): string[] => {
-    if (!business.offersExactTimes) return [];
-    const slots = new Set<string>();
+  const slots = new Map<string, string[]>();
+  for (const memberId of business.offersExactTimes ? everyone : []) {
+    const labels = new Set<string>();
     for (const shift of shifts.filter((entry) => entry.membershipId === memberId)) {
       const first = Math.max(minutesOf(hours.opensAt), minutesOf(shift.startsAt));
       const end = Math.min(minutesOf(hours.closesAt), minutesOf(shift.endsAt));
-      for (let at = Math.ceil(first / slotMinutes) * slotMinutes; at < end; at += slotMinutes) slots.add(label(at));
+      for (let at = Math.ceil(first / slotMinutes) * slotMinutes; at < end; at += slotMinutes) labels.add(label(at));
     }
-    return [...slots].sort();
-  };
-  const labels = [...new Set(groomers.flatMap((member) => slotsOf(member.id)))].sort();
-  const moments = new Map((await instantsAt(tx, location.timeZone, serviceDate, labels)).map((at, index) => [labels[index]!, at]));
-
-  const starts = [...edges, ...moments.values()].map((at) => at.getTime());
-  if (starts.length === 0) {
-    return groomers.map((member) => ({ groomer: { id: member.id, name: member.name }, windows: [], exactTimes: [] }));
+    slots.set(memberId, [...labels].sort());
   }
-  const lasting = (asking.bathMinutes + asking.finishMinutes) * minute;
-  const day = { start: new Date(Math.min(...starts)), end: new Date(Math.max(...starts) + lasting) };
-  const others = (await loadsOn(tx, businessId, serviceDate, day)).filter((load) => load.id !== context.except);
-  const busy = await tx
+  const labels = [...new Set([...slots.values()].flat())].sort();
+  const moments = await instantsAt(tx, location.timeZone, serviceDate, [
+    ...windows.flatMap((window) => [window.opensAt, window.closesAt]),
+    ...labels,
+  ]);
+  if (moments.length === 0) return day;
+  day.windows = windows.map((window, index) => ({ id: window.id, from: moments[index * 2]!, to: moments[index * 2 + 1]! }));
+  const at = new Map(labels.map((name, index) => [name, moments[windows.length * 2 + index]!]));
+  day.exact = new Map([...slots].map(([memberId, names]) => [memberId, names.map((name) => at.get(name)!)]));
+  const starts = moments.map((moment) => moment.getTime());
+  day.loads = await loadsOn(tx, business.id, serviceDate, {
+    start: new Date(Math.min(...starts)),
+    end: new Date(Math.max(...starts) + lasting),
+  });
+  return day;
+}
+
+/** A pet that asks for a time, with what decides whether it fits. */
+interface Asking {
+  load: Load;
+  performers: Set<string>;
+  /** When the pet is already booked. */
+  busy: { from: Date; until: Date }[];
+}
+
+const lastingOf = (load: Pick<Load, "bathMinutes" | "finishMinutes">): number => (load.bathMinutes + load.finishMinutes) * minute;
+
+/** From before the first day begins to after a visit on the last one ends, in whatever time zone. */
+const around = (first: string, last: string, lasting: number): { start: Date; end: Date } => ({
+  start: new Date(Date.parse(`${first}T00:00:00Z`) - dayLong),
+  end: new Date(Date.parse(`${last}T00:00:00Z`) + 2 * dayLong + lasting),
+});
+
+/** When the pet is somewhere else between two moments. */
+const busyTimes = (tx: Transaction, businessId: string, petId: string, during: { start: Date; end: Date }, except?: string) =>
+  tx
     .select({ from: s.appointments.dropOffFrom, until: s.appointments.expectedPickupAt })
     .from(s.appointments)
     .where(
       and(
         eq(s.appointments.businessId, businessId),
-        eq(s.appointments.petId, context.petId),
+        eq(s.appointments.petId, petId),
         notInArray(s.appointments.status, freed),
-        sql`${s.appointments.dropOffFrom} < ${day.end}`,
-        sql`${s.appointments.expectedPickupAt} > ${day.start}`,
-        context.except ? ne(s.appointments.id, context.except) : undefined,
+        sql`${s.appointments.dropOffFrom} < ${during.end}`,
+        sql`${s.appointments.expectedPickupAt} > ${during.start}`,
+        except ? ne(s.appointments.id, except) : undefined,
       ),
     );
 
+/**
+ * The drop-off windows and exact times of the day that pass every limit, for
+ * each groomer who performs the services and works that day. `others` are the
+ * appointments that take a place.
+ */
+function timesOn(shop: Shop, day: OpenDay, asking: Asking, others: Load[], only?: string): Availability["groomers"] {
+  const { load } = asking;
+  const works = (id: string) => day.shifts.some((shift) => shift.membershipId === id);
+  const groomers = shop.groomers.filter(
+    (member) =>
+      (only === undefined || member.id === only) && member.id !== load.batherId && asking.performers.has(member.id) && works(member.id),
+  );
+  const batherWorks = !load.batherId || works(load.batherId);
+
   /** Places left for the pet at one time with one groomer, or nothing when it does not fit. */
   const placesLeft = (groomerId: string, from: Date, to: Date): number | undefined => {
-    if (to < now.instant) return undefined;
-    const candidate: Load = { ...asking, groomerId, from, to };
+    if (!batherWorks || to < shop.now.instant) return undefined;
+    const candidate: Load = { ...load, serviceDate: day.serviceDate, groomerId, from, to };
     const until = pickupOf(candidate);
-    if (busy.some((other) => other.from < until && other.until > from)) return undefined;
-    const { left } = room(candidate, others, limits, location.holdingPlaces);
-    return left >= asking.units ? left : undefined;
+    if (asking.busy.some((other) => other.from < until && other.until > from)) return undefined;
+    const { left } = room(candidate, others, shop.limits, shop.location.holdingPlaces);
+    return left >= load.units ? left : undefined;
   };
 
-  return groomers.map((member) => ({
-    groomer: { id: member.id, name: member.name },
-    windows: windows.flatMap((window, index) => {
-      const [from, to] = [edges[index * 2]!, edges[index * 2 + 1]!];
-      const left = placesLeft(member.id, from, to);
+  return groomers.map((groomer) => ({
+    groomer,
+    windows: day.windows.flatMap(({ id, from, to }) => {
+      const left = placesLeft(groomer.id, from, to);
       return left === undefined
         ? []
-        : [{ windowId: window.id, dropOffFrom: from.toISOString(), dropOffTo: to.toISOString(), placesLeft: left }];
+        : [{ windowId: id, dropOffFrom: from.toISOString(), dropOffTo: to.toISOString(), placesLeft: left }];
     }),
-    exactTimes: slotsOf(member.id).flatMap((slot) => {
-      const at = moments.get(slot)!;
-      const left = placesLeft(member.id, at, at);
+    exactTimes: (day.exact.get(groomer.id) ?? []).flatMap((at) => {
+      const left = placesLeft(groomer.id, at, at);
       return left === undefined ? [] : [{ exactTime: at.toISOString(), placesLeft: left }];
     }),
   }));
+}
+
+/** The open times of one day for one pet. */
+async function openTimes(
+  tx: Transaction,
+  businessId: string,
+  load: Load,
+  context: Context,
+  only?: string,
+): Promise<Availability["groomers"]> {
+  const shop = await shopOf(tx, context.business, context.location);
+  const lasting = lastingOf(load);
+  const day = await openDay(tx, shop, load.serviceDate, lasting);
+  const asking: Asking = {
+    load,
+    performers: await performersOf(tx, businessId, context.serviceIds),
+    busy: await busyTimes(tx, businessId, context.petId, around(load.serviceDate, load.serviceDate, lasting), context.except),
+  };
+  return timesOn(shop, day, asking, day.loads.filter((other) => other.id !== context.except), only);
 }
 
 export const getAvailability = salonRoute(
@@ -625,6 +691,104 @@ export const getAvailability = salonRoute(
     };
   },
 );
+
+/** How far ahead of the day asked for the server looks, and how many days it answers with. */
+const daysLookedAt = 28;
+const daysFound = 3;
+
+type OpenDays = z.infer<typeof openDaysSchema>;
+type Place = OpenDays["days"][number]["pets"][number];
+type Wish = z.infer<typeof findOpenDaysBodySchema>["pets"][number];
+
+/** The next days on which every one of these pets has a place, all at once. */
+export const findOpenDays = salonRoute("findOpenDays", { body: findOpenDaysBodySchema }, async ({ tx, businessId, body }): Promise<OpenDays> => {
+  const business = await businessOf(tx, businessId);
+  const location = await openLocation(tx, businessId, body.locationId, "locationId");
+  const shop = await shopOf(tx, business, location);
+  const from = body.from < shop.now.day ? shop.now.day : body.from;
+  const days = [from];
+  while (days.length < daysLookedAt) days.push(dayAfter(days.at(-1)!));
+
+  const pets: (Asking & { wish: Wish; preferredId: string | null; quoted: OpenDays["pets"][number] })[] = [];
+  for (const [index, wish] of body.pets.entries()) {
+    if (body.pets.findIndex((other) => other.petId === wish.petId) !== index) throw taken(`pets.${index}.petId`);
+    if (wish.groomerId && !shop.groomers.some((member) => member.id === wish.groomerId)) throw invalid(`pets.${index}.groomerId`);
+    const pet = await bookablePet(tx, businessId, wish.petId, `pets.${index}.petId`);
+    const services = await quote(tx, businessId, pet, wish.serviceIds, [], (service) => `pets.${index}.serviceIds.${service}`);
+    const load: Load = {
+      id: pet.id,
+      locationId: location.id,
+      serviceDate: from,
+      groomerId: "",
+      batherId: null,
+      units: unitsFor(business, pet),
+      from: new Date(0),
+      to: new Date(0),
+      bathMinutes: total(services, "bathMinutes"),
+      finishMinutes: total(services, "finishMinutes"),
+      leftAt: null,
+    };
+    pets.push({
+      wish,
+      load,
+      preferredId: pet.preferredGroomerId,
+      performers: await performersOf(tx, businessId, wish.serviceIds),
+      busy: await busyTimes(tx, businessId, pet.id, around(from, days.at(-1)!, lastingOf(load))),
+      quoted: {
+        petId: pet.id,
+        quotedFromCents: total(services, "quotedFromCents"),
+        quotedToCents: total(services, "quotedToCents"),
+        totalMinutes: lastingOf(load) / minute,
+      },
+    });
+  }
+
+  /** A place for each pet, counting the ones that already got theirs. Nothing when one of them is left out. */
+  const together = async (day: OpenDay): Promise<Place[] | undefined> => {
+    // The drop-offs to stay near, as moments of this day.
+    const near = await instantsAt(tx, location.timeZone, day.serviceDate, pets.map((pet) => pet.wish.near?.time ?? "00:00"));
+    const placed: Load[] = [];
+    const places: Place[] = [];
+    for (const [index, pet] of pets.entries()) {
+      const found = timesOn(shop, day, pet, [...day.loads, ...placed], pet.wish.groomerId).flatMap(({ groomer, windows, exactTimes }) => [
+        ...windows.map((window) => ({ groomer, windowId: window.windowId, dropOffFrom: window.dropOffFrom, dropOffTo: window.dropOffTo })),
+        ...exactTimes.map(({ exactTime }) => ({ groomer, windowId: null, dropOffFrom: exactTime, dropOffTo: exactTime })),
+      ]);
+      const rank = (place: (typeof found)[number]): [number, number, number] => [
+        Number(place.groomer.id !== pet.preferredId),
+        Number(pet.wish.near !== undefined && pet.wish.near.isWindow !== (place.windowId !== null)),
+        Math.abs(Date.parse(place.dropOffFrom) - near[index]!.getTime()),
+      ];
+      const [best] = found.sort((a, b) => {
+        const [one, other] = [rank(a), rank(b)];
+        return one[0] - other[0] || one[1] - other[1] || one[2] - other[2];
+      });
+      if (!best) return undefined;
+      places.push({ petId: pet.quoted.petId, ...best });
+      placed.push({
+        ...pet.load,
+        serviceDate: day.serviceDate,
+        groomerId: best.groomer.id,
+        from: new Date(best.dropOffFrom),
+        to: new Date(best.dropOffTo),
+      });
+    }
+    return places;
+  };
+
+  const found: OpenDays["days"] = [];
+  let until = from;
+  for (const serviceDate of days) {
+    until = serviceDate;
+    // A weekday the salon is closed has nothing to read.
+    if (!shop.hours.some((entry) => entry.weekday === weekdayOf(serviceDate))) continue;
+    const day = await openDay(tx, shop, serviceDate, Math.max(...pets.map((pet) => lastingOf(pet.load))));
+    const places = await together(day);
+    if (places) found.push({ serviceDate, pets: places });
+    if (found.length === daysFound) break;
+  }
+  return { from, until, pets: pets.map((pet) => pet.quoted), days: found };
+});
 
 // ── Booking ─────────────────────────────────────────────────────────────────
 

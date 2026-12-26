@@ -82,7 +82,7 @@ const openToAPin = [
   "listPetNotes", "addNote", "listPetPhotos", "addPhoto", "getPhotoUrl",
   "createUpload", "createDocument", "reviewDocument", "getDocumentUrl",
   // Booking.
-  "getAvailability", "getDay", "listAppointments", "createAppointment", "getAppointment", "rescheduleAppointment",
+  "getAvailability", "findOpenDays", "getDay", "listAppointments", "createAppointment", "getAppointment", "rescheduleAppointment",
   "reassignAppointment", "replaceAppointmentServices", "confirmAppointment", "cancelAppointment", "markNoShow",
   // The visit, its price and its payment.
   "checkIn", "acceptPrice", "startGrooming", "markReady", "completePickup", "sendReadyMessage", "undoCheckIn", "returnToGrooming",

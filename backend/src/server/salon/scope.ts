@@ -113,7 +113,7 @@ const rolesOf = (caller: Caller): Role[] => [
  * 4. The salon is open (403).
  * 5. The session is the person's own, and recently confirmed, for the
  *    operations that ask for it (403).
- * 6. For a change: the request carries a key and its body is valid (422), a
+ * 6. For a change with a key: the request carries it and its body is valid (422), a
  *    key seen before returns the stored answer instead of running again, and
  *    the subscription is active (403).
  * 7. Once the work is done, for a change that only the person's own session

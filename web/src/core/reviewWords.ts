@@ -1,6 +1,6 @@
 import { addDays } from "./bookingDates";
 import { clock, dateLine, eventTitle, moment, money, serviceDate, statusLine } from "./dayWords";
-import type { ReviewEntry } from "./reviewModel";
+import type { ReviewEntry, ReviewModel } from "./reviewModel";
 import type { FlaggedStep } from "./review";
 import type { VisitEvent, VisitStatus } from "./salon";
 import { outcomeName } from "./stepWords";
@@ -8,6 +8,13 @@ import { t } from "./words";
 
 /** A step that took this long to arrive was taken without a connection. */
 const lateMs = 5 * 60_000;
+
+/** Beside the row in More: how many wait, or that nobody could count them. */
+export function countText({ waiting, countFailure }: Pick<ReviewModel, "waiting" | "countFailure">): string {
+  if (countFailure) return t("Check changes");
+  if (!waiting) return "";
+  return waiting.count === 0 ? t("None") : `${waiting.count}${waiting.hasMore ? "+" : ""}`;
+}
 
 /** "Today", "Yesterday" or the date, over the steps taken that day. */
 export function reviewDayTitle(entry: ReviewEntry, now: Date, zone: string): string {

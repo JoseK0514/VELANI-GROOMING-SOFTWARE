@@ -14,6 +14,8 @@ export type BookingRefusal =
   | "noPrice"
   | "cannotDoService"
   | "outsideShift"
+  /** The groomer left the salon since the list was read. */
+  | "groomerGone"
   /** The salon stopped offering windows, or exact times. */
   | "wayNotOffered"
   /** The household missed too many visits, so front desk needs a deposit. */
@@ -38,10 +40,13 @@ export function bookingRefusal(problem: Problem | undefined): BookingRefusal | u
   if (!problem) return undefined;
   if (problem.code !== "validation_failed") return codes[problem.code];
   for (const field of problem.fields ?? []) {
-    if (field.path === "serviceDate" && (field.code === "past" || field.code === "closed")) return field.code;
-    if (field.path.startsWith("serviceIds") && field.code === "no_price") return "noPrice";
+    // A question about several pets names the pet first: `pets.0.groomerId`.
+    const path = field.path.replace(/^pets\.\d+\./, "");
+    if (path === "serviceDate" && (field.code === "past" || field.code === "closed")) return field.code;
+    if (path.startsWith("serviceIds") && field.code === "no_price") return "noPrice";
+    if (path === "groomerId" && field.code === "invalid") return "groomerGone";
     // The hours changed since the window was shown, and it no longer fits that day.
-    if (field.path === "dropOff.windowId" && field.code === "outside_hours") return "wayNotOffered";
+    if (path === "dropOff.windowId" && field.code === "outside_hours") return "wayNotOffered";
   }
   return undefined;
 }

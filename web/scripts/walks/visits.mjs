@@ -151,6 +151,8 @@ export default async function visits({ walk, open, desktop, phone }) {
 
   await walk("visit: the options of a contact and of the pet work with the keyboard alone", desktop, async (page) => {
     await open(page, "visit");
+    // The focus goes in as soon as the browser says that the menu is open.
+    const inMenu = () => page.waitForFunction(() => document.activeElement?.role === "menuitem", undefined, { timeout: 4000 });
     const pet = page.getByRole("button", { name: "Options for Max" });
     if (await page.getByRole("menu").count()) throw new Error("a menu is open before it is asked for");
     await pet.focus();
@@ -159,6 +161,7 @@ export default async function visits({ walk, open, desktop, phone }) {
     const inMenu = () => page.waitForFunction(() => document.activeElement?.getAttribute("role") === "menuitem");
     await inMenu();
     const focused = () => page.evaluate(() => document.activeElement?.textContent);
+    await inMenu();
     if ((await focused()) !== "Undo check-in") throw new Error(`the menu starts at ${await focused()}`);
     await page.keyboard.press("Escape");
     await page.getByRole("menu").waitFor({ state: "detached", timeout: 4000 }).catch(() => {});

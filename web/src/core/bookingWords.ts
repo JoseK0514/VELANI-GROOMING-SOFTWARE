@@ -1,13 +1,14 @@
-import type { DropOff, Gap } from "./booking";
+import type { DropOff, Gap, PriceRange } from "./booking";
 import { endOf, startOf } from "./booking";
 import type { BookingRefusal } from "./bookingRefusals";
-import type { BookingModel, PetBooking } from "./bookingModel";
+import type { BookingModel, PetBooking, TimeChoice } from "./bookingModel";
 import type { ChangeTrouble, ChangeWork } from "./changesModel";
-import { clock, dateLine, serviceNames, timeWindow } from "./dayWords";
+import { clock, dateLine, dayInSentence, price, serviceNames, timeWindow } from "./dayWords";
 import type { Failure } from "./failure";
-import type { DayVisit } from "./salon";
+import type { LastGroomer, SinceLast, WeekChoice } from "./returnVisit";
+import { type DayVisit, nameIn } from "./salon";
 import { type Notice, refusalText } from "./stepWords";
-import { currentLocale, t } from "./words";
+import { currentLanguage, currentLocale, t } from "./words";
 
 // ── Days ────────────────────────────────────────────────────────────────────
 
@@ -47,6 +48,9 @@ export function whenAndWho(visit: DayVisit, zone: string): string {
   return visit.groomer ? t("%@ with %@", when, visit.groomer.name) : when;
 }
 
+/** "9:00 AM with Kiara Vega" */
+export const placeText = ({ groomer, dropOff }: TimeChoice, zone: string): string => t("%@ with %@", timeOf(dropOff, zone), groomer.name);
+
 /** "About 2 hours", or "About 1 hour 30 minutes". Past an hour, to the nearest quarter of one. */
 export function duration(minutes: number): string {
   const step = minutes < 58 ? 5 : 15;
@@ -55,6 +59,57 @@ export function duration(minutes: number): string {
   if (whole < 60) return t("About %lld minutes", whole);
   const hours = t("%lld hours", Math.floor(whole / 60));
   return rest === 0 ? t("About %@", hours) : t("About %@ %lld minutes", hours, rest);
+}
+
+// ── The next visit after the last one ───────────────────────────────────────
+
+export const weeksTitle = (choice: WeekChoice): string => (choice === "soon" ? t("Soon") : t("%lld weeks", choice));
+
+/** Spanish starts a price range with a word: "De $45.00 a $60.00". Inside a sentence that word is in lower case. */
+function priceInSentence({ fromCents, toCents }: PriceRange): string {
+  const text = price(fromCents, toCents);
+  // "From" loses its capital. A currency written with letters, as in US$45.00, keeps it.
+  return /^.\p{Ll}/u.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+}
+
+/** What is not as it was at the last visit, and what the person can do about it. */
+export function sinceLastText(change: SinceLast): string {
+  const name = nameIn(change.service, currentLanguage());
+  switch (change.kind) {
+    case "retired":
+      return t("The salon no longer offers %@. You can choose another service.", name);
+    case "noPrice":
+      return t("%@ has no price for a pet this size. You can choose another service.", name);
+    case "price":
+      return t("%@ was %@ and is now %@.", name, priceInSentence(change.was), priceInSentence(change.now));
+  }
+}
+
+export function lastGroomerText({ name, problem }: LastGroomer): string | undefined {
+  if (problem === "gone") return t("%@ no longer works here. These dates are with another groomer.", name);
+  if (problem === "otherServices") return t("%@ does not do all of these services. These dates are with another groomer.", name);
+  return undefined;
+}
+
+/** Why there is no date to choose. */
+export function noDates(model: BookingModel): string {
+  const { suitable, pets } = model;
+  if (!suitable) return "";
+  const inWords = (day: string) => dayInSentence(inside(day), "UTC");
+  const [from, until] = [inWords(suitable.from), inWords(suitable.until)] as const;
+  const waiting = pets.filter((entry) => !entry.saved);
+  if (waiting.length > 1) return t("No day has room for all of them from %@ to %@.", from, until);
+  const [only] = waiting;
+  const groomer = only && !model.anyGroomer ? model.groomerOfLast(only) : undefined;
+  return groomer && !groomer.problem ? t("%@ has no open time from %@ to %@.", groomer.name, from, until) : t("No groomer has an open time from %@ to %@.", from, until);
+}
+
+/** A booking for this pet that was left before it was sent, or before anybody knew what became of it. */
+export function keptNotice({ pet, kept }: PetBooking, model: BookingModel): Notice | undefined {
+  if (!kept) return undefined;
+  const groomer = model.rules?.groomers.find((one) => one.id === kept.time?.groomerId);
+  const when = kept.time && groomer ? `${dayTitle(kept.time.serviceDate)}, ${placeText({ groomer, dropOff: kept.time.dropOff }, model.zone)}` : "";
+  return { head: t("You left an appointment for %@ unfinished.", pet.name), detail: when };
 }
 
 // ── What is missing ─────────────────────────────────────────────────────────
@@ -96,6 +151,8 @@ export function refusedBecause(reason: BookingRefusal, pet: string): string {
       return t("That groomer does not do all of these services. Choose another time.");
     case "outsideShift":
       return t("The groomer does not work at that time. Choose another time.");
+    case "groomerGone":
+      return t("That groomer no longer works here. Choose another.");
     case "wayNotOffered":
       return t("The salon changed how it takes bookings. Choose another time.");
     case "depositNeeded":
@@ -164,7 +221,10 @@ export function sendTitle(model: BookingModel): string {
   if (model.purpose === "walkIn" && later.length === 0 && !model.isForLater) return t("Book and check in");
   // Some of them stay and some come back later.
   if (later.length > 0 && later.length < waiting.length) return t("Book %lld pets, check in %lld", waiting.length, waiting.length - later.length);
-  return waiting.length > 1 ? t("Book %lld pets", waiting.length) : t("Book");
+  if (waiting.length > 1) return t("Book %lld pets", waiting.length);
+  // The others are booked, so the button names the one that is left.
+  const [left] = waiting;
+  return left && model.pets.length > 1 ? t("Book %@", left.pet.name) : t("Book");
 }
 
 export function sendingLine(model: BookingModel): string | undefined {

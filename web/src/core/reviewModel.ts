@@ -44,10 +44,13 @@ export class ReviewModel extends Model {
   staff: { id: string; name: string; isGroomer: boolean }[] = [];
   /** How many wait, for the row in More. The server is asked for a hundred at most. */
   waiting: { count: number; hasMore: boolean } | undefined;
+  /** The last count did not work, so how many wait is not known. That is not the same as none. */
+  countFailure: Failure | undefined;
   readonly sender: ClientsSender;
 
   private next: string | undefined;
   private reads = 0;
+  private counts = 0;
 
   constructor(
     readonly session: Session,
@@ -77,15 +80,22 @@ export class ReviewModel extends Model {
 
   // ── Reading ───────────────────────────────────────────────────────────────
 
+  /** Counts the ones that wait, now and each time the person comes back. */
   async count(): Promise<void> {
+    this.counts += 1;
+    const mine = this.counts;
     try {
       const page = await this.session.desk.review.waiting(this.salon.businessId, countedAtMost);
+      if (mine !== this.counts) return;
+      this.countFailure = undefined;
       this.waiting = { count: page.items.length, hasMore: page.next !== undefined };
-      this.changed();
     } catch (error) {
-      // The row opens the page without its count, and the page says what is wrong.
-      if (failureOf(error).kind === "signedOut") this.session.expire();
+      if (mine !== this.counts) return;
+      // The row says that it has to be checked, and the page it opens says what is wrong.
+      this.countFailure = this.failed(error);
+      this.waiting = undefined;
     }
+    this.changed();
   }
 
   async load(): Promise<void> {

@@ -447,5 +447,5 @@ final class Session {
         personKeys.contains { key == $0 || key.hasPrefix($0 + ".") }
     }
 
-    private static let personKeys = [chosenSalonKey, "chosenLocationId", Unfinished.key]
+    private static let personKeys = [chosenSalonKey, "chosenLocationId", Unfinished.key, BookingDrafts.name]
 }

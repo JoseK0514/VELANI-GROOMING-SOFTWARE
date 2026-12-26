@@ -170,6 +170,29 @@ export function booked(shown: DayVisit, some: Partial<VisitDetail> = {}, petId =
   };
 }
 
+/** A visit that is over, for the next one to start from. */
+export function finished(pet: "Max" | "Coco" | "Canela", client: string, day: string, from: Date, service: BookableService, groomer = alsoKiara): BookedVisit {
+  const petId = `scene-pet-${pet.toLowerCase()}`;
+  const size = pet === "Canela" ? "large" : "small";
+  const customerId = households.find((one) => one.name === client)?.id ?? "";
+  const shown = { ...visit(pet, client, "completed", from, { id: `scene-last-${pet.toLowerCase()}`, groomer, service: service.name }), customerId };
+  return { ...booked(shown, { services: [{ id: service.id, name: service.name, ...service.prices[size]!, isAddOn: false }] }, petId), serviceDate: day };
+}
+/** Max was here this morning. Coco and Canela came together two weeks ago. */
+export const maxToday = finished("Max", "María Santiago", today, at(today, 9), groom);
+export const lastVisits: Record<string, BookedVisit> = {
+  "scene-pet-max": maxToday,
+  "scene-pet-coco": finished("Coco", "Ana Rivera", "2026-12-10", at("2026-12-10", 9), groom, alsoSonia),
+  "scene-pet-canela": finished("Canela", "Ana Rivera", "2026-12-10", at("2026-12-10", 9, 30), bath),
+};
+/** Since Max's last visit the bath went up, nails are gone, and Kiara left. */
+export const changedRules: BookingRules = {
+  ...rules,
+  services: [{ ...groom, prices: every([5000, 6500], [7500, 9500]) }, bath],
+  groomers: [works(sample.sonia)],
+};
+export const withNails: BookedVisit = { ...maxToday, detail: { ...maxToday.detail, services: [...maxToday.detail.services, { id: nails.id, name: nails.name, fromCents: 1000, toCents: 1000, isAddOn: true }] } };
+
 // ── Names that are as long as names get ─────────────────────────────────────
 
 const longPet = "Princesa Canela de los Ángeles Maximiliana";
@@ -198,4 +221,10 @@ export const longVisit: DayVisit = {
   ...visit(longPet, longHousehold.name, "scheduled", at(today, 11), { id: "scene-booked-long", lasts: 120, groomer: longGroomer, service: longService.name, confirmed: false }),
   quotedFromCents: 123456,
   quotedToCents: 234567,
+};
+
+/** A booking whose answer was lost, that the server had saved. */
+export const savedUnseen: BookedVisit = {
+  ...booked(visit("Max", "María Santiago", "scheduled", at(friday, 9, 30), { id: "scene-unseen", confirmed: false }), {}, "scene-pet-max"),
+  serviceDate: friday,
 };

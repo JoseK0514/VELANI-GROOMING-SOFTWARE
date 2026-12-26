@@ -623,6 +623,8 @@ struct NextPersonTests {
         stage.defaults.set("l-2", forKey: "chosenLocationId.b-1")
         stage.defaults.set(true, forKey: "motion.welcome.p-2")
         stage.defaults.set(Data("{}".utf8), forKey: Unfinished.key)
+        let drafts = BookingDrafts(defaults: stage.defaults, businessId: "b-1", memberId: "m-1", now: Date.init)
+        drafts.keep("pet-1", BookingDraft(visitId: "v-1", services: ["s-1"]))
         stage.account.hold()
         let switching = Task { await stage.session.switchPerson() }
         await wait { stage.account.calls == [.signOut] }
@@ -634,6 +636,7 @@ struct NextPersonTests {
         #expect(stage.defaults.string(forKey: "chosenSalonId") == nil)
         #expect(stage.defaults.string(forKey: "chosenLocationId.b-1") == nil)
         #expect(stage.defaults.data(forKey: Unfinished.key) == nil)
+        #expect(drafts.read("pet-1") == nil)
         #expect(stage.defaults.bool(forKey: "motion.welcome.p-2"))
         stage.account.release()
         await switching.value

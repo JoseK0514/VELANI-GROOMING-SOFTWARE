@@ -5,6 +5,7 @@ struct ReviewRow: View {
     let session: Session
     let salon: Membership
     @State private var model: ReviewModel
+    @Environment(\.scenePhase) private var scenePhase
 
     init(session: Session, salon: Membership) {
         self.session = session
@@ -12,21 +13,20 @@ struct ReviewRow: View {
         _model = State(initialValue: ReviewModel(session: session, salon: salon))
     }
 
-    private var side: String? {
-        guard let waiting = model.waiting, waiting.count > 0 else { return nil }
-        return waiting.count.formatted() + (waiting.hasMore ? "+" : "")
-    }
-
     var body: some View {
         RowCard {
             NavigationLink {
                 ReviewView(model: ReviewModel(session: session, salon: salon))
             } label: {
-                SetupRow(title: String(localized: "Changes to review"), side: side)
+                SetupRow(title: String(localized: "Changes to review"), side: ReviewWords.count(model))
             }
             .buttonStyle(RowPressStyle())
         }
+        // Someone may have reviewed them meanwhile, or the connection may be back.
         .task { await model.count() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.count() } }
+        }
     }
 }
 
@@ -181,9 +181,8 @@ struct ReviewView: View {
         } description: {
             Text(isOffline ? "The changes show here once the connection is back." : "Try again in a moment.")
         } actions: {
-            Button("Try again") { Task { await model.load() } }
+            Button { Task { await model.load() } } label: { Text("Try again").fingerRoom(.center) }
                 .font(.body.weight(.semibold))
-                .frame(minHeight: Metrics.minimumTarget)
                 .disabled(model.isLoading)
         }
     }

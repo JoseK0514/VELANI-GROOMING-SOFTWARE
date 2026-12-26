@@ -50,6 +50,15 @@ enum BookingWords {
         return String(localized: "\(when) with \(groomer)")
     }
 
+    /// "9:00 AM with Kiara Vega"
+    static func place(_ choice: TimeChoice, in zone: TimeZone) -> String {
+        place(choice.groomer.name, choice.dropOff, in: zone)
+    }
+
+    static func place(_ groomer: String, _ dropOff: DropOff, in zone: TimeZone) -> String {
+        String(localized: "\(time(dropOff, in: zone)) with \(groomer)")
+    }
+
     /// A time that follows a word, such as "Book for 3:30 PM".
     static func spokenTime(_ dropOff: DropOff, in zone: TimeZone) -> String {
         dropOff.isWindow ? time(dropOff, in: zone) : DayWords.clock(dropOff.start, in: zone)
@@ -76,6 +85,65 @@ enum BookingWords {
         let (taken, all) = (places.plannedPlaces, places.holdingPlaces)
         if taken >= all { return String(localized: "Full at the busiest time: \(taken) of \(all) places.") }
         return String(localized: "Places taken at the busiest time: \(taken) of \(all)")
+    }
+
+    // MARK: The next visit after the last one
+
+    static func weeks(_ choice: WeekChoice) -> String {
+        choice == .soon ? String(localized: "Soon") : String(localized: "\(choice.rawValue) weeks")
+    }
+
+    /// Spanish starts a price range with a word: "De $45.00 a $60.00". Inside a sentence that word is in lower case.
+    private static func priceInSentence(_ price: PriceRange) -> String {
+        let text = DayWords.price(from: price.fromCents, to: price.toCents)
+        // "From" loses its capital. A currency written with letters, as in US$45.00, keeps it.
+        guard text.dropFirst().first?.isLowercase == true else { return text }
+        return text.prefix(1).lowercased() + text.dropFirst()
+    }
+
+    /// What is not as it was at the last visit, and what the person can do about it.
+    static func sinceLast(_ change: SinceLast, language: AppLanguage = .current) -> String {
+        switch change {
+        case .retired(let name):
+            String(localized: "The salon no longer offers \(name.text(in: language)). You can choose another service.")
+        case .noPrice(let name):
+            String(localized: "\(name.text(in: language)) has no price for a pet this size. You can choose another service.")
+        case .price(let name, let was, let now):
+            String(localized: "\(name.text(in: language)) was \(priceInSentence(was)) and is now \(priceInSentence(now)).")
+        }
+    }
+
+    static func lastGroomer(_ groomer: LastGroomer) -> String? {
+        switch groomer.problem {
+        case .gone: String(localized: "\(groomer.name) no longer works here. These dates are with another groomer.")
+        case .otherServices: String(localized: "\(groomer.name) does not do all of these services. These dates are with another groomer.")
+        case nil: nil
+        }
+    }
+
+    /// Why there is no date to choose.
+    @MainActor
+    static func noDates(_ model: BookingModel) -> String {
+        guard let suitable = model.suitable else { return "" }
+        let from = DayWords.dayInSentence(BookingDates.moment(suitable.from), in: .gmt)
+        let until = DayWords.dayInSentence(BookingDates.moment(suitable.until), in: .gmt)
+        let waiting = model.pets.filter { $0.saved == nil }
+        if waiting.count > 1 { return String(localized: "No day has room for all of them from \(from) to \(until).") }
+        if !model.anyGroomer, let groomer = waiting.first.flatMap(model.groomerOfLast), groomer.problem == nil {
+            return String(localized: "\(groomer.name) has no open time from \(from) to \(until).")
+        }
+        return String(localized: "No groomer has an open time from \(from) to \(until).")
+    }
+
+    /// A booking for this pet that was left before it was sent, or before anybody knew what became of it.
+    @MainActor
+    static func kept(_ entry: PetBooking, in model: BookingModel) -> Notice? {
+        guard let kept = entry.kept else { return nil }
+        var when = ""
+        if let time = kept.time, let groomer = model.rules?.groomers.first(where: { $0.id == time.groomerId }) {
+            when = "\(dayTitle(time.serviceDate)), \(place(groomer.name, time.dropOff, in: model.zone))"
+        }
+        return Notice(head: String(localized: "You left an appointment for \(entry.pet.name) unfinished."), detail: when)
     }
 
     // MARK: What went wrong
@@ -138,6 +206,7 @@ extension BookingRefusal {
             String(localized: "One of these services has no price for a pet this size. Choose another service, or ask an owner to add the price.")
         case .cannotDoService: String(localized: "That groomer does not do all of these services. Choose another time.")
         case .outsideShift: String(localized: "The groomer does not work at that time. Choose another time.")
+        case .groomerGone: String(localized: "That groomer no longer works here. Choose another.")
         case .wayNotOffered: String(localized: "The salon changed how it takes bookings. Choose another time.")
         case .depositNeeded: String(localized: "This client missed too many visits. Add a deposit, or ask an owner to book.")
         case .past: String(localized: "That day has passed. Choose another day.")
@@ -174,7 +243,10 @@ extension BookingModel {
         if !later.isEmpty && later.count < waiting.count {
             return String(localized: "Book \(waiting.count) pets, check in \(waiting.count - later.count)")
         }
-        return waiting.count > 1 ? String(localized: "Book \(waiting.count) pets") : String(localized: "Book")
+        if waiting.count > 1 { return String(localized: "Book \(waiting.count) pets") }
+        // The others are booked, so the button names the one that is left.
+        if pets.count > 1, let left = waiting.first { return String(localized: "Book \(left.pet.name)") }
+        return String(localized: "Book")
     }
 
     var sendingLine: String? {

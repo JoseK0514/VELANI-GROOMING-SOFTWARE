@@ -66,6 +66,8 @@ struct VisitView: View {
                     }
                     booked(visit)
                     VisitChangesView(visit: model, zone: zone, start: changes)
+                    // A completed visit has nothing to change. Its next one takes that place.
+                    BookNextVisitRow(session: model.session, salon: model.salon, zone: zone, visit: visit)
                     VisitMoneyView(model: model, staff: staff, zone: zone)
                 }
                 if let detail = model.detail {
@@ -75,7 +77,6 @@ struct VisitView: View {
                     if !detail.events.isEmpty {
                         history(detail)
                     }
-                    if detail.visit.status == .completed { nextVisit(detail.visit) }
                 } else if let failure = model.failure {
                     unread(failure)
                 } else {
@@ -228,15 +229,6 @@ struct VisitView: View {
             }
             .disabled(model.working != nil || model.isChecking)
         }
-    }
-
-    /// The end of a completed visit, once the pet is home and the money is settled.
-    ///
-    /// "Book next visit" goes here: `BookNextVisitRow` from `Booking/`, the one
-    /// thing left to do. Until it exists this shows nothing.
-    @ViewBuilder
-    private func nextVisit(_ visit: DayVisit) -> some View {
-        EmptyView()
     }
 
     // MARK: Who and where it stands

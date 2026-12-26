@@ -4,12 +4,14 @@ import Testing
 
 /// A booking that is ready to choose a household, and what the screens behind it were told.
 @MainActor
-private struct Booking {
+struct Booking {
     typealias F = BookingFixture
 
     let model: BookingModel
     let booking: ScriptedBooking
     let salon: ScriptedSalon
+    let session: Session
+    let defaults: UserDefaults
     let clock: TestClock
     let seen: SeenVisits
 
@@ -25,15 +27,28 @@ private struct Booking {
             session: made.session,
             salon: membership,
             start: start,
+            defaults: made.defaults,
             now: { clock.now },
             pause: { await Task.yield() },
             onSaved: { seen.visits.append($0) }
         )
         booking = made.booking
         salon = made.salon
+        session = made.session
+        defaults = made.defaults
         self.clock = clock
         self.seen = seen
         await model.load()
+    }
+
+    /// The same device and the same server, after the page was closed.
+    func reopened(_ start: BookingModel.Start) async -> BookingModel {
+        let clock = clock
+        let model = BookingModel(
+            session: session, salon: Fixture.salon, start: start, defaults: defaults, now: { clock.now }, pause: { await Task.yield() }
+        )
+        await model.load()
+        return model
     }
 
     /// Max and Coco, each with a service and the same window with a groomer of their own.
@@ -171,6 +186,63 @@ struct BookingTests {
         #expect(b.model.household?.name == "Ortiz")
     }
 
+    @Test("Tells no balance from one that could not be read, and tries again")
+    func balance() async {
+        let b = await Booking(script: F.script { $0.households = [F.rivera, Self.ortizOwes] })
+        #expect(b.model.balance == .hidden)
+        b.booking.hold(.household)
+        await b.model.choose(F.rivera)
+        #expect(b.model.balance == .checking)
+        b.booking.release()
+        await b.model.readingUnpaid?.value
+        #expect(b.model.balance == .clear)
+        b.booking.fail(.household, with: .offline)
+        await b.model.choose(F.ortiz)
+        await b.model.readingUnpaid?.value
+        #expect(b.model.balance == .unread)
+        b.booking.succeed(.household)
+        await b.model.readUnpaid(again: true)
+        #expect(b.model.balance == .owed)
+        // Coming back while the server does not answer keeps what is known, and says it could not be checked.
+        b.booking.fail(.household, with: .noAnswer)
+        await b.model.readUnpaid()
+        #expect(b.model.balance == .unread)
+        #expect(b.model.household?.unpaid == Self.nalaOwes)
+    }
+
+    @Test("An earlier answer never counts, not even for the same household chosen again")
+    func balanceChosenAgain() async {
+        let b = await Booking(script: F.script { $0.households = [F.rivera, Self.ortizOwes] })
+        b.booking.hold(.household)
+        await b.model.choose(F.ortiz)
+        let first = b.model.readingUnpaid
+        await b.model.leaveHousehold()
+        await b.model.choose(F.rivera)
+        let second = b.model.readingUnpaid
+        #expect(b.model.balance == .checking)
+        await b.model.leaveHousehold()
+        await b.model.choose(F.ortiz)
+        b.booking.release()
+        await first?.value
+        await second?.value
+        await b.model.readingUnpaid?.value
+        #expect(b.booking.calls.filter { $0 == .household }.count == 3)
+        #expect(b.model.household?.id == F.ortiz.id)
+        #expect(b.model.balance == .owed)
+    }
+
+    @Test("Says nothing about a balance to a groomer, or for a client that was just added")
+    func noBalance() async {
+        let forGroomer = await Booking(as: F.groomer)
+        await forGroomer.model.choose(F.ortiz)
+        #expect(forGroomer.model.balance == .hidden)
+        let b = await Booking()
+        await b.model.chooseNew(Household(id: "c-new", name: "Elena Cruz", pets: [F.toby]))
+        await b.model.readUnpaid()
+        #expect(b.model.balance == .hidden)
+        #expect(!b.booking.calls.contains(.household))
+    }
+
     @Test("Adds a new pet to the booking and keeps what was chosen for the others")
     func newPet() async {
         let b = await Booking()
@@ -268,6 +340,9 @@ struct BookingTests {
         #expect(b.model.entry(F.coco.id)?.trouble == .booking(.full))
         #expect(b.model.entry(F.coco.id)?.choice == nil)
         #expect(!b.model.isDone)
+        // The times of that day are read again, and the button names the pet that is left.
+        #expect(b.model.entry(F.coco.id)?.open != nil)
+        #expect(b.model.sendTitle == "Book Coco")
         b.model.chooseTime(TimeChoice(groomer: F.kiara, dropOff: F.exact(F.thursday, 13)), for: F.coco.id)
         await b.model.send()
         #expect(b.model.isDone)

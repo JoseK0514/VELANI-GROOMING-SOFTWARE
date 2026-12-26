@@ -7,6 +7,8 @@ struct PickRow: View {
     let title: String
     /// Something about the choice, such as what it costs.
     var value: String?
+    /// More about the choice, each on a line of its own under it.
+    var lines: [String] = []
     let isChosen: Bool
     let action: () -> Void
 
@@ -40,10 +42,18 @@ struct PickRow: View {
     }
 
     private var name: some View {
-        Text(verbatim: title)
-            .font(.body)
-            .foregroundStyle(Palette.text.color)
-            .multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: title)
+                .font(.body)
+                .foregroundStyle(Palette.text.color)
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(verbatim: line)
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.secondaryText.color)
+            }
+        }
+        .multilineTextAlignment(.leading)
     }
 
     @ViewBuilder private var amount: some View {
@@ -177,6 +187,8 @@ struct ActionBar: View {
     var notice: Notice?
     /// A notice about someone else's change asks the person to look. Any other is a failure.
     var noticeIsReview = false
+    /// The way to what the notice asks for, such as another time.
+    var noticeLink: NoticeLink?
     /// What the server just confirmed.
     var done: Notice?
     /// Shows with the button and never alone.
@@ -195,7 +207,7 @@ struct ActionBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
             if let notice, !isBusy, saving == nil {
-                NoteInBar { StatusNote(noticeIsReview ? .review : .failed, notice: notice) }
+                NoteInBar { StatusNote(noticeIsReview ? .review : .failed, notice: notice, link: noticeLink) }
             }
             if let done, !isBusy, saving == nil {
                 NoteInBar { DoneNote(notice: done) }
@@ -254,6 +266,12 @@ struct ActionBar: View {
         }
         .announces(isBusy ? nil : notice)
     }
+}
+
+/// The button beside a notice.
+struct NoticeLink {
+    let title: LocalizedStringKey
+    let action: () -> Void
 }
 
 /// The line over the button, with the way back to change it at its side.
@@ -331,6 +349,7 @@ struct SheetPage<Content: View>: View {
     var notice: Notice?
     /// The notice asks the person to look, and nothing failed.
     var noticeIsReview = false
+    var noticeLink: NoticeLink?
     /// Replaces "Cancel" once something in the sheet was saved.
     let closeTitle: String?
     var info: ScreenInfo?
@@ -356,6 +375,7 @@ struct SheetPage<Content: View>: View {
         saving: Saving? = nil,
         notice: Notice? = nil,
         noticeIsReview: Bool = false,
+        noticeLink: NoticeLink? = nil,
         closeTitle: String? = nil,
         info: ScreenInfo? = nil,
         isSaved: Bool = false,
@@ -374,6 +394,7 @@ struct SheetPage<Content: View>: View {
         self.saving = saving
         self.notice = notice
         self.noticeIsReview = noticeIsReview
+        self.noticeLink = noticeLink
         self.closeTitle = closeTitle
         self.info = info
         self.isSaved = isSaved
@@ -431,6 +452,7 @@ struct SheetPage<Content: View>: View {
                         saving: saving,
                         notice: notice,
                         noticeIsReview: noticeIsReview,
+                        noticeLink: noticeLink,
                         second: second,
                         line: line,
                         action: onAct

@@ -14,6 +14,8 @@ enum BookingRefusal: Equatable, Sendable {
     case noPrice
     case cannotDoService
     case outsideShift
+    /// The groomer left the salon since the list was read.
+    case groomerGone
     /// The salon stopped offering windows, or exact times.
     case wayNotOffered
     /// The household missed too many visits, so front desk needs a deposit.
@@ -24,7 +26,7 @@ enum BookingRefusal: Equatable, Sendable {
     /// The refusals that mean the time chosen will not do, so another has to be picked.
     var needsAnotherTime: Bool {
         switch self {
-        case .full, .petBusy, .outsideShift, .wayNotOffered, .past, .closed, .cannotDoService: true
+        case .full, .petBusy, .outsideShift, .wayNotOffered, .past, .closed, .cannotDoService, .groomerGone: true
         case .petNotBookable, .serviceRetired, .noPrice, .depositNeeded: false
         }
     }
@@ -43,11 +45,14 @@ extension BookingRefusal {
         case .depositRequired: self = .depositNeeded
         case .validationFailed:
             for field in problem?.fields ?? [] {
-                if field.path == "serviceDate", field.code == "past" { self = .past; return }
-                if field.path == "serviceDate", field.code == "closed" { self = .closed; return }
-                if field.path.hasPrefix("serviceIds"), field.code == "no_price" { self = .noPrice; return }
+                // A question about several pets names the pet first: `pets.0.groomerId`.
+                let path = field.path.replacing(/^pets\.\d+\./, with: "")
+                if path == "serviceDate", field.code == "past" { self = .past; return }
+                if path == "serviceDate", field.code == "closed" { self = .closed; return }
+                if path.hasPrefix("serviceIds"), field.code == "no_price" { self = .noPrice; return }
+                if path == "groomerId", field.code == "invalid" { self = .groomerGone; return }
                 // The hours changed since the window was shown, and it no longer fits that day.
-                if field.path == "dropOff.windowId", field.code == "outside_hours" { self = .wayNotOffered; return }
+                if path == "dropOff.windowId", field.code == "outside_hours" { self = .wayNotOffered; return }
             }
             return nil
         default: return nil

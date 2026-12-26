@@ -39,10 +39,12 @@ struct StatusNote: View {
     }
 
     /// For words that are already in the person's language.
-    init(_ kind: Kind, notice: Notice) {
+    init(_ kind: Kind, notice: Notice, link: NoticeLink? = nil) {
         self.kind = kind
         self.title = Text(verbatim: notice.head)
         self.detail = notice.detail
+        self.actionTitle = link?.title
+        self.action = link?.action
     }
 
     var body: some View {
