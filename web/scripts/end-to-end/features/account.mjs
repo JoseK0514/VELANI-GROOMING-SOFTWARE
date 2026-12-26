@@ -30,8 +30,8 @@ const third = "siete loros rojos";
 const second = "cuatro gatos verdes";
 
 async function walk() {
-  // The walk gives wrong answers on purpose: a PIN, a password, and changes that ask who it is.
-  const salon = await openSalon({ web, mail, password: first, refusals: [403, 409, 422] });
+  // The walk gives wrong answers on purpose: a PIN until it locks, a password, and changes that ask who it is.
+  const salon = await openSalon({ web, mail, password: first, refusals: [403, 409, 422, 429] });
   const { page, context, browser, email, api, must, log, base } = salon;
   const heading = (on, name) => on.getByRole("heading", { level: 1, name }).waitFor();
   const click = (on, name) => on.getByRole("button", { name, exact: true }).click();
