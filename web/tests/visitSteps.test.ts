@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { Membership } from "@/core/account";
-import { type OfferedService, PriceDraft } from "@/core/priceDraft";
+import { PriceDraft } from "@/core/priceDraft";
 import type { BookedService, DayVisit, DocumentKind, Surcharge, VisitContact, VisitDetail, VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
 import { discountText, doneLine, isOvertaken, troubleNotice, undoReasons } from "@/core/stepWords";
@@ -14,22 +14,18 @@ import * as fx from "./fixtures";
 
 const ana: VisitContact = { id: "k-1", name: "Ana Rivera", phone: "+17875550123", isPrimary: true, mayPickUp: true };
 const luis: VisitContact = { id: "k-2", name: "Luis Rivera", isPrimary: false, mayPickUp: true };
-const groom: BookedService = { id: "s-1", name: { en: "Full groom", es: "Grooming completo" }, fromCents: 4500, toCents: 6000 };
-const nails: BookedService = { id: "s-2", name: { en: "Nail trim", es: "Corte de uñas" }, fromCents: 1000, toCents: 1000 };
+const groom: BookedService = { id: "s-1", name: { en: "Full groom", es: "Grooming completo" }, fromCents: 4500, toCents: 6000, isAddOn: false };
+const nails: BookedService = { id: "s-2", name: { en: "Nail trim", es: "Corte de uñas" }, fromCents: 1000, toCents: 1000, isAddOn: true };
 const matting: Surcharge = { id: "x-1", name: { en: "Matting", es: "Nudos" }, amountCents: 1500 };
 const shedding: Surcharge = { id: "x-2", name: { en: "De-shedding", es: "Deslanado" }, amountCents: 1000 };
 
-const teeth: BookedService = { id: "s-3", name: { en: "Teeth brushing", es: "Cepillado de dientes" }, fromCents: 1500, toCents: 1500 };
-const bath: BookedService = { id: "s-4", name: { en: "Bath", es: "Baño" }, fromCents: 3000, toCents: 3000 };
-const offers: OfferedService[] = [
-  { service: groom, isAddOn: false },
-  { service: bath, isAddOn: false },
-  { service: teeth, isAddOn: true },
-];
-const small = ({ id, name, fromCents, toCents }: BookedService, isAddOn = false) => ({ id, name, isAddOn, prices: { small: { fromCents, toCents } } });
+const teeth: BookedService = { id: "s-3", name: { en: "Teeth brushing", es: "Cepillado de dientes" }, fromCents: 1500, toCents: 1500, isAddOn: true };
+const bath: BookedService = { id: "s-4", name: { en: "Bath", es: "Baño" }, fromCents: 3000, toCents: 3000, isAddOn: false };
+const offers = [groom, bath, teeth];
+const small = ({ id, name, fromCents, toCents, isAddOn }: BookedService) => ({ id, name, isAddOn, prices: { small: { fromCents, toCents } } });
 /** The salon also has a service without a price for a small pet, and it stopped offering nail trims. */
 const booking = new ScriptedBooking({
-  rules: { ...rules, services: [small(groom), small(bath), small(teeth, true), { id: "s-9", name: groom.name, isAddOn: false, prices: {} }] },
+  rules: { ...rules, services: [small(groom), small(bath), small(teeth), { id: "s-9", name: groom.name, isAddOn: false, prices: {} }] },
   files: { "p-max": { agreedCents: { "s-4": 2500 } } },
 });
 
@@ -343,7 +339,7 @@ describe("Steps of a visit", () => {
 
   test("A range that does not divide by five dollars still reaches both of its ends", () => {
     const odd = detail("checked_in");
-    odd.services = [{ id: "s-9", name: { en: "Bath", es: "Baño" }, fromCents: 4200, toCents: 5800 }];
+    odd.services = [{ id: "s-9", name: { en: "Bath", es: "Baño" }, fromCents: 4200, toCents: 5800, isAddOn: false }];
     const draft = new PriceDraft(odd);
     const seen = [draft.totalCents];
     while (draft.canRaise("s-9")) {
@@ -405,9 +401,9 @@ describe("Steps of a visit", () => {
     await s.model.loadOffers();
     const draft = new PriceDraft(s.model.detail!, { offers: () => s.model.offers });
     // The salon's order, with the nail trim it stopped offering first because it is on the visit.
-    expect(draft.offers?.map((offer) => offer.service.id)).toEqual(["s-2", "s-1", "s-4", "s-3"]);
+    expect(draft.offers?.map((offer) => offer.id)).toEqual(["s-2", "s-1", "s-4", "s-3"]);
     // A price agreed for this pet stands in for the price of its size.
-    expect(draft.offers?.find((offer) => offer.service.id === "s-4")?.service.fromCents).toBe(2500);
+    expect(draft.offers?.find((offer) => offer.id === "s-4")?.fromCents).toBe(2500);
     draft.raise("s-1");
     draft.toggleService("s-3");
     expect(draft.totalCents).toBe(7500);
@@ -435,6 +431,10 @@ describe("Steps of a visit", () => {
     const addOn = new PriceDraft({ ...detail("checked_in"), services: [groom, teeth] }, { offers: () => offers });
     addOn.toggleService("s-3");
     expect(addOn.needsOwner).toBe(false);
+    // The nail trim is on the visit, and the salon stopped offering it since.
+    const gone = new PriceDraft({ ...detail("checked_in"), services: [groom, nails] }, { offers: () => offers });
+    gone.toggleService("s-2");
+    expect(gone.needsOwner).toBe(false);
   });
 
   test("Only an owner takes away from the price the client accepted", () => {
@@ -457,6 +457,9 @@ describe("Steps of a visit", () => {
     expect(draft.needsOwner).toBe(false);
     draft.lower("s-1");
     draft.lower("s-1");
+    expect(draft.needsOwner).toBe(true);
+    // Another main service does not make up for one that costs less.
+    draft.toggleService("s-4");
     expect(draft.needsOwner).toBe(true);
     const without = agreed();
     without.toggle(without.surcharges[0]!);

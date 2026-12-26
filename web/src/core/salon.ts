@@ -157,6 +157,7 @@ export interface BookedService {
   name: TwoNames;
   fromCents: number;
   toCents: number;
+  isAddOn: boolean;
 }
 
 /** An extra charge from the salon's price list, such as matting. */
@@ -339,6 +340,7 @@ export function detailFrom(appointment: Schemas["Appointment"]): VisitDetail {
       name: { en: service.nameEn, es: service.nameEs },
       fromCents: service.quotedFromCents,
       toCents: service.quotedToCents,
+      isAddOn: service.kind === "add_on",
     })),
     money: moneyFrom(appointment),
   };

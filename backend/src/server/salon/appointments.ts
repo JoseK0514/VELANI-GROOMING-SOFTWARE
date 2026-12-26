@@ -61,15 +61,14 @@ export interface Accepted {
  * from the entry it answers; a refund is money returned to the customer.
  *
  * A refund does not make the customer owe again. Only money returned before
- * the price in force was accepted, such as a deposit given back, still has to
- * be paid: that price was agreed on afterwards. Lowering a price agrees on
- * nothing new to pay, so it never makes the customer owe more.
+ * the first price was accepted, such as a deposit given back, still has to be
+ * paid: that price was agreed on afterwards. A later price adds or takes away
+ * its difference and nothing else.
  *
  * `prices` are the ones accepted for the appointment, the first one first.
  */
 export function balanceOf(prices: Accepted[], entries: PaymentRecord[]): Balance {
   const chargeCents = prices.at(-1)?.totalCents ?? 0;
-  const agreed = prices.filter((price, index) => index === 0 || prices[index - 1]!.totalCents <= price.totalCents).at(-1);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   let [paid, tips, refunded, returnedBefore] = [0, 0, 0, 0];
   for (const entry of entries) {
@@ -80,7 +79,7 @@ export function balanceOf(prices: Accepted[], entries: PaymentRecord[]): Balance
     else if (kind === "tip") tips += amount;
     else if (kind === "refund") {
       refunded += amount;
-      if (agreed && counted!.recordedAt < agreed.recordedAt) returnedBefore += amount;
+      if (prices[0] && counted!.recordedAt < prices[0].recordedAt) returnedBefore += amount;
     }
   }
   [paid, tips, refunded] = [Math.max(0, paid), Math.max(0, tips), Math.max(0, refunded)];
@@ -237,12 +236,12 @@ async function related(tx: Transaction, businessId: string, records: Appointment
     .where(and(eq(s.memberships.businessId, businessId), among(s.memberships.id, staffIds)));
   const services = (
     await tx
-      .select({ service: s.appointmentServices })
+      .select({ service: s.appointmentServices, kind: s.services.kind })
       .from(s.appointmentServices)
       .innerJoin(s.services, inCatalog)
       .where(and(eq(s.appointmentServices.businessId, businessId), among(s.appointmentServices.appointmentId, ids)))
       .orderBy(...catalogOrder)
-  ).map(({ service }) => service);
+  ).map(({ service, kind }) => ({ ...service, kind }));
   const acceptances = await tx
     .select()
     .from(s.priceAcceptances)
@@ -556,6 +555,7 @@ export async function shownAppointment(
     contacts: contacts.map(shownContact),
     services: all.services.map((service) => ({
       serviceId: service.serviceId,
+      kind: service.kind,
       nameEn: service.nameEn,
       nameEs: service.nameEs,
       bathMinutes: service.bathMinutes,

@@ -608,6 +608,20 @@ describe("a change that began first and finished last", () => {
 
 // ── The price ───────────────────────────────────────────────────────────────
 
+/** A service the salon also offers, at one price range for every size. */
+async function offer(kind: "main" | "add_on", fromCents: number, toCents: number): Promise<string> {
+  const id = randomUUID();
+  await owner.query(
+    "INSERT INTO services (id, business_id, name_en, name_es, kind, finish_minutes) VALUES ($1, $2, 'Extra service', 'Servicio extra', $3, 10)",
+    [id, salon.business, kind],
+  );
+  await owner.query(
+    "INSERT INTO service_prices (business_id, service_id, size, price_from_cents, price_to_cents) SELECT business_id, $1, size, $2, $3 FROM service_prices WHERE service_id = $4",
+    [id, fromCents, toCents, salon.bath],
+  );
+  return id;
+}
+
 describe("accepting a price", () => {
   it("stores the price with its labels and totals, beside the range quoted at booking", async () => {
     const { id, contactId } = await visit("checked_in");
@@ -837,12 +851,14 @@ describe("accepting a price", () => {
     const nails = { kind: "service", serviceId: salon.nails, amountCents: 1500 };
     const matting = { kind: "surcharge", surchargeId: salon.matting, amountCents: 1500, reason: "Matting" };
     const discount = { kind: "discount", amountCents: -500, reason: "Tenth visit" };
+    const tidy = { kind: "service", serviceId: await offer("main", 1000, 1000) };
     const { id } = await visit("checked_in");
     await ok(await accept(id, price([bathLine(4800), nails, matting, discount])), 201, priceAcceptanceSchema);
     for (const role of ["groomer", "front_desk"] as const) {
       for (const lines of [
         [bathLine(4000), nails, matting, discount], // Inside the quoted range, and still less than was accepted.
         [bathLine(4800), nails, discount], // Without the extra charge.
+        [bathLine(4000), { ...tidy, amountCents: 1000 }, nails, matting, discount], // Hidden behind another main service.
         [bathLine(4800), nails, matting], // Without the owner's discount, as a screen read before it would send.
       ]) {
         await refusal(await accept(id, price(lines), as(role)), 403, "owner_approval_required");
@@ -863,15 +879,7 @@ describe("accepting a price", () => {
   });
 
   it("does not let an add-on hide a cheaper main service", async () => {
-    const [cheap, costly] = [randomUUID(), randomUUID()];
-    await owner.query(
-      "INSERT INTO services (id, business_id, name_en, name_es, kind, finish_minutes) VALUES ($1, $3, 'Tidy up', 'Retoque', 'main', 10), ($2, $3, 'Spa', 'Spa', 'add_on', 10)",
-      [cheap, costly, salon.business],
-    );
-    await owner.query(
-      "INSERT INTO service_prices (business_id, service_id, size, price_from_cents, price_to_cents) SELECT p.business_id, n.id, p.size, n.cents, n.cents FROM service_prices p, (VALUES ($1::uuid, 1000), ($2::uuid, 4000)) n(id, cents) WHERE p.service_id = $3",
-      [cheap, costly, salon.bath],
-    );
+    const [cheap, costly] = [await offer("main", 1000, 1000), await offer("add_on", 4000, 4000)];
     const swap = [
       { kind: "service", serviceId: cheap, amountCents: 1000 },
       { kind: "service", serviceId: costly, amountCents: 4000 },
@@ -882,6 +890,16 @@ describe("accepting a price", () => {
     await ok(await accept(id, price(), as("groomer")), 201, priceAcceptanceSchema);
     await refusal(await accept(id, price(swap), as("groomer")), 403, "owner_approval_required");
     await ok(await accept(id, price(swap)), 201, priceAcceptanceSchema);
+  });
+
+  it("does not let an add-on leave and come back for less", async () => {
+    const teeth = { kind: "service", serviceId: await offer("add_on", 1500, 3000) };
+    const { id } = await visit("checked_in");
+    await ok(await accept(id, price([bathLine(), { ...teeth, amountCents: 3000 }]), as("groomer")), 201, priceAcceptanceSchema);
+    await ok(await accept(id, price(), as("groomer")), 201, priceAcceptanceSchema);
+    await refusal(await accept(id, price([bathLine(), { ...teeth, amountCents: 1500 }]), as("groomer")), 403, "owner_approval_required");
+    await ok(await accept(id, price([bathLine(), { ...teeth, amountCents: 3000 }]), as("groomer")), 201, priceAcceptanceSchema);
+    expect((await read(id)).services.map((service) => service.kind)).toEqual(["main", "add_on"]);
   });
 
   it("keeps what was accepted when the price list changes afterwards", async () => {
@@ -927,6 +945,7 @@ describe("accepting a price", () => {
     expect(await audits(id)).toContain("price_lowered");
     // It only goes down: a smaller discount is a higher price.
     await outOfTurn(await accept(id, lower(300)), "ready");
+    await outOfTurn(await accept(id, lower(500)), "ready");
     // A pet that became ready without a price has none to lower.
     const { id: unpriced } = await visit("checked_in");
     await ok(await ready(unpriced, undefined, { outcome: "not_performed", outcomeReason: "Too anxious" }), 200, appointmentSchema);
@@ -1434,6 +1453,17 @@ describe("recording money", () => {
     await ok(await accept(id, price([bathLine(), { kind: "discount", amountCents: -500, reason: "Uneven cut" }])), 201, priceAcceptanceSchema);
     expect((await read(id)).balance).toMatchObject({ chargeCents: 4000, paidCents: 4500, refundedCents: 1500, dueCents: 0 });
     expect((await read(id)).dueCents).toBe(0);
+  });
+
+  it("adds only the difference when the price goes up after a refund", async () => {
+    const { id } = await visit("ready");
+    const { payment } = await paid(id, money("payment", 4500));
+    await paid(id, money("refund", 1500, { answersId: payment.id }));
+    await ok(await back(id), 200, appointmentSchema);
+    await ok(await accept(id, price(), as("front_desk")), 201, priceAcceptanceSchema);
+    expect((await read(id)).balance.dueCents).toBe(0);
+    await ok(await accept(id, price([bathLine(5000)]), as("front_desk")), 201, priceAcceptanceSchema);
+    expect((await read(id)).balance.dueCents).toBe(500);
   });
 
   it("charges the whole price after a deposit was returned before it was accepted", async () => {

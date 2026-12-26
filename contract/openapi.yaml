@@ -3534,6 +3534,8 @@ components:
         serviceId:
           type: string
           format: uuid
+        kind:
+          $ref: "#/components/schemas/ServiceKind"
         nameEn:
           type: string
         nameEs:
@@ -3556,6 +3558,7 @@ components:
           maximum: 2000000000
       required:
         - serviceId
+        - kind
         - nameEn
         - nameEs
         - bathMinutes
@@ -9365,12 +9368,13 @@ paths:
         and must have a price for it. Only an owner takes away from what the
         visit was going to cost: for anyone else, everything on the price in
         force stays for as much or more and a discount stays as it was given,
-        except that an add-on may be left out and main services may change for
-        others that cost as much together. Before a price is accepted, the main
-        services are held to what was quoted. A line outside the catalog rules
-        (an adjustment, a discount, a service amount outside its range for this
-        pet, or a surcharge amount that differs from the catalog) is refused
-        with `owner_approval_required` unless an owner records it. A line of the
+        except that an add-on may be left out (one that comes back costs at
+        least what it did) and main services may change for others that cost as
+        much together. Before a price is accepted, the main services are held to
+        what was quoted. A line outside the catalog rules (an adjustment, a
+        discount, a service amount outside its range for this pet, or a
+        surcharge amount that differs from the catalog) is refused with
+        `owner_approval_required` unless an owner records it. A line of the
         price in force that is sent again unchanged keeps the approval it
         already has, whatever the catalog says since. Open to an owner, front
         desk and the groomer assigned to the appointment."

@@ -97,7 +97,7 @@ export function booked(some: Partial<DayVisit> = {}): BookedVisit {
     events: [],
     missingAgreements: [],
     missingDocuments: [],
-    services: [{ id: "s-1", name: groom.name, fromCents: 4500, toCents: 6000 }],
+    services: [{ id: "s-1", name: groom.name, fromCents: 4500, toCents: 6000, isAddOn: false }],
   };
   return { detail, locationId: "l-1", serviceDate: thursday, petId: "p-max" };
 }

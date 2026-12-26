@@ -36,7 +36,7 @@ struct LiveSalonTests {
         "groupId":null,"depositRequiredCents":0,
         "contacts":[{"id":"k-1","name":"Ana Rivera","phone":"+17875550123","email":null,"channel":null,"language":"es",
                      "isPrimary":true,"mayPickUp":true,"isEmergency":false,"archivedAt":null,"version":1}],
-        "services":[{"serviceId":"s-1","nameEn":"Full groom","nameEs":"Grooming completo","bathMinutes":30,"finishMinutes":60,
+        "services":[{"serviceId":"s-1","kind":"main","nameEn":"Full groom","nameEs":"Grooming completo","bathMinutes":30,"finishMinutes":60,
                      "quotedFromCents":4500,"quotedToCents":6000}],
         "confirmation":{"confirmedAt":"2026-12-23T15:00:00.000Z","confirmedBy":"customer"},
         "outcome":null,"outcomeReason":null,"cancellationReason":null,"release":null,

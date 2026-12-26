@@ -4,10 +4,11 @@ import { type Failure, failureOf } from "./failure";
 import { newId } from "./http";
 import { Model } from "./model";
 import { PaymentsModel, type PaymentsStart } from "./paymentsModel";
-import type { OfferedService, PriceDraft } from "./priceDraft";
+import type { PriceDraft } from "./priceDraft";
 import type {
   AcceptedPrice,
   Attempt,
+  BookedService,
   DayVisit,
   ServiceOutcome,
   Surcharge,
@@ -55,7 +56,7 @@ export interface VisitStart {
   done?: Work;
   trouble?: Trouble;
   surcharges?: Surcharge[];
-  offers?: OfferedService[];
+  offers?: BookedService[];
   /** A price already filled in when its dialog opens. */
   price?: PriceDraft;
   payments?: PaymentsStart;
@@ -88,7 +89,7 @@ export class VisitModel extends Model {
   surcharges: Surcharge[] | undefined;
   surchargesFailure: Failure | undefined;
   /** What this pet can have now, in the salon's order. Undefined until someone changes the services. */
-  offers: OfferedService[] | undefined;
+  offers: BookedService[] | undefined;
   offersFailure: Failure | undefined;
   readonly startingPrice: PriceDraft | undefined;
   /** How many steps the server has confirmed from this screen. */
@@ -181,7 +182,7 @@ export class VisitModel extends Model {
       const [rules, file] = await Promise.all([booking.rules(this.salon.businessId), booking.petFile(pet.petId, this.salon.businessId)]);
       this.offers = rules.services.flatMap((service) => {
         const price = priceFor(service, pet.petSize, file);
-        return price ? [{ service: { id: service.id, name: service.name, ...price }, isAddOn: service.isAddOn }] : [];
+        return price ? [{ id: service.id, name: service.name, ...price, isAddOn: service.isAddOn }] : [];
       });
     } catch (error) {
       const failure = failureOf(error);

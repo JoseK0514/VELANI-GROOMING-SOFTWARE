@@ -66,11 +66,10 @@ enum BookingSample {
     )
 
     /// The same services as a visit offers them to a small dog.
-    static let offers: [OfferedService] = rules.services.compactMap { service in
+    static let offers: [BookedService] = rules.services.compactMap { service in
         service.price(for: .small, file: nil).map {
-            OfferedService(
-                service: BookedService(id: service.id, name: service.name, fromCents: $0.fromCents, toCents: $0.toCents),
-                isAddOn: service.isAddOn
+            BookedService(
+                id: service.id, name: service.name, fromCents: $0.fromCents, toCents: $0.toCents, isAddOn: service.isAddOn
             )
         }
     }

@@ -11,8 +11,8 @@ struct ServiceChoices: View {
                 ForEach(Array(offers.enumerated()), id: \.element.id) { index, offer in
                     if index > 0 { EntryDivider() }
                     PickRow(
-                        title: offer.service.name.text(in: .current),
-                        value: DayWords.price(from: offer.service.fromCents, to: offer.service.toCents),
+                        title: offer.name.text(in: .current),
+                        value: DayWords.price(from: offer.fromCents, to: offer.toCents),
                         isChosen: draft.has(offer.id)
                     ) {
                         draft.toggleService(offer.id)

@@ -175,6 +175,7 @@ struct BookedService: Equatable, Identifiable, Sendable {
     var name: TwoNames
     var fromCents: Int
     var toCents: Int
+    var isAddOn = false
 }
 
 /// An extra charge from the salon's price list, such as matting.

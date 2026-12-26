@@ -299,7 +299,7 @@ enum SampleDay {
             day: day,
             visits: [max, bellaInFull, cocoInFull, lunaInFull, tobyInFull],
             surcharges: surcharges,
-            services: BookingSample.offers.map(\.service)
+            services: BookingSample.offers
         )
         if let failing {
             salon.fail(failing, with: .offline)

@@ -20,6 +20,7 @@ import {
   paymentMethodSchema,
   petSizeSchema,
   priceLineKindSchema,
+  serviceKindSchema,
   serviceOutcomeSchema,
   paymentTextSchema,
   shortTextSchema,
@@ -245,6 +246,7 @@ export const appointmentRowPageSchema = pageOf("AppointmentRowPage", appointment
 export const appointmentServiceSchema = z
   .object({
     serviceId: idSchema,
+    kind: serviceKindSchema,
     nameEn: z.string(),
     nameEs: z.string(),
     bathMinutes: z.int().min(0).max(1440),

@@ -15,12 +15,6 @@ export interface ServiceLine {
   cents: number;
 }
 
-/** A service this pet can have now, at the salon's price for it. */
-export interface OfferedService {
-  service: BookedService;
-  isAddOn: boolean;
-}
-
 /** Someone who can say yes to the price. */
 export interface Accepter {
   /** The contact's id. Missing for the client's name when the household lists no contact. */
@@ -44,7 +38,8 @@ export type DiscountProblem = "notANumber" | "nothing" | "tooMuch" | "notLower" 
 /** Where the salon's own lists come from, when someone else reads them. Undefined until they are read. */
 export interface PriceSources {
   surcharges?: () => Surcharge[] | undefined;
-  offers?: () => OfferedService[] | undefined;
+  /** What this pet can have now, at the salon's price for it. */
+  offers?: () => BookedService[] | undefined;
 }
 
 /**
@@ -117,14 +112,11 @@ export class PriceDraft {
   // ── Services ──────────────────────────────────────────────────────────────
 
   /** Every service this pet can have, in the salon's order. One on the visit keeps the quote it was booked at. */
-  get offers(): OfferedService[] | undefined {
+  get offers(): BookedService[] | undefined {
     const offered = this.sources.offers?.();
     if (!offered) return undefined;
-    const gone = this.booked.filter((line) => !offered.some((offer) => offer.service.id === line.service.id));
-    return [
-      ...gone.map((line) => ({ service: line.service, isAddOn: false })),
-      ...offered.map((offer) => ({ ...offer, service: this.onVisit(offer.service.id)?.service ?? offer.service })),
-    ];
+    const gone = this.booked.filter((line) => !offered.some((offer) => offer.id === line.service.id));
+    return [...gone.map((line) => line.service), ...offered.map((offer) => this.onVisit(offer.id)?.service ?? offer)];
   }
 
   has(id: string): boolean {
@@ -139,10 +131,10 @@ export class PriceDraft {
       if (this.services.length > 1) this.services = this.services.filter((line) => line.service.id !== id);
       return;
     }
-    const offer = offers.find((one) => one.service.id === id);
+    const offer = offers.find((one) => one.id === id);
     if (!offer) return;
-    const added = { service: offer.service, cents: this.onVisit(id)?.cents ?? offer.service.fromCents };
-    const place = (line: ServiceLine) => offers.findIndex((one) => one.service.id === line.service.id);
+    const added = { service: offer, cents: this.onVisit(id)?.cents ?? offer.fromCents };
+    const place = (line: ServiceLine) => offers.findIndex((one) => one.id === line.service.id);
     this.services = [...this.services, added].sort((one, other) => place(one) - place(other));
   }
 
@@ -152,12 +144,11 @@ export class PriceDraft {
    * add-on. Everything else stays for as much or more.
    */
   get needsOwner(): boolean {
-    const offers = this.offers;
-    const isMain = (line: ServiceLine) => !offers?.find((offer) => offer.service.id === line.service.id)?.isAddOn;
-    const mains = (lines: readonly ServiceLine[]) => lines.filter(isMain).reduce((sum, line) => sum + line.cents, 0);
+    const mains = (lines: readonly ServiceLine[]) =>
+      lines.filter((line) => !line.service.isAddOn).reduce((sum, line) => sum + line.cents, 0);
     return (
       mains(this.services) < mains(this.booked) ||
-      this.booked.some((line) => !isMain(line) && (this.line(line.service.id)?.cents ?? line.cents) < line.cents) ||
+      this.booked.some((line) => (this.line(line.service.id)?.cents ?? line.cents) < line.cents) ||
       this.agreed.some((extra) => !this.chosen.has(extra.id))
     );
   }

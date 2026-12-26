@@ -204,17 +204,29 @@ async function followPrice(
 /**
  * Whether a price takes away from what the visit was going to cost, which is
  * an owner's call. Everything on the price in force stays, for as much or
- * more, except an add-on, which anyone may leave out. Main services may change
- * for others that cost as much together. A discount stays as it was given.
- * Before there is a price, the main services are held to what was quoted.
+ * more, except an add-on, which anyone may leave out. One that comes back costs
+ * what it did. Main services may change for others that cost as much together.
+ * A discount stays as it was given. Before there is a price, the main services
+ * are held to what was quoted.
+ *
+ * `accepted` are the lines of every price the customer accepted, oldest first.
  */
 async function takesAway(
   tx: Transaction,
   businessId: string,
   { lines, booked }: Awaited<ReturnType<typeof priced>>,
+  accepted: LineInForce[],
   inForce: LineInForce[],
   kept: (LineInForce | undefined)[],
 ): Promise<boolean> {
+  // The last price each service and extra charge was accepted at.
+  const agreed = new Map(accepted.map((line) => [line.serviceId ?? line.surchargeId, line.amountCents]));
+  const isLowered = (line: Line) => {
+    const id = line.serviceId ?? line.surchargeId;
+    return id !== null && line.amountCents < (agreed.get(id) ?? 0);
+  };
+  if (lines.some(isLowered)) return true;
+
   const ids = [...booked, ...lines, ...inForce].flatMap((entry) => (entry.serviceId === null ? [] : [entry.serviceId]));
   const kinds = ids.length
     ? await tx
@@ -229,13 +241,12 @@ async function takesAway(
     ? inForce
     : booked.map((service) => ({ serviceId: service.serviceId, amountCents: service.quotedFromCents }));
   if (mains(lines) < mains(before)) return true;
-  return inForce.some((held) => {
-    if (kept.includes(held) || isMain(held.serviceId)) return false;
-    const same = lines.find((line) =>
-      held.serviceId !== null ? line.serviceId === held.serviceId : held.surchargeId !== null && line.surchargeId === held.surchargeId,
-    );
-    return same ? same.amountCents < held.amountCents : held.serviceId === null;
-  });
+  return inForce.some(
+    (held) =>
+      held.serviceId === null &&
+      !kept.includes(held) &&
+      !lines.some((line) => held.surchargeId !== null && line.surchargeId === held.surchargeId),
+  );
 }
 
 export const acceptPrice = salonRoute(
@@ -250,9 +261,10 @@ export const acceptPrice = salonRoute(
       .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.appointmentId, appointment.id)))
       .orderBy(desc(s.priceAcceptances.recordedAt), desc(s.priceAcceptances.id))
       .limit(1);
-    const before = inForce
+    const accepted = inForce
       ? await tx
           .select({
+            acceptanceId: s.priceAcceptanceLines.acceptanceId,
             kind: s.priceAcceptanceLines.kind,
             serviceId: s.priceAcceptanceLines.serviceId,
             surchargeId: s.priceAcceptanceLines.surchargeId,
@@ -261,8 +273,17 @@ export const acceptPrice = salonRoute(
             approvedBy: s.priceAcceptanceLines.approvedBy,
           })
           .from(s.priceAcceptanceLines)
-          .where(and(eq(s.priceAcceptanceLines.businessId, businessId), eq(s.priceAcceptanceLines.acceptanceId, inForce.id)))
+          .innerJoin(
+            s.priceAcceptances,
+            and(
+              eq(s.priceAcceptances.businessId, s.priceAcceptanceLines.businessId),
+              eq(s.priceAcceptances.id, s.priceAcceptanceLines.acceptanceId),
+            ),
+          )
+          .where(and(eq(s.priceAcceptances.businessId, businessId), eq(s.priceAcceptances.appointmentId, appointment.id)))
+          .orderBy(asc(s.priceAcceptances.recordedAt), asc(s.priceAcceptances.id))
       : [];
+    const before = accepted.filter((line) => line.acceptanceId === inForce?.id);
     const held = carried(body.lines, before);
     const totalCents = body.lines.reduce((total, line) => total + line.amountCents, 0);
     const inCare = appointment.status === "checked_in" || appointment.status === "in_progress";
@@ -276,7 +297,7 @@ export const acceptPrice = salonRoute(
       inForce !== undefined &&
       body.lines.every((line, index) => !isWork(line) || held[index] !== undefined) &&
       body.lines.filter(isWork).length === before.filter(isWork).length &&
-      totalCents <= inForce.totalCents;
+      totalCents < inForce.totalCents;
     // A customer's yes to a price is never let go of quietly, whatever the visit's status.
     if (!inCare && !lowering) {
       throw new Flagged(await wrongStatus(tx, businessId, appointment), acceptedAt);
@@ -295,7 +316,7 @@ export const acceptPrice = salonRoute(
 
     const price = await priced(tx, businessId, appointment, body.lines, held);
     const { lines } = price;
-    if (!caller.isOwner && (lines.some((line) => line.outside) || (await takesAway(tx, businessId, price, before, held)))) {
+    if (!caller.isOwner && (lines.some((line) => line.outside) || (await takesAway(tx, businessId, price, accepted, before, held)))) {
       throw new Refusal(403, "owner_approval_required");
     }
     const sum = (kinds: NewLine["kind"][]) =>

@@ -214,7 +214,7 @@ export function ServiceChoices({ visit, draft, onToggle }: { visit: VisitModel; 
   }
   return (
     <div className="card" role="group" aria-label={t("Services")}>
-      {draft.offers.map(({ service }) => (
+      {draft.offers.map((service) => (
         <CheckRow
           key={service.id}
           title={nameIn(service.name, currentLanguage())}

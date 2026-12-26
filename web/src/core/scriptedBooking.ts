@@ -256,7 +256,7 @@ export class ScriptedBooking implements BookingAPI {
           ...entry,
           detail: {
             ...detail,
-            services: services.map((service) => ({ id: service.id, name: service.name, ...this.quote(entry.petId, [service.id]) })),
+            services: services.map((service) => ({ id: service.id, name: service.name, ...this.quote(entry.petId, [service.id]), isAddOn: service.isAddOn })),
             visit: { ...visit, services: services.map((service) => service.name), quotedFromCents: price.fromCents, quotedToCents: price.toCents },
           },
         };
@@ -362,7 +362,7 @@ export class ScriptedBooking implements BookingAPI {
       missingDocuments: [],
       services: services.map((service) => {
         const range = pet ? (priceFor(service, pet.size, this.script.files?.[visit.petId]) ?? price) : price;
-        return { id: service.id, name: service.name, ...range };
+        return { id: service.id, name: service.name, ...range, isAddOn: service.isAddOn };
       }),
     };
   }

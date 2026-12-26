@@ -33,7 +33,7 @@ export interface World {
 
 export function world(person: Person, phase?: Phase, day: SalonDay = sample.busyDay, visits: VisitDetail[] = sample.everyVisit, desk: Partial<Desk> = {}): World {
   const account = new ScriptedAccount(person);
-  const salon = new ScriptedSalon({ locations: [sample.location], staff: sample.staff, day, visits, surcharges: sample.surcharges, services: offers.map((offer) => offer.service) });
+  const salon = new ScriptedSalon({ locations: [sample.location], staff: sample.staff, day, visits, surcharges: sample.surcharges, services: offers });
   const memory = new PlainMemory();
   // The motion scenes show the first sign-in. Everywhere else the person has been here before.
   markPlayed(memory, "welcome", person.id);

@@ -9,14 +9,10 @@ struct VisitStepsTests {
     private static let ana = VisitContact(id: "k-1", name: "Ana Rivera", phone: "+17875550123", isPrimary: true, mayPickUp: true)
     private static let luis = VisitContact(id: "k-2", name: "Luis Rivera", phone: nil, isPrimary: false, mayPickUp: true)
     private static let groom = BookedService(id: "s-1", name: TwoNames(en: "Full groom", es: "Grooming completo"), fromCents: 4500, toCents: 6000)
-    private static let nails = BookedService(id: "s-2", name: TwoNames(en: "Nail trim", es: "Corte de uñas"), fromCents: 1000, toCents: 1000)
-    private static let teeth = BookedService(id: "s-3", name: TwoNames(en: "Teeth brushing", es: "Cepillado de dientes"), fromCents: 1500, toCents: 1500)
+    private static let nails = BookedService(id: "s-2", name: TwoNames(en: "Nail trim", es: "Corte de uñas"), fromCents: 1000, toCents: 1000, isAddOn: true)
+    private static let teeth = BookedService(id: "s-3", name: TwoNames(en: "Teeth brushing", es: "Cepillado de dientes"), fromCents: 1500, toCents: 1500, isAddOn: true)
     private static let bath = BookedService(id: "s-4", name: TwoNames(en: "Bath", es: "Baño"), fromCents: 3000, toCents: 3000)
-    private static let offers = [
-        OfferedService(service: groom, isAddOn: false),
-        OfferedService(service: bath, isAddOn: false),
-        OfferedService(service: teeth, isAddOn: true),
-    ]
+    private static let offers = [groom, bath, teeth]
     private static let matting = Surcharge(id: "x-1", name: TwoNames(en: "Matting", es: "Nudos"), amountCents: 1500)
     private static let shedding = Surcharge(id: "x-2", name: TwoNames(en: "De-shedding", es: "Deslanado"), amountCents: 1000)
 
@@ -486,7 +482,7 @@ struct VisitStepsTests {
         // The salon's order, with the nail trim it stopped offering first because it is on the visit.
         #expect(draft.offers?.map(\.id) == ["s-2", "s-1", "s-4", "s-3"])
         // A price agreed for this pet stands in for the price of its size.
-        #expect(draft.offers?.first { $0.id == "s-4" }?.service.fromCents == 2500)
+        #expect(draft.offers?.first { $0.id == "s-4" }?.fromCents == 2500)
         draft.raise("s-1")
         draft.toggleService("s-3")
         #expect(draft.totalCents == 7500)
@@ -522,6 +518,10 @@ struct VisitStepsTests {
         var addOn = offered([Self.groom, Self.teeth])
         addOn.toggleService("s-3")
         #expect(!addOn.needsOwner)
+        // The nail trim is on the visit, and the salon stopped offering it since.
+        var gone = offered([Self.groom, Self.nails])
+        gone.toggleService("s-2")
+        #expect(!gone.needsOwner)
     }
 
     @Test("Only an owner takes away from the price the client accepted")
@@ -548,6 +548,9 @@ struct VisitStepsTests {
         #expect(!draft.needsOwner)
         draft.lower("s-1")
         draft.lower("s-1")
+        #expect(draft.needsOwner)
+        // Another main service does not make up for one that costs less.
+        draft.toggleService("s-4")
         #expect(draft.needsOwner)
         var without = agreed()
         without.toggle(without.surcharges[0])

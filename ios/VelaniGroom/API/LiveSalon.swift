@@ -375,7 +375,8 @@ extension VisitDetail {
                     id: $0.serviceId,
                     name: TwoNames(en: $0.nameEn, es: $0.nameEs),
                     fromCents: $0.quotedFromCents,
-                    toCents: $0.quotedToCents
+                    toCents: $0.quotedToCents,
+                    isAddOn: $0.kind == .addOn
                 )
             },
             money: VisitMoney(more.payments, balance: more.balance, release: more.release)

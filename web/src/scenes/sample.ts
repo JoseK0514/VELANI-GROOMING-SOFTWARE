@@ -154,7 +154,7 @@ export const allGone: SalonDay = {
 
 export const emptyDay: SalonDay = { serviceDate: "", visits: [], occupancy: { holdingPlaces: 8, occupiedPlaces: 0 }, attention: [] };
 
-const groomService: BookedService = { id: "scene-groom", name: fullGroom, fromCents: 4500, toCents: 6000 };
+const groomService: BookedService = { id: "scene-groom", name: fullGroom, fromCents: 4500, toCents: 6000, isAddOn: false };
 
 export const surcharges: Surcharge[] = [
   { id: "scene-extra-1", name: { en: "Matting", es: "Nudos" }, amountCents: 1500 },

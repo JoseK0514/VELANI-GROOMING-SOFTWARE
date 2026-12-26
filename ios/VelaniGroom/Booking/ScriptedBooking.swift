@@ -281,7 +281,7 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
             let price = quote(entry.petId, ids)
             entry.detail.services = script.rules.services.filter { ids.contains($0.id) }.map { service in
                 let one = quote(entry.petId, [service.id])
-                return BookedService(id: service.id, name: service.name, fromCents: one.fromCents, toCents: one.toCents)
+                return BookedService(id: service.id, name: service.name, fromCents: one.fromCents, toCents: one.toCents, isAddOn: service.isAddOn)
             }
             entry.detail.visit.services = entry.detail.services.map(\.name)
             entry.detail.visit.quotedFromCents = price.fromCents
@@ -386,7 +386,9 @@ final class ScriptedBooking: BookingAPI, @unchecked Sendable {
             missingDocuments: [],
             services: services.map { service in
                 let range = pet.flatMap { service.price(for: $0.size, file: script.files[visit.petId]) } ?? price
-                return BookedService(id: service.id, name: service.name, fromCents: range.fromCents, toCents: range.toCents)
+                return BookedService(
+                    id: service.id, name: service.name, fromCents: range.fromCents, toCents: range.toCents, isAddOn: service.isAddOn
+                )
             }
         )
     }

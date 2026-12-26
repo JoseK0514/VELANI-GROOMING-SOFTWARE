@@ -1,13 +1,5 @@
 import Foundation
 
-/// A service this pet can have now, at the salon's price for it.
-struct OfferedService: Equatable, Identifiable, Sendable {
-    let service: BookedService
-    let isAddOn: Bool
-
-    var id: String { service.id }
-}
-
 /// The price while staff and the client agree on it at the counter.
 ///
 /// It starts from what was booked, or from what the client accepted before when
@@ -73,8 +65,8 @@ struct PriceDraft: Equatable, Sendable {
     let onlyLowers: Bool
     /// What the client accepted before.
     let beforeCents: Int?
-    /// What the salon offers this pet now. Nil until it is read.
-    private var offered: [OfferedService]?
+    /// What the salon offers this pet now, at its price for it. Nil until it is read.
+    private var offered: [BookedService]?
     /// The services on the visit, at the price each had when this opened.
     private let booked: [ServiceLine]
     /// What the client already paid and did not get back.
@@ -109,14 +101,13 @@ struct PriceDraft: Equatable, Sendable {
     // MARK: Services
 
     /// Takes in what the salon offers this pet, once it is read.
-    mutating func offer(_ list: [OfferedService]) { offered = list }
+    mutating func offer(_ list: [BookedService]) { offered = list }
 
     /// Every service this pet can have, in the salon's order. One on the visit keeps the quote it was booked at.
-    var offers: [OfferedService]? {
+    var offers: [BookedService]? {
         guard let offered else { return nil }
         let gone = booked.filter { line in !offered.contains { $0.id == line.id } }
-        return gone.map { OfferedService(service: $0.service, isAddOn: false) }
-            + offered.map { OfferedService(service: onVisit($0.id)?.service ?? $0.service, isAddOn: $0.isAddOn) }
+        return gone.map(\.service) + offered.map { onVisit($0.id)?.service ?? $0 }
     }
 
     func has(_ id: String) -> Bool { services.contains { $0.id == id } }
@@ -129,7 +120,7 @@ struct PriceDraft: Equatable, Sendable {
             return
         }
         guard let offer = offers.first(where: { $0.id == id }) else { return }
-        services.append(ServiceLine(service: offer.service, cents: onVisit(id)?.cents ?? offer.service.fromCents))
+        services.append(ServiceLine(service: offer, cents: onVisit(id)?.cents ?? offer.fromCents))
         let lines = services
         services = offers.compactMap { offer in lines.first { $0.id == offer.id } }
     }
@@ -141,14 +132,11 @@ struct PriceDraft: Equatable, Sendable {
     /// change for others that cost as much together, and anyone may leave out an
     /// add-on. Everything else stays for as much or more.
     var needsOwner: Bool {
-        let addOns = Set((offers ?? []).filter(\.isAddOn).map(\.id))
         func mains(_ lines: [ServiceLine]) -> Int {
-            lines.filter { !addOns.contains($0.id) }.reduce(0) { $0 + $1.cents }
+            lines.filter { !$0.service.isAddOn }.reduce(0) { $0 + $1.cents }
         }
-        let lowersAddOn = booked.contains { line in
-            addOns.contains(line.id) && services.contains { $0.id == line.id && $0.cents < line.cents }
-        }
-        return mains(services) < mains(booked) || lowersAddOn || agreed.contains { !chosen.contains($0.id) }
+        let lowers = services.contains { line in onVisit(line.id).map { line.cents < $0.cents } ?? false }
+        return mains(services) < mains(booked) || lowers || agreed.contains { !chosen.contains($0.id) }
     }
 
     private func onVisit(_ id: String) -> ServiceLine? { booked.first { $0.id == id } }

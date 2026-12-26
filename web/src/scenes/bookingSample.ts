@@ -1,6 +1,6 @@
 import type { BookableService, BookedVisit, BookingGroomer, BookingRules, CalendarVisit, DropOff, Household, PetFile } from "@/core/booking";
 import { addDays, weekdayOf } from "@/core/bookingDates";
-import type { OfferedService } from "@/core/priceDraft";
+import type { BookedService } from "@/core/salon";
 import type { DayVisit, TwoNames, VisitDetail, VisitStatus } from "@/core/salon";
 import { stepsFrom } from "@/core/scripted";
 import * as sample from "./sample";
@@ -48,7 +48,7 @@ export const rules: BookingRules = {
 };
 
 /** The same services as a visit offers them to a small dog. */
-export const offers: OfferedService[] = rules.services.map(({ id, name, isAddOn, prices }) => ({ service: { id, name, ...prices.small! }, isAddOn }));
+export const offers: BookedService[] = rules.services.map(({ id, name, isAddOn, prices }) => ({ id, name, ...prices.small!, isAddOn }));
 
 /** A salon somebody just created. */
 export const emptyRules: BookingRules = {
@@ -161,7 +161,7 @@ export function booked(shown: DayVisit, some: Partial<VisitDetail> = {}, petId =
       events: [{ id: "scene-event-7", status: "scheduled", at: at(addDays(today, -3), 11, 20), actorId: sample.andres.id }],
       missingAgreements: [],
       missingDocuments: [],
-      services: [{ id: groom.id, name: groom.name, fromCents: 4500, toCents: 6000 }],
+      services: [{ id: groom.id, name: groom.name, fromCents: 4500, toCents: 6000, isAddOn: false }],
       ...some,
     },
     locationId: sample.location.id,

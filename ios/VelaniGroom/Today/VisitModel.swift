@@ -54,7 +54,7 @@ final class VisitModel {
     private(set) var surcharges: [Surcharge]?
     private(set) var surchargesFailure: APIFailure?
     /// What this pet can have now, in the salon's order. Nil until someone changes the services.
-    private(set) var offers: [OfferedService]?
+    private(set) var offers: [BookedService]?
     private(set) var offersFailure: APIFailure?
     /// How many steps the server has confirmed from this screen.
     private(set) var saves = 0
@@ -89,7 +89,7 @@ final class VisitModel {
         done: Work? = nil,
         trouble: Trouble? = nil,
         surcharges: [Surcharge]? = nil,
-        offers: [OfferedService]? = nil,
+        offers: [BookedService]? = nil,
         payments: PaymentsModel.Start = PaymentsModel.Start(),
         now: @escaping () -> Date = Date.init,
         onChange: @escaping (DayVisit) -> Void = { _ in }
@@ -162,9 +162,8 @@ final class VisitModel {
             let (services, pet) = try await (rules.services, file)
             offers = services.compactMap { service in
                 service.price(for: visit.petSize, file: pet).map { price in
-                    OfferedService(
-                        service: BookedService(id: service.id, name: service.name, fromCents: price.fromCents, toCents: price.toCents),
-                        isAddOn: service.isAddOn
+                    BookedService(
+                        id: service.id, name: service.name, fromCents: price.fromCents, toCents: price.toCents, isAddOn: service.isAddOn
                     )
                 }
             }
