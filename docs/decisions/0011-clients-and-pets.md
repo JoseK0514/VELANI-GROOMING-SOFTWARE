@@ -43,7 +43,7 @@ alerts, facts, groom card, photos, documents, notes and prices.
   adding a photo stays there for whoever cannot draw.
 - **What is seen is what is measured, and what is saved.** Only ink on the pad
   counts: what a finger draws past the edge does not, and coming back starts
-  another line. One finger draws at a time. A line the system takes away is
+  another line. The ink keeps its whole thickness at the edge. One finger draws at a time. A line the system takes away is
   gone. When the pad changes its size the drawing moves with it, and gets
   smaller only when it no longer fits. A new line puts the picture of the one
   before aside, and Save waits for the picture of the pad as it stands. The

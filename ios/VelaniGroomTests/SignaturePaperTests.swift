@@ -60,6 +60,15 @@ struct SignaturePaperTests {
         #expect(try reach(paper).width > 97)
     }
 
+    @Test("A line along the edge keeps its whole thickness, on this pad and on a narrower one")
+    func alongTheEdge() throws {
+        let paper = paper(width: 448, [[CGPoint(x: 460, y: 40), CGPoint(x: 460, y: 41)], [CGPoint(x: 448, y: 40), CGPoint(x: 448, y: 120)]])
+        let before = try reach(paper).width
+        #expect(before >= 2)
+        paper.frame.size.width = 288
+        #expect(abs(try reach(paper).width - before) < 0.7)
+    }
+
     @Test("A dot shows as a dot")
     func dot() throws {
         let size = try reach(paper([[CGPoint(x: 50, y: 50)]]))

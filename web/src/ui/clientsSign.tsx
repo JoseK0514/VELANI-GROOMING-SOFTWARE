@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SalonAgreement } from "@/core/clients";
 import type { ClientModel } from "@/core/clientsPage";
 import { nameIn } from "@/core/salon";
-import { type PadMark, type Point, smooth } from "@/core/signatureInk";
+import { type PadMark, type Point, smooth, thickness } from "@/core/signatureInk";
 import { SigningModel } from "@/core/signingModel";
 import { t } from "@/core/words";
 import { fileProgress, FileField, redrawInBrowser } from "./clientsFiles";
@@ -122,7 +122,7 @@ function SignaturePad({ signing, name }: { signing: SigningModel; name: string }
     const view = signing.ink.view({ width, height });
     context.translate(-view.x * view.scale, -view.y * view.scale);
     context.scale(view.scale, view.scale);
-    context.lineWidth = 2.5 / view.scale;
+    context.lineWidth = thickness / view.scale;
     for (const line of signing.ink.lines) drawLine(context, line);
   }, [signing]);
 

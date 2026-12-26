@@ -24,7 +24,7 @@
 | iPhone network code against the real server | `ios/scripts/live-server/run.sh` | 24 passed |
 | iPhone strings | `python3 scripts/check_strings.py` in `ios` | 1,505, all with Spanish |
 | iPhone logic on Linux, without the screens | A copy of the sources that need no Apple framework, Swift 6.2 | 490 tests passed |
-| iPhone build and unit tests in Xcode | `ios.yml` on GitHub, or Xcode on a Mac | In the handoff message. `9fe7c95` had 604 tests, all passed; this version has 623 |
+| iPhone build and unit tests in Xcode | `ios.yml` on GitHub, or Xcode on a Mac | In the handoff message. `9fe7c95` had 604 tests, all passed; this version has 624 |
 | iPhone pictures of every screen | The same run | In the handoff message. Those of `9fe7c95` were looked at: all that changed, and every one of a small iPhone with the largest text. They showed P1 in the workflow tracker |
 | What would go to Apple, unsigned | `ios/scripts/preflight.sh` | In the handoff message. Codex ran it on `9fe7c95` and it passed |
 | Migration `0009` on a database of `a60b68d` with data | `06-rollout.md` | Every earlier row unchanged. The server has not changed since `9fe7c95` |

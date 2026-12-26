@@ -4,6 +4,10 @@ export type Size = { width: number; height: number };
 /** How far one line has to reach, in points, to be meant as a signature. An X or an initial does; a tap or a hand that rests does not. */
 export const shortestLine = 24;
 
+/** How thick the ink is, in points. All of it stays on the pad, so a line that ends at the edge is not cut along its side. */
+export const thickness = 2.5;
+const edge = thickness / 2;
+
 /** What stands on the pad: nothing, marks too small to be a signature, or a signature. */
 export type PadMark = "empty" | "tooSmall" | "signed";
 
@@ -50,7 +54,9 @@ export class SignatureInk {
   start(at: Point, pad: Size): void {
     if (this.writing) return;
     const view = this.view(pad);
-    const box = { left: view.x, top: view.y, right: view.x + pad.width / view.scale, bottom: view.y + pad.height / view.scale };
+    const corner = placed({ x: edge, y: edge }, view);
+    const end = placed({ x: pad.width - edge, y: pad.height - edge }, view);
+    const box = { left: corner.x, top: corner.y, right: end.x, bottom: end.y };
     const from = placed(at, view);
     // A press on the very edge belongs to the pad.
     const point = { x: Math.min(Math.max(from.x, box.left), box.right), y: Math.min(Math.max(from.y, box.top), box.bottom) };
@@ -94,8 +100,9 @@ export class SignatureInk {
     const points = this.lines.flat();
     if (points.length === 0) return { x: 0, y: 0, scale: 1 };
     const { left, top, right, bottom } = bounds(points);
-    const scale = Math.min(1, pad.width / Math.max(right - left, 1), pad.height / Math.max(bottom - top, 1));
-    return { x: Math.max(0, right - pad.width / scale), y: Math.max(0, bottom - pad.height / scale), scale };
+    const scale = Math.min(1, (pad.width - thickness) / Math.max(right - left, 1), (pad.height - thickness) / Math.max(bottom - top, 1));
+    if (!(scale > 0)) return { x: 0, y: 0, scale: 1 };
+    return { x: Math.max(0, right - (pad.width - edge) / scale), y: Math.max(0, bottom - (pad.height - edge) / scale), scale };
   }
 }
 

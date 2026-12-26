@@ -9,6 +9,8 @@ struct SignatureInkTests {
 
     private static let wide = CGSize(width: 448, height: 176)
     private static let narrow = CGSize(width: 288, height: 176)
+    /// Ink stops this far from the edge, so all of its thickness is on the pad.
+    private static let edge = SignatureInk.thickness / 2
 
     private static func line(_ places: [Place], in ink: inout SignatureInk, on pad: CGSize = wide) {
         ink.start(at: CGPoint(x: places[0].0, y: places[0].1), on: pad)
@@ -115,7 +117,7 @@ struct SignatureInkTests {
         let short = Self.drawn([edge.leaving(after: 4)])
         #expect(short.mark == .tooSmall)
         #expect(Self.longest(short) < 6)
-        let long = Self.drawn([edge.leaving(after: 24)])
+        let long = Self.drawn([edge.leaving(after: 24 + Self.edge)])
         #expect(long.mark == .signed)
         #expect(Self.isClose(Self.longest(long), 24))
     }
@@ -125,7 +127,7 @@ struct SignatureInkTests {
         let ink = Self.drawn([[(15, 80), (-40, 80), (-40, 120), (15, 120)]])
         #expect(ink.lines.count == 2)
         #expect(ink.mark == .tooSmall)
-        #expect(Self.shown(ink).allSatisfy { $0.minX >= 0 })
+        #expect(Self.shown(ink).allSatisfy { $0.minX >= Self.edge })
     }
 
     @Test("A quick step that crosses the pad shows, and a touch on the border belongs to the pad")
@@ -133,9 +135,9 @@ struct SignatureInkTests {
         let ink = Self.drawn([[(10, 170), (-20, 100), (500, 100)]])
         #expect(ink.mark == .signed)
         let last = try #require(Self.shown(ink).last)
-        #expect(last.minX == 0)
-        #expect(last.maxX == 448)
-        #expect(Self.drawn([[(-1, 177)]]).lines == [[CGPoint(x: 0, y: 176)]])
+        #expect(last.minX == Self.edge)
+        #expect(last.maxX == 448 - Self.edge)
+        #expect(Self.drawn([[(-1, 177)]]).lines == [[CGPoint(x: Self.edge, y: 176 - Self.edge)]])
     }
 
     // MARK: One finger draws one line
@@ -171,8 +173,8 @@ struct SignatureInkTests {
         let before = Self.shown(ink)
         #expect(ink.view(on: Self.narrow).scale == 1)
         let shown = Self.shown(ink, on: Self.narrow)[0]
-        #expect(shown.minX >= 0)
-        #expect(shown.maxX <= 288)
+        #expect(shown.minX >= Self.edge)
+        #expect(shown.maxX <= 288 - Self.edge)
         #expect(Self.isClose(Self.longest(ink, on: Self.narrow), Self.longest(ink)))
         #expect(Self.shown(ink) == before)
     }
@@ -180,10 +182,10 @@ struct SignatureInkTests {
     @Test("It is drawn smaller only when it is larger than the pad")
     func larger() {
         let shown = Self.shown(Self.drawn([[(10, 20), (440, 160)]]), on: Self.narrow)[0]
-        #expect(Self.isClose(shown.minX, 0))
-        #expect(Self.isClose(shown.maxX, 288))
-        #expect(shown.minY >= 0)
-        #expect(shown.maxY <= 176)
+        #expect(Self.isClose(shown.minX, Self.edge))
+        #expect(Self.isClose(shown.maxX, 288 - Self.edge))
+        #expect(shown.minY >= Self.edge)
+        #expect(shown.maxY <= 176 - Self.edge)
     }
 
     @Test("It stays a signature that is seen when a dot is added on the narrower pad")
@@ -204,7 +206,10 @@ struct SignatureInkTests {
         ink.move(to: CGPoint(x: 280, y: 170))
         ink.move(to: CGPoint(x: 400, y: 300))
         ink.end()
-        #expect(ink.view(on: Self.narrow) == before)
+        let after = ink.view(on: Self.narrow)
+        #expect(Self.isClose(after.x, before.x))
+        #expect(Self.isClose(after.y, before.y))
+        #expect(Self.isClose(after.scale, before.scale))
     }
 
     @Test("A new line needs the same 24 points under the finger when the drawing is shown smaller")

@@ -27,6 +27,11 @@ struct SignatureInk: Equatable {
     /// X or an initial does; a tap or a hand that rests does not.
     static let shortestLine: CGFloat = 24
 
+    /// How thick the ink is, in points. All of it stays on the pad, so a line
+    /// that ends at the edge is not cut along its side.
+    static let thickness: CGFloat = 2.5
+    private static let edge = thickness / 2
+
     private(set) var lines: [[CGPoint]] = []
     private var isSigned = false
     private var writing: Writing?
@@ -51,7 +56,9 @@ struct SignatureInk: Equatable {
     mutating func start(at place: CGPoint, on pad: CGSize) {
         guard writing == nil else { return }
         let view = view(on: pad)
-        let box = Box(left: view.x, top: view.y, right: view.x + pad.width / view.scale, bottom: view.y + pad.height / view.scale)
+        let corner = view.placed(CGPoint(x: Self.edge, y: Self.edge))
+        let end = view.placed(CGPoint(x: pad.width - Self.edge, y: pad.height - Self.edge))
+        let box = Box(left: corner.x, top: corner.y, right: end.x, bottom: end.y)
         let from = view.placed(place)
         // A touch on the very edge belongs to the pad.
         let point = CGPoint(x: min(max(from.x, box.left), box.right), y: min(max(from.y, box.top), box.bottom))
@@ -89,9 +96,14 @@ struct SignatureInk: Equatable {
     /// is larger than the pad itself.
     func view(on pad: CGSize) -> View {
         guard let box = Box(around: lines.joined()) else { return View() }
-        let scale = min(1, pad.width / max(box.right - box.left, 1), pad.height / max(box.bottom - box.top, 1))
+        let room = CGSize(width: pad.width - Self.thickness, height: pad.height - Self.thickness)
+        let scale = min(1, room.width / max(box.right - box.left, 1), room.height / max(box.bottom - box.top, 1))
         guard scale > 0 else { return View() }
-        return View(x: max(0, box.right - pad.width / scale), y: max(0, box.bottom - pad.height / scale), scale: scale)
+        return View(
+            x: max(0, box.right - (pad.width - Self.edge) / scale),
+            y: max(0, box.bottom - (pad.height - Self.edge) / scale),
+            scale: scale
+        )
     }
 
     /// The points of the ink itself: a smooth line that starts and ends where the finger did. A single touch is a dot.

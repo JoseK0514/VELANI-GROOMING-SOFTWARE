@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SignatureInk, smooth } from "@/core/signatureInk";
+import { SignatureInk, smooth, thickness } from "@/core/signatureInk";
 
 type Place = [number, number];
 const wide = { width: 448, height: 176 };
 const narrow = { width: 288, height: 176 };
+/** Ink stops this far from the edge, so all of its thickness is on the pad. */
+const edge = thickness / 2;
 
 const line = (ink: SignatureInk, places: Place[], pad = wide) => {
   const [first, ...rest] = places.map(([x, y]) => ({ x, y }));
@@ -77,10 +79,10 @@ describe("Only ink on the pad counts", () => {
   });
 
   it.each<[string, Place[]]>([
-    ["left", [[24, 80], [-60, 80]]],
-    ["right", [[424, 80], [520, 80]]],
-    ["top", [[200, 24], [200, -60]]],
-    ["bottom", [[200, 152], [200, 240]]],
+    ["left", [[24 + edge, 80], [-60, 80]]],
+    ["right", [[424 - edge, 80], [520, 80]]],
+    ["top", [[200, 24 + edge], [200, -60]]],
+    ["bottom", [[200, 152 - edge], [200, 240]]],
   ])("counts 24 points that end at the %s edge", (_, places) => {
     const ink = drawn([places]);
     expect(ink.mark).toBe("signed");
@@ -90,17 +92,17 @@ describe("Only ink on the pad counts", () => {
   it("starts another line when the hand comes back, and does not add the two", () => {
     const ink = drawn([[[15, 80], [-40, 80], [-40, 120], [15, 120]]]);
     expect([ink.lines.length, ink.mark]).toEqual([2, "tooSmall"]);
-    expect(shown(ink).every((one) => one.left >= 0)).toBe(true);
+    expect(shown(ink).every((one) => one.left >= edge)).toBe(true);
   });
 
   it("shows the part of a quick step that crosses the pad", () => {
     const ink = drawn([[[10, 170], [-20, 100], [500, 100]]]);
     expect(ink.mark).toBe("signed");
-    expect(shown(ink).at(-1)).toMatchObject({ left: 0, right: 448 });
+    expect(shown(ink).at(-1)).toMatchObject({ left: edge, right: 448 - edge });
   });
 
   it("puts a press on the border on the pad", () => {
-    expect(drawn([[[-1, 177]]]).lines).toEqual([[{ x: 0, y: 176 }]]);
+    expect(drawn([[[-1, 177]]]).lines).toEqual([[{ x: edge, y: 176 - edge }]]);
   });
 });
 
@@ -130,15 +132,15 @@ describe("The pad changes its size", () => {
     const ink = drawn([[[330, 80], [427, 60]]]);
     expect(ink.view(narrow).scale).toBe(1);
     const [one] = shown(ink, narrow);
-    expect([one!.left >= 0, one!.right <= narrow.width]).toEqual([true, true]);
+    expect([one!.left >= edge, one!.right <= narrow.width - edge]).toEqual([true, true]);
     expect(longest(ink, narrow)).toBeCloseTo(longest(ink), 6);
   });
 
   it("draws it smaller only when it is larger than the pad", () => {
     const ink = drawn([[[10, 20], [440, 160]]]);
     const [one] = shown(ink, narrow);
-    expect([one!.left, one!.right]).toEqual([expect.closeTo(0, 6), expect.closeTo(288, 6)]);
-    expect([one!.top >= 0, one!.bottom <= 176]).toEqual([true, true]);
+    expect([one!.left, one!.right]).toEqual([expect.closeTo(edge, 6), expect.closeTo(288 - edge, 6)]);
+    expect([one!.top >= edge, one!.bottom <= 176 - edge]).toEqual([true, true]);
   });
 
   it("looks the same as before when it is wide again", () => {
@@ -163,7 +165,10 @@ describe("The pad changes its size", () => {
     ink.move({ x: 280, y: 170 });
     ink.move({ x: 400, y: 300 });
     ink.end();
-    expect(ink.view(narrow)).toEqual(before);
+    const after = ink.view(narrow);
+    expect(after.x).toBeCloseTo(before.x, 6);
+    expect(after.y).toBeCloseTo(before.y, 6);
+    expect(after.scale).toBeCloseTo(before.scale, 9);
   });
 
   it("asks a new line for the same 24 points under the finger when the drawing is shown smaller", () => {

@@ -246,7 +246,7 @@ final class SignaturePaper: UIView {
     /// The ink that was measured, and nothing else. A single touch is a dot.
     private func path(_ points: [CGPoint], _ view: SignatureInk.View) -> UIBezierPath {
         let path = UIBezierPath()
-        path.lineWidth = 2.5
+        path.lineWidth = SignatureInk.thickness
         path.lineCapStyle = .round
         path.lineJoinStyle = .round
         let shown = points.map { CGPoint(x: ($0.x - view.x) * view.scale, y: ($0.y - view.y) * view.scale) }
