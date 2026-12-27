@@ -130,7 +130,7 @@ struct MoneySheet: View {
                 }
                 .task(id: shown.draft?.taker) {
                     // The two fields open under the last person, and one of them would be behind the bar.
-                    guard shown.draft?.taker == .someoneElse, shown.draft?.need == .takerName else { return }
+                    guard shown.draft?.taker == .someoneElse, [.takerName, .authorizedBy].contains(shown.draft?.need) else { return }
                     try? await Task.sleep(for: .milliseconds(80))
                     guard !Task.isCancelled else { return }
                     withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(PaymentForm.someoneElse) }

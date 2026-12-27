@@ -202,7 +202,7 @@ export function MoneySheets({ model, staff, zone }: Given) {
   const { sheet, stuck } = payments;
   const place = useRef<HTMLDivElement>(null);
   useShowSaved(place, payments.done);
-  useShowOpened(place, payments.draft?.need === "takerName" && payments.draft.taker === someoneElse);
+  useShowOpened(place, payments.draft?.taker === someoneElse && (payments.draft.need === "takerName" || payments.draft.need === "authorizedBy"));
   useShowMissing(place, (sheet?.kind === "refund" ? payments.refund : payments.draft)?.asks ?? 0);
   const visit = model.visit;
   if (!sheet || !visit || !model.detail) return null;
