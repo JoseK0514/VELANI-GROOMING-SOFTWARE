@@ -1,7 +1,7 @@
 // Money at pickup against the real server: a split payment, a tip, the
 // handover, an undo, a refund, and a pet that leaves with money owed.
 import { randomUUID } from "node:crypto";
-import { openSalon } from "../salon.mjs";
+import { openSalon, soonToday } from "../salon.mjs";
 
 async function payments() {
   const [web, pictures] = process.argv.slice(2);
@@ -19,7 +19,7 @@ async function payments() {
       pets: [{ id: petId, name: petName, species: "dog", size: "medium" }],
     }));
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: location.timeZone }).format(new Date());
-    const soon = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 5 * 60_000).toISOString();
+    const soon = soonToday(location.timeZone);
     await must("visit", api("POST", `${base}/appointments`, {
       id, locationId: location.id, petId, serviceIds: [serviceId], groomerId: member.id, serviceDate: today, dropOff: { exactTime: soon },
     }));

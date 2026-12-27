@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import { soonToday } from "./salon.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const web = process.argv[2];
@@ -121,7 +122,7 @@ async function walk() {
   must("PUT services performed", await api("PUT", `/businesses/${b}/members/${member.id}/services`, { version: working.version, serviceIds: [service] }, key()), 200, 204);
   const zone = location.timeZone;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date());
-  const soon = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 5 * 60_000).toISOString();
+  const soon = soonToday(zone);
   must("POST appointment", await api("POST", `/businesses/${b}/appointments`, {
     id: appointment, locationId: location.id, petId: pet, serviceIds: [service], groomerId: member.id, serviceDate: today, dropOff: { exactTime: soon },
   }, key()), 200, 201);

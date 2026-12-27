@@ -4,7 +4,7 @@
 // from the client's page, and what a groomer sees of all this.
 // Usage: CAPTURE_FILE=<file> node clients.mjs <web address> [folder for pictures]
 import { randomUUID } from "node:crypto";
-import { join, openSalon } from "../salon.mjs";
+import { join, openSalon, soonToday } from "../salon.mjs";
 
 const [web, shots] = process.argv.slice(2);
 
@@ -209,7 +209,7 @@ async function walk() {
   log("ok   a photo added without a visit is still on the pet's page after a reload");
   const appointment = randomUUID();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: location.timeZone }).format(new Date());
-  const soon = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 5 * 60_000).toISOString();
+  const soon = soonToday(location.timeZone);
   await must("appointment", api("POST", `${base}/appointments`, {
     id: appointment, locationId: location.id, petId, serviceIds: [serviceId], groomerId: member.id, serviceDate: today, dropOff: { exactTime: soon },
   }));

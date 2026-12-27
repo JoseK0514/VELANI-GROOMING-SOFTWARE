@@ -12,6 +12,14 @@ const must = async (what, answer, ...ok) => {
   return got.json;
 };
 
+/** A drop-off today, some minutes from now. In the last minutes of the salon's day it is that long ago, as tomorrow would be another day. */
+export const soonToday = (zone, minutes = 5) => {
+  const day = (at) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(at);
+  const minute = Math.ceil(Date.now() / 60_000) * 60_000;
+  const later = new Date(minute + minutes * 60_000);
+  return (day(later) === day(new Date()) ? later : new Date(minute - minutes * 60_000)).toISOString();
+};
+
 /** Calls the server from a page the way the app does, with the cookie of whoever is signed in there. */
 export const apiOf = (page) => (method, path, body) =>
   page.evaluate(

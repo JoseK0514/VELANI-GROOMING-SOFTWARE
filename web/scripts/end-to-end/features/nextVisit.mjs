@@ -2,7 +2,7 @@
 // client come back six weeks after their grooms, one of them at a time that
 // was taken meanwhile, and a booking whose answer got lost on the way back.
 import { randomUUID } from "node:crypto";
-import { openSalon } from "../salon.mjs";
+import { openSalon, soonToday } from "../salon.mjs";
 
 const { page, api, must, log, base, location, member, makeBookable, finish } = await openSalon({ web: process.argv[2], mail: process.env.CAPTURE_FILE, refusals: [409, 504] });
 const shot = async (name) => process.argv[3] && (await page.screenshot({ path: `${process.argv[3]}/${name}.png` }));
@@ -23,7 +23,7 @@ await must("client", api("POST", `${base}/customers`, {
 /** One pet, from its drop-off to the moment it leaves, with a note and a price of that day only. */
 const groomed = async (pet, minutes) => {
   const id = randomUUID();
-  const soon = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + minutes * 60_000).toISOString();
+  const soon = soonToday(location.timeZone, minutes);
   const visit = `${base}/appointments/${id}`;
   const now = () => new Date().toISOString();
   await must("visit", api("POST", `${base}/appointments`, { id, locationId: location.id, petId: pet.id, serviceIds: [serviceId], groomerId: member.id, serviceDate: today, dropOff: { exactTime: soon } }));

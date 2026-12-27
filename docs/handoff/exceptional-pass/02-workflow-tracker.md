@@ -79,6 +79,20 @@ From `Complete-findings.md`, December 26, 2026. Each was repeated in the code be
 
 The 311 flags Codex listed are in `08-rams-flags-9fe7c95.csv`. Of the 53 that needed another look, 5 are fixed here (R108, R121, R159, R176, R256), 46 are not a defect, with the reason, and 2 need a real iPhone (R129, R158). So do R099 and R133, which Codex left open.
 
+## Found by Codex on `a44068d`
+
+From the Fleck and Rams assessment of December 26, 2026. Every one of the 55 Fleck findings has its answer in `09-fleck-55.csv` (29 fixed, 22 rejected, 4 deferred to the salon trial), and every one of the 33 Rams flags in `10-rams-33.csv` (3 fixed, 29 rejected, 1 deferred). José's five priorities:
+
+| ID | Asked | What changed | Evidence | State |
+| --- | --- | --- | --- | --- |
+| F1 | Both pets and the success heading in sight as soon as two pets are booked. | The page starts over at its title when the booking is confirmed, and several pets share one compact card. At the largest text the title names both pets. | Pictures `bookingDone` and `bookingDoneFromEnd`; walk "two pets booked from the end of a long page open at the title, with both in sight" | Fixed in both apps |
+| F2 | Who gave permission, and which fields are required. | The prompt has the contrast of secondary text. Both labels say (required), both fields come into view together, and the line over the button says what is missing. | Pictures `paymentsPickupSomeoneElse` and `paymentsPickupSomeoneElseEnd`; `PaymentsTests` and `payments.test.ts` | Fixed in both apps |
+| F3 | What was saved, and exactly what a retry does. | "Payment and tip saved. Pickup not confirmed. The server did not answer. Trying again sends only the pickup. Nothing is recorded twice." The buttons are Retry pickup and Check the visit, and Edit pickup details in the page. Closing says what stays. | Picture `paymentsPickupPartSaved`; the same two test files; `payments.mjs` against the real server | Fixed in both apps |
+| F4 | Largest text and warnings. | On the iPhone the result of a try opens the page in place of a small box over the button. The bar holds only its buttons. What a press found missing moves into view once its words have their place. | Pictures with the largest text on both iPhone sizes | Fixed on the iPhone. On the web the note keeps its own scroll over the button, which stays in reach |
+| F5 | Price and pickup say what is needed before they are sent. | A line over the button names what is missing before anyone presses, then what will be saved. The checks after a press and on the server stay as they were. | `VisitStepsTests`, `PaymentsTests` and their web pairs | Fixed in both apps |
+
+Nothing changed on the server or in the contract, so nothing is asked of Codex there.
+
 ## Kept apart, not built
 
 One opt-in "Ready" message, commissions checked against a real week, appointment requests, intake forms, report cards, full offline use, Android, payroll and mandatory payments. Each needs what the first salon shows, or a decision on cost.
