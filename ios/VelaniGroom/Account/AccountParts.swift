@@ -36,7 +36,7 @@ struct AccountPage<Content: View>: View {
             .motion(notice == nil ? Motion.noticeOut : Motion.noticeIn, value: notice)
         }
         .tellsRoom()
-        .brings(notice, as: EntryPart.notice, anchor: .center)
+        .brings(notice, as: EntryPart.notice)
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.screen.color)
         .navigationTitle(Text(verbatim: title))

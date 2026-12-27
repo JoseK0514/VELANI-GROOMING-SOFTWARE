@@ -14,7 +14,7 @@ deskReviewChange small
 deskReviewPickup large small
 deskReviewDone
 deskReviewFails large small
-deskReviewVisit
+deskReviewVisit small
 deskReviewMany
 deskReviewEmpty large
 deskReviewWaiting

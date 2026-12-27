@@ -12,7 +12,7 @@ private struct ServiceTicks: View {
                 RowCard {
                     ForEach(services) { service in
                         if service.id != services.first?.id { EntryDivider() }
-                        PickRow(title: service.name.text(), isChosen: chosen.contains(service.id)) { chosen.toggle(service.id) }
+                        PickRow(title: service.name.text(), picksSeveral: true, isChosen: chosen.contains(service.id)) { chosen.toggle(service.id) }
                     }
                 }
             }
@@ -228,12 +228,12 @@ struct InviteSheet: View {
                 FormGroup(title: "To book them right away") {
                     RowCard {
                         if !location.hours.isEmpty {
-                            PickRow(title: String(localized: "Works the salon's hours"), isChosen: draft.worksSalonHours) {
+                            PickRow(title: String(localized: "Works the salon's hours"), picksSeveral: true, isChosen: draft.worksSalonHours) {
                                 draft.worksSalonHours.toggle()
                             }
                             EntryDivider()
                         }
-                        PickRow(title: String(localized: "Does every service"), isChosen: draft.doesEveryService) {
+                        PickRow(title: String(localized: "Does every service"), picksSeveral: true, isChosen: draft.doesEveryService) {
                             draft.doesEveryService.toggle()
                         }
                     }

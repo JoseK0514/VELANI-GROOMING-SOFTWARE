@@ -11,6 +11,8 @@ struct PaymentForm: View {
 
     /// Where what was just saved is said.
     static let saved = "saved"
+    /// The two fields for a person the household did not list.
+    static let someoneElse = "someoneElse"
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -217,14 +219,15 @@ struct PaymentForm: View {
             if draft.taker == .someoneElse {
                 VStack(alignment: .leading, spacing: Metrics.space12) {
                     Asked(for: .takerName, in: draft) {
-                        EntryField(label: "Name", prompt: "First and last name", text: text(\.takerName, limit: 120))
+                        EntryField(label: "Name (required)", prompt: "First and last name", text: text(\.takerName, limit: 120))
                     }
                     Asked(for: .authorizedBy, in: draft) {
-                        EntryField(label: "Authorized by", prompt: "Who gave permission", text: text(\.authorizedBy, limit: 120))
+                        EntryField(label: "Authorized by (required)", prompt: "Who gave permission", text: text(\.authorizedBy, limit: 120))
                     }
                 }
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
+                .id(Self.someoneElse)
                 .transition(.opacity)
             }
         }
@@ -286,9 +289,14 @@ private struct WayButton: View {
                     .font(.title3)
                     .foregroundStyle(isChosen ? Palette.text.color : Palette.secondaryText.color)
                     .accessibilityHidden(true)
+                // The heavier letters keep their room before they are chosen, so no word wraps when it is pressed.
                 Text(verbatim: title)
+                    .fontWeight(.semibold)
+                    .hidden()
+                    .overlay {
+                        Text(verbatim: title).fontWeight(isChosen ? .semibold : .regular)
+                    }
                     .font(.body)
-                    .fontWeight(isChosen ? .semibold : .regular)
                     .foregroundStyle(Palette.text.color)
                     .multilineTextAlignment(.center)
             }

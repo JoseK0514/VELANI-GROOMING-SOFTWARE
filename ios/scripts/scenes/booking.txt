@@ -14,11 +14,12 @@ bookingTimes large small
 bookingTimesWaiting
 bookingSending
 bookingOneRefused large small
-bookingNoAnswer
-bookingDeposit
-bookingDone large
+bookingNoAnswer large small
+bookingDeposit small
+bookingDone large small
+bookingDoneFromEnd large small
 bookingWalkIn
-bookingWalkInHalf
+bookingWalkInHalf large
 bookingWalkInDone
 bookingOwes large small
 bookingWalkInOwes

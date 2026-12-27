@@ -43,6 +43,21 @@ enum ReviewWords {
         return DayWords.dateLine(entry.change.at, in: zone)
     }
 
+    /// What the salon has to know first: the step is not on the visit.
+    static func notApplied(_ entry: ReviewEntry) -> String {
+        let pet = entry.detail?.visit.petName ?? String(localized: "a pet")
+        let words = switch entry.change.step {
+        case .checkIn: String(localized: "\(pet)'s check-in was not applied")
+        case .startGrooming: String(localized: "The start of \(pet)'s grooming was not applied")
+        case .markReady: String(localized: "Marking \(pet) ready was not applied")
+        case .completePickup: String(localized: "\(pet)'s pickup was not applied")
+        case .acceptPrice: String(localized: "\(pet)'s price was not applied")
+        case nil: String(localized: "A change to \(pet)'s visit was not applied")
+        }
+        // A visit that could not be read has "a pet" in front.
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
     /// "Rosa checked Luna in at 2:15 PM"
     static func attempted(_ entry: ReviewEntry, in zone: TimeZone, language: AppLanguage = .current) -> String {
         let who = entry.by ?? String(localized: "Someone who left the salon")

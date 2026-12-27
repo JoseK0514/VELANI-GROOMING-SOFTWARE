@@ -67,6 +67,11 @@ extension APIFailure {
             ? String(localized: "The connection dropped. Trying again cannot save it twice.")
             : String(localized: "The server did not answer. Trying again cannot save it twice.")
     }
+
+    /// The same without what trying again does, for a screen that says more about it.
+    var lostWhy: String {
+        self == .offline ? String(localized: "The connection dropped.") : String(localized: "The server did not answer.")
+    }
 }
 
 extension VisitModel.Trouble {
@@ -221,9 +226,15 @@ enum ReturnReason: CaseIterable, Sendable {
 }
 
 extension PriceDraft {
-    /// The agreement in one sentence, beside the button that records it.
-    var agreementLine: String {
-        guard let who = acceptedBy?.name else { return String(localized: "Choose who accepts the price.") }
+    /// The agreement in one sentence, beside the button that records it. Once
+    /// the button was pressed, the field that misses something asks for it.
+    var agreementLine: String? {
+        if missing == .person || missing == .method { return nil }
+        guard let who = acceptedBy?.name else {
+            return method == nil
+                ? String(localized: "Choose who accepts the price and how.")
+                : String(localized: "Choose who accepts the price.")
+        }
         if need == .amount || need == .discount { return String(localized: "Correct the price first.") }
         let total = DayWords.money(totalCents)
         return switch method {

@@ -184,20 +184,22 @@ struct DayRow: View {
         return Text("\(name) \(kind)")
     }
 
-    /// Each alert keeps its mark beside its words, and the next goes on in the same line or the one after.
+    /// One line for each, with its mark in front, so two of them never read as one.
     private var alerts: some View {
-        let names = visit.alerts.critical.map(\.code.name)
-        let marked = names.reduce(Text(verbatim: "")) { all, name in
-            all + Text(Image(systemName: "exclamationmark.triangle"))
-                + Text(verbatim: "\u{00A0}" + name + "   ")
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(visit.alerts.critical.enumerated()), id: \.offset) { _, alert in
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.space4) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .accessibilityHidden(true)
+                    Text(verbatim: alert.code.name)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
-        return marked
-            .font(.subheadline)
-            .fontWeight(.medium)
-            .foregroundStyle(Palette.caution.color)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityLabel(Text(verbatim: names.joined(separator: ", ")))
+        .font(.subheadline)
+        .fontWeight(.medium)
+        .foregroundStyle(Palette.caution.color)
     }
 
     /// Two parts on one baseline. At the largest text the second goes under the first.

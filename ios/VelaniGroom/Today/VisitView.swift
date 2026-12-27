@@ -50,6 +50,8 @@ struct VisitView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.space24) {
+                let outcome = outcome
+                PageOutcome(notice: outcome.notice, noticeIsReview: outcome.isReview, done: outcome.done)
                 if let visit = model.visit {
                     top(visit)
                     if !visit.alerts.isEmpty {
@@ -90,6 +92,8 @@ struct VisitView: View {
             .padding(.bottom, Metrics.space24)
             .frame(maxWidth: .infinity)
         }
+        .tellsRoom()
+        .bringsOutcome(outcome.notice ?? outcome.done)
         .background(Palette.screen.color)
         .navigationTitle(Text(verbatim: model.visit?.petName ?? ""))
         .navigationBarTitleDisplayMode(.inline)
@@ -141,6 +145,17 @@ struct VisitView: View {
     }
 
     // MARK: The next step
+
+    /// What the last step came to. A step taken from a sheet reports inside that sheet.
+    private var outcome: VisitOutcome {
+        let trouble = isInSheet ? nil : model.trouble
+        let isBusy = model.isChecking || (!isInSheet && model.saving(pet: "") != nil)
+        if let trouble, !isBusy {
+            return VisitOutcome(notice: trouble.notice(in: zone), isReview: trouble.isUnconfirmed || trouble.isOvertaken)
+        }
+        guard trouble == nil, !isBusy, model.mainStep == nil, let visit = model.visit else { return VisitOutcome() }
+        return model.payments?.outcome(of: visit, in: zone) ?? VisitOutcome()
+    }
 
     @ViewBuilder private var foot: some View {
         let pet = model.visit?.petName ?? ""
@@ -331,9 +346,10 @@ struct VisitView: View {
                                     .font(.subheadline)
                                     .foregroundStyle(Palette.text.color)
                                 if let original = note.original {
+                                    // As it was written, and as easy to read: it can keep someone from getting hurt.
                                     Text(verbatim: original)
                                         .font(.subheadline)
-                                        .foregroundStyle(Palette.secondaryText.color)
+                                        .foregroundStyle(Palette.text.color)
                                 }
                             }
                         }

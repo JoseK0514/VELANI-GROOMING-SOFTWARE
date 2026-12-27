@@ -148,6 +148,12 @@ struct AmountField: View {
         }
         .font(.body)
         .monospacedDigit()
+        // The same box as a price that can be typed, so a figure to fill in does not look like one that is final.
+        .padding(.horizontal, Metrics.space8)
+        .padding(.vertical, Metrics.space8)
+        .frame(minWidth: 72, alignment: .trailing)
+        .background(Palette.fill.color, in: RoundedRectangle(cornerRadius: Metrics.space8, style: .continuous))
+        .padding(.vertical, -Metrics.space8)
     }
 
     private var sign: some View {

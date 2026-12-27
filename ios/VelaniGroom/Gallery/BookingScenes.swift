@@ -74,6 +74,17 @@ enum BookingScenes {
             }
         },
 
+        // The same, sent from the end of a long page, as a person does it.
+        "bookingDoneFromEnd": {
+            booking(forRivera) { model, _ in
+                await bothPets(model)
+                try? await Task.sleep(for: .milliseconds(400))
+                scrollToEnd()
+                try? await Task.sleep(for: .milliseconds(600))
+                await model.send()
+            }
+        },
+
         "bookingOwes": { booking(forMax, script { $0.households = [S.santiagoOwes] }) { model, _ in await maxOnly(model) } },
         "bookingWalkInOwes": { booking(maxIsHere, script { $0.households = [S.santiagoOwes] }) { model, _ in await maxOnly(model) } },
         "bookingWalkIn": { booking(maxIsHere) { model, _ in await maxOnly(model) } },
@@ -337,6 +348,18 @@ enum BookingScenes {
         await model.toggleService("scene-bath", for: S.canela.id)
         model.chooseTime(TimeChoice(groomer: S.sonia, dropOff: S.exact(S.friday, 9)), for: S.cocosPet.id)
         model.chooseTime(TimeChoice(groomer: S.kiara, dropOff: S.window(S.friday)), for: S.canela.id)
+    }
+
+    /// Moves the page of the open sheet to its end, as a finger would.
+    private static func scrollToEnd() {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let sheet = windows.compactMap({ $0.rootViewController?.presentedViewController?.view }).first else { return }
+        func pages(in view: UIView) -> [UIScrollView] {
+            view.subviews.flatMap { pages(in: $0) } + [view as? UIScrollView].compactMap { $0 }
+        }
+        guard let page = pages(in: sheet).max(by: { $0.contentSize.height < $1.contentSize.height }) else { return }
+        let end = page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height
+        page.setContentOffset(CGPoint(x: 0, y: max(end, -page.adjustedContentInset.top)), animated: false)
     }
 
     static func maxOnly(_ model: BookingModel) async {

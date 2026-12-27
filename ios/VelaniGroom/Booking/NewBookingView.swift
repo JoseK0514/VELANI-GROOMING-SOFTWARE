@@ -27,6 +27,7 @@ struct NewBookingView: View {
     @State private var dayHeight: CGFloat = 0
     @State private var heldDayHeight: CGFloat?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(
         session: Session,
@@ -62,11 +63,11 @@ struct NewBookingView: View {
     var body: some View {
         SheetPage(
             title: title,
+            text: bookedNames,
             action: action,
-            canAct: model.isDone || model.needsAnotherDay || model.canSend,
+            canAct: model.isDone || model.needsAnotherDay || missing != nil || model.canSend,
             working: model.sendingLine,
             notice: model.isDone ? nil : notice,
-            noticeLink: refusedPart.map { part in NoticeLink(title: "Choose a time") { bring(part) } },
             closeTitle: booked.isEmpty ? String(localized: "Cancel") : String(localized: "Close"),
             info: about,
             isSaved: model.isDone,
@@ -86,12 +87,12 @@ struct NewBookingView: View {
         .motion(Motion.noticeIn, value: model.needsDeposit)
         .motion(Motion.swap, value: model.suggestsDates)
         .onChange(of: model.household?.id) { _, id in showing = id == nil ? nil : SheetPart.title }
-        .onChange(of: missingPart) { _, part in showing = part }
+        .onChange(of: missingPart) { _, part in
+            // At the largest text the page goes to what happened first. The button leads to the part.
+            if !typeSize.isAccessibilitySize { showing = part }
+        }
         // The days take the place of the groomers, so reading goes on there.
         .onChange(of: isWalkIn) { _, _ in showing = "day" }
-        .onChange(of: model.isDone) { _, isDone in
-            if isDone { showing = SheetPart.title }
-        }
         .sensoryFeedback(trigger: model.isDone) { _, isDone in isDone ? .success : nil }
         .sensoryFeedback(trigger: notice) { _, notice in notice == nil ? nil : .error }
         .saysSaved(model.isDone ? Notice(head: title, detail: booked.map(\.pet.name).joined(separator: ", ")) : nil)
@@ -140,13 +141,20 @@ struct NewBookingView: View {
         return model.startsAgain ? String(localized: "Next visit") : String(localized: "New appointment")
     }
 
+    /// At the largest text one pet fills the screen, so the head names all of them.
+    private var bookedNames: String? {
+        guard model.isDone, typeSize.isAccessibilitySize, booked.count > 1 else { return nil }
+        return booked.map(\.pet.name).formatted(.list(type: .and))
+    }
+
     private var action: String? {
         if model.isDone { return String(localized: "Close") }
         guard model.household != nil, model.failure == nil, model.gaps.isEmpty else { return nil }
         if model.needsAnotherDay { return String(localized: "Choose another day") }
+        if let missing { return missing.title }
         // The same booking can go again after a failure. After a refusal it is a new one.
         let isRefused = model.pets.contains { if case .booking = $0.trouble { true } else { false } }
-        return notice != nil && !isRefused ? String(localized: "Try again") : model.sendTitle
+        return notice != nil && !isRefused && !waiting.isEmpty ? String(localized: "Retry booking") : model.sendTitle
     }
 
     private func act() {
@@ -154,23 +162,25 @@ struct NewBookingView: View {
             dismiss()
         } else if model.needsAnotherDay {
             Task { await model.chooseAnotherDay() }
+        } else if let missing {
+            bring(missing.part)
         } else {
             Task { await model.send() }
         }
     }
 
-    /// The times of a pet that was refused, while none of them is chosen.
-    private var refusedPart: String? {
-        guard model.working == nil, !model.isDone, !(model.needsDeposit && model.depositCents == 0) else { return nil }
-        return waiting.first { $0.trouble != nil && !$0.mayBeSaved && $0.choice == nil }.map { "times-\($0.id)" }
+    /// What the salon asked for and nobody has chosen yet. The main button says so and leads there, so the page asks once.
+    private var missing: (title: String, part: String)? {
+        guard model.working == nil, !model.isDone else { return nil }
+        if model.needsDeposit && model.depositCents == 0 { return (String(localized: "Add a deposit"), "deposit") }
+        guard let refused = waiting.first(where: { $0.trouble != nil && !$0.mayBeSaved && $0.choice == nil }) else { return nil }
+        return (String(localized: "Choose a time"), "times-\(refused.id)")
     }
 
-    /// What still has to be chosen. It comes into view, with the others left where they are.
+    /// The same, to bring into view with the others left where they are.
     /// Once some pets are booked, what is booked and what is left show together.
     private var missingPart: String? {
-        if model.working != nil || model.isDone { return nil }
-        if model.needsDeposit && model.depositCents == 0 { return "deposit" }
-        return refusedPart.map { isPartial ? "standing" : $0 }
+        missing.map { isPartial && $0.part != "deposit" ? "standing" : $0.part }
     }
 
     /// Goes there again when the page was moved since.
@@ -193,6 +203,12 @@ struct NewBookingView: View {
             items.append(.init(
                 head: String(localized: "Deposit"),
                 text: String(localized: "This client missed too many visits, so the salon asks for a deposit. An owner can book without one.")
+            ))
+        }
+        if waiting.contains(where: { $0.quote.map { $0.price.fromCents != $0.price.toCents } ?? false }) {
+            items.append(.init(
+                head: String(localized: "Estimate"),
+                text: String(localized: "The client agrees to the exact price before grooming starts.")
             ))
         }
         return items.isEmpty ? nil : ScreenInfo(title: String(localized: "About this appointment"), items: items)
@@ -221,7 +237,10 @@ struct NewBookingView: View {
                 .transition(.opacity)
         } else {
             if !booked.isEmpty {
-                Standing(model: model)
+                VStack(alignment: .leading, spacing: Metrics.space8) {
+                    Standing(model: model)
+                    if isPartial { PartNote(String(localized: "What is booked stays booked if you close this.")) }
+                }
                     .id("standing")
                     .transition(.opacity)
             }
@@ -480,7 +499,7 @@ private struct ClientPart: View {
         let choices = model.bookable.filter { model.entry($0.id)?.saved == nil }
         ForEach(Array(choices.enumerated()), id: \.element.id) { index, pet in
             if index > 0 { EntryDivider() }
-            PickRow(title: pet.name, isChosen: model.entry(pet.id) != nil) { Task { await model.toggle(pet) } }
+            PickRow(title: pet.name, picksSeveral: true, isChosen: model.entry(pet.id) != nil) { Task { await model.toggle(pet) } }
         }
     }
 }
@@ -548,7 +567,7 @@ private struct Standing: View {
 
     private func lines(_ entry: PetBooking) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: entry.saved == nil ? String(localized: "\(entry.pet.name) is left to book") : String(localized: "\(entry.pet.name) booked"))
+            Text(verbatim: entry.standing)
                 .font(.headline)
                 .foregroundStyle(Palette.text.color)
             Group {
@@ -687,6 +706,7 @@ private struct ServicesPart: View {
             if let last = entry.last {
                 PickRow(
                     title: String(localized: "Same as last time"),
+                    picksSeveral: true,
                     value: ClientWords.day(last.serviceDate),
                     isChosen: model.isSameAsLast(entry)
                 ) {
@@ -699,6 +719,7 @@ private struct ServicesPart: View {
                 if index > 0 { EntryDivider() }
                 PickRow(
                     title: offer.service.name.text(in: .current),
+                    picksSeveral: true,
                     value: DayWords.price(from: offer.price.fromCents, to: offer.price.toCents),
                     isChosen: entry.services.contains(offer.id)
                 ) {
@@ -748,7 +769,7 @@ private struct TotalRow: View {
     }
 
     private var name: some View {
-        Text("Total")
+        Text("Estimate")
             .font(.headline)
             .foregroundStyle(Palette.text.color)
     }
@@ -919,6 +940,7 @@ private struct HeldDay: View {
 /// Gray rows as tall as the dates on their way.
 private struct HeldDates: View {
     let pets: Int
+    @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 14
 
     var body: some View {
         EntryCard {
@@ -929,8 +951,9 @@ private struct HeldDates: View {
                     .overlay(alignment: .leading) {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
                             .fill(Palette.fill.color)
-                            .frame(width: 180, height: 14)
-                            .padding(.leading, Metrics.space16)
+                            .frame(maxWidth: 180)
+                            .frame(height: barHeight)
+                            .padding(.horizontal, Metrics.space16)
                     }
             }
         }
@@ -1072,35 +1095,63 @@ private struct DepositPart: View {
 
 // MARK: Saved
 
-/// Everything the server saved, one card for each pet.
+/// Everything the server saved. One pet has each fact on a row of its own. Of
+/// several, each has a few lines in one card, so all of them are in sight at once.
 private struct Confirmed: View {
     let model: BookingModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.space24) {
-            ForEach(model.pets) { entry in
-                if let visit = entry.saved?.visit {
-                    VStack(alignment: .leading, spacing: Metrics.space8) {
-                        GroupTitle(title: entry.pet.name)
-                        card(visit, saysArrival: someStayed)
-                        if entry.wasSavedBefore {
-                            PartNote(String(localized: "The first try had been saved, so this is the time it has."))
-                        }
-                    }
+        let saved = model.pets.compactMap { entry in entry.saved.map { (entry: entry, visit: $0.visit) } }
+        if saved.count > 1 {
+            EntryCard {
+                ForEach(Array(saved.enumerated()), id: \.element.entry.id) { index, pet in
+                    if index > 0 { EntryDivider() }
+                    row(pet.entry, pet.visit)
                 }
+            }
+        } else if let only = saved.first {
+            VStack(alignment: .leading, spacing: Metrics.space8) {
+                GroupTitle(title: only.entry.pet.name)
+                card(only.visit)
+                if only.entry.wasSavedBefore { PartNote(savedBefore) }
             }
         }
     }
 
+    private var savedBefore: String { String(localized: "The first try had been saved, so this is the time it has.") }
     /// The title says it for all of them, unless only some stayed.
     private var someStayed: Bool { Set(model.pets.map(\.isHere)).count > 1 }
+    private var deposit: Int? { model.needsDeposit && model.depositCents > 0 ? model.depositCents : nil }
 
-    private func card(_ visit: DayVisit, saysArrival: Bool) -> some View {
-        EntryCard {
-            if saysArrival, visit.status != .scheduled {
-                EntryRow(label: "Checked in", value: DayWords.time(visit.statusSince, in: model.zone))
-                EntryDivider()
+    private func row(_ entry: PetBooking, _ visit: DayVisit) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: entry.pet.name)
+                .font(.headline)
+                .foregroundStyle(Palette.text.color)
+            Group {
+                Text(verbatim: BookingWords.whenAndWho(visit, in: model.zone))
+                    .foregroundStyle(Palette.text.color)
+                if someStayed, visit.status != .scheduled {
+                    Text("Checked in at \(DayWords.time(visit.statusSince, in: model.zone))")
+                }
+                Text(verbatim: DayWords.services(visit.services))
+                Text("Estimate: \(DayWords.price(from: visit.quotedFromCents, to: visit.quotedToCents))")
+                if let deposit { Text("Deposit to collect: \(DayWords.money(deposit))") }
+                if entry.wasSavedBefore { Text(verbatim: savedBefore) }
             }
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(Palette.secondaryText.color)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Metrics.space16)
+        .padding(.vertical, Metrics.space12)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func card(_ visit: DayVisit) -> some View {
+        EntryCard {
             EntryRow(label: "Day", value: DayWords.dateLine(visit.dropOffFrom, in: model.zone))
             EntryDivider()
             EntryRow(label: "Drop-off", value: DayWords.window(from: visit.dropOffFrom, to: visit.dropOffTo, in: model.zone))
@@ -1110,9 +1161,9 @@ private struct Confirmed: View {
             EntryRow(label: "Services", value: DayWords.services(visit.services))
             EntryDivider()
             EntryRow(label: "Estimate", value: DayWords.price(from: visit.quotedFromCents, to: visit.quotedToCents))
-            if model.needsDeposit, model.depositCents > 0 {
+            if let deposit {
                 EntryDivider()
-                EntryRow(label: "Deposit to collect", value: DayWords.money(model.depositCents))
+                EntryRow(label: "Deposit to collect", value: DayWords.money(deposit))
             }
         }
     }

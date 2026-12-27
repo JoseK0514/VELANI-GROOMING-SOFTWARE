@@ -4,24 +4,24 @@ paymentsPickup small
 paymentsPickupAth large small
 paymentsPickupOtherWays
 paymentsPickupEarlier large
-paymentsPickupInterrupted small
+paymentsPickupInterrupted large small
 paymentsPickupNotThere
-paymentsPickupMissing
+paymentsPickupMissing small
 paymentsPickupFilled large small keyboard=2
 paymentsPickupEnd large
 paymentsPickupOwes
 paymentsPickupOwesEnd
 paymentsPickupTooMuch large small keyboard
 paymentsPickupLater
-paymentsPickupSomeoneElse small keyboard=3
-paymentsPickupSomeoneElseEnd
+paymentsPickupSomeoneElse large small keyboard=3
+paymentsPickupSomeoneElseEnd small
 paymentsPickupCardNumber small keyboard=2
 paymentsPickupSplit
 paymentsPickupSaving
 paymentsPickupOffline
 paymentsPickupRefused
 paymentsPickupChanged
-paymentsPickupNotConfirmed
+paymentsPickupNotConfirmed large small
 paymentsPickupPartSaved large small
 paymentsPickupRetrying
 paymentsPickupDone large small
@@ -31,7 +31,7 @@ paymentsTake
 paymentsTakeSaving
 paymentsTakeDone
 paymentsAddTip
-paymentsUndone
+paymentsUndone large
 paymentsUndoneEnd
 paymentsEntry
 paymentsEntryRefunded

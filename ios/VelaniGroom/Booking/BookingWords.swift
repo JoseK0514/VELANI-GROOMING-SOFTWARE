@@ -197,21 +197,37 @@ extension BookingRules.Gap {
 }
 
 extension BookingRefusal {
+    /// Why, and what to do about it.
     func text(pet: String) -> String {
+        [why(pet: pet), wayOn].compactMap { $0 }.joined(separator: " ")
+    }
+
+    func why(pet: String) -> String {
         switch self {
-        case .full: String(localized: "That time just filled. Choose another time.")
-        case .petBusy: String(localized: "\(pet) already has a visit at that time. Choose another time.")
+        case .full: String(localized: "That time just filled.")
+        case .petBusy: String(localized: "\(pet) already has a visit at that time.")
         case .petNotBookable: String(localized: "The record of \(pet) is archived, so it cannot be booked.")
-        case .serviceRetired: String(localized: "The salon stopped offering one of these services. Choose the services again.")
-        case .noPrice:
-            String(localized: "One of these services has no price for a pet this size. Choose another service, or ask an owner to add the price.")
-        case .cannotDoService: String(localized: "That groomer does not do all of these services. Choose another time.")
-        case .outsideShift: String(localized: "The groomer does not work at that time. Choose another time.")
-        case .groomerGone: String(localized: "That groomer no longer works here. Choose another.")
-        case .wayNotOffered: String(localized: "The salon changed how it takes bookings. Choose another time.")
-        case .depositNeeded: String(localized: "This client missed too many visits. Add a deposit, or ask an owner to book.")
-        case .past: String(localized: "That day has passed. Choose another day.")
-        case .closed: String(localized: "The salon is closed that day. Choose another day.")
+        case .serviceRetired: String(localized: "The salon stopped offering one of these services.")
+        case .noPrice: String(localized: "One of these services has no price for a pet this size.")
+        case .cannotDoService: String(localized: "That groomer does not do all of these services.")
+        case .outsideShift: String(localized: "The groomer does not work at that time.")
+        case .groomerGone: String(localized: "That groomer no longer works here.")
+        case .wayNotOffered: String(localized: "The salon changed how it takes bookings.")
+        case .depositNeeded: String(localized: "This client missed too many visits.")
+        case .past: String(localized: "That day has passed.")
+        case .closed: String(localized: "The salon is closed that day.")
+        }
+    }
+
+    private var wayOn: String? {
+        switch self {
+        case .full, .petBusy, .cannotDoService, .outsideShift, .wayNotOffered: String(localized: "Choose another time.")
+        case .groomerGone: String(localized: "Choose another.")
+        case .past, .closed: String(localized: "Choose another day.")
+        case .serviceRetired: String(localized: "Choose the services again.")
+        case .noPrice: String(localized: "Choose another service, or ask an owner to add the price.")
+        case .depositNeeded: String(localized: "Add a deposit, or ask an owner to book.")
+        case .petNotBookable: nil
         }
     }
 }
@@ -220,16 +236,27 @@ extension PetBooking {
     /// Why this pet is not booked, or booked and not checked in.
     var notice: Notice? {
         guard let trouble else { return nil }
+        // The button leads to the times, so the words only say what happened.
+        if case .booking(let refusal) = trouble, saved == nil, choice == nil, refusal.needsAnotherTime {
+            return Notice(head: String(localized: "\(pet.name) needs a new time."), detail: refusal.why(pet: pet.name))
+        }
         let reason = BookingWords.because(trouble, pet: pet.name)
         if saved != nil {
             return Notice(head: String(localized: "\(pet.name) is booked, not checked in."), detail: reason ?? BookingWords.maybeSaved)
         }
         if let reason {
-            let head = mayBeSaved ? String(localized: "Not sure \(pet.name) is booked.") : String(localized: "\(pet.name) is not booked.")
-            return Notice(head: head, detail: reason)
+            return Notice(head: mayBeSaved ? notConfirmed : String(localized: "\(pet.name) is not booked."), detail: reason)
         }
         // The request left and nothing came back, so the visit may exist.
-        return Notice(head: String(localized: "Not sure \(pet.name) is booked."), detail: BookingWords.maybeSaved)
+        return Notice(head: notConfirmed, detail: BookingWords.maybeSaved)
+    }
+
+    private var notConfirmed: String { String(localized: "Could not confirm that \(pet.name) is booked.") }
+
+    /// Where this pet stands once another one of the same booking was saved.
+    var standing: String {
+        if saved != nil { return String(localized: "\(pet.name) is booked") }
+        return mayBeSaved ? String(localized: "\(pet.name) is not confirmed yet") : String(localized: "\(pet.name) is not booked yet")
     }
 }
 

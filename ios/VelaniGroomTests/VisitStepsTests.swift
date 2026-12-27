@@ -681,15 +681,19 @@ struct VisitStepsTests {
         #expect(draft.acceptedBy == nil)
         #expect(draft.method == nil)
         #expect(draft.need == .person)
-        #expect(draft.agreementLine == "Choose who accepts the price.")
+        #expect(draft.agreementLine == "Choose who accepts the price and how.")
         // Pressing the button sends nothing. It asks.
         #expect(await s.model.accept(draft.accepted(in: .en)) == .notSaved)
         #expect(s.salon.received.isEmpty)
         #expect(draft.missing == nil)
         draft.asks = 1
         #expect(draft.missing == .person)
+        // The field asks now, so the line under it does not say the same.
+        #expect(draft.agreementLine == nil)
         draft.acceptedBy = draft.people[1]
         #expect(draft.missing == .method)
+        #expect(draft.agreementLine == nil)
+        draft.asks = 0
         #expect(draft.agreementLine == "Choose how Luis Rivera accepts.")
         draft.method = .phone
         #expect(draft.need == nil)

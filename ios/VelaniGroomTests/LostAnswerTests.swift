@@ -11,7 +11,7 @@ struct LostAnswerTests {
     private static let forMax = BookingModel.Start(customerId: "c-1", petId: "p-max")
     private static let atOne = TimeChoice(groomer: F.kiara, dropOff: F.exact(F.thursday, 13))
     private static let earlier = TimeChoice(groomer: F.kiara, dropOff: F.exact(F.thursday, 9, 30))
-    private static let notSure = "Not sure Max is booked."
+    private static let notSure = "Could not confirm that Max is booked."
 
     /// Max is booked for Thursday at 13:00. The server saved it, and its answer never came.
     private func lost() async throws -> (b: Booking, first: String) {
@@ -254,7 +254,7 @@ struct LostAnswerTests {
         b.booking.take("m-1", F.exact(F.thursday, 13))
         await b.model.send()
         #expect(!b.model.isDone)
-        #expect(b.model.entry("p-max")?.notice?.head == "Max is not booked.")
+        #expect(b.model.entry("p-max")?.notice?.head == "Max needs a new time.")
         #expect(try await standing(b) == [])
     }
 

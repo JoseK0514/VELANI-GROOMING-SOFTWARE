@@ -74,7 +74,7 @@ struct MoneySheet: View {
 
     private func makeFrame(_ shown: Shown, pet: String) -> Frame {
         if let plan = shown.stuck {
-            return Frame(title: plan.job.title(pet: pet), action: String(localized: "Try again"), closeTitle: String(localized: "Close"))
+            return Frame(title: plan.job.title(pet: pet), action: plan.retryTitle, closeTitle: String(localized: "Close"))
         }
         switch shown.sheet {
         case .pickUp, .takePayment:
@@ -126,6 +126,13 @@ struct MoneySheet: View {
                     let anchor: UnitPoint = need == .method || need == .taker ? .bottom : .center
                     withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(need, anchor: anchor) }
                 }
+                .task(id: shown.draft?.taker) {
+                    // The two fields open under the last person, and one of them would be behind the bar.
+                    guard shown.draft?.taker == .someoneElse, shown.draft?.need == .takerName else { return }
+                    try? await Task.sleep(for: .milliseconds(80))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(PaymentForm.someoneElse) }
+                }
                 .task(id: shown.done) {
                     // Brings what was just saved into view, when the sheet stays open for one more payment.
                     guard shown.done != nil else { return }
@@ -142,7 +149,7 @@ struct MoneySheet: View {
     private func sheetPage(_ shown: Shown, _ frame: Frame, pet: String, mayRetry: Bool) -> some View {
         SheetPage(
             title: frame.title,
-            action: mayRetry ? String(localized: "Try again") : frame.action,
+            action: mayRetry && shown.stuck == nil ? String(localized: "Try again") : frame.action,
             canAct: frame.canAct,
             working: shown.isChecking ? String(localized: "Checking the visit") : shown.working?.line(pet: pet),
             notice: shown.trouble?.notice(dueCents: payments.dueCents, pet: pet, in: zone),
@@ -152,11 +159,17 @@ struct MoneySheet: View {
             second: shown.stuck?.parts.contains { $0.state == .notConfirmed } == true
                 ? BarStep(title: String(localized: "Check the visit")) { Task { await payments.check() } }
                 : nil,
+            line: readyLine(shown),
             onAct: { act(shown) }
         ) {
             inside(shown)
                 .disabled(shown.working != nil || shown.isChecking)
         }
+    }
+
+    private func readyLine(_ shown: Shown) -> BarLine? {
+        guard shown.stuck == nil, shown.trouble == nil, shown.sheet == .pickUp else { return nil }
+        return shown.draft?.readyLine.map { BarLine(text: $0) }
     }
 
     /// What moves things around in the sheet. Typing alone does not.
@@ -305,12 +318,23 @@ struct MoneySheet: View {
 
 /// A smaller step inside a sheet, as plain text at the start of its line.
 struct QuietButton: View {
-    let title: LocalizedStringKey
+    let title: Text
     let action: () -> Void
+
+    init(title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = Text(title)
+        self.action = action
+    }
+
+    /// For words that are already in the person's language.
+    init(verbatim title: String, action: @escaping () -> Void) {
+        self.title = Text(verbatim: title)
+        self.action = action
+    }
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            title
                 .font(.body)
                 .multilineTextAlignment(.leading)
                 .frame(minHeight: Metrics.minimumTarget)
@@ -337,8 +361,11 @@ private struct StuckForm: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("What was saved"))
+            if plan.parts.contains(where: { $0.state == .saved }) {
+                PartNote(String(localized: "If you close this, what is saved stays on the visit."))
+            }
             if plan.job != .undo {
-                QuietButton(title: "Change the rest") { Task { await payments.edit() } }
+                QuietButton(verbatim: plan.editTitle) { Task { await payments.edit() } }
             }
         }
     }

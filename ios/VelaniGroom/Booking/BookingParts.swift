@@ -288,7 +288,8 @@ struct DaysGrid: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .opacity(isBlocked(one) ? 0.45 : 1)
+        // Quieter than an open day, and still over 3 to 1 on the page.
+        .opacity(isBlocked(one) ? 0.8 : 1)
         .disabled(isBlocked(one))
         .motion(Motion.swap, value: isChosen)
         .accessibilityLabel(Text(verbatim: label))

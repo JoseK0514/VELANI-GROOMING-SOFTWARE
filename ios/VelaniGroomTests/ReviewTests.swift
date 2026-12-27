@@ -69,6 +69,7 @@ struct ReviewTests {
         await made.model.load()
         let entry = try #require(made.model.entries?.first)
         #expect(plain(ReviewWords.attempted(entry, in: made.model.zone)) == "Andrés Colón checked Luna in at 2:15 PM")
+        #expect(ReviewWords.notApplied(entry) == "Luna's check-in was not applied")
         #expect(ReviewWords.whyNot(entry) == "The appointment had been cancelled.")
     }
 
@@ -78,6 +79,7 @@ struct ReviewTests {
         await made.model.load()
         let entry = try #require(made.model.entries?.first)
         #expect(plain(ReviewWords.attempted(entry, in: Self.zone)) == "Someone who left the salon checked a pet in at 2:15 PM")
+        #expect(ReviewWords.notApplied(entry) == "A pet's check-in was not applied")
         #expect(ReviewWords.whyNot(entry) == "The visit had already changed.")
     }
 

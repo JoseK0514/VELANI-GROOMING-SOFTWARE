@@ -67,9 +67,9 @@ private struct ControlsPage: View {
                 }
                 GalleryGroup(name: "Choices in a list") {
                     RowCard {
-                        PickRow(title: "Matting", value: "$15.00", isChosen: true) {}
+                        PickRow(title: "Matting", picksSeveral: true, value: "$15.00", isChosen: true) {}
                         EntryDivider()
-                        PickRow(title: "De-shedding", value: "$10.00", isChosen: false) {}
+                        PickRow(title: "De-shedding", picksSeveral: true, value: "$10.00", isChosen: false) {}
                     }
                 }
                 GalleryGroup(name: "An amount inside a quoted range") {

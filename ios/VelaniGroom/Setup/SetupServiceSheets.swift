@@ -76,7 +76,7 @@ struct ServiceSheet: View {
                     RowCard {
                         ForEach(groomers) { member in
                             if member.id != groomers.first?.id { EntryDivider() }
-                            PickRow(title: member.name, isChosen: draft.doers.contains(member.id)) { draft.doers.toggle(member.id) }
+                            PickRow(title: member.name, picksSeveral: true, isChosen: draft.doers.contains(member.id)) { draft.doers.toggle(member.id) }
                         }
                     }
                 }

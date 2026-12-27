@@ -448,7 +448,7 @@ struct LineField: View {
 
     private func field(_ alignment: TextAlignment) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Metrics.space4) {
-            TextField(label, text: $text, prompt: prompt.map { Text($0) } ?? Text(verbatim: ""))
+            TextField(label, text: $text, prompt: (prompt.map { Text($0) } ?? Text(verbatim: "")).foregroundStyle(Palette.secondaryText.color))
                 .accessibilityLabel(Text(label))
                 .keyboardType(isDecimal ? .decimalPad : .numberPad)
                 .multilineTextAlignment(alignment)
@@ -479,7 +479,7 @@ struct MoneyField: View {
             Text(verbatim: "$")
                 .foregroundStyle(Palette.secondaryText.color)
                 .accessibilityHidden(true)
-            TextField(text: $text, prompt: prompt.map { Text($0) } ?? Text(verbatim: "")) {
+            TextField(text: $text, prompt: (prompt.map { Text($0) } ?? Text(verbatim: "")).foregroundStyle(Palette.secondaryText.color)) {
                 Text(verbatim: label)
             }
             // A field that shows a prompt is read by the prompt alone, which says no size.
@@ -508,7 +508,7 @@ struct LongField: View {
 
     var body: some View {
         FormGroup(title: label) {
-            TextField(label, text: $text, prompt: Text(prompt), axis: .vertical)
+            TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Palette.secondaryText.color), axis: .vertical)
                 .accessibilityLabel(Text(label))
                 .lineLimit(5...)
                 .font(.body)
@@ -681,7 +681,7 @@ struct WeekEditor: View {
                 onChange(next)
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
-                    Image(systemName: day.isOn ? "checkmark.circle.fill" : "circle")
+                    Image(systemName: day.isOn ? "checkmark.square.fill" : "square")
                         .font(.title3)
                         .foregroundStyle(day.isOn ? Palette.text.color : Palette.secondaryText.color)
                         .accessibilityHidden(true)

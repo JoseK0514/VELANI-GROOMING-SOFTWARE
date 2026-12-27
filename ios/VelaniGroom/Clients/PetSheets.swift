@@ -47,7 +47,7 @@ struct PetFactsSheet: View {
                 problem: problems.contains(.birthDate) ? String(localized: "A birth date is today or earlier.") : nil
             )
             RowCard {
-                PickRow(title: String(localized: "The date is a guess"), isChosen: draft.isBirthDateApproximate) { draft.isBirthDateApproximate.toggle() }
+                PickRow(title: String(localized: "The date is a guess"), picksSeveral: true, isChosen: draft.isBirthDateApproximate) { draft.isBirthDateApproximate.toggle() }
             }
             ClientsField(label: "How the client likes it", kind: .lines, text: $draft.preferences, maxLength: 4000)
             if ClientEntry.filled(draft.preferences) != nil {

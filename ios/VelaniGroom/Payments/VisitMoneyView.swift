@@ -161,6 +161,25 @@ private struct MoneyRow: View {
     }
 }
 
+/// What the visit says after a step: what went wrong, or what was saved.
+struct VisitOutcome: Equatable {
+    var notice: Notice?
+    var isReview = false
+    var done: Notice?
+}
+
+extension PaymentsModel {
+    /// What was saved is said once the sheet has left, so its check closes in front of the person.
+    func outcome(of visit: DayVisit, in zone: TimeZone) -> VisitOutcome {
+        let trouble = trouble.flatMap { !isCovered || $0.isPast ? $0 : nil }
+        return VisitOutcome(
+            notice: trouble?.notice(dueCents: visit.dueCents, pet: visit.petName, in: zone),
+            isReview: trouble.map { $0.isPast || $0.isUnconfirmed } ?? false,
+            done: isCovered ? nil : done?.notice(pet: visit.petName)
+        )
+    }
+}
+
 /// The foot of the visit when its next step is money: the button, what was just saved, or what was not.
 struct MoneyFoot: View {
     let model: VisitModel
@@ -169,29 +188,25 @@ struct MoneyFoot: View {
 
     var body: some View {
         if let visit = model.visit, let payments = model.payments {
-            // What was saved is said once the sheet has left, so its check closes in front of the person.
-            let isOpen = payments.isCovered
-            let trouble = payments.trouble.flatMap { !isOpen || $0.isPast ? $0 : nil }
-            let done = isOpen ? nil : payments.done
+            let outcome = payments.outcome(of: visit, in: zone)
             let title = buttonTitle(payments, pet: visit.petName)
-            if trouble != nil || done != nil || title != nil {
+            if outcome.notice != nil || outcome.done != nil || title != nil {
                 ActionBar(
                     title: title,
-                    notice: trouble?.notice(dueCents: visit.dueCents, pet: visit.petName, in: zone),
-                    noticeIsReview: trouble.map { $0.isPast || $0.isUnconfirmed } ?? false,
-                    done: done?.notice(pet: visit.petName)
+                    notice: outcome.notice,
+                    noticeIsReview: outcome.isReview,
+                    done: outcome.done
                 ) {
                     payments.open(payments.step == .pickUp ? .pickUp : .takePayment, staff: staff)
                 }
-                .settles(with: done)
-                .settles(with: trouble)
+                .settles(with: outcome)
                 .transition(.opacity)
             }
         }
     }
 
     private func buttonTitle(_ payments: PaymentsModel, pet: String) -> String? {
-        if payments.stuck != nil { return String(localized: "Try again") }
+        if let stuck = payments.stuck { return stuck.retryTitle }
         switch payments.step {
         case .pickUp: return String(localized: "Hand over \(pet)")
         case .takePayment: return String(localized: "Take payment")

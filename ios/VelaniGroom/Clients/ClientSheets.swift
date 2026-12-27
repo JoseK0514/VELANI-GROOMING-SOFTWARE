@@ -88,12 +88,12 @@ struct ClientContactSheet: View {
             }
             .motion(Motion.noticeIn, value: problems)
             RowCard {
-                PickRow(title: String(localized: "May pick up the pets"), isChosen: draft.mayPickUp) { draft.mayPickUp.toggle() }
+                PickRow(title: String(localized: "May pick up the pets"), picksSeveral: true, isChosen: draft.mayPickUp) { draft.mayPickUp.toggle() }
                 EntryDivider()
-                PickRow(title: String(localized: "Call in an emergency"), isChosen: draft.isEmergency) { draft.isEmergency.toggle() }
+                PickRow(title: String(localized: "Call in an emergency"), picksSeveral: true, isChosen: draft.isEmergency) { draft.isEmergency.toggle() }
                 if contact?.isPrimary != true {
                     EntryDivider()
-                    PickRow(title: String(localized: "Main contact"), isChosen: draft.isPrimary) { draft.isPrimary.toggle() }
+                    PickRow(title: String(localized: "Main contact"), picksSeveral: true, isChosen: draft.isPrimary) { draft.isPrimary.toggle() }
                 }
             }
             if let contact, !contact.isPrimary {

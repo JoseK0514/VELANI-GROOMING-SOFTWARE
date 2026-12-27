@@ -24,6 +24,7 @@ struct SignSheet: View {
             action: String(localized: "Save the signature"),
             canAct: signing.canSave,
             progress: signing.file.progress(.signing),
+            warning: missing,
             info: ScreenInfo(title: String(localized: "About signing"), items: [
                 .init(text: String(localized: "Sign with a finger. If that is hard, sign on paper and add a photo of it.")),
             ]),
@@ -50,6 +51,15 @@ struct SignSheet: View {
             .id(signing.turn)
         }
         .motion(Motion.noticeIn, value: signing.method)
+    }
+
+    /// What Save waits for. The pad is under the words of the agreement, so this also says to go on.
+    private var missing: String? {
+        guard done == nil, !signing.file.isBusy, !signing.canSave, signing.contact != nil else { return nil }
+        switch signing.method {
+        case .onDevice: return signing.mark == .signed ? nil : String(localized: "Sign on the pad to save.")
+        case .paper: return signing.paper.file == nil ? String(localized: "Add a photo of the signed paper to save.") : nil
+        }
     }
 
     /// The salon's own text, marked with its language so VoiceOver reads it in that voice.

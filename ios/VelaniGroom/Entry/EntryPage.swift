@@ -130,7 +130,7 @@ struct EntryField: View {
                 .foregroundStyle(Palette.secondaryText.color)
                 .padding(.horizontal, Metrics.space4)
                 .accessibilityHidden(true)
-            TextField(label, text: $text, prompt: Text(verbatim: prompt.map { String(localized: $0) } ?? ""))
+            TextField(label, text: $text, prompt: Text(verbatim: prompt.map { String(localized: $0) } ?? "").foregroundStyle(Palette.secondaryText.color))
                 .accessibilityLabel(Text(label))
                 .font(isSpaced ? .title3 : .body)
                 .monospacedDigit()

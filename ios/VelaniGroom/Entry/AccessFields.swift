@@ -157,7 +157,7 @@ struct QuietCheck: View {
             isOn.toggle()
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.space8) {
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                Image(systemName: isOn ? "checkmark.square.fill" : "square")
                     .foregroundStyle(isOn ? Palette.text.color : Palette.secondaryText.color)
                     .accessibilityHidden(true)
                 Text(title)

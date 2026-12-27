@@ -101,12 +101,14 @@ struct ClientsSheet<Content: View>: View {
     }
 
     private var isBusy: Bool { progress.working != nil || done != nil }
+    private var outcome: Notice? { isBusy ? nil : progress.notice }
     private var hasFoot: Bool { action != nil || progress.notice != nil }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.space24) {
+                    PageOutcome(notice: outcome, noticeIsReview: progress.isReview)
                     VStack(alignment: .leading, spacing: Metrics.space4) {
                         Text(verbatim: title)
                             .font(.title2)
@@ -123,6 +125,7 @@ struct ClientsSheet<Content: View>: View {
                     .padding(.horizontal, Metrics.space4)
                     content
                         .rests(isBusy)
+                    if typeSize.isAccessibilitySize { warned }
                 }
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)
@@ -132,6 +135,7 @@ struct ClientsSheet<Content: View>: View {
             .tellsRoom()
             .scrollDismissesKeyboard(.interactively)
             .brings(showing, anchor: nil, after: .milliseconds(350))
+            .bringsOutcome(outcome)
             .background(Palette.screen.color)
             .barAtFoot(isShown: hasFoot) {
                 if hasFoot { foot }
@@ -164,22 +168,28 @@ struct ClientsSheet<Content: View>: View {
         }
     }
 
+    @ViewBuilder private var warned: some View {
+        if let warning {
+            Text(verbatim: warning)
+                .font(.body)
+                .foregroundStyle(Palette.text.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Metrics.space4)
+                .padding(.bottom, Metrics.space4)
+                .transition(.opacity)
+        }
+    }
+
     private var foot: some View {
-        let notice = isBusy ? nil : progress.notice
-        return VStack(alignment: .leading, spacing: Metrics.space8) {
-            if let notice {
-                StatusNote(progress.isReview ? .review : .failed, notice: notice)
-                    .padding(.horizontal, Metrics.space4)
-                    .transition(.opacity)
-            }
-            if let warning {
-                Text(verbatim: warning)
-                    .font(.body)
-                    .foregroundStyle(Palette.text.color)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Metrics.space4)
-                    .padding(.bottom, Metrics.space4)
-                    .transition(.opacity)
+        // At the largest text the words stand on the page, and the bar holds only its buttons.
+        VStack(alignment: .leading, spacing: Metrics.space8) {
+            if !typeSize.isAccessibilitySize {
+                if let outcome {
+                    StatusNote(progress.isReview ? .review : .failed, notice: outcome)
+                        .padding(.horizontal, Metrics.space4)
+                        .transition(.opacity)
+                }
+                warned
             }
             if let action {
                 if progress.working != nil || done != nil {
@@ -215,10 +225,10 @@ struct ClientsSheet<Content: View>: View {
         .overlay(alignment: .top) {
             Palette.separator.color.frame(height: 1 / displayScale)
         }
-        .motion(Motion.noticeIn, value: notice)
+        .motion(Motion.noticeIn, value: outcome)
         .motion(Motion.noticeIn, value: warning)
         .motion(Motion.swap, value: isBusy)
-        .announces(notice)
+        .announces(outcome)
     }
 }
 
@@ -320,7 +330,7 @@ struct ClientsField: View {
         }
     }
 
-    private var hint: Text { Text(verbatim: prompt ?? "") }
+    private var hint: Text { Text(verbatim: prompt ?? "").foregroundStyle(Palette.secondaryText.color) }
 
     @ViewBuilder private var field: some View {
         switch kind {
@@ -695,6 +705,7 @@ struct ClientsHeldRows: View {
     let label: LocalizedStringKey
     /// How many lines of text each row has once it is read.
     var lines = 2
+    @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 14
     @State private var isDim = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -733,7 +744,7 @@ struct ClientsHeldRows: View {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .fill(Palette.fill.color)
                     .opacity(isDim ? 0.45 : 1)
-                    .frame(height: 14)
+                    .frame(height: barHeight)
             }
     }
 }

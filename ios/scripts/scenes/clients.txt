@@ -8,7 +8,7 @@ clientsNew small keyboard=2
 clientsNewSamePhone large small keyboard=2
 clientsNewSaving
 clientsNewSaved large
-clientsNewNotConfirmed
+clientsNewNotConfirmed large small
 clientsNewAnswersLeft
 clientsClient small large menu=2
 clientsClientEnd large
@@ -21,7 +21,7 @@ clientsContact small keyboard=2 large
 clientsContactSaving
 clientsContactSaved large
 clientsAnswer
-clientsSign small
+clientsSign large small
 clientsSignDot large small
 clientsSignDrawn
 clientsSigned

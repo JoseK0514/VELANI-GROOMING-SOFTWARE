@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// One choice in a card of choices. The mark in front shows whether it is
-/// chosen, so the row reads the same in a list where one can be picked and in
-/// a list where several can.
+/// chosen. It is a circle where one can be picked, and a square where several can.
 struct PickRow: View {
     let title: String
+    /// Each row of its card is a choice of its own, so choosing one leaves the others as they are.
+    var picksSeveral = false
     /// Something about the choice, such as what it costs.
     var value: String?
     /// More about the choice, each on a line of its own under it.
@@ -15,7 +16,7 @@ struct PickRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.space12) {
-                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                Image(systemName: mark)
                     .font(.title3)
                     .foregroundStyle(isChosen ? Palette.text.color : Palette.secondaryText.color)
                     .accessibilityHidden(true)
@@ -39,6 +40,11 @@ struct PickRow: View {
         .buttonStyle(RowPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    private var mark: String {
+        let shape = picksSeveral ? "square" : "circle"
+        return isChosen ? "checkmark.\(shape).fill" : shape
     }
 
     private var name: some View {
@@ -157,10 +163,6 @@ struct Saving: Equatable {
     let isDone: Bool
 }
 
-/// The foot of a screen or a sheet: what went wrong with the last try, then
-/// the one main button, or the line that stands in for it while the server
-/// works. Once the server confirms, the paw there closes into a check, and
-/// the next step can be pressed at once, under what was saved.
 /// Another way on, as plain text under the button of a bar.
 struct BarStep {
     let title: String
@@ -174,6 +176,40 @@ struct BarLine {
     var onEdit: (() -> Void)?
 }
 
+/// What the last try came to, at the top of its page. This is only for the
+/// largest text sizes, where the words would not fit over the buttons: there
+/// `ActionBar` leaves them out, and the page moves to them with `bringsOutcome`.
+struct PageOutcome: View {
+    fileprivate static let place = "outcome"
+
+    var notice: Notice?
+    /// Nothing failed, and the person is asked to look.
+    var noticeIsReview = false
+    var noticeLink: NoticeLink?
+    var done: Notice?
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize, notice != nil || done != nil {
+            Group {
+                if let notice {
+                    StatusNote(noticeIsReview ? .review : .failed, notice: notice, link: noticeLink)
+                } else if let done {
+                    DoneNote(notice: done)
+                }
+            }
+            .padding(.horizontal, Metrics.space4)
+            .comesIntoView(as: Self.place)
+        }
+    }
+}
+
+/// The foot of a screen or a sheet: what went wrong with the last try, then
+/// the one main button, or the line that stands in for it while the server
+/// works. Once the server confirms, the paw there closes into a check, and
+/// the next step can be pressed at once, under what was saved. At the largest
+/// text sizes the words stand on the page, and the bar holds only its buttons.
 struct ActionBar: View {
     /// The button's label, already in the person's language. Nil when there is no step to take.
     var title: String?
@@ -198,19 +234,25 @@ struct ActionBar: View {
 
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Whether the next step shows under what was saved. It waits for the check to close.
     @State private var isOpen = true
 
     private var isBusy: Bool { working != nil || saving?.isDone == false }
+    private var hasWords: Bool { !typeSize.isAccessibilitySize && !isBusy && saving == nil }
+    /// The words are on the page, and there is no button to go with them.
+    private var isEmpty: Bool { typeSize.isAccessibilitySize && title == nil && working == nil && saving == nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.space8) {
-            if let notice, !isBusy, saving == nil {
-                NoteInBar(most: second == nil ? 280 : 150) { StatusNote(noticeIsReview ? .review : .failed, notice: notice, link: noticeLink) }
+            if let notice, hasWords {
+                StatusNote(noticeIsReview ? .review : .failed, notice: notice, link: noticeLink)
+                    .padding(.horizontal, Metrics.space4)
             }
-            if let done, !isBusy, saving == nil {
-                NoteInBar { DoneNote(notice: done) }
+            if let done, hasWords {
+                DoneNote(notice: done)
+                    .padding(.horizontal, Metrics.space4)
             }
             if let saving {
                 SavingLine(working: saving.working, done: saving.done, detail: saving.detail, isDone: saving.isDone)
@@ -218,8 +260,9 @@ struct ActionBar: View {
             } else if let working {
                 SavingLine(working: working, done: "", isDone: false)
             }
-            if let line, title != nil, !isBusy, saving == nil {
-                NoteInBar { BarLineView(line: line) }
+            if let line, title != nil, hasWords {
+                BarLineView(line: line)
+                    .padding(.horizontal, Metrics.space4)
             }
             if let title, !isBusy, isOpen || saving == nil {
                 Button(action: action) {
@@ -242,13 +285,13 @@ struct ActionBar: View {
         }
         .frame(maxWidth: 640)
         .padding(.horizontal, Metrics.space16)
-        .padding(.top, Metrics.space12)
-        .padding(.bottom, Metrics.space8)
+        .padding(.top, isEmpty ? 0 : Metrics.space12)
+        .padding(.bottom, isEmpty ? 0 : Metrics.space8)
         .frame(maxWidth: .infinity)
         .background(Palette.screen.color)
         // A line shows where the page passes under the bar.
         .overlay(alignment: .top) {
-            Palette.separator.color.frame(height: 1 / displayScale)
+            if !isEmpty { Palette.separator.color.frame(height: 1 / displayScale) }
         }
         // The line folds away. Work takes the button's place at once.
         .animation(saving == nil ? Motion.noticeOut.animation(reduced: reduceMotion) : nil, value: saving == nil)
@@ -303,47 +346,6 @@ private struct BarLineView: View {
     }
 }
 
-/// A note above the button. It grows with the text like everything else. A very
-/// large one scrolls in its own space, so it does not cover the page it is about.
-private struct NoteInBar<Content: View>: View {
-    /// Two steps under the note leave less room for it.
-    var most: CGFloat = 280
-    @ViewBuilder let content: Content
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        if typeSize.isAccessibilitySize {
-            HeightLimit(most: most) {
-                ScrollView { content }
-                    .scrollBounceBehavior(.basedOnSize)
-            }
-            .padding(.horizontal, Metrics.space4)
-        } else {
-            content
-                .padding(.horizontal, Metrics.space4)
-        }
-    }
-}
-
-/// As tall as what is inside, up to a limit. In a bar with too little room it
-/// gives way before a button does, and keeps enough to read a line.
-private struct HeightLimit: Layout {
-    let most: CGFloat
-    private let least: CGFloat = 80
-
-    init(most: CGFloat) { self.most = most }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let ideal = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-        return CGSize(width: proposal.width ?? ideal.width, height: min(ideal.height, most, max(least, proposal.height ?? most)))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-    }
-}
-
 /// A sheet for one decision: a title, what staff choose, and the button that saves it.
 /// The sheet stays open until the server confirms, and cannot be swiped away while it saves.
 struct SheetPage<Content: View>: View {
@@ -374,6 +376,7 @@ struct SheetPage<Content: View>: View {
     let content: Content
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(
         title: String,
@@ -416,11 +419,14 @@ struct SheetPage<Content: View>: View {
     }
 
     private var isBusy: Bool { working != nil || saving?.isDone == false }
+    /// A new try, or its answer, takes the place of the one before.
+    private var outcome: Notice? { isBusy || saving != nil ? nil : notice }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.space24) {
+                    PageOutcome(notice: outcome, noticeIsReview: noticeIsReview, noticeLink: noticeLink)
                     VStack(alignment: .leading, spacing: Metrics.space4) {
                         // Everything is saved, so the title says what was.
                         if isSaved {
@@ -442,15 +448,22 @@ struct SheetPage<Content: View>: View {
                     .padding(.top, isSaved ? Metrics.space24 : 0)
                     .id(SheetPart.title)
                     content
+                    if let line, typeSize.isAccessibilitySize, action != nil, !isBusy, saving == nil {
+                        BarLineView(line: line)
+                            .padding(.horizontal, Metrics.space4)
+                    }
                 }
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, Metrics.space16)
                 .padding(.bottom, action == nil ? Metrics.space16 : 0)
                 .frame(maxWidth: .infinity)
             }
+            // What was saved is a page of its own. It opens at its title, wherever the page before it was.
+            .id(isSaved)
             .tellsRoom()
             .scrollDismissesKeyboard(.interactively)
             .brings(showing)
+            .bringsOutcome(outcome)
             .background(Palette.screen.color)
             .barAtFoot(isShown: action != nil) {
                 if action != nil {
@@ -523,6 +536,11 @@ extension View {
     /// - Parameter anchor: Where on the page it lands. Nil moves the page only when the note is not in sight yet.
     func brings(_ notice: Notice?, as part: some Hashable, anchor: UnitPoint? = nil) -> some View {
         modifier(BringsNotice(notice: notice, part: part, anchor: anchor))
+    }
+
+    /// Goes on the scroll view of a page that starts with a `PageOutcome`.
+    func bringsOutcome(_ notice: Notice?) -> some View {
+        modifier(BringsOutcome(notice: notice))
     }
 }
 
@@ -614,6 +632,15 @@ private struct BringsNotice<Part: Hashable>: ViewModifier {
 
     private func move(_ page: ScrollViewProxy, to anchor: UnitPoint?) {
         withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { page.scrollTo(part, anchor: anchor) }
+    }
+}
+
+private struct BringsOutcome: ViewModifier {
+    let notice: Notice?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content.brings(typeSize.isAccessibilitySize ? notice : nil, as: PageOutcome.place, anchor: .top)
     }
 }
 

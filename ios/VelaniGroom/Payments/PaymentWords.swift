@@ -136,9 +136,9 @@ extension PaymentsModel.Trouble {
                 detail: String(localized: "The payments on this visit changed while this was open. It now owes \(DayWords.money(dueCents)).")
             )
         case .interrupted:
-            return after(String(localized: "The app closed before this was finished."), pet: pet)
+            return Notice(head: head, detail: String(localized: "The app closed before this was finished.") + next)
         case .notThere:
-            return after(String(localized: "The visit was checked and does not show it. What you chose is still here."), pet: pet)
+            return Notice(head: head, detail: String(localized: "The visit was checked and does not show it. What you chose is still here.") + next)
         }
         let why = reason(failure, dueCents: dueCents, pet: pet, in: zone)
         switch failure {
@@ -148,13 +148,30 @@ extension PaymentsModel.Trouble {
             let sentences = saved.map { $0.savedSentence(pet: pet) } + [why]
             return Notice(head: String(localized: "Already changed."), detail: sentences.joined(separator: " "))
         default:
-            return Notice(head: isUnconfirmed ? notConfirmed : notSaved, detail: why)
+            return Notice(head: head, detail: why + next)
         }
     }
 
-    /// What the same press had already saved comes before why the rest was not.
-    private func after(_ why: String, pet: String) -> Notice {
-        Notice(head: isUnconfirmed ? notConfirmed : notSaved, detail: (saved.map { $0.savedSentence(pet: pet) } + [why]).joined(separator: " "))
+    /// What the same press had already saved, and then what it had not.
+    private var head: String {
+        let what = isUnconfirmed ? notConfirmed : notSaved
+        let kinds = saved.map(\.kind)
+        let before: String? = switch (kinds.contains(.payment), kinds.contains(.tip)) {
+        case (true, true): String(localized: "Payment and tip saved.")
+        case (true, false): String(localized: "Payment saved.")
+        case (false, true): String(localized: "Tip saved.")
+        case (false, false): nil
+        }
+        return [before, what].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// Exactly what the button sends, once a part of the press was saved.
+    private var next: String {
+        guard !saved.isEmpty else { return "" }
+        let sent = part == .handOver
+            ? String(localized: "Trying again sends only the pickup.")
+            : String(localized: "Trying again sends only what is not saved yet.")
+        return " " + sent + " " + String(localized: "Nothing is recorded twice.")
     }
 
     private var notConfirmed: String {
@@ -163,7 +180,7 @@ extension PaymentsModel.Trouble {
         case .tip: String(localized: "Tip not confirmed.")
         case .undo: String(localized: "Undo not confirmed.")
         case .refund: String(localized: "Refund not confirmed.")
-        case .handOver: String(localized: "Handover not confirmed.")
+        case .handOver: String(localized: "Pickup not confirmed.")
         }
     }
 
@@ -175,6 +192,11 @@ extension PaymentsModel.Trouble {
         case .refund: String(localized: "Refund not saved.")
         case .handOver: String(localized: "Not handed over.")
         }
+    }
+
+    /// Once a part was saved, what trying again does is said on its own.
+    private func lost(_ failure: APIFailure) -> String {
+        saved.isEmpty ? failure.lostText : failure.lostWhy
     }
 
     private func reason(_ failure: APIFailure, dueCents: Int, pet: String, in zone: TimeZone) -> String {
@@ -190,9 +212,7 @@ extension PaymentsModel.Trouble {
         case .notFound:
             return String(localized: "This visit is no longer in your list.")
         case .offline:
-            return isUnconfirmed
-                ? failure.lostText
-                : String(localized: "The phone has no connection.")
+            return isUnconfirmed ? lost(failure) : String(localized: "The phone has no connection.")
         case .wait:
             return String(localized: "The server is busy. Try again in a moment.")
         case .invalid(let fields) where part == .payment && fields.contains("amountCents"):
@@ -204,9 +224,7 @@ extension PaymentsModel.Trouble {
         case .booking(let refusal):
             return refusal.text(pet: "")
         case .noAnswer, .unexpected, .signedOut, .wrongCode, .tooManyTries, .account:
-            return isUnconfirmed
-                ? failure.lostText
-                : String(localized: "The server did not answer. Try again.")
+            return isUnconfirmed ? lost(failure) : String(localized: "The server did not answer. Try again.")
         }
     }
 }
@@ -238,6 +256,23 @@ extension PaymentDraft {
     var sheetTitle: String {
         if handsOver { return String(localized: "Hand over \(petName)") }
         return dueCents > 0 ? String(localized: "Take payment") : String(localized: "Add a tip")
+    }
+
+    /// What the button is about to save, or what it still needs, said over it
+    /// before anyone presses. Once it was pressed, the field itself asks.
+    var readyLine: String? {
+        guard handsOver, missing == nil else { return nil }
+        switch need {
+        case .method where taker == nil:
+            return String(localized: "Choose how they paid and who takes \(petName).")
+        case .amount, .reference: return String(localized: "Correct the payment first.")
+        case .tip: return String(localized: "Correct the tip first.")
+        case let need?: return needText(need)
+        case nil:
+            guard let name = release?.name else { return nil }
+            let who = String(localized: "\(name) takes \(petName).")
+            return collectCents > 0 ? String(localized: "Collect \(DayWords.money(collectCents)).") + " " + who : who
+        }
     }
 
     /// What is still missing, said beside the field it is about.
@@ -290,6 +325,19 @@ extension PaymentDraft.AmountProblem {
         case .moreThanOwed:
             pet.map { Self.aboveOwed(most, pet: $0) } ?? String(localized: "No more than \(DayWords.money(most)) can be returned.")
         }
+    }
+}
+
+extension PaymentsModel.Plan {
+    /// True when the money is saved and only the pickup is left.
+    var onlyPickupLeft: Bool { parts.filter { $0.state != .saved }.map(\.part.kind) == [.handOver] }
+
+    var retryTitle: String {
+        onlyPickupLeft ? String(localized: "Retry pickup") : String(localized: "Try again")
+    }
+
+    var editTitle: String {
+        onlyPickupLeft ? String(localized: "Edit pickup details") : String(localized: "Change what is not saved")
     }
 }
 

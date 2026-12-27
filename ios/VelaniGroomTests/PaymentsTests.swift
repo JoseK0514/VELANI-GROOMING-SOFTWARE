@@ -298,6 +298,30 @@ struct FinishingPickupTests {
         #expect(s.kinds == ["payment", "handOver"])
     }
 
+    @Test("The line over the button says what is missing before anyone presses, then what it will save")
+    func readyLine() {
+        let s = Pay.setup()
+        s.model.open(.pickUp, staff: Pay.staff)
+        var draft = s.model.draft!
+        draft.choice = nil
+        draft.taker = nil
+        #expect(draft.readyLine == "Choose how they paid and who takes Max.")
+        // Once it was pressed the field itself asks, so nothing is said twice.
+        draft.asks = 1
+        #expect(draft.missing == .method)
+        #expect(draft.readyLine == nil)
+        draft.asks = 0
+        draft.choice = .paid(.cash)
+        #expect(draft.readyLine == "Choose who takes Max.")
+        draft.taker = .someoneElse
+        #expect(draft.readyLine == "Write who takes Max.")
+        draft.takerName = "Marta Cruz"
+        draft.authorizedBy = "Ana Rivera"
+        #expect(draft.readyLine == "Collect $55.00. Marta Cruz takes Max.")
+        draft.choice = .later
+        #expect(draft.readyLine == "Marta Cruz takes Max.")
+    }
+
     @Test("Money that was saved is never sent again when the hand-over fails")
     func handOverFails() async {
         let s = Pay.setup()
@@ -307,7 +331,12 @@ struct FinishingPickupTests {
         #expect(s.states == [.saved, .notConfirmed])
         #expect(s.entries == ["payment 5500"])
         #expect(s.seen.visits.last?.dueCents == 0)
-        #expect(s.notice()?.head == "Handover not confirmed.")
+        #expect(s.notice() == Notice(
+            head: "Payment saved. Pickup not confirmed.",
+            detail: "The server did not answer. Trying again sends only the pickup. Nothing is recorded twice."
+        ))
+        #expect(s.model.stuck?.retryTitle == "Retry pickup")
+        #expect(s.model.stuck?.editTitle == "Edit pickup details")
 
         s.api.succeed()
         #expect(await s.model.retry() == .saved)
@@ -325,7 +354,12 @@ struct FinishingPickupTests {
         s.api.failTips(with: .noAnswer)
         #expect(await s.model.finish() == .notSaved)
         #expect(s.states == [.saved, .notConfirmed, .waiting])
-        #expect(s.notice()?.head == "Tip not confirmed.")
+        #expect(s.notice() == Notice(
+            head: "Payment saved. Tip not confirmed.",
+            detail: "The server did not answer. Trying again sends only what is not saved yet. Nothing is recorded twice."
+        ))
+        #expect(s.model.stuck?.retryTitle == "Try again")
+        #expect(s.model.stuck?.editTitle == "Change what is not saved")
         #expect(s.visit.visit?.status == .ready)
         s.api.succeed()
         #expect(await s.model.retry() == .saved)
@@ -404,11 +438,14 @@ struct FinishingPickupTests {
 
         let visit = reopened(s)
         #expect(visit.payments.stuck?.parts.map(\.state) == [.saved, .notConfirmed])
-        #expect(notice(visit)?.head == "Handover not confirmed.")
+        #expect(notice(visit)?.head == "Payment saved. Pickup not confirmed.")
         await visit.load()
         // The visit was read: the money is there and the pet is still here.
         #expect(visit.payments.stuck?.parts.map(\.state) == [.saved, .waiting])
-        #expect(notice(visit) == Notice(head: "Not handed over.", detail: "Payment of $55.00 saved. The app closed before this was finished."))
+        #expect(notice(visit) == Notice(
+            head: "Payment saved. Not handed over.",
+            detail: "The app closed before this was finished. Trying again sends only the pickup. Nothing is recorded twice."
+        ))
         visit.payments.open(.pickUp, staff: Pay.staff)
         #expect(await visit.payments.retry() == .saved)
         #expect(visit.payments.money.entries.map(\.cents) == [5500])

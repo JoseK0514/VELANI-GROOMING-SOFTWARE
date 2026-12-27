@@ -45,12 +45,12 @@
         }
       }
     },
-    "%@ already has a visit at that time. Choose another time." : {
+    "%@ already has a visit at that time." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ya tiene una visita a esa hora. Elija otra hora."
+            "value" : "%@ ya tiene una visita a esa hora."
           }
         }
       }
@@ -265,6 +265,16 @@
         }
       }
     },
+    "%@ is booked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cita de %@ se reservó"
+          }
+        }
+      }
+    },
     "%@ is booked, not checked in." : {
       "localizations" : {
         "es" : {
@@ -295,16 +305,6 @@
         }
       }
     },
-    "%@ is left to book" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falta la cita de %@"
-          }
-        }
-      }
-    },
     "%@ is no longer offered." : {
       "localizations" : {
         "es" : {
@@ -325,12 +325,32 @@
         }
       }
     },
+    "%@ is not booked yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta reservar la cita de %@"
+          }
+        }
+      }
+    },
     "%@ is not booked." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La cita de %@ no se reservó."
+          }
+        }
+      }
+    },
+    "%@ is not confirmed yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta comprobar la cita de %@"
           }
         }
       }
@@ -455,6 +475,16 @@
         }
       }
     },
+    "%@ needs a new time." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ necesita otra hora."
+          }
+        }
+      }
+    },
     "%@ no longer comes" : {
       "localizations" : {
         "es" : {
@@ -565,6 +595,16 @@
         }
       }
     },
+    "%@ takes %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se lleva a %@."
+          }
+        }
+      }
+    },
     "%@ to %@" : {
       "localizations" : {
         "es" : {
@@ -665,6 +705,16 @@
         }
       }
     },
+    "%@'s check-in was not applied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se aplicó la llegada de %@"
+          }
+        }
+      }
+    },
     "%@'s earlier notes and photos" : {
       "localizations" : {
         "es" : {
@@ -681,6 +731,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mascota de %@"
+          }
+        }
+      }
+    },
+    "%@'s pickup was not applied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se aplicó la entrega de %@"
+          }
+        }
+      }
+    },
+    "%@'s price was not applied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se aplicó el precio de %@"
           }
         }
       }
@@ -1265,6 +1335,16 @@
         }
       }
     },
+    "A change to %@'s visit was not applied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se aplicó un cambio en la visita de %@"
+          }
+        }
+      }
+    },
     "A client shows here once you have a visit with their pet." : {
       "localizations" : {
         "es" : {
@@ -1765,6 +1845,26 @@
         }
       }
     },
+    "Add a deposit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un depósito"
+          }
+        }
+      }
+    },
+    "Add a deposit, or ask an owner to book." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añada un depósito o pida a un dueño que reserve."
+          }
+        }
+      }
+    },
     "Add a document" : {
       "localizations" : {
         "es" : {
@@ -1801,6 +1901,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir una foto"
+          }
+        }
+      }
+    },
+    "Add a photo of the signed paper to save." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añada una foto del papel firmado para poder guardar."
           }
         }
       }
@@ -2485,6 +2595,16 @@
         }
       }
     },
+    "Authorized by (required)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriza (obligatorio)"
+          }
+        }
+      }
+    },
     "Back to accepting it" : {
       "localizations" : {
         "es" : {
@@ -3025,16 +3145,6 @@
         }
       }
     },
-    "Change the rest" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar lo demás"
-          }
-        }
-      }
-    },
     "Change the services" : {
       "localizations" : {
         "es" : {
@@ -3051,6 +3161,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar también los turnos de %@"
+          }
+        }
+      }
+    },
+    "Change what is not saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar lo que no se guardó"
           }
         }
       }
@@ -3265,6 +3385,16 @@
         }
       }
     },
+    "Checked in at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegó a %@"
+          }
+        }
+      }
+    },
     "Checked in by mistake" : {
       "localizations" : {
         "es" : {
@@ -3425,6 +3555,16 @@
         }
       }
     },
+    "Choose another day." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija otro día."
+          }
+        }
+      }
+    },
     "Choose another file" : {
       "localizations" : {
         "es" : {
@@ -3451,6 +3591,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir otra foto"
+          }
+        }
+      }
+    },
+    "Choose another service, or ask an owner to add the price." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija otro servicio o pida a un dueño que añada el precio."
+          }
+        }
+      }
+    },
+    "Choose another time." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija otra hora."
+          }
+        }
+      }
+    },
+    "Choose another." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija otro."
           }
         }
       }
@@ -3515,12 +3685,32 @@
         }
       }
     },
+    "Choose how they paid and who takes %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija cómo pagó y quién se lleva a %@."
+          }
+        }
+      }
+    },
     "Choose how they paid." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elija cómo pagó."
+          }
+        }
+      }
+    },
+    "Choose the services again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija los servicios de nuevo."
           }
         }
       }
@@ -3541,6 +3731,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elija los servicios para ver las fechas."
+          }
+        }
+      }
+    },
+    "Choose who accepts the price and how." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija quién acepta el precio y cómo."
           }
         }
       }
@@ -3845,6 +4045,16 @@
         }
       }
     },
+    "Collect %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cobre %@."
+          }
+        }
+      }
+    },
     "Collect now" : {
       "localizations" : {
         "es" : {
@@ -4055,6 +4265,16 @@
         }
       }
     },
+    "Correct the payment first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrija el pago primero."
+          }
+        }
+      }
+    },
     "Correct the price first." : {
       "localizations" : {
         "es" : {
@@ -4065,12 +4285,32 @@
         }
       }
     },
+    "Correct the tip first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrija la propina primero."
+          }
+        }
+      }
+    },
     "Correction: %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Corrección: %@"
+          }
+        }
+      }
+    },
+    "Could not confirm that %@ is booked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo comprobar si la cita de %@ se reservó."
           }
         }
       }
@@ -4311,6 +4551,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Depósito por cobrar"
+          }
+        }
+      }
+    },
+    "Deposit to collect: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depósito por cobrar: %@"
           }
         }
       }
@@ -4585,6 +4835,16 @@
         }
       }
     },
+    "Edit pickup details" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar los datos de la entrega"
+          }
+        }
+      }
+    },
     "Edit the contact" : {
       "localizations" : {
         "es" : {
@@ -4731,6 +4991,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estimado"
+          }
+        }
+      }
+    },
+    "Estimate: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimado: %@"
           }
         }
       }
@@ -5555,16 +5825,6 @@
         }
       }
     },
-    "Handover not confirmed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entrega sin confirmar."
-          }
-        }
-      }
-    },
     "Heart condition" : {
       "localizations" : {
         "es" : {
@@ -5795,6 +6055,16 @@
         }
       }
     },
+    "If you close this, what is saved stays on the visit." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si cierra esta pantalla, lo que ya se guardó queda en la visita."
+          }
+        }
+      }
+    },
     "In person" : {
       "localizations" : {
         "es" : {
@@ -5991,16 +6261,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre su cuenta cuando no puede abrir su correo. Guárdelo en papel o con sus contraseñas."
-          }
-        }
-      }
-    },
-    "It was not applied. %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se aplicó. %@"
           }
         }
       }
@@ -6675,6 +6935,16 @@
         }
       }
     },
+    "Marking %@ ready was not applied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se aplicó marcar a %@ para recoger"
+          }
+        }
+      }
+    },
     "Marking as confirmed" : {
       "localizations" : {
         "es" : {
@@ -7091,6 +7361,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombre"
+          }
+        }
+      }
+    },
+    "Name (required)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre (obligatorio)"
           }
         }
       }
@@ -8385,16 +8665,6 @@
         }
       }
     },
-    "Not sure %@ is booked." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No sabemos si la cita de %@ se reservó."
-          }
-        }
-      }
-    },
     "Not turned on." : {
       "localizations" : {
         "es" : {
@@ -8525,6 +8795,16 @@
         }
       }
     },
+    "Nothing is recorded twice." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada se registra dos veces."
+          }
+        }
+      }
+    },
     "Nothing of it is left on this iPhone. If you come back one day, you start with a new account." : {
       "localizations" : {
         "es" : {
@@ -8625,12 +8905,12 @@
         }
       }
     },
-    "One of these services has no price for a pet this size. Choose another service, or ask an owner to add the price." : {
+    "One of these services has no price for a pet this size." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uno de estos servicios no tiene precio para una mascota de este tamaño. Elija otro servicio o pida a un dueño que añada el precio."
+            "value" : "Uno de estos servicios no tiene precio para una mascota de este tamaño."
           }
         }
       }
@@ -9105,6 +9385,16 @@
         }
       }
     },
+    "Payment and tip saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pago y la propina se guardaron."
+          }
+        }
+      }
+    },
     "Payment not confirmed." : {
       "localizations" : {
         "es" : {
@@ -9141,6 +9431,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pago de %@ guardado."
+          }
+        }
+      }
+    },
+    "Payment saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pago se guardó."
           }
         }
       }
@@ -9371,6 +9671,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recoge %@"
+          }
+        }
+      }
+    },
+    "Pickup not confirmed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrega sin confirmar."
           }
         }
       }
@@ -10075,6 +10385,26 @@
         }
       }
     },
+    "Retry booking" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar la reserva"
+          }
+        }
+      }
+    },
+    "Retry pickup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar la entrega"
+          }
+        }
+      }
+    },
     "Return %@ to grooming" : {
       "localizations" : {
         "es" : {
@@ -10131,6 +10461,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Regresando a %@ a grooming"
+          }
+        }
+      }
+    },
+    "Review note (optional)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota de la revisión (opcional)"
           }
         }
       }
@@ -11185,6 +11525,16 @@
         }
       }
     },
+    "Sign on the pad to save." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firme en el espacio para poder guardar."
+          }
+        }
+      }
+    },
     "Sign out" : {
       "localizations" : {
         "es" : {
@@ -11795,12 +12145,12 @@
         }
       }
     },
-    "That day has passed. Choose another day." : {
+    "That day has passed." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ese día ya pasó. Elija otro día."
+            "value" : "Ese día ya pasó."
           }
         }
       }
@@ -11835,22 +12185,22 @@
         }
       }
     },
-    "That groomer does not do all of these services. Choose another time." : {
+    "That groomer does not do all of these services." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ese groomer no hace todos estos servicios. Elija otra hora."
+            "value" : "Ese groomer no hace todos estos servicios."
           }
         }
       }
     },
-    "That groomer no longer works here. Choose another." : {
+    "That groomer no longer works here." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ese groomer ya no trabaja aquí. Elija otro."
+            "value" : "Ese groomer ya no trabaja aquí."
           }
         }
       }
@@ -11895,12 +12245,12 @@
         }
       }
     },
-    "That time just filled. Choose another time." : {
+    "That time just filled." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esa hora se acaba de llenar. Elija otra hora."
+            "value" : "Esa hora se acaba de llenar."
           }
         }
       }
@@ -12035,6 +12385,16 @@
         }
       }
     },
+    "The client agrees to the exact price before grooming starts." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cliente acepta el precio exacto antes de que empiece el grooming."
+          }
+        }
+      }
+    },
     "The client does not owe this money again. If the payment itself was a mistake, undo it instead." : {
       "localizations" : {
         "es" : {
@@ -12061,6 +12421,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El código llega ahí."
+          }
+        }
+      }
+    },
+    "The connection dropped." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se perdió la conexión."
           }
         }
       }
@@ -12205,12 +12575,12 @@
         }
       }
     },
-    "The groomer does not work at that time. Choose another time." : {
+    "The groomer does not work at that time." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El groomer no trabaja a esa hora. Elija otra hora."
+            "value" : "El groomer no trabaja a esa hora."
           }
         }
       }
@@ -12515,12 +12885,12 @@
         }
       }
     },
-    "The salon changed how it takes bookings. Choose another time." : {
+    "The salon changed how it takes bookings." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El salón cambió su forma de reservar. Elija otra hora."
+            "value" : "El salón cambió su forma de reservar."
           }
         }
       }
@@ -12561,6 +12931,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El salón no tiene ventanas para ofrecer. Defínalas en Horario."
+          }
+        }
+      }
+    },
+    "The salon is closed that day." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El salón cierra ese día."
           }
         }
       }
@@ -12615,12 +12995,12 @@
         }
       }
     },
-    "The salon stopped offering one of these services. Choose the services again." : {
+    "The salon stopped offering one of these services." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El salón dejó de ofrecer uno de estos servicios. Elija los servicios de nuevo."
+            "value" : "El salón dejó de ofrecer uno de estos servicios."
           }
         }
       }
@@ -12861,6 +13241,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El papel firmado"
+          }
+        }
+      }
+    },
+    "The start of %@'s grooming was not applied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se aplicó el comienzo del grooming de %@"
           }
         }
       }
@@ -13165,12 +13555,12 @@
         }
       }
     },
-    "This client missed too many visits. Add a deposit, or ask an owner to book." : {
+    "This client missed too many visits." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este cliente faltó a demasiadas citas. Añada un depósito o pida a un dueño que reserve."
+            "value" : "Este cliente faltó a demasiadas citas."
           }
         }
       }
@@ -13575,6 +13965,16 @@
         }
       }
     },
+    "Tip saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La propina se guardó."
+          }
+        }
+      }
+    },
     "Tips" : {
       "localizations" : {
         "es" : {
@@ -13801,6 +14201,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intente de nuevo o reciba un código por correo."
+          }
+        }
+      }
+    },
+    "Trying again sends only the pickup." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intentar de nuevo solo envía la entrega."
+          }
+        }
+      }
+    },
+    "Trying again sends only what is not saved yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intentar de nuevo solo envía lo que falta por guardar."
           }
         }
       }
@@ -14311,6 +14731,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qué pasó"
+          }
+        }
+      }
+    },
+    "What is booked stays booked if you close this." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que ya se reservó sigue reservado si cierra esta pantalla."
           }
         }
       }

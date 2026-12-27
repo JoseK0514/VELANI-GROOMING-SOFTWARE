@@ -1,5 +1,5 @@
 # One scene a line. "large" also takes it at the largest text size.
-visitPriceMissing small
+visitPriceMissing large small
 visitPriceFilled large small
 visitPriceOutside
 visitPriceNotConfirmed large small

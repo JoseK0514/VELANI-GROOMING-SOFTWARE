@@ -105,7 +105,7 @@ struct PriceSheet: View {
                 action: action,
                 canAct: !needsOwner,
                 notice: needsOwner ? draft.ownerNotice(staff) : nil,
-                line: BarLine(text: draft.agreementLine, onEdit: draft.need == nil ? { show(.person, scroll) } : nil),
+                line: draft.agreementLine.map { BarLine(text: $0, onEdit: draft.need == nil ? { show(.person, scroll) } : nil) },
                 // Closing it loses nothing.
                 closeTitle: String(localized: "Close"),
                 send: save
@@ -122,6 +122,12 @@ struct PriceSheet: View {
             .onChange(of: draft.asks) {
                 if let need = draft.missing { show(need, scroll) }
             }
+            .onChange(of: draft.acceptedBy) {
+                // The second question stands under the first, with its title and its answers together.
+                guard draft.need == .method else { return }
+                withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(PriceDraft.Need.method) }
+            }
+            .animation(reduceMotion ? nil : Motion.noticeIn.animation, value: draft.agreementLine == nil)
         }
         .task { await model.loadSurcharges() }
         .onChange(of: model.surcharges, initial: true) { _, list in
@@ -205,6 +211,7 @@ struct PriceSheet: View {
                         if index > 0 { EntryDivider() }
                         PickRow(
                             title: surcharge.name.text(in: .current),
+                            picksSeveral: true,
                             value: DayWords.money(surcharge.amountCents),
                             isChosen: draft.includes(surcharge)
                         ) {
@@ -392,7 +399,7 @@ private struct PriceRow: View {
                             get: { draft.typedText(line.id) },
                             set: { draft.type(String($0.prefix(9)), for: line.id) }
                         ),
-                        prompt: Text(verbatim: "0")
+                        prompt: Text(verbatim: "0").foregroundStyle(Palette.secondaryText.color)
                     ) { Text(verbatim: title) }
                         // At the largest text on the smallest iPhone the figures shrink and are never cut.
                         .minimumScaleFactor(0.5)

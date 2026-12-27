@@ -461,7 +461,7 @@ struct ReturnVisitTests {
         let model = await b.reopened(Self.forMax)
         await model.useKept("p-max")
         #expect(model.entry("p-max")?.choice == nil)
-        #expect(model.entry("p-max")?.notice?.detail == "That time just filled. Choose another time.")
+        #expect(model.entry("p-max")?.notice?.detail == "That time just filled.")
     }
 
     @Test("Says that a try with a lost answer was saved, and a new booking is a new one")
@@ -469,7 +469,7 @@ struct ReturnVisitTests {
         let b = await maxAtOne()
         b.booking.loseAnswers(1)
         await b.model.send()
-        #expect(b.model.entry("p-max")?.notice?.head == "Not sure Max is booked.")
+        #expect(b.model.entry("p-max")?.notice?.head == "Could not confirm that Max is booked.")
         let entry = try #require(await b.reopened(Self.forMax).entry("p-max"))
         #expect(entry.bookedBefore?.dropOffFrom == F.at(F.thursday, 13))
         #expect(entry.kept == nil)

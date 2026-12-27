@@ -133,7 +133,10 @@ struct ReviewView: View {
                 GroupTitle(title: ReviewWords.dayTitle(day.entries[0], now: model.now(), in: model.zone))
                 ClientsRows(day.entries) { entry in
                     Button { open = entry } label: {
-                        SetupRow(title: ReviewWords.attempted(entry, in: model.zone), lines: [ReviewWords.whyNot(entry)])
+                        SetupRow(
+                            title: ReviewWords.notApplied(entry),
+                            lines: [ReviewWords.attempted(entry, in: model.zone), ReviewWords.whyNot(entry)]
+                        )
                     }
                     .buttonStyle(RowPressStyle())
                 }
@@ -208,8 +211,8 @@ private struct ReviewSheet: View {
         let progress = model.sender.progress(.reviewing)
         let facts = ReviewWords.facts(entry, staff: model.staff, in: model.zone)
         ClientsSheet(
-            title: ReviewWords.attempted(entry, in: model.zone),
-            text: String(localized: "It was not applied. \(ReviewWords.whyNot(entry))"),
+            title: ReviewWords.notApplied(entry),
+            text: ReviewWords.attempted(entry, in: model.zone) + "\n" + ReviewWords.whyNot(entry),
             action: String(localized: "Mark as reviewed"),
             progress: progress,
             warning: isDone || progress.notice != nil ? nil : String(localized: "This does not change the visit."),
@@ -217,14 +220,6 @@ private struct ReviewSheet: View {
             onAct: { isDone = await model.finish(entry.id, note: note) },
             onDone: { Task { await model.leave(entry.id) } }
         ) {
-            if !facts.isEmpty {
-                EntryCard {
-                    ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
-                        if index > 0 { EntryDivider() }
-                        EntryRow(verbatim: fact.label, value: fact.value, note: fact.note)
-                    }
-                }
-            }
             if let visit = entry.detail?.visit {
                 RowCard {
                     Button { onVisit(visit.id) } label: {
@@ -234,8 +229,16 @@ private struct ReviewSheet: View {
                 }
                 .disabled(progress.working != nil || isDone)
             }
+            if !facts.isEmpty {
+                EntryCard {
+                    ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
+                        if index > 0 { EntryDivider() }
+                        EntryRow(verbatim: fact.label, value: fact.value, note: fact.note)
+                    }
+                }
+            }
             ClientsField(
-                label: "Note (optional)",
+                label: "Review note (optional)",
                 kind: .lines,
                 text: $note,
                 prompt: String(localized: "What you found or fixed"),

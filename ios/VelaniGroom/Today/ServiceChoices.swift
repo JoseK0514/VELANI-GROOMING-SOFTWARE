@@ -12,6 +12,7 @@ struct ServiceChoices: View {
                     if index > 0 { EntryDivider() }
                     PickRow(
                         title: offer.name.text(in: .current),
+                        picksSeveral: true,
                         value: DayWords.price(from: offer.fromCents, to: offer.toCents),
                         isChosen: draft.has(offer.id)
                     ) {
