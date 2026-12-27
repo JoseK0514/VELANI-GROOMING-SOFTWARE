@@ -24,6 +24,30 @@ export function reviewDayTitle(entry: ReviewEntry, now: Date, zone: string): str
   return dateLine(entry.change.at, zone);
 }
 
+/** What the salon has to know first: the step is not on the visit. */
+export function notApplied({ change, detail }: ReviewEntry): string {
+  const pet = detail?.visit.petName ?? t("a pet");
+  const words = () => {
+    switch (change.step) {
+      case "checkIn":
+        return t("%@'s check-in was not applied", pet);
+      case "startGrooming":
+        return t("The start of %@'s grooming was not applied", pet);
+      case "markReady":
+        return t("Marking %@ ready was not applied", pet);
+      case "completePickup":
+        return t("%@'s pickup was not applied", pet);
+      case "acceptPrice":
+        return t("%@'s price was not applied", pet);
+      case undefined:
+        return t("A change to %@'s visit was not applied", pet);
+    }
+  };
+  // A visit that could not be read has "a pet" in front.
+  const said = words();
+  return said.slice(0, 1).toLocaleUpperCase() + said.slice(1);
+}
+
 /** "Rosa checked Luna in at 2:15 PM" */
 export function attempted({ change, by, detail }: ReviewEntry, zone: string): string {
   const who = by ?? t("Someone who left the salon");

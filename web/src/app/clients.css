@@ -517,7 +517,7 @@
 }
 .clients-sheet .field textarea::placeholder {
   color: var(--secondary);
-  opacity: 0.8;
+  opacity: 1;
 }
 .clients-sheet .field textarea:focus-visible {
   outline: 2px solid var(--accent-text);

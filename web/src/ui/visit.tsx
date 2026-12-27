@@ -46,7 +46,7 @@ import { type Option, OptionsMenu } from "./options";
 import { PetFace } from "./petFace";
 import { AmountRow, MoneySheets, MoneyStep, VisitMoney } from "./payments";
 import { ServiceChoices, VisitChanges, type VisitChangesStart } from "./visitChanges";
-import { ActionBar, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, Owed, PickGroup, type Saving, type Second, Sheet, StatusNote, useModel, WorkingLine } from "./parts";
+import { ActionBar, Card, CheckRow, Fact, Field, GroupTitle, LinkButton, Owed, PickGroup, type Saving, type Second, Sheet, showNote, StatusNote, useModel, WorkingLine } from "./parts";
 
 export type VisitSheet = "price" | "ready" | "undoCheckIn" | "startAnyway" | "lowerPrice" | "returning";
 
@@ -654,11 +654,13 @@ function PriceSheet({ model, detail, staff, zone, onClose, sheet }: PriceProps) 
             label={t("Accepted by")}
             options={draft.people.map((person) => ({ id: person.contactId ?? person.name, title: person.name }))}
             chosen={draft.acceptedBy && (draft.acceptedBy.contactId ?? draft.acceptedBy.name)}
-            onChoose={(id) =>
+            onChoose={(id) => {
               change(() => {
                 draft.acceptedBy = draft.people.find((person) => (person.contactId ?? person.name) === id) ?? draft.acceptedBy;
-              })
-            }
+              });
+              // The second question stands under the first, with its title and its answers together.
+              if (draft.need === "method") showNote(document.querySelector('dialog.sheet[open] [data-need="method"]'), { glides: true });
+            }}
           />
           <p className="money-problem group-note" role="alert">
             {asked === "person" ? t("Choose who accepts the price.") : null}
@@ -682,9 +684,11 @@ function PriceSheet({ model, detail, staff, zone, onClose, sheet }: PriceProps) 
 
 /** Who accepts, how and how much, right over the button that records it. */
 function Agreement({ draft, onEdit }: { draft: PriceDraft; onEdit: () => void }) {
+  const line = agreementLine(draft);
+  if (!line) return null;
   return (
     <div className="agreed-price">
-      <p aria-live="polite">{agreementLine(draft)}</p>
+      <p aria-live="polite">{line}</p>
       {draft.need === undefined ? (
         <LinkButton onClick={onEdit}>{t("Edit")}</LinkButton>
       ) : null}

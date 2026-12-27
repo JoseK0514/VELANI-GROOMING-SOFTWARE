@@ -38,7 +38,7 @@ export function ClientsSheet({
   children,
 }: {
   title: string;
-  text?: string;
+  text?: ReactNode;
   action?: string;
   destructive?: boolean;
   canAct?: boolean;
@@ -46,7 +46,7 @@ export function ClientsSheet({
   notice?: Notice;
   /** Somebody else changed it first: the notice asks for a look and the button rests. */
   review?: boolean;
-  /** What to know before a step that cannot be undone. It stands right over the button. */
+  /** What to know before the step, or what it still waits for. It stands right over the button. */
   warning?: string;
   /** What the (i) across from Cancel explains. */
   info?: ScreenInfo;

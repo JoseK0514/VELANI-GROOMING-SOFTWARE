@@ -16,6 +16,7 @@ import {
   sendingLine,
   sendTitle,
   sinceLastText,
+  standing,
   timeOf,
   unread,
   weeksTitle,
@@ -88,7 +89,8 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
   const waiting = model.pets.filter((entry) => !entry.saved);
   const trouble = model.pets.map(petTrouble).find((notice) => notice !== undefined);
   const asksDeposit = model.needsDeposit && model.depositCents === 0;
-  const refused = asksDeposit ? "deposit" : waiting.find((entry) => entry.trouble && !entry.mayBeSaved && !entry.choice)?.pet.id;
+  /** What the salon asked for and nobody has chosen yet. The main button says so and leads there, so the page asks once. */
+  const refused = model.isDone ? undefined : asksDeposit ? "deposit" : waiting.find((entry) => entry.trouble && !entry.mayBeSaved && !entry.choice)?.pet.id;
   /** Some pets are booked and another one is not. What is left comes first. */
   const isPartial = booked.length > 0 && waiting.length > 0;
 
@@ -112,8 +114,8 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
   // Once some pets are booked, what is booked and what is left show together.
   useEffect(() => {
     if (!refused || model.working) return;
-    const part = body.current?.querySelector(isPartial ? '[data-part="standing"]' : `[data-times="${refused}"]`);
-    part?.scrollIntoView({ block: isPartial ? "start" : "center", behavior: glides() });
+    const part = body.current?.querySelector(isPartial && refused !== "deposit" ? '[data-part="standing"]' : `[data-times="${refused}"]`);
+    part?.scrollIntoView({ block: isPartial && refused !== "deposit" ? "start" : "center", behavior: glides() });
   }, [refused, isPartial, model.working]);
 
   const goTo = (petId: string) => {
@@ -133,16 +135,24 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
   }, [walkIn]);
 
   const { needsAnotherDay } = model;
-  const send = () => (model.isDone ? close() : needsAnotherDay ? void model.chooseAnotherDay() : void model.send());
+  const send = () => (model.isDone ? close() : needsAnotherDay ? void model.chooseAnotherDay() : refused ? goTo(refused) : void model.send());
   // The same booking can go again after a failure. After a refusal it is a new one.
   const retry = trouble !== undefined && model.pets.every((entry) => entry.trouble?.kind !== "booking");
-  const next = needsAnotherDay ? t("Choose another day") : retry ? t("Try again") : sendTitle(model);
+  const next = needsAnotherDay
+    ? t("Choose another day")
+    : refused
+      ? refused === "deposit"
+        ? t("Add a deposit")
+        : t("Choose a time")
+      : retry && waiting.length > 0
+        ? t("Retry booking")
+        : sendTitle(model);
   const arrived = booked.filter((visit) => visit.status !== "scheduled");
   const done = arrived.length > 0 && arrived.length === booked.length ? t("Booked and checked in") : booked.length > 1 ? t("Appointments booked") : t("Appointment booked");
   const title = model.isDone ? done : walkIn && !model.isForLater ? t("Book and check in") : model.startsAgain ? t("Next visit") : t("New appointment");
   const customerId = model.household?.id ?? "";
   const ready = model.household !== undefined && !model.failure && model.gaps.length === 0;
-  const about = [...(model.suggestsDates && model.lastDay ? [aboutDates(model.lastDay)] : []), ...(model.needsDeposit ? [aboutDeposit()] : [])];
+  const about = [...(model.suggestsDates && model.lastDay ? [aboutDates(model.lastDay)] : []), ...(model.needsDeposit ? [aboutDeposit()] : []), ...(waiting.some(({ quote }) => quote && quote.price.fromCents !== quote.price.toCents) ? [aboutEstimate()] : [])];
 
   const who = model.household ? (
     <Fragment key="who">
@@ -179,10 +189,9 @@ export function NewBooking({ session, salon, model: given, onClose, ...start }: 
       <Sheet
         title={title}
         action={model.isDone ? t("Close") : ready ? next : ""}
-        canAct={model.isDone || needsAnotherDay || model.canSend}
+        canAct={model.isDone || needsAnotherDay || refused !== undefined || model.canSend}
         working={sendingLine(model)}
         notice={trouble}
-        noticeAction={refused && !asksDeposit ? { title: t("Choose a time"), onAct: () => goTo(refused) } : undefined}
         onAct={send}
         onClose={close}
         closeTitle={model.isDone ? null : booked.length > 0 ? t("Close") : t("Cancel")}
@@ -406,7 +415,7 @@ function Standing({ model, zone }: { model: BookingModel; zone: string }) {
             <li className={`booked-row${saved ? " is-booked" : ""}`} key={pet.id}>
               {saved ? <ChosenIcon /> : <NotChosenIcon />}
               <span className="row-main">
-                <strong>{saved ? t("%@ booked", pet.name) : t("%@ is left to book", pet.name)}</strong>
+                <strong>{standing(entry)}</strong>
                 {saved ? <span className="quiet">{whenAndWho(saved.visit, zone)}</span> : choice && model.day ? <span className="quiet">{`${dayTitle(model.day)}, ${placeText(choice, zone)}`}</span> : null}
                 {wasSavedBefore ? <span className="quiet">{t("The first try had been saved, so this is the time it has.")}</span> : null}
               </span>
@@ -414,6 +423,7 @@ function Standing({ model, zone }: { model: BookingModel; zone: string }) {
           );
         })}
       </ul>
+      {model.isDone ? null : <p className="group-note">{t("What is booked stays booked if you close this.")}</p>}
     </section>
   );
 }
@@ -512,7 +522,7 @@ function Services({ model, entry, language, zone, onTouch }: { model: BookingMod
 function Total({ entry: { quote }, isReading }: { entry: PetBooking; isReading: boolean }) {
   return (
     <div className={`total quote${isReading ? " reading" : ""}`} aria-live="polite" aria-busy={isReading}>
-      <span>{t("Total")}</span>
+      <span>{t("Estimate")}</span>
       <span className="total-side">
         {quote ? price(quote.price.fromCents, quote.price.toCents) : "\u00a0"}
         <span className="quiet">{quote ? duration(quote.minutes) : "\u00a0"}</span>
@@ -761,6 +771,7 @@ function WhoIsFree({ model, entry, zone }: { model: BookingModel; entry: PetBook
 
 const depositStep = 500;
 const aboutDeposit = (): ScreenInfo["items"][number] => ({ head: t("Deposit"), text: t("This client missed too many visits, so the salon asks for a deposit. An owner can book without one.") });
+const aboutEstimate = (): ScreenInfo["items"][number] => ({ head: t("Estimate"), text: t("The client agrees to the exact price before grooming starts.") });
 const aboutDates = (lastDay: string): ScreenInfo["items"][number] => ({
   head: t("Dates"),
   text: t("The weeks count from the last visit, %@. Every date here has room for these services. The place is taken once you book.", dayText(lastDay)),
@@ -768,7 +779,7 @@ const aboutDates = (lastDay: string): ScreenInfo["items"][number] => ({
 
 function Deposit({ model }: { model: BookingModel }) {
   return (
-    <section className="group enter" data-times="deposit">
+    <section className="group enter" data-times="deposit" tabIndex={-1}>
       <GroupTitle title={t("Deposit")} />
       <div className="card">
         <AmountStepper
@@ -786,28 +797,52 @@ function Deposit({ model }: { model: BookingModel }) {
 
 // ── Saved ───────────────────────────────────────────────────────────────────
 
-/** Everything the server saved, one card for each pet. */
+/**
+ * Everything the server saved. One pet has each fact on a row of its own. Of
+ * several, each has a few lines in one card, so all of them are in sight at once.
+ */
 function Confirmed({ model, zone }: { model: BookingModel; zone: string }) {
-  const saved = model.pets.flatMap((entry) => (entry.saved ? [{ ...entry, saved: entry.saved }] : []));
+  const saved = model.pets.flatMap((entry) => (entry.saved ? [{ ...entry, visit: entry.saved.visit }] : []));
   // The title says it for all of them, unless only some stayed.
   const someStayed = new Set(saved.map((entry) => entry.isHere === true)).size > 1;
-  return (
-    <div className="booked-pets" role="status">
-      {saved.map(({ pet, saved: detail, wasSavedBefore }) => (
-        <section className="group" key={pet.id}>
+  const deposit = model.needsDeposit && model.depositCents > 0 ? money(model.depositCents) : undefined;
+  const savedBefore = t("The first try had been saved, so this is the time it has.");
+  const services = (visit: DayVisit) => visit.services.map((name) => nameIn(name, currentLanguage())).join(", ");
+  const [only] = saved;
+  if (saved.length === 1 && only) {
+    const { pet, visit, wasSavedBefore } = only;
+    return (
+      <div className="booked-pets" role="status">
+        <section className="group">
           <h3>{pet.name}</h3>
           <dl className="card">
-            {someStayed && detail.visit.status !== "scheduled" ? <Fact label={t("Checked in")} value={time(detail.visit.statusSince, zone)} /> : null}
-            <Fact label={t("Day")} value={dateLine(detail.visit.dropOffFrom, zone)} />
-            <Fact label={t("Drop-off")} value={dropOffTime(detail.visit.dropOffFrom, detail.visit.dropOffTo, zone)} />
-            <Fact label={t("Groomer")} value={detail.visit.groomer?.name ?? t("No groomer")} />
-            <Fact label={t("Services")} value={detail.visit.services.map((name) => nameIn(name, currentLanguage())).join(", ")} />
-            <Fact label={t("Estimate")} value={price(detail.visit.quotedFromCents, detail.visit.quotedToCents)} />
-            {model.needsDeposit && model.depositCents > 0 ? <Fact label={t("Deposit to collect")} value={money(model.depositCents)} /> : null}
+            <Fact label={t("Day")} value={dateLine(visit.dropOffFrom, zone)} />
+            <Fact label={t("Drop-off")} value={dropOffTime(visit.dropOffFrom, visit.dropOffTo, zone)} />
+            <Fact label={t("Groomer")} value={visit.groomer?.name ?? t("No groomer")} />
+            <Fact label={t("Services")} value={services(visit)} />
+            <Fact label={t("Estimate")} value={price(visit.quotedFromCents, visit.quotedToCents)} />
+            {deposit ? <Fact label={t("Deposit to collect")} value={deposit} /> : null}
           </dl>
-          {wasSavedBefore ? <p className="group-note">{t("The first try had been saved, so this is the time it has.")}</p> : null}
+          {wasSavedBefore ? <p className="group-note">{savedBefore}</p> : null}
         </section>
-      ))}
+      </div>
+    );
+  }
+  return (
+    <div className="booked-pets" role="status">
+      <ul className="card">
+        {saved.map(({ pet, visit, wasSavedBefore }) => (
+          <li className="booked-pet" key={pet.id}>
+            <h3>{pet.name}</h3>
+            <p>{whenAndWho(visit, zone)}</p>
+            {someStayed && visit.status !== "scheduled" ? <p className="quiet">{t("Checked in at %@", time(visit.statusSince, zone))}</p> : null}
+            <p className="quiet">{services(visit)}</p>
+            <p className="quiet">{t("Estimate: %@", price(visit.quotedFromCents, visit.quotedToCents))}</p>
+            {deposit ? <p className="quiet">{t("Deposit to collect: %@", deposit)}</p> : null}
+            {wasSavedBefore ? <p className="quiet">{savedBefore}</p> : null}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

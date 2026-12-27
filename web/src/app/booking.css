@@ -158,8 +158,9 @@
 .day:disabled .day-number {
   color: var(--secondary);
 }
+/* Quieter than an open day, and still over 3 to 1 on the page. */
 .day:disabled {
-  opacity: 0.45;
+  opacity: 0.8;
 }
 .day[aria-pressed="true"] .day-number {
   background: var(--text);
@@ -528,6 +529,19 @@
   padding: 0 var(--space-4);
   font: var(--headline);
   overflow-wrap: anywhere;
+}
+/* One of several pets that were booked. */
+.booked-pet {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-12) var(--space-16);
+  font: var(--subheadline);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.booked-pets .booked-pet h3 {
+  padding: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Membership } from "@/core/account";
 import type { Failure } from "@/core/failure";
 import { type ReviewEntry, ReviewModel } from "@/core/reviewModel";
-import { attempted, countText, reviewDayTitle, reviewFacts, whyNot } from "@/core/reviewWords";
+import { attempted, countText, notApplied, reviewDayTitle, reviewFacts, whyNot } from "@/core/reviewWords";
 import type { DayVisit } from "@/core/salon";
 import type { Session } from "@/core/session";
 import { VisitModel, type VisitStart } from "@/core/visitModel";
@@ -182,7 +182,8 @@ function Entries({ model, openId, onOpen }: { model: ReviewModel; openId: string
             {(entry) => (
               <button type="button" className="row" aria-current={openId !== undefined && entry.change.visitId === openId ? "true" : undefined} onClick={() => onOpen(entry.change.id)}>
                 <span className="row-main">
-                  <strong>{attempted(entry, model.zone)}</strong>
+                  <strong>{notApplied(entry)}</strong>
+                  <span className="quiet">{attempted(entry, model.zone)}</span>
                   <span className="quiet">{whyNot(entry)}</span>
                 </span>
                 <Arrow />
@@ -222,8 +223,14 @@ function ReviewSheet({
   const progress = progressOf(model.sender, "reviewing");
   return (
     <ClientsSheet
-      title={attempted(entry, model.zone)}
-      text={t("It was not applied. %@", whyNot(entry))}
+      title={notApplied(entry)}
+      text={
+        <>
+          {attempted(entry, model.zone)}
+          <br />
+          {whyNot(entry)}
+        </>
+      }
       action={t("Mark as reviewed")}
       {...progress}
       warning={isDone || progress.notice ? undefined : t("This does not change the visit.")}
@@ -238,13 +245,6 @@ function ReviewSheet({
         model.settle();
       }}
     >
-      {facts.length > 0 ? (
-        <Card list>
-          {facts.map((fact) => (
-            <Fact key={fact.label} label={fact.label} value={fact.value} note={fact.note} />
-          ))}
-        </Card>
-      ) : null}
       {visitId && entry.detail ? (
         <div className="card">
           <button type="button" className="row" disabled={model.sender.working !== undefined || isDone} onClick={() => onVisit(visitId)}>
@@ -255,7 +255,14 @@ function ReviewSheet({
           </button>
         </div>
       ) : null}
-      <ClientField label={t("Note (optional)")} kind="lines" value={note} onChange={setNote} maxLength={500} placeholder={t("What you found or fixed")} />
+      {facts.length > 0 ? (
+        <Card list>
+          {facts.map((fact) => (
+            <Fact key={fact.label} label={fact.label} value={fact.value} note={fact.note} />
+          ))}
+        </Card>
+      ) : null}
+      <ClientField label={t("Review note (optional)")} kind="lines" value={note} onChange={setNote} maxLength={500} placeholder={t("What you found or fixed")} />
     </ClientsSheet>
   );
 }

@@ -1,9 +1,9 @@
 import { clock, moment, money } from "./dayWords";
 import type { AmountProblem, Need, PayChoice, PaymentDraft } from "./paymentsDraft";
 import type { MoneyEntry, PaymentMethod } from "./paymentsMoney";
-import type { Confirmation, Job, MoneyTrouble, Part, PartKind, PlannedPart } from "./paymentsModel";
+import type { Confirmation, Job, MoneyTrouble, Part, PartKind, Plan, PlannedPart } from "./paymentsModel";
 import type { StaffMember } from "./salon";
-import { lostText, type Notice, refusalText } from "./stepWords";
+import { lostText, lostWhy, type Notice, refusalText } from "./stepWords";
 import { t } from "./words";
 
 /** The words of payments and pickup. */
@@ -125,7 +125,7 @@ function notSavedHead(trouble: MoneyTrouble): string {
       case "refund":
         return t("Refund not confirmed.");
       case "handOver":
-        return t("Handover not confirmed.");
+        return t("Pickup not confirmed.");
     }
   }
   switch (trouble.part) {
@@ -155,7 +155,7 @@ function reasonText(trouble: MoneyTrouble, dueCents: number, pet: string, zone: 
     case "notFound":
       return t("This visit is no longer in your list.");
     case "offline":
-      return trouble.isUnconfirmed ? lostText(cause) : t("This device has no connection.");
+      return trouble.isUnconfirmed ? lost(trouble) : t("This device has no connection.");
     case "interrupted":
       return t("The app closed before this was finished.");
     case "notThere":
@@ -168,9 +168,37 @@ function reasonText(trouble: MoneyTrouble, dueCents: number, pet: string, zone: 
     case "refused":
       return refusalText(cause.reason);
     default:
-      return trouble.isUnconfirmed ? lostText(cause) : t("The server did not answer. Try again.");
+      return trouble.isUnconfirmed ? lost(trouble) : t("The server did not answer. Try again.");
   }
 }
+
+/** Once a part was saved, what trying again does is said on its own. */
+const lost = ({ cause, saved }: MoneyTrouble): string => (saved.length > 0 ? lostWhy(cause) : lostText(cause));
+
+/** What the same press had already saved, and then what it had not. */
+function stoppedHead(trouble: MoneyTrouble): string {
+  const saved = (kind: PartKind) => trouble.saved.some((part) => part.kind === kind);
+  const before =
+    saved("payment") && saved("tip") ? t("Payment and tip saved.") : saved("payment") ? t("Payment saved.") : saved("tip") ? t("Tip saved.") : undefined;
+  return [before, notSavedHead(trouble)].filter(Boolean).join(" ");
+}
+
+/** Exactly what the button sends, once a part of the press was saved. */
+function nextTry({ saved, part }: MoneyTrouble): string[] {
+  if (saved.length === 0) return [];
+  return [part === "handOver" ? t("Trying again sends only the pickup.") : t("Trying again sends only what is not saved yet."), t("Nothing is recorded twice.")];
+}
+
+/** True when the money is saved and only the pickup is left. */
+const onlyPickupLeft = ({ parts }: Plan): boolean => {
+  const left = parts.filter((one) => one.state !== "saved");
+  return left.length === 1 && left[0]?.part.kind === "handOver";
+};
+
+/** The button that goes on with a press that stopped. */
+export const retryTitle = (plan: Plan): string => (onlyPickupLeft(plan) ? t("Retry pickup") : t("Try again"));
+
+export const editTitle = (plan: Plan): string => (onlyPickupLeft(plan) ? t("Edit pickup details") : t("Change what is not saved"));
 
 export function moneyNotice(trouble: MoneyTrouble, dueCents: number, pet: string, zone: string): Notice {
   if (trouble.cause.kind === "paymentsChanged") {
@@ -184,8 +212,7 @@ export function moneyNotice(trouble: MoneyTrouble, dueCents: number, pet: string
   if (trouble.cause.kind === "moved" || trouble.cause.kind === "conflict") {
     return { head: t("Already changed."), detail: [...trouble.saved.map((part) => savedSentence(part, pet)), reason].join(" ") };
   }
-  const before = trouble.cause.kind === "interrupted" || trouble.cause.kind === "notThere" ? trouble.saved.map((part) => savedSentence(part, pet)) : [];
-  return { head: notSavedHead(trouble), detail: [...before, reason].join(" ") };
+  return { head: stoppedHead(trouble), detail: [reason, ...nextTry(trouble)].join(" ") };
 }
 
 function savedSentence(part: Part, pet: string): string {
@@ -252,6 +279,23 @@ export function amountNote(problem: AmountProblem | undefined, mostCents = 0, pe
     default:
       return undefined;
   }
+}
+
+/**
+ * What the button is about to save, or what it still needs, said over it
+ * before anyone presses. Once it was pressed, the field itself asks.
+ */
+export function readyLine(draft: PaymentDraft): string | undefined {
+  const { need, petName } = draft;
+  if (!draft.handsOver || draft.missing) return undefined;
+  if (need === "method" && draft.taker === undefined) return t("Choose how they paid and who takes %@.", petName);
+  if (need === "amount" || need === "reference") return t("Correct the payment first.");
+  if (need === "tip") return t("Correct the tip first.");
+  if (need) return needText(need, draft);
+  const name = draft.release?.name;
+  if (!name) return undefined;
+  const who = t("%@ takes %@.", name, petName);
+  return draft.collectCents > 0 ? `${t("Collect %@.", money(draft.collectCents))} ${who}` : who;
 }
 
 /** What is still missing, said beside the field it is about. */

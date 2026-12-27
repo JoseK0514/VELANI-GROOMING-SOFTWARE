@@ -7,7 +7,7 @@ import { money } from "@/core/dayWords";
 import { timings } from "@/core/motion";
 import type { Notice } from "@/core/stepWords";
 import { t } from "@/core/words";
-import { Arrow, AttentionIcon, ChosenIcon, MinusIcon, NotChosenIcon, PlusIcon } from "./icons";
+import { Arrow, AttentionIcon, CheckedIcon, ChosenIcon, MinusIcon, NotCheckedIcon, NotChosenIcon, PlusIcon } from "./icons";
 import { InfoButton, type ScreenInfo } from "./info";
 import { PawCheck, SavingLine } from "./motion";
 
@@ -427,7 +427,7 @@ export function PickGroup<T extends string>({
 export function CheckRow({ title, value, checked, onToggle }: { title: string; value?: string; checked: boolean; onToggle: () => void }) {
   return (
     <button type="button" role="checkbox" className="pick" aria-checked={checked} onClick={onToggle}>
-      {checked ? <ChosenIcon /> : <NotChosenIcon />}
+      {checked ? <CheckedIcon /> : <NotCheckedIcon />}
       <span className="pick-text">{title}</span>
       {value ? <span className="pick-value">{value}</span> : null}
     </button>

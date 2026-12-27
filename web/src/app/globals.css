@@ -561,7 +561,7 @@ a {
 }
 .field input::placeholder {
   color: var(--secondary);
-  opacity: 0.8;
+  opacity: 1;
   letter-spacing: normal;
 }
 .field input:focus-visible {
@@ -754,10 +754,11 @@ a.row:active {
 .face img.on {
   opacity: 1;
 }
+/* One line for each, with its mark in front, so two of them never read as one. */
 .row-alerts {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-12);
+  flex-direction: column;
+  gap: 2px;
 }
 /* The mark keeps its words together for as long as a line holds them. */
 .row-main .bites {
@@ -1580,9 +1581,9 @@ button.missing {
 .alert strong {
   font: var(--headline);
 }
+/* As it was written, and as easy to read: it can keep someone from getting hurt. */
 .alert small {
-  font: var(--foot);
-  color: var(--secondary);
+  font: var(--subheadline);
 }
 /* Large text or a narrow screen moves the number, or the time, under the words. */
 .contact {

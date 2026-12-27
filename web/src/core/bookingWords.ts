@@ -1,6 +1,6 @@
 import type { DropOff, Gap, PriceRange } from "./booking";
 import { endOf, startOf } from "./booking";
-import type { BookingRefusal } from "./bookingRefusals";
+import { type BookingRefusal, needsAnotherTime } from "./bookingRefusals";
 import type { BookingModel, PetBooking, TimeChoice } from "./bookingModel";
 import type { ChangeTrouble, ChangeWork } from "./changesModel";
 import { clock, dateLine, dayInSentence, price, serviceNames, timeWindow } from "./dayWords";
@@ -135,32 +135,61 @@ export function gapText(gap: Gap): string {
 
 // ── What went wrong ─────────────────────────────────────────────────────────
 
+/** Why, and what to do about it. */
 export function refusedBecause(reason: BookingRefusal, pet: string): string {
+  return [whyRefused(reason, pet), wayOn(reason)].filter(Boolean).join(" ");
+}
+
+function whyRefused(reason: BookingRefusal, pet: string): string {
   switch (reason) {
     case "full":
-      return t("That time just filled. Choose another time.");
+      return t("That time just filled.");
     case "petBusy":
-      return t("%@ already has a visit at that time. Choose another time.", pet);
+      return t("%@ already has a visit at that time.", pet);
     case "petNotBookable":
       return t("The record of %@ is archived, so it cannot be booked.", pet);
     case "serviceRetired":
-      return t("The salon stopped offering one of these services. Choose the services again.");
+      return t("The salon stopped offering one of these services.");
     case "noPrice":
-      return t("One of these services has no price for a pet this size. Choose another service, or ask an owner to add the price.");
+      return t("One of these services has no price for a pet this size.");
     case "cannotDoService":
-      return t("That groomer does not do all of these services. Choose another time.");
+      return t("That groomer does not do all of these services.");
     case "outsideShift":
-      return t("The groomer does not work at that time. Choose another time.");
+      return t("The groomer does not work at that time.");
     case "groomerGone":
-      return t("That groomer no longer works here. Choose another.");
+      return t("That groomer no longer works here.");
     case "wayNotOffered":
-      return t("The salon changed how it takes bookings. Choose another time.");
+      return t("The salon changed how it takes bookings.");
     case "depositNeeded":
-      return t("This client missed too many visits. Add a deposit, or ask an owner to book.");
+      return t("This client missed too many visits.");
     case "past":
-      return t("That day has passed. Choose another day.");
+      return t("That day has passed.");
     case "closed":
-      return t("The salon is closed that day. Choose another day.");
+      return t("The salon is closed that day.");
+  }
+}
+
+function wayOn(reason: BookingRefusal): string | undefined {
+  switch (reason) {
+    case "full":
+    case "petBusy":
+    case "cannotDoService":
+    case "outsideShift":
+    case "wayNotOffered":
+      return t("Choose another time.");
+    case "groomerGone":
+      return t("Choose another.");
+    case "past":
+    case "closed":
+      return t("Choose another day.");
+    case "serviceRetired":
+      return t("Choose the services again.");
+    case "noPrice":
+      return t("Choose another service, or ask an owner to add the price.");
+    case "depositNeeded":
+      return t("Add a deposit, or ask an owner to book.");
+    case "petNotBookable":
+      return undefined;
   }
 }
 
@@ -189,11 +218,22 @@ function because(failure: Failure, pet: string): string | undefined {
 export function petTrouble(entry: PetBooking): Notice | undefined {
   const { trouble, pet } = entry;
   if (!trouble) return undefined;
+  // The button leads to the times, so the words only say what happened.
+  if (trouble.kind === "booking" && !entry.saved && !entry.choice && needsAnotherTime(trouble.reason)) {
+    return { head: t("%@ needs a new time.", pet.name), detail: whyRefused(trouble.reason, pet.name) };
+  }
   const reason = because(trouble, pet.name);
+  const notConfirmed = t("Could not confirm that %@ is booked.", pet.name);
   if (entry.saved) return { head: t("%@ is booked, not checked in.", pet.name), detail: reason ?? t("The server did not answer. Trying again cannot save it twice.") };
-  if (reason) return { head: entry.mayBeSaved ? t("Not sure %@ is booked.", pet.name) : t("%@ is not booked.", pet.name), detail: reason };
+  if (reason) return { head: entry.mayBeSaved ? notConfirmed : t("%@ is not booked.", pet.name), detail: reason };
   // The request left and nothing came back, so the visit may exist.
-  return { head: t("Not sure %@ is booked.", pet.name), detail: t("The server did not answer. Trying again cannot save it twice.") };
+  return { head: notConfirmed, detail: t("The server did not answer. Trying again cannot save it twice.") };
+}
+
+/** Where this pet stands once another one of the same booking was saved. */
+export function standing({ pet, saved, mayBeSaved }: PetBooking): string {
+  if (saved) return t("%@ is booked", pet.name);
+  return mayBeSaved ? t("%@ is not confirmed yet", pet.name) : t("%@ is not booked yet", pet.name);
 }
 
 /** Why the open times could not be read. */

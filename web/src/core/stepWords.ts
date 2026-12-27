@@ -96,6 +96,9 @@ export const lostText = (failure: { kind: string }): string =>
     ? t("The connection dropped. Trying again cannot save it twice.")
     : t("The server did not answer. Trying again cannot save it twice.");
 
+/** The same without what trying again does, for a screen that says more about it. */
+export const lostWhy = (failure: { kind: string }): string => (failure.kind === "offline" ? t("The connection dropped.") : t("The server did not answer."));
+
 /** The button that reads the visit to find out. */
 export const checkTitle = (work: Work): string => (work === "savingPrice" || work === "loweringPrice" ? t("Check price") : t("Check the visit"));
 
@@ -201,9 +204,11 @@ export function acceptanceLine(one: Acceptance, visitDay: Date, zone: string): s
 }
 
 /** The agreement in one sentence, beside the button that records it. */
-export function agreementLine(draft: PriceDraft): string {
+export function agreementLine(draft: PriceDraft): string | undefined {
+  // Once the button was pressed, the field that misses something asks for it.
+  if (draft.missing === "person" || draft.missing === "method") return undefined;
   const who = draft.acceptedBy?.name;
-  if (!who) return t("Choose who accepts the price.");
+  if (!who) return draft.method ? t("Choose who accepts the price.") : t("Choose who accepts the price and how.");
   if (draft.need === "amount" || draft.need === "discount") return t("Correct the price first.");
   const total = money(draft.totalCents);
   switch (draft.method) {

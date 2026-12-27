@@ -70,12 +70,14 @@
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
+/* A box, so a figure to fill in does not look like one that is final. */
 .amount-value input {
   max-width: 9rem;
-  min-height: var(--control);
-  padding: 0;
+  min-height: 2.25rem;
+  padding: 0 var(--space-8);
   border: 0;
-  background: none;
+  border-radius: var(--space-8);
+  background: var(--fill);
   text-align: right;
 }
 .amount-value input::placeholder {
@@ -382,6 +384,12 @@ dl.day-net dt {
   max-height: 24dvh;
   overflow-y: auto;
   padding: 0 var(--space-4);
+}
+/* What a pickup is about to save, or what it still needs. */
+.ready-line {
+  max-height: 24dvh;
+  overflow-y: auto;
+  padding: 0 var(--space-4) var(--space-4);
 }
 .agreed-price p {
   flex: 1 1 12rem;

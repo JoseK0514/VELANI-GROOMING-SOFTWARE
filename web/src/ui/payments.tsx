@@ -26,6 +26,9 @@ import {
   sheetTitle,
   stuckTitle,
   undoneLine,
+  editTitle,
+  readyLine,
+  retryTitle,
 } from "@/core/paymentsWords";
 import type { StaffMember } from "@/core/salon";
 import type { VisitModel } from "@/core/visitModel";
@@ -150,7 +153,7 @@ export function MoneyStep({ model, staff, zone }: Given) {
   const trouble = payments.trouble && (!isOpen || isPast(payments.trouble)) ? payments.trouble : undefined;
   const done = isOpen ? undefined : payments.done;
   const title = stuck
-    ? t("Try again")
+    ? retryTitle(stuck)
     : step === "pickUp"
       ? t("Hand over %@", visit.petName)
       : step === "takePayment"
@@ -187,6 +190,8 @@ interface View {
   canAct?: boolean;
   closeTitle?: string;
   second?: Second;
+  /** What the button is about to save, or what it still needs. */
+  ready?: string;
   onAct: () => void;
   content: ReactNode;
 }
@@ -197,6 +202,7 @@ export function MoneySheets({ model, staff, zone }: Given) {
   const { sheet, stuck } = payments;
   const place = useRef<HTMLDivElement>(null);
   useShowSaved(place, payments.done);
+  useShowOpened(place, payments.draft?.need === "takerName" && payments.draft.taker === someoneElse);
   useShowMissing(place, (sheet?.kind === "refund" ? payments.refund : payments.draft)?.asks ?? 0);
   const visit = model.visit;
   if (!sheet || !visit || !model.detail) return null;
@@ -210,13 +216,14 @@ export function MoneySheets({ model, staff, zone }: Given) {
         : draftView(given);
   if (!view) return null;
   const trouble = payments.trouble && !isPast(payments.trouble) ? payments.trouble : undefined;
-  const { content, action, ...frame } = view;
+  const { content, action, ready, ...frame } = view;
   return (
     <div ref={place}>
       <Sheet
         key={sheet.kind}
         {...frame}
-        action={trouble && trouble.cause.kind !== "paymentsChanged" ? t("Try again") : action}
+        action={trouble && !stuck && trouble.cause.kind !== "paymentsChanged" ? t("Try again") : action}
+        before={ready && !trouble ? <p className="ready-line">{ready}</p> : undefined}
         working={payments.isChecking ? t("Checking the visit") : payments.working ? moneyWorkLine(payments.working, visit.petName) : undefined}
         notice={trouble ? moneyNotice(trouble, payments.dueCents, visit.petName, zone) : undefined}
         noticeIsReview={trouble?.isUnconfirmed}
@@ -241,6 +248,16 @@ function useShowMissing(place: RefObject<HTMLElement | null>, asks: number) {
     field.scrollIntoView({ block: isLong ? "end" : "center", behavior: isCalm ? "auto" : "smooth" });
     field.querySelector<HTMLElement>("input, select, [role=radio][tabindex='0']")?.focus({ preventScroll: true });
   }, [place, asks]);
+}
+
+/** The two fields for someone the household did not list open under the last person, where the foot would hide one. */
+function useShowOpened(place: RefObject<HTMLElement | null>, isOpen: boolean) {
+  useEffect(() => {
+    if (!isOpen) return;
+    // Its room opens over a moment, and only then is there something to bring.
+    const timer = window.setTimeout(() => showNote(place.current?.querySelector('[data-reveal="someone-else"]'), { glides: true }), 260);
+    return () => window.clearTimeout(timer);
+  }, [place, isOpen]);
 }
 
 /** Brings what was just saved into view, when the dialog stays open for one more payment. */
@@ -272,6 +289,7 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
     title: sheetTitle(draft),
     info: aboutDraft(draft),
     action: finishTitle(draft),
+    ready: readyLine(draft),
     canAct: draft.amountProblem !== "moreThanOwed",
     closeTitle: payments.done ? t("Close") : undefined,
     onAct: () => void payments.finish(),
@@ -362,10 +380,10 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
                 onChoose={(id) => change((it) => (it.taker = id))}
               />
             </Asked>
-            <Reveal open={draft.taker === someoneElse}>
+            <Reveal open={draft.taker === someoneElse} name="someone-else">
               <Asked problem={ask("takerName")}>
                 <Field
-                  label={t("Name")}
+                  label={t("Name (required)")}
                   placeholder={t("First and last name")}
                   value={draft.takerName}
                   onChange={(text) => change((it) => (it.takerName = text))}
@@ -374,7 +392,7 @@ function draftView({ payments, staff }: ViewGiven): View | undefined {
               </Asked>
               <Asked problem={ask("authorizedBy")}>
                 <Field
-                  label={t("Authorized by")}
+                  label={t("Authorized by (required)")}
                   placeholder={t("Who gave permission")}
                   value={draft.authorizedBy}
                   onChange={(text) => change((it) => (it.authorizedBy = text))}
@@ -497,7 +515,7 @@ function stuckView({ payments, isBusy, plan, pet }: ViewGiven & { plan: Plan; pe
   const isLost = plan.parts.some((one) => one.state === "notConfirmed");
   return {
     title: stuckTitle(plan.job, pet),
-    action: t("Try again"),
+    action: retryTitle(plan),
     closeTitle: t("Close"),
     second: isLost ? { title: t("Check the visit"), onAct: () => void payments.check() } : undefined,
     onAct: () => void payments.retry(),
@@ -517,9 +535,10 @@ function stuckView({ payments, isBusy, plan, pet }: ViewGiven & { plan: Plan; pe
             );
           })}
         </ul>
+        {plan.parts.some((one) => one.state === "saved") ? <p className="group-note">{t("If you close this, what is saved stays on the visit.")}</p> : null}
         {plan.job !== "undo" ? (
           <LinkButton className="money-link" disabled={isBusy} onClick={() => void payments.edit()}>
-            {t("Change the rest")}
+            {editTitle(plan)}
           </LinkButton>
         ) : null}
       </>
@@ -625,9 +644,9 @@ const Inside = memo(
 Inside.displayName = "Inside";
 
 /** Opens and closes its place smoothly, so what is under it moves and never jumps. */
-function Reveal({ open, children }: { open: boolean; children: ReactNode }) {
+function Reveal({ open, name, children }: { open: boolean; name?: string; children: ReactNode }) {
   return (
-    <div className={`reveal${open ? " open" : ""}`} inert={!open} aria-hidden={!open}>
+    <div className={`reveal${open ? " open" : ""}`} data-reveal={name} inert={!open} aria-hidden={!open}>
       <Inside open={open}>{children}</Inside>
     </div>
   );

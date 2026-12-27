@@ -10,7 +10,7 @@ import type { SetupModel, SetupOutcome, SetupWork } from "@/core/setupModel";
 import { dayName, isSetupOvertaken, savedNotice, setupNotice, setupWorkLine } from "@/core/setupWords";
 import { t } from "@/core/words";
 import { InfoButton, type ScreenInfo } from "./info";
-import { ChosenIcon, NoAnswerIcon, NoConnectionIcon, NotChosenIcon } from "./icons";
+import { CheckedIcon, NoAnswerIcon, NoConnectionIcon, NotCheckedIcon } from "./icons";
 import { SavingLine } from "./motion";
 import { Arrow, LinkButton, PrimaryButton, StatusNote, useDialog } from "./parts";
 import { Noted, Rooms, showMissing, useRoom } from "./rooms";
@@ -397,7 +397,7 @@ function DayLine({ day, off, onToggle, onSpan }: { day: WeekDay; off: string; on
   return (
     <div ref={row} className="week-day">
       <button type="button" role="checkbox" aria-checked={day.isOn} className="week-name" onClick={onToggle}>
-        {day.isOn ? <ChosenIcon /> : <NotChosenIcon />}
+        {day.isOn ? <CheckedIcon /> : <NotCheckedIcon />}
         <span>{dayName(day.weekday)}</span>
       </button>
       <span className={`week-times${day.isOn ? "" : " quiet"}`} key={String(day.isOn)}>

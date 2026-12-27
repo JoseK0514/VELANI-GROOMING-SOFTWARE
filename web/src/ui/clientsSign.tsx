@@ -28,18 +28,24 @@ export function SignSheet({
   const { contact, language, method } = signing;
   const [done, setDone] = useState(givenDone);
 
+  const progress = fileProgress(signing.file, "signing");
   const save = async () => {
     const name = await signing.save(model.clientId);
     if (name === undefined) return;
     setDone(t("Signed by %@", name));
     model.tookSignature();
   };
+  // What Save waits for. The pad is under the words of the agreement, so this also says to go on.
+  const waits = done === undefined && !signing.canSave && !progress.working && !progress.notice && contact !== undefined;
+  const missing =
+    method === "paper" ? (signing.paper.file ? undefined : t("Add a photo of the signed paper to save.")) : signing.mark === "signed" ? undefined : t("Sign on the pad to save.");
   return (
     <ClientsSheet
       title={nameIn(signing.agreement.name, language)}
       action={t("Save the signature")}
       canAct={signing.canSave}
-      {...fileProgress(signing.file, "signing")}
+      {...progress}
+      warning={waits ? missing : undefined}
       info={{ title: t("About signing"), items: [{ text: t("Sign with a finger or the mouse. If that is hard, sign on paper and add a photo of it.") }] }}
       done={done}
       onAct={() => void save()}

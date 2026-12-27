@@ -123,6 +123,22 @@ export const NotChosenIcon = () => (
   </Icon>
 );
 
+/** The same two marks where several can be chosen. */
+export const CheckedIcon = () => (
+  <Icon fill>
+    <path
+      fillRule="evenodd"
+      d="M6.5 3A3.5 3.5 0 0 0 3 6.500v11A3.5 3.5 0 0 0 6.500 21h11a3.500 3.500 0 0 0 3.500-3.500v-11A3.500 3.500 0 0 0 17.500 3h-11Zm10.060 6.800a.9.9 0 0 0-1.320-1.220l-4.300 4.640-1.900-1.900a.9.9 0 0 0-1.280 1.280l2.560 2.560a.9.9 0 0 0 1.300-.02l4.940-5.340Z"
+    />
+  </Icon>
+);
+
+export const NotCheckedIcon = () => (
+  <Icon>
+    <rect x="3.75" y="3.75" width="16.5" height="16.5" rx="3" />
+  </Icon>
+);
+
 export const MinusIcon = () => (
   <Icon>
     <path d="M5.5 12h13" strokeWidth="2.2" />

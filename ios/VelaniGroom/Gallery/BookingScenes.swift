@@ -76,13 +76,7 @@ enum BookingScenes {
 
         // The same, sent from the end of a long page, as a person does it.
         "bookingDoneFromEnd": {
-            booking(forRivera) { model, _ in
-                await bothPets(model)
-                try? await Task.sleep(for: .milliseconds(400))
-                scrollToEnd()
-                try? await Task.sleep(for: .milliseconds(600))
-                await model.send()
-            }
+            booking(forRivera) { model, _ in await sentFromEnd(model) }
         },
 
         "bookingOwes": { booking(forMax, script { $0.households = [S.santiagoOwes] }) { model, _ in await maxOnly(model) } },
@@ -348,6 +342,14 @@ enum BookingScenes {
         await model.toggleService("scene-bath", for: S.canela.id)
         model.chooseTime(TimeChoice(groomer: S.sonia, dropOff: S.exact(S.friday, 9)), for: S.cocosPet.id)
         model.chooseTime(TimeChoice(groomer: S.kiara, dropOff: S.window(S.friday)), for: S.canela.id)
+    }
+
+    private static func sentFromEnd(_ model: BookingModel) async {
+        await bothPets(model)
+        try? await Task.sleep(for: .milliseconds(400))
+        scrollToEnd()
+        try? await Task.sleep(for: .milliseconds(600))
+        await model.send()
     }
 
     /// Moves the page of the open sheet to its end, as a finger would.

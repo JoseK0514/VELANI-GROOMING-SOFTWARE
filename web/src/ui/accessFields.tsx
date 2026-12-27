@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { pinLength } from "@/core/accountModel";
 import { shortestPassword } from "@/core/signInModel";
 import { t } from "@/core/words";
-import { NotChosenIcon, ChosenIcon } from "./icons";
+import { CheckedIcon, NotCheckedIcon } from "./icons";
 import { Field, useDescribedBy } from "./parts";
 
 /** The fields for what only the person knows: a password, an emailed code and a PIN. */
@@ -142,7 +142,7 @@ export function PinField({
 export function QuietCheck({ title, checked, onToggle }: { title: string; checked: boolean; onToggle: () => void }) {
   return (
     <button type="button" role="checkbox" className="quiet-check" aria-checked={checked} onClick={onToggle}>
-      {checked ? <ChosenIcon /> : <NotChosenIcon />}
+      {checked ? <CheckedIcon /> : <NotCheckedIcon />}
       <span>{title}</span>
     </button>
   );

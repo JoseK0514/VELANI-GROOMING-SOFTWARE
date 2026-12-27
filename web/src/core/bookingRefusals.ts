@@ -50,3 +50,7 @@ export function bookingRefusal(problem: Problem | undefined): BookingRefusal | u
   }
   return undefined;
 }
+
+/** True when another time is the way on, with everything else as it is. */
+export const needsAnotherTime = (reason: BookingRefusal): boolean =>
+  ["full", "petBusy", "outsideShift", "wayNotOffered", "past", "closed", "cannotDoService", "groomerGone"].includes(reason);
