@@ -29,7 +29,7 @@
 | What would go to Apple, unsigned | `ios/scripts/preflight.sh` | In the handoff message. Codex ran it on `9fe7c95` and it passed |
 | Migration `0009` on a database of `a60b68d` with data | `06-rollout.md` | Every earlier row unchanged. The server has not changed since `9fe7c95` |
 | Web accessibility rules, WCAG 2.2 A and AA, on all 367 scenes at phone size, light in English and dark in Spanish | axe-core 4, once each page has settled | Two states of a moment left as they are: the estimate is dimmed while a new one is read, and a form is locked while it saves. The rule that compares a calendar day's number with its spoken name also reports: the name says the whole date, which holds that number |
-| Rams | Codex | **Not run by Claude.** José asked for a Rams quick review of every changed UI file. The tool answered that the 15 free reviews of the account are used up and checked nothing. No plan was bought |
+| Rams | Codex | **Not run by Claude.** José asked for a Rams quick review of every changed UI file. The tool answered that the 15 free reviews of the account are used up and checked nothing. No plan was bought. Its free recheck of earlier flags did run, on the three flags that were fixed (R15, R28, R29), with the flagged part of each file and not the whole file: all three came back fixed. That is not a review of the changed files |
 
 ## Not proven
 
