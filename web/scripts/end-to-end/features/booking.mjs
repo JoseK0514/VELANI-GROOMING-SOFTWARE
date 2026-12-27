@@ -93,16 +93,29 @@ log("ok   the visit is cancelled with a reason, and the calendar shows it apart"
 await page.getByRole("button", { name: "Today" }).first().click();
 await page.getByRole("button", { name: "Book and check in" }).click();
 await dialog.getByRole("button", { name: /^Luis Ortiz/ }).click();
-await dialog.getByRole("radio").first().waitFor();
-await shot("booking-walk-in");
-await dialog.getByRole("button", { name: "Book and check in" }).click();
-await dialog.getByRole("heading", { name: "Booked and checked in" }).waitFor();
-await dialog.getByRole("button", { name: "Close" }).click();
-await page.getByRole("heading", { level: 1, name: "Nala" }).waitFor();
-await page.getByRole("button", { name: "Confirm price" }).waitFor();
-await page.getByRole("button", { name: /^Nala/ }).first().waitFor();
-await shot("booking-walk-in-done");
-log("ok   a pet at the counter is booked and checked in, and Today shows it");
+const minuteOfDay = () => {
+  const [hour, minute] = new Intl.DateTimeFormat("en-GB", { timeZone: location.timeZone, hour: "2-digit", minute: "2-digit" }).format(new Date()).split(":").map(Number);
+  return hour * 60 + minute;
+};
+const noTimeLeft = dialog.getByText("No one has an open time left today.");
+await dialog.getByRole("radio").first().or(noTimeLeft).waitFor();
+if (await noTimeLeft.isVisible()) {
+  // Right only in the last hour of the salon's day, when no groomer can take another pet.
+  if (minuteOfDay() < 23 * 60) throw new Error("the counter finds no time although the day is not over");
+  await dialog.getByRole("button", { name: "Choose another day" }).waitFor();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  log("ok   at the end of the day the counter says that no time is left, and offers another day");
+} else {
+  await shot("booking-walk-in");
+  await dialog.getByRole("button", { name: "Book and check in" }).click();
+  await dialog.getByRole("heading", { name: "Booked and checked in" }).waitFor();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("heading", { level: 1, name: "Nala" }).waitFor();
+  await page.getByRole("button", { name: "Confirm price" }).waitFor();
+  await page.getByRole("button", { name: /^Nala/ }).first().waitFor();
+  await shot("booking-walk-in-done");
+  log("ok   a pet at the counter is booked and checked in, and Today shows it");
+}
 
 const front = page.getByRole("dialog").last();
 await page.getByRole("button", { name: "Calendar" }).click();
