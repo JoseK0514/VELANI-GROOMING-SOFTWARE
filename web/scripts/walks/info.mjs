@@ -22,4 +22,18 @@ export default async function add({ walk, open, desktop, phone }) {
       await page.getByRole("heading", { name: "Full groom" }).waitFor();
     });
   }
+
+  await walk("desktop: with animations off the (i) opens in its place, and not in the corner first", desktop, async (page) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "infoInSheet");
+    const [first, last] = await page.getByRole("button", { name: "About this service" }).evaluate((button) => new Promise((done) => {
+      const place = () => document.getElementById(button.getAttribute("popovertarget")).getBoundingClientRect().toJSON();
+      button.click();
+      requestAnimationFrame(() => {
+        const first = place();
+        setTimeout(() => done([first, place()]), 200);
+      });
+    }));
+    if (Math.abs(first.x - last.x) > 1 || Math.abs(first.y - last.y) > 1) throw new Error(`it opened at ${first.x}, ${first.y} and then went to ${last.x}, ${last.y}`);
+  });
 }

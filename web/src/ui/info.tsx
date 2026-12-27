@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import { t } from "@/core/words";
 import { LinkButton } from "./parts";
+import { placesBeforeDrawn } from "./popover";
 
 /**
  * What a screen's (i) button explains: a title and its short paragraphs.
@@ -38,12 +39,12 @@ export function InfoButton({ info, open = false }: { info: ScreenInfo; open?: bo
       element.style.setProperty("--info-left", `${left}px`);
       element.style.setProperty("--info-top", `${top}px`);
     };
-    element.addEventListener("toggle", place);
+    const stops = placesBeforeDrawn(element, place);
     window.addEventListener("resize", place);
     if (open) element.showPopover();
     place();
     return () => {
-      element.removeEventListener("toggle", place);
+      stops();
       window.removeEventListener("resize", place);
     };
   }, [open]);

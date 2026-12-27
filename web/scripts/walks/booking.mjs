@@ -300,12 +300,17 @@ export default async function booking({ walk, open, desktop, phone }) {
     const button = page.getByRole("button", { name: "Options for the appointment" });
     const size = await button.boundingBox();
     if (size.width < 44 || size.height < 44) throw new Error(`the button is ${size.width} by ${size.height}`);
-    await button.click();
+    // Where the menu is in the first frame a person can see, which is where it has to stay.
+    const first = await button.evaluate((one) => new Promise((done) => {
+      one.click();
+      requestAnimationFrame(() => done(document.getElementById(one.getAttribute("popovertarget")).getBoundingClientRect().toJSON()));
+    }));
     const items = await page.getByRole("menuitem").evaluateAll((all) => all.map((one) => [one.textContent, one.className]));
     const last = items.slice(-2).map(([title]) => title).join();
     if (items.length !== 6 || last !== "Cancel the appointment,Mark as no-show") throw new Error(`the options are ${JSON.stringify(items)}`);
     if (items.some(([, name], index) => (name === "destructive") !== (index > 3))) throw new Error("what cannot be undone looks like the rest");
     const menu = await page.getByRole("menu").boundingBox();
+    if (Math.abs(first.x - menu.x) > 1 || Math.abs(first.y - menu.y) > 6) throw new Error(`the options opened at ${first.x}, ${first.y} and then went to ${menu.x}, ${menu.y}`);
     if (menu.x < 0 || menu.x + menu.width > 390 || menu.y < 0 || menu.y + menu.height > 844) throw new Error("the options do not fit the screen");
     await page.keyboard.press("Escape");
     await page.getByRole("menu").waitFor({ state: "hidden" });

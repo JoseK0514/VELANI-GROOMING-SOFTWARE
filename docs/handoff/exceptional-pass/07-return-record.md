@@ -7,7 +7,7 @@
 | Source | `JoseK0514/VELANI-GROOMING-SOFTWARE`, branch `claude/exceptional-pass`. Base `a60b68d9922c65a49a4a4dcc336c9912c4c4e1b9`, which `main` has not moved from. The head SHA goes with the handoff message, as a file cannot name its own commit. Changed files: `git diff --name-only a60b68d <head>` |
 | Environment | Server, web and database on one Linux machine, with made-up salons. iPhone logic and its network code on Linux with Swift 6.2.1. Nothing was deployed: staging still runs `a60b68d`. The contract is `contract/openapi.yaml` |
 | UX | Today, visit and its steps, price, payment and pickup, calendar, booking and next visit, clients, pets and Groom Cards, review, More, account, sign-in, setup, Help, Privacy and Terms, on both apps. Before and after pictures go with the handoff message. No-coaching trial: **pending**, it needs a receptionist and a groomer who have not seen the app |
-| Findings | `02-workflow-tracker.md`, `04-rams-findings.csv` (27 fixed, 2 duplicates, 48 not a defect with the reason), Codex's findings on `c6ff2cc` as C1 to C8 and on `9fe7c95` as PB01 to PB04, R304 and R306 in the workflow tracker, Claude's own findings after it as P1 to P6, all 311 flags in `08-rams-flags-9fe7c95.csv` (12 fixed, 81 duplicates, 214 not a defect, 4 that need a real iPhone), `05-authentication.csv` |
+| Findings | `02-workflow-tracker.md`, `04-rams-findings.csv` (27 fixed, 2 duplicates, 48 not a defect with the reason), Codex's findings on `c6ff2cc` as C1 to C8 and on `9fe7c95` as PB01 to PB04, R304 and R306 in the workflow tracker, Claude's own findings after it as P1 to P7, all 311 flags in `08-rams-flags-9fe7c95.csv` (12 fixed, 81 duplicates, 214 not a defect, 4 that need a real iPhone), `05-authentication.csv` |
 | Verification | Below |
 | Apple | `03-apple-checklist.md` and `docs/app-review/`. Nothing was signed or uploaded |
 | Dependencies | `06-rollout.md` and `docs/app-review/owner-list.md` |
@@ -19,7 +19,7 @@
 | Server tests | `npm test` in `backend` | 1,418 passed, 2 skipped: they need real file storage |
 | Server and web types, lint, build, contract | `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm run contract:check` | Pass |
 | Web unit tests | `npx vitest run` in `web` | 696 passed |
-| Web walks in a real browser, English and Spanish, 160 px to desktop, light and dark, keyboard, reduced motion | `web/scripts/walk.mjs` | 163 passed in one run, none tried again |
+| Web walks in a real browser, English and Spanish, 160 px to desktop, light and dark, keyboard, reduced motion | `web/scripts/walk.mjs` | 164 passed in one run, none tried again |
 | Web against the real server | `web/scripts/end-to-end/run.sh` | 112 checks passed, in four parts |
 | iPhone network code against the real server | `ios/scripts/live-server/run.sh` | 24 passed |
 | iPhone strings | `python3 scripts/check_strings.py` in `ios` | 1,505, all with Spanish |

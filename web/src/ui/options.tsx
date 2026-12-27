@@ -3,6 +3,7 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { MoreIcon, PlusIcon } from "./icons";
 import { NewTab } from "./parts";
+import { placesBeforeDrawn } from "./popover";
 
 /** One choice under the three dots. It opens an address or does something on the page. */
 export type Option = { id: string; title: string; destructive?: boolean } & ({ href: string; newTab?: boolean } | { onAct: () => void });
@@ -45,15 +46,16 @@ export function OptionsMenu({ label, groups, disabled = false }: { label: string
       const isOpen = (event as ToggleEvent).newState === "open";
       setOpen(isOpen);
       if (!isOpen) return;
-      place();
       const all = [...element.querySelectorAll<HTMLElement>("[role=menuitem]")];
       all[fromEnd.current ? all.length - 1 : 0]?.focus({ preventScroll: true });
       fromEnd.current = false;
     };
+    const stops = placesBeforeDrawn(element, place);
     element.addEventListener("toggle", toggled);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
+      stops();
       element.removeEventListener("toggle", toggled);
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
