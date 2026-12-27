@@ -549,15 +549,19 @@ describe("Steps of a visit", () => {
     const draft = new PriceDraft(s.model.detail!);
     expect([draft.acceptedBy, draft.method]).toEqual([undefined, undefined]);
     expect(draft.need).toBe("person");
-    expect(agreementLine(draft)).toBe("Choose who accepts the price.");
+    expect(agreementLine(draft)).toBe("Choose who accepts the price and how.");
     // Pressing the button sends nothing. It asks.
     expect(await s.model.accept(draft.accepted("en"))).toBe("notSaved");
     expect(s.salon.received).toEqual([]);
     expect(draft.missing).toBeUndefined();
     draft.asks = 1;
     expect(draft.missing).toBe("person");
+    // The field asks now, so the line under it does not say the same.
+    expect(agreementLine(draft)).toBeUndefined();
     draft.acceptedBy = draft.people[1];
     expect(draft.missing).toBe("method");
+    expect(agreementLine(draft)).toBeUndefined();
+    draft.asks = 0;
     expect(agreementLine(draft)).toBe("Choose how Luis Rivera accepts.");
     draft.method = "phone";
     expect(draft.need).toBeUndefined();

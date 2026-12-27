@@ -37,7 +37,7 @@ export default async function visits({ walk, open, desktop, phone }) {
       // Nobody is chosen for the client, so the button asks and saves nothing.
       await near(dialog, "Choose who accepts the price.");
       await dialog.getByRole("radio", { name: "Carlos Santiago" }).click();
-      await near(dialog, "Choose how Carlos Santiago accepts.");
+      await near(dialog, "Choose how they accepted.");
       await dialog.getByRole("radio", { name: "By phone" }).click();
       await near(dialog, "Carlos Santiago accepts $49.50 by phone.");
       await dialog.getByRole("button", { name: "Accept $49.50" }).click();

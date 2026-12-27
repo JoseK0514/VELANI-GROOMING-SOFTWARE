@@ -83,11 +83,11 @@ export default async function booking({ walk, open, desktop, phone }) {
   await walk("booking: only the pet that was refused gets another time", desktop, async (page) => {
     await open(page, "bookingOneRefused");
     const dialog = page.getByRole("dialog");
-    await dialog.getByText("Canela is not booked.").waitFor();
+    await dialog.getByText("Canela needs a new time.").waitFor();
     if ((await dialog.locator("[data-times]").count()) !== 1) throw new Error("the pet that is booked still asks for a time");
     const standing = dialog.locator('[data-part="standing"]');
-    await standing.getByText("Coco booked").waitFor();
-    await standing.getByText("Canela is left to book").waitFor();
+    await standing.getByText("Coco is booked").waitFor();
+    await standing.getByText("Canela is not booked yet").waitFor();
     // The refusal leads to Canela's times, for a mouse and for a keyboard.
     await dialog.getByRole("button", { name: "Choose a time" }).click();
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-times") === "scene-pet-canela");
@@ -101,9 +101,23 @@ export default async function booking({ walk, open, desktop, phone }) {
     await page.waitForTimeout(700);
     const dialog = page.getByRole("dialog");
     const foot = (await dialog.locator(".action-bar").boundingBox()).y;
-    for (const words of ["Coco booked", "Canela is left to book"]) {
+    for (const words of ["Coco is booked", "Canela is not booked yet"]) {
       const place = await dialog.getByText(words).boundingBox();
       if (place.y < 0 || place.y + place.height > foot) throw new Error(`"${words}" is out of sight`);
+    }
+  });
+
+  await walk("booking: two pets booked from the end of a long page open at the title, with both in sight", phone, async (page) => {
+    await open(page, "bookingPets");
+    const dialog = page.getByRole("dialog");
+    await dialog.locator(".sheet-body").evaluate((body) => body.scrollTo(0, body.scrollHeight));
+    await dialog.getByRole("button", { name: "Book 2 pets" }).click();
+    await dialog.getByRole("heading", { name: "Appointments booked" }).waitFor();
+    await page.waitForTimeout(500);
+    const foot = (await dialog.locator(".action-bar").boundingBox()).y;
+    for (const name of ["Appointments booked", "Coco", "Canela"]) {
+      const place = await dialog.getByRole("heading", { name, exact: true }).boundingBox();
+      if (place.y < 0 || place.y + place.height > foot) throw new Error(`"${name}" is out of sight`);
     }
   });
 
@@ -197,8 +211,8 @@ export default async function booking({ walk, open, desktop, phone }) {
   await walk("booking: a lost answer can be tried again, and the visit is saved once", desktop, async (page) => {
     await open(page, "bookingNoAnswer");
     const dialog = page.getByRole("dialog");
-    await dialog.getByText("Not sure Max is booked.").waitFor();
-    await dialog.getByRole("button", { name: "Try again" }).click();
+    await dialog.getByText("Could not confirm that Max is booked.").waitFor();
+    await dialog.getByRole("button", { name: "Retry booking" }).click();
     await dialog.getByRole("heading", { name: "Appointment booked" }).waitFor();
   });
 
@@ -206,7 +220,10 @@ export default async function booking({ walk, open, desktop, phone }) {
     await open(page, "bookingDeposit");
     const dialog = page.getByRole("dialog");
     const book = dialog.getByRole("button", { name: "Book", exact: true });
-    if (!(await book.isDisabled())) throw new Error("it can be booked with no deposit");
+    // Until there is a deposit the button leads to it, and books nothing.
+    await dialog.getByRole("button", { name: "Add a deposit", exact: true }).click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-times") === "deposit");
+    if ((await book.count()) > 0) throw new Error("it can be booked with no deposit");
     await dialog.getByRole("button", { name: /^Raise/ }).click();
     if (await book.isDisabled()) throw new Error("the deposit does not turn the button on");
   });

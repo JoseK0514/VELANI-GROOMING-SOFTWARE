@@ -10,7 +10,7 @@ import { PaymentDraft, someoneElse } from "@/core/paymentsDraft";
 import { amountText, centsFrom, inCountingOrder, looksLikeCard, mainMethods, type MoneyEntry, noMoney, otherMethods, paymentMethods, refundable, undoOf, undoRule, type VisitMoney } from "@/core/paymentsMoney";
 import { isPast } from "@/core/paymentsModel";
 import { balanceOf, ScriptedPayments } from "@/core/paymentsScript";
-import { aboutDraft, amountNote, doneNotice, finishTitle, moneyNotice, needText, signedMoney } from "@/core/paymentsWords";
+import { aboutDraft, amountNote, doneNotice, editTitle, finishTitle, moneyNotice, needText, readyLine, retryTitle, signedMoney } from "@/core/paymentsWords";
 import { PetFaces } from "@/core/petFaces";
 import { type DayVisit, liveSalon, type VisitContact, type VisitDetail, type VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon, stepsFrom } from "@/core/scripted";
@@ -248,6 +248,26 @@ describe("Finishing a pickup", () => {
     expect(kindsOf(s)).toEqual(["payment", "handOver"]);
   });
 
+  test("The line over the button says what is missing before anyone presses, then what it will save", () => {
+    const draft = new PaymentDraft(detail(), staff, true);
+    draft.taker = undefined;
+    expect(readyLine(draft)).toBe("Choose how they paid and who takes Max.");
+    // Once it was pressed the field itself asks, so nothing is said twice.
+    draft.asks = 1;
+    expect(draft.missing).toBe("method");
+    expect(readyLine(draft)).toBeUndefined();
+    draft.asks = 0;
+    draft.choice = "cash";
+    expect(readyLine(draft)).toBe("Choose who takes Max.");
+    draft.taker = someoneElse;
+    expect(readyLine(draft)).toBe("Write who takes Max.");
+    draft.takerName = "Marta Cruz";
+    draft.authorizedBy = "Ana Rivera";
+    expect(readyLine(draft)).toBe("Collect $55.00. Marta Cruz takes Max.");
+    draft.choice = "later";
+    expect(readyLine(draft)).toBe("Marta Cruz takes Max.");
+  });
+
   test("Money that was saved is never sent again when the hand-over fails", async () => {
     const s = setup();
     openPickup(s);
@@ -256,7 +276,11 @@ describe("Finishing a pickup", () => {
     expect(s.model.stuck?.parts.map((one) => one.state)).toEqual(["saved", "notConfirmed"]);
     expect(entriesOf(s)).toEqual(["payment 5500"]);
     expect(s.seen.at(-1)?.dueCents).toBe(0);
-    expect(moneyNotice(s.model.trouble!, 0, "Max", "UTC").head).toBe("Handover not confirmed.");
+    expect(moneyNotice(s.model.trouble!, 0, "Max", "UTC")).toEqual({
+      head: "Payment saved. Pickup not confirmed.",
+      detail: "The server did not answer. Trying again sends only the pickup. Nothing is recorded twice.",
+    });
+    expect([retryTitle(s.model.stuck!), editTitle(s.model.stuck!)]).toEqual(["Retry pickup", "Edit pickup details"]);
 
     s.api.succeed("handOver");
     expect(await s.model.retry()).toBe("saved");
@@ -280,7 +304,11 @@ describe("Finishing a pickup", () => {
     };
     expect(await s.model.finish()).toBe("notSaved");
     expect(s.model.stuck?.parts.map((one) => one.state)).toEqual(["saved", "notConfirmed", "waiting"]);
-    expect(moneyNotice(s.model.trouble!, 0, "Max", "UTC").head).toBe("Tip not confirmed.");
+    expect(moneyNotice(s.model.trouble!, 0, "Max", "UTC")).toEqual({
+      head: "Payment saved. Tip not confirmed.",
+      detail: "The server did not answer. Trying again sends only what is not saved yet. Nothing is recorded twice.",
+    });
+    expect([retryTitle(s.model.stuck!), editTitle(s.model.stuck!)]).toEqual(["Try again", "Change what is not saved"]);
     expect(s.visit.visit?.status).toBe("ready");
     down = false;
     expect(await s.model.retry()).toBe("saved");
@@ -545,11 +573,14 @@ describe("A pickup that was not finished", () => {
 
     const visit = reopened(s);
     expect(visit.payments.stuck?.parts.map((one) => one.state)).toEqual(["saved", "notConfirmed"]);
-    expect(moneyNotice(visit.payments.trouble!, 0, "Max", "UTC").head).toBe("Handover not confirmed.");
+    expect(moneyNotice(visit.payments.trouble!, 0, "Max", "UTC").head).toBe("Payment saved. Pickup not confirmed.");
     await visit.load();
     // The visit was read: the money is there and the pet is still here.
     expect(visit.payments.stuck?.parts.map((one) => one.state)).toEqual(["saved", "waiting"]);
-    expect(moneyNotice(visit.payments.trouble!, 0, "Max", "UTC")).toEqual({ head: "Not handed over.", detail: "Payment of $55.00 saved. The app closed before this was finished." });
+    expect(moneyNotice(visit.payments.trouble!, 0, "Max", "UTC")).toEqual({
+      head: "Payment saved. Not handed over.",
+      detail: "The app closed before this was finished. Trying again sends only the pickup. Nothing is recorded twice.",
+    });
     visit.payments.open({ kind: "pickUp" }, staff);
     expect(await visit.payments.retry()).toBe("saved");
     expect(entriesOf(s)).toEqual(["payment 5500"]);

@@ -47,17 +47,17 @@ export default async function desk({ walk, open, desktop, phone }) {
   await walk("changes to review: from More, a change is opened, compared with its visit and marked as reviewed", phone, async (page) => {
     await open(page, "deskMore");
     await page.getByRole("button", { name: "Changes to review 4" }).click();
-    await page.getByRole("button", { name: /^Kiara Vega checked Nala in/ }).click();
-    const sheet = page.getByRole("dialog", { name: /^Kiara Vega checked Nala in/ });
+    await page.getByRole("button", { name: /^Nala's check-in was not applied/ }).click();
+    const sheet = page.getByRole("dialog", { name: /^Nala's check-in was not applied/ });
     await sheet.getByRole("button", { name: "Open the visit" }).click();
     await page.getByRole("heading", { name: "Nala" }).waitFor();
     await page.getByRole("button", { name: "Changes to review" }).click();
-    await page.getByRole("button", { name: /^Kiara Vega checked Nala in/ }).click();
-    await sheet.getByLabel("Note (optional)").fill("She came later");
+    await page.getByRole("button", { name: /^Nala's check-in was not applied/ }).click();
+    await sheet.getByLabel("Review note (optional)").fill("She came later");
     await sheet.getByRole("button", { name: "Mark as reviewed" }).click();
     await sheet.getByText("Marked as reviewed").first().waitFor();
     await sheet.waitFor({ state: "detached" });
-    await page.getByRole("button", { name: /^Kiara Vega checked Nala in/ }).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /^Nala's check-in was not applied/ }).waitFor({ state: "detached" });
     await page.getByRole("button", { name: "More", exact: true }).first().click();
     await page.getByRole("button", { name: "Changes to review 3" }).waitFor();
   });

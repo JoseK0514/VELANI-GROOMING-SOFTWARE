@@ -197,12 +197,14 @@ struct LinkButton: View {
     }
 
     var body: some View {
-        Button(title, action: action)
-            .font(.body)
-            .tint(isDestructive ? Palette.danger.color : Palette.accentText.color)
-            .multilineTextAlignment(leads ? .leading : .center)
-            .padding(.horizontal, leads ? Metrics.space4 : 0)
-            .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: leads ? .leading : .center)
+        Button(action: action) {
+            // On the button itself the system keeps a second line centered.
+            Text(title).multilineTextAlignment(leads ? .leading : .center)
+        }
+        .font(.body)
+        .tint(isDestructive ? Palette.danger.color : Palette.accentText.color)
+        .padding(.horizontal, leads ? Metrics.space4 : 0)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minimumTarget, alignment: leads ? .leading : .center)
     }
 }
 

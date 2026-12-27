@@ -119,9 +119,11 @@ struct MoneySheet: View {
         return ScrollViewReader { scroll in
             sheetPage(shown, frame, pet: pet, mayRetry: mayRetry)
                 .defaultScrollAnchor(startsAtEnd ? .bottom : nil)
-                .onChange(of: shown.draft?.asks) { _, asks in
-                    // Brings what the press found missing into view.
-                    guard let asks, asks > 0, let need = shown.draft?.missing else { return }
+                .task(id: shown.draft?.asks) {
+                    // Brings what the press found missing into view, once the words under it have their place.
+                    guard let asks = shown.draft?.asks, asks > 0, let need = shown.draft?.missing else { return }
+                    try? await Task.sleep(for: .milliseconds(80))
+                    guard !Task.isCancelled else { return }
                     // It is said under a list, so the end of a long one is what has to be seen.
                     let anchor: UnitPoint = need == .method || need == .taker ? .bottom : .center
                     withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(need, anchor: anchor) }

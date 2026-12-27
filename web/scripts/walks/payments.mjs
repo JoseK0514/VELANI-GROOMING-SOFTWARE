@@ -86,12 +86,12 @@ export default async function payments({ walk, open, desktop, phone }) {
 
   await walk("payments: after a pickup saved in part only the pet is handed over", phone, async (page) => {
     await open(page, "paymentsPickupInterrupted");
-    await near(page, "Not handed over.");
-    await near(page, "Payment of $55.00 saved.");
-    await page.getByRole("button", { name: "Try again" }).click();
+    await near(page, "Payment and tip saved. Not handed over.");
+    await near(page, "Trying again sends only the pickup.");
+    await page.getByRole("button", { name: "Retry pickup" }).click();
     const dialog = page.getByRole("dialog");
     await near(dialog, "Pickup by Pedro Morales");
-    await dialog.getByRole("button", { name: "Try again" }).click();
+    await dialog.getByRole("button", { name: "Retry pickup" }).click();
     await gone(page);
     await near(page, "Bella handed over.");
     if ((await page.getByText("Payment", { exact: true }).filter({ visible: true }).count()) !== 1) throw new Error("the payment was recorded twice");
@@ -115,7 +115,7 @@ export default async function payments({ walk, open, desktop, phone }) {
     const finish = dialog.getByRole("button", { name: "Hand over Bella" });
     await finish.click();
     await near(dialog, "Write who authorized it.");
-    await dialog.getByLabel("Authorized by").fill("Pedro Morales");
+    await dialog.getByLabel("Authorized by (required)").fill("Pedro Morales");
     await finish.click();
     await gone(page);
     await near(page, "Carla Nieves");
@@ -150,7 +150,7 @@ export default async function payments({ walk, open, desktop, phone }) {
       };
       requestAnimationFrame(look);
     });
-    await dialog.getByRole("button", { name: "Try again" }).click();
+    await dialog.getByRole("button", { name: "Retry pickup" }).click();
     await gone(page);
     await page.waitForTimeout(400);
     const during = await page.evaluate(() => window.heights);

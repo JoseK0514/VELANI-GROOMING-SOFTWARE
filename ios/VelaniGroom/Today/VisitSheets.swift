@@ -119,8 +119,12 @@ struct PriceSheet: View {
                 }
                 .environment(\.linksLead, true)
             }
-            .onChange(of: draft.asks) {
-                if let need = draft.missing { show(need, scroll) }
+            .task(id: draft.asks) {
+                guard draft.asks > 0, let need = draft.missing else { return }
+                // What is missing is said under it, and cannot be scrolled to before it has its place.
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !Task.isCancelled else { return }
+                show(need, scroll)
             }
             .onChange(of: draft.acceptedBy) {
                 // The second question stands under the first, with its title and its answers together.
@@ -139,7 +143,9 @@ struct PriceSheet: View {
 
     /// Brings what the press found missing into view.
     private func show(_ need: PriceDraft.Need, _ scroll: ScrollViewProxy) {
-        withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(need, anchor: .center) }
+        // It is said under a list, so the end of a long one is what has to be seen.
+        let anchor: UnitPoint = need == .person || need == .method ? .bottom : .center
+        withAnimation(reduceMotion ? nil : Motion.noticeIn.animation) { scroll.scrollTo(need, anchor: anchor) }
     }
 
     private var action: String {

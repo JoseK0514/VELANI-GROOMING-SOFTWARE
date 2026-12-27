@@ -43,7 +43,7 @@ describe("After an answer that never came, a changed choice", () => {
   it.each(changes)("%s still leaves it open whether the pet is booked, and the page says so", async (_, change) => {
     const made = await lost();
     await change(made.model);
-    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Not sure Max is booked.");
+    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Could not confirm that Max is booked.");
     const entry = (await reopened(made)).entry("p-max")!;
     expect(entry.bookedBefore?.id).toBe(made.first);
     expect(entry.kept).toBeUndefined();
@@ -85,7 +85,7 @@ describe("After an answer that never came, a changed choice", () => {
     made.model.chooseTime("p-max", earlier);
     made.booking.fail("book", { kind: "refused", reason: "ownerNeeded" });
     await made.model.send();
-    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Not sure Max is booked.");
+    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Could not confirm that Max is booked.");
     expect((await reopened(made)).entry("p-max")?.bookedBefore?.id).toBe(made.first);
   });
 
@@ -135,7 +135,7 @@ describe("After an answer that never came, a changed choice", () => {
     made.booking.loseAnswers(1);
     await made.model.send();
     await made.model.chooseWeeks(8);
-    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Not sure Max is booked.");
+    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Could not confirm that Max is booked.");
     expect((await reopened(made, start)).entry("p-max")?.bookedBefore?.dropOffFrom).toEqual(at("2027-01-15", 9, 30));
   });
 });
@@ -188,7 +188,7 @@ describe("A visit that turned out to be saved and does not stand any more", () =
     const entry = made.model.entry("p-max")!;
     expect(made.model.isDone).toBe(false);
     expect(entry.saved).toBeUndefined();
-    expect(petTrouble(entry)?.head).toBe("Not sure Max is booked.");
+    expect(petTrouble(entry)?.head).toBe("Could not confirm that Max is booked.");
     expect(made.saved).toEqual([]);
     // The household cannot be left, and the same try goes again.
     expect([made.model.canLeaveHousehold, entry.visitId, made.model.canSend]).toEqual([false, made.first, true]);
@@ -224,7 +224,7 @@ describe("A visit that turned out to be saved and does not stand any more", () =
     made.booking.take("m-1", exact(thursday, 13));
     await made.model.send();
     expect(made.model.isDone).toBe(false);
-    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Max is not booked.");
+    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Max needs a new time.");
     expect(await standing(made)).toEqual([]);
   });
 

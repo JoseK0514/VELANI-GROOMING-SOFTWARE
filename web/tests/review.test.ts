@@ -3,7 +3,7 @@ import type { Failure } from "@/core/failure";
 import { type FlaggedChange, liveReview } from "@/core/review";
 import { ReviewModel } from "@/core/reviewModel";
 import { ScriptedReview } from "@/core/reviewScripted";
-import { attempted, countText, reviewDayTitle, reviewFacts, whyNot } from "@/core/reviewWords";
+import { attempted, countText, notApplied, reviewDayTitle, reviewFacts, whyNot } from "@/core/reviewWords";
 import type { VisitDetail, VisitEvent, VisitStatus } from "@/core/salon";
 import { ScriptedAccount, ScriptedSalon } from "@/core/scripted";
 import { Session } from "@/core/session";
@@ -63,8 +63,10 @@ describe("reading what waits for a review", () => {
     await model.load();
     const [entry] = model.entries!;
     expect(plain(attempted(entry!, model.zone))).toBe("Andrés Colón checked Luna in at 2:15 PM");
+    expect(notApplied(entry!)).toBe("Luna's check-in was not applied");
     expect(whyNot(entry!)).toBe("The appointment had been cancelled.");
     setLanguage("es");
+    expect(notApplied(entry!)).toBe("No se aplicó la llegada de Luna");
     expect(plain(attempted(entry!, model.zone))).toBe("Andrés Colón registró la llegada de Luna a las 2:15 p. m.");
     expect(whyNot(entry!)).toBe("La cita se había cancelado.");
   });
@@ -74,6 +76,7 @@ describe("reading what waits for a review", () => {
     await model.load();
     const [entry] = model.entries!;
     expect(plain(attempted(entry!, zone))).toBe("Someone who left the salon checked a pet in at 2:15 PM");
+    expect(notApplied(entry!)).toBe("A pet's check-in was not applied");
     expect(whyNot(entry!)).toBe("The visit had already changed.");
   });
 

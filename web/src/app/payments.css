@@ -72,6 +72,8 @@
 }
 /* A box, so a figure to fill in does not look like one that is final. */
 .amount-value input {
+  /* The width the row gives it is that of the figure. The box adds its own room. */
+  box-sizing: content-box;
   max-width: 9rem;
   min-height: 2.25rem;
   padding: 0 var(--space-8);

@@ -380,7 +380,7 @@ describe("A booking that was left", () => {
     const model = await reopened(made);
     await model.useKept("p-max");
     expect(model.entry("p-max")?.choice).toBeUndefined();
-    expect(petTrouble(model.entry("p-max")!)?.detail).toBe("That time just filled. Choose another time.");
+    expect(petTrouble(model.entry("p-max")!)?.detail).toBe("That time just filled.");
   });
 
   it("says that a try with a lost answer was saved, and a new booking is a new one", async () => {
@@ -389,7 +389,7 @@ describe("A booking that was left", () => {
     made.model.chooseTime("p-max", { groomer: { id: "m-1", name: "Kiara Vega" }, dropOff: exact(thursday, 13) });
     made.booking.loseAnswers(1);
     await made.model.send();
-    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Not sure Max is booked.");
+    expect(petTrouble(made.model.entry("p-max")!)?.head).toBe("Could not confirm that Max is booked.");
 
     const model = await reopened(made);
     const entry = model.entry("p-max")!;
